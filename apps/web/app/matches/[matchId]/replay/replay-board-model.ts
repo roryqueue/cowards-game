@@ -135,6 +135,57 @@ export interface ReplayBoardModel {
   callout: BoardEventCalloutDescriptor | null
 }
 
+// Work in screen pixels. The nearest clear rectangle is either centered on
+// the event or aligned with an edge of the board or an occupied square.
+export function placeReplayCallout(
+  anchor: Position,
+  label: { width: number; height: number },
+  board: {
+    originX: number
+    originY: number
+    boardWidth: number
+    boardHeight: number
+    cellSize: number
+  },
+  occupied: Position[],
+): Position | null {
+  const margin = 3
+  const left = board.originX + label.width / 2 + margin
+  const right = board.originX + board.boardWidth - label.width / 2 - margin
+  const top = board.originY + label.height / 2 + margin
+  const bottom = board.originY + board.boardHeight - label.height / 2 - margin
+  if (left > right || top > bottom) return null
+
+  const dx = (label.width + board.cellSize) / 2 + margin
+  const dy = (label.height + board.cellSize) / 2 + margin
+  const xs = new Set([Math.min(right, Math.max(left, anchor.x))])
+  const ys = new Set([Math.min(bottom, Math.max(top, anchor.y))])
+  for (const { x, y } of occupied) {
+    xs.add(x - dx).add(x + dx)
+    ys.add(y - dy).add(y + dy)
+  }
+
+  let best: Position | null = null
+  let nearest = Infinity
+  for (const x of xs) {
+    if (x < left || x > right) continue
+    for (const y of ys) {
+      if (y < top || y > bottom) continue
+      const distance = (x - anchor.x) ** 2 + (y - anchor.y) ** 2
+      if (distance >= nearest) continue
+      if (
+        occupied.some(
+          (p) => x > p.x - dx && x < p.x + dx && y > p.y - dy && y < p.y + dy,
+        )
+      )
+        continue
+      best = { x, y }
+      nearest = distance
+    }
+  }
+  return best
+}
+
 const stateIndexAtSequence = (data: ReplayReadyDto, sequence: number): number =>
   Math.max(
     data.states.findIndex((state) => state.sequence === sequence),
@@ -568,6 +619,9 @@ const facingLabel = {
   LEFT: "left ←",
 }
 
+const movementRequirement =
+  "A Soldier must Advance during its own Activation to avoid becoming STONE at the end."
+
 export function describeReplayMoment(
   data: ReplayReadyDto,
   entry: ReplayTimelineEntryDto,
@@ -587,18 +641,18 @@ export function describeReplayMoment(
         payload.soldierId,
       )
       return moved?.facing
-        ? `${side(moved)} advanced one square and now faces ${facingLabel[moved.facing]}. An ACTIVE Soldier that ends its Activation without an Advance becomes STONE.`
-        : "An Advance moves the Soldier into a new square."
+        ? `${side(moved)} advanced one square and now faces ${facingLabel[moved.facing]}. ${movementRequirement}`
+        : `An Advance moves the Soldier into a new square. ${movementRequirement}`
     }
     case "PUSH_RESOLVED": {
       const target = findSoldier(previous, payload.targetSoldierId)
       if (before)
         return "The circled Soldier is the target. Look at its arrow. The mover approaches from the side."
-      if (!actor || !target?.facing)
-        return "The Push displaced the target. The mover gets the Advance."
+      const explanation = `The mover Advances into the vacated square. Being pushed does not count. ${movementRequirement}`
+      if (!actor || !target?.facing) return explanation
       const result =
         payload.pushedOffBoard === true ? "off the board" : "one square"
-      return `${side(target)} faced ${facingLabel[target.facing]}. ${side(actor)} pushed it ${result} from the side. Only the mover gets the Advance.`
+      return `${side(target)} faced ${facingLabel[target.facing]}. ${side(actor)} pushed it ${result} from the side. ${explanation}`
     }
     case "BACKSTAB_RESOLVED": {
       const pair = firstBackstabPair(entry)

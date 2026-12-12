@@ -12,6 +12,7 @@ import type { Position } from "@cowards/spec"
 import type { ReplayReadyDto, ReplayTimelineEntryDto } from "../../types.js"
 import {
   buildReplayBoardModel,
+  placeReplayCallout,
   type BoardEventCalloutDescriptor,
   type BoardSoldierDescriptor,
   type ReplayBoardModel,
@@ -83,9 +84,6 @@ const lerp = (from: number, to: number, progress: number): number =>
   from + (to - from) * progress
 
 const easeOut = (progress: number): number => 1 - (1 - progress) ** 3
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), max)
 
 const interpolatePosition = (
   from: Position,
@@ -504,69 +502,50 @@ const drawCallout = (
     x: projection.originX + projection.boardWidth / 2,
     y: projection.originY + projection.boardHeight / 2,
   }
-  const from = callout.from ? projection.point(callout.from) : center
-  const to = callout.to ? projection.point(callout.to) : center
+  const to = callout.to
+    ? projection.point(callout.to)
+    : callout.from
+      ? projection.point(callout.from)
+      : center
+  const from = callout.from ? projection.point(callout.from) : to
   const color = colorValue(callout.color)
-  const pulse = 1 + progress * 0.24
   const isDirectional =
-    callout.variant === "backstab" || callout.variant === "push"
+    (callout.variant === "backstab" || callout.variant === "push") &&
+    (from.x !== to.x || from.y !== to.y)
 
-  graphics.setStrokeStyle({ width: 6, color, alpha: 0.78 })
+  // Put the arrowhead in the gap between the two pieces. The Soldier layer
+  // sits above the markers to keep facing arrows and numbers unobscured.
+  const cell = projection.cellSize
+  graphics.setStrokeStyle({
+    width: Math.max(2, cell * 0.08),
+    color,
+    alpha: 0.9,
+  })
   if (isDirectional) {
-    graphics.moveTo(from.x, from.y)
-    graphics.lineTo(to.x, to.y)
-    graphics.stroke()
-
     const angle = Math.atan2(to.y - from.y, to.x - from.x)
-    const arrowSize = projection.cellSize * 0.26
-    graphics.setFillStyle({ color, alpha: 0.86 })
-    graphics.moveTo(to.x, to.y)
+    const tipX = to.x - Math.cos(angle) * cell * 0.36
+    const tipY = to.y - Math.sin(angle) * cell * 0.36
+    const arrowSize = cell * 0.29
+    graphics.moveTo(from.x, from.y)
+    graphics.lineTo(tipX, tipY)
+    graphics.stroke()
+    graphics.setFillStyle({ color })
+    graphics.moveTo(tipX, tipY)
     graphics.lineTo(
-      to.x - Math.cos(angle - 0.55) * arrowSize,
-      to.y - Math.sin(angle - 0.55) * arrowSize,
+      tipX - Math.cos(angle - 0.65) * arrowSize,
+      tipY - Math.sin(angle - 0.65) * arrowSize,
     )
     graphics.lineTo(
-      to.x - Math.cos(angle + 0.55) * arrowSize,
-      to.y - Math.sin(angle + 0.55) * arrowSize,
+      tipX - Math.cos(angle + 0.65) * arrowSize,
+      tipY - Math.sin(angle + 0.65) * arrowSize,
     )
     graphics.closePath()
     graphics.fill()
   } else {
-    graphics.circle(to.x, to.y, projection.cellSize * pulse)
+    graphics.circle(to.x, to.y, cell * (1 + progress * 0.24))
     graphics.stroke()
   }
-
-  const labelWidth = Math.max(78, callout.label.length * 8 + 26)
-  const midPoint = {
-    x: (from.x + to.x) / 2,
-    y: (from.y + to.y) / 2,
-  }
-  const labelY =
-    midPoint.y > projection.originY + projection.boardHeight / 2
-      ? midPoint.y - projection.cellSize * 0.78
-      : midPoint.y + projection.cellSize * 0.78
-  const labelPoint = {
-    x: clamp(
-      isDirectional ? midPoint.x : to.x,
-      projection.originX + labelWidth / 2 + 4,
-      projection.originX + projection.boardWidth - labelWidth / 2 - 4,
-    ),
-    y: clamp(
-      isDirectional ? labelY : to.y - projection.cellSize * 0.58,
-      projection.originY + 16,
-      projection.originY + projection.boardHeight - 16,
-    ),
-  }
-
-  graphics.setFillStyle({ color, alpha: 0.9 })
-  graphics.roundRect(
-    labelPoint.x - labelWidth / 2,
-    labelPoint.y - 14,
-    labelWidth,
-    28,
-    6,
-  )
-  graphics.fill()
+  layer.addChild(graphics)
 
   const label = new Text({
     text: callout.label,
@@ -577,9 +556,42 @@ const drawCallout = (
       fontWeight: "700",
     }),
   })
+  const size = {
+    width: Math.ceil(label.width) + 22,
+    height: Math.ceil(label.height) + 12,
+  }
+  // Reserve both ends of an animation so the label stays still while
+  // Soldiers move, including when a Push sends a Soldier off the board.
+  const occupied = model.terrain.map(({ position }) =>
+    projection.point(position),
+  )
+  for (const soldier of model.soldiers) {
+    if (soldier.position) occupied.push(projection.point(soldier.position))
+    if (soldier.previousPosition && soldier.motion !== "steady")
+      occupied.push(projection.point(soldier.previousPosition))
+  }
+  const labelPoint = placeReplayCallout(
+    isDirectional ? interpolatePosition(from, to, 0.5) : to,
+    size,
+    projection,
+    occupied,
+  )
+  if (!labelPoint) {
+    // On a full board, keep the marker and the event text in the inspector.
+    label.destroy()
+    return
+  }
+  graphics.setFillStyle({ color, alpha: 0.95 })
+  graphics.roundRect(
+    labelPoint.x - size.width / 2,
+    labelPoint.y - size.height / 2,
+    size.width,
+    size.height,
+    6,
+  )
+  graphics.fill()
   label.anchor.set(0.5)
   label.position.set(labelPoint.x, labelPoint.y)
-  layer.addChild(graphics)
   layer.addChild(label)
 }
 
@@ -610,11 +622,10 @@ const renderBoard = (
       progress,
     )
   }
-  root.addChild(soldierLayer)
-
   const callout = new PixiContainer()
   drawCallout(callout, model.callout, model, width, height, progress)
   root.addChild(callout)
+  root.addChild(soldierLayer)
 
   for (const child of app.stage.removeChildren()) {
     child.destroy({ children: true })

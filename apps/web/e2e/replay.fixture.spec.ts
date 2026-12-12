@@ -256,7 +256,7 @@ test("contact jumps show the recorded facing before a Backstab and restore the r
   await expect(button("Show result")).toHaveCount(0)
   await page.goto(scenarioHref(catalog, "push"))
   await button("First Push").click()
-  await expect(guide).toContainText("Only the mover gets the Advance")
+  await expect(guide).toContainText("Being pushed does not count")
   await button("See before").click()
   await expect(guide).toContainText("approaches from the side")
   const bounds = await guide.boundingBox()

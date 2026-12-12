@@ -6,6 +6,7 @@ import {
   getEventCalloutDescriptor,
   describeReplayMoment,
   firstReplayMoments,
+  placeReplayCallout,
   replayMomentSoldier,
   ReplayBoardColors,
 } from "./replay-board-model.js"
@@ -268,6 +269,87 @@ describe("replay board model", () => {
   })
 })
 
+describe("callout placement", () => {
+  it.each([19.25, 25, 48])(
+    "keeps Backstab and Push labels close without covering either Soldier at %spx per cell",
+    (cellSize) => {
+      const area = {
+        originX: 18,
+        originY: 18,
+        boardWidth: cellSize * 12,
+        boardHeight: cellSize * 12,
+        cellSize,
+      }
+      const center = (x: number, y: number) => ({
+        x: area.originX + (x + 0.5) * cellSize,
+        y: area.originY + (y + 0.5) * cellSize,
+      })
+      for (const { anchor, occupied, width } of [
+        {
+          // Attacker directly above its victim on the bottom edge.
+          anchor: center(2, 10.5),
+          occupied: [center(2, 10), center(2, 11), center(1, 11)],
+          width: 78,
+        },
+        {
+          // Side Push near the top edge, with a blocked row above it.
+          anchor: center(5.5, 1),
+          occupied: [
+            center(7, 1),
+            center(6, 1),
+            center(5, 1),
+            center(6, 0),
+            center(6, 2),
+          ],
+          width: 54,
+        },
+      ]) {
+        const height = 28
+        const point = placeReplayCallout(
+          anchor,
+          { width, height },
+          area,
+          occupied,
+        )!
+        expect(point).not.toBeNull()
+        expect(point.x - width / 2).toBeGreaterThanOrEqual(area.originX)
+        expect(point.x + width / 2).toBeLessThanOrEqual(
+          area.originX + area.boardWidth,
+        )
+        expect(point.y - height / 2).toBeGreaterThanOrEqual(area.originY)
+        expect(point.y + height / 2).toBeLessThanOrEqual(
+          area.originY + area.boardHeight,
+        )
+        expect(Math.hypot(point.x - anchor.x, point.y - anchor.y)).toBeLessThan(
+          cellSize * 3,
+        )
+        for (const p of occupied) {
+          expect(
+            Math.abs(p.x - point.x) >= (width + cellSize) / 2 ||
+              Math.abs(p.y - point.y) >= (height + cellSize) / 2,
+          ).toBe(true)
+        }
+      }
+    },
+  )
+  it("omits the label when the board is crowded or narrower than the text", () => {
+    const area = {
+      originX: 0,
+      originY: 0,
+      boardWidth: 60,
+      boardHeight: 60,
+      cellSize: 20,
+    }
+    const anchor = { x: 30, y: 30 }
+    expect(
+      placeReplayCallout(anchor, { width: 50, height: 28 }, area, [anchor]),
+    ).toBeNull()
+    expect(
+      placeReplayCallout(anchor, { width: 78, height: 28 }, area, []),
+    ).toBeNull()
+  })
+})
+
 describe("contact review", () => {
   it("jumps by public timeline index, ignoring blocked and absent events", () => {
     const moments = firstReplayMoments({
@@ -282,6 +364,9 @@ describe("contact review", () => {
     expect(moments.map(({ index }) => index)).toEqual([2, -1, -1])
     expect(describeReplayMoment(staticData, entry("PUSH_BLOCKED"))).toContain(
       "without an Advance",
+    )
+    expect(describeReplayMoment(movingData, entry("MOVE_ADVANCED"))).toContain(
+      "during its own Activation",
     )
   })
 
@@ -325,6 +410,9 @@ describe("contact review", () => {
       },
     ])
     expect(describeReplayMoment(replay, push)).toContain("off the board")
+    expect(describeReplayMoment(replay, push)).toContain(
+      "Being pushed does not count",
+    )
   })
 
   it("explains the first recorded victim from the pre-scan board", () => {
