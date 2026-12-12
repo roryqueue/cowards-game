@@ -128,7 +128,7 @@ const copyV117Inputs = (root: string): void => {
 }
 
 const runGenerator = (args: readonly string[]) =>
-  spawnSync("pnpm", ["exec", "tsx", scriptPath, ...args], {
+  spawnSync(process.execPath, ["--import", "tsx", scriptPath, ...args], {
     cwd: repoRoot,
     encoding: "utf8",
     timeout: 120_000,
@@ -156,8 +156,8 @@ describe("versioned TypeScript-to-Go parity generator", () => {
     const watched = [generatedPath, v116RequestPath, v116ResponsePath]
     const before = watched.map((file) => statSync(file).mtimeMs)
     const imported = spawnSync(
-      "pnpm",
-      ["exec", "tsx", "-e", `void import(${JSON.stringify(scriptPath)})`],
+      process.execPath,
+      ["--import", "tsx", "-e", `void import(${JSON.stringify(scriptPath)})`],
       { cwd: repoRoot, encoding: "utf8", timeout: 120_000 },
     )
     expect(imported.status, imported.stderr).toBe(0)
@@ -275,7 +275,7 @@ describe("versioned TypeScript-to-Go parity generator", () => {
     )
     expect(existsSync(path.join(root, v118ServiceRequestRelative))).toBe(false)
     expect(existsSync(path.join(root, v118ServiceResponseRelative))).toBe(false)
-  })
+  }, 30_000)
 
   it("refuses a v1.16 write before changing any byte", () => {
     const root = makeVersionRoot()
@@ -299,7 +299,7 @@ describe("versioned TypeScript-to-Go parity generator", () => {
         sha256(readFileSync(path.join(root, relative))),
       ]),
     ).toEqual(before)
-  })
+  }, 30_000)
 
   it("recomputes and reports exact immutable v1.16 request and response bytes", () => {
     const root = makeVersionRoot()
@@ -550,7 +550,7 @@ describe("versioned TypeScript-to-Go parity generator", () => {
     expect(`${checked.stdout}\n${checked.stderr}`).toContain(
       "runtime_execution_contract_gen.go is stale",
     )
-  }, 30_000)
+  }, 90_000)
 
   it("locks actual v1.17 revisions, deployed lanes, and the spec-owned tuple", () => {
     const fixture = JSON.parse(

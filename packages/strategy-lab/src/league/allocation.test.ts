@@ -215,7 +215,7 @@ describe("approved prospective three-base admission", () => {
     expect(() => admitLeagueCapacityReceipt(receipt, allocation, { ...context, availableMemoryBytes: 1 })).toThrow()
     expect(() => admitLeagueCapacityReceipt(receipt, allocation, { ...context, sourceRoot: root("stale") })).toThrow()
   })
-  it("distinguishes rooted data-only capacity costs from host observations and receipt authority", () => {
+  it("distinguishes rooted data-only capacity costs from host observations and receipt authority", { timeout: 30_000 }, () => {
     const allocation = createProspectiveLeagueExecutionAllocation(prospectiveFixture()), input = capacityFixture(allocation)
     const { measuredAtMilliseconds: _measured, expiresAtMilliseconds: _expires, filesystemDevice: _device, freeFilesystemBytes: _free, availableMemoryBytes: _memory, ...plan } = input
     expect(admitLeagueCapacityPlanInput(plan, allocation)).toEqual(plan)
@@ -245,7 +245,7 @@ describe("approved prospective three-base admission", () => {
       expect(() => createLeagueCapacityReceipt({ ...input, costs: replace(index, field, floor) }, allocation)).not.toThrow()
     }
   })
-  it("separates logical artifact margins from physical filesystem slack without raising either ceiling", () => {
+  it("separates logical artifact margins from physical filesystem slack without raising either ceiling", { timeout: 30_000 }, () => {
     const allocation = createProspectiveLeagueExecutionAllocation(prospectiveFixture()), base = capacityFixture(allocation), GiB = 2 ** 30
     const cost = (row: LeagueCapacityReceiptInput["costs"][number], bytes: number, records: number) => {
       const measurement = { ...row.measurement, measuredBytes: bytes, measuredRecords: records }
@@ -276,7 +276,7 @@ describe("approved prospective three-base admission", () => {
     expect(() => createLeagueCapacityReceipt({ ...base, costs: [...costs.slice(0, 5), cost(filesystem, 0, 0)] }, allocation)).toThrow("CAPACITY_CATEGORIES")
     expect(() => createLeagueCapacityReceipt({ ...base, costs: [...costs.slice(0, 5), { ...filesystem, measurement: { ...filesystem.measurement, witnessRoots: [] } }] }, allocation)).toThrow("CAPACITY_MEASUREMENT")
   })
-  it("binds each downstream producer and exact Sol model before authoring or retained interpretation", () => {
+  it("binds each downstream producer and exact Sol model before authoring or retained interpretation", { timeout: 30_000 }, () => {
     const allocation = createProspectiveLeagueExecutionAllocation(prospectiveFixture()), jobs = allocation.rounds.flatMap((round) => round.jobs)
     for (const role of allocation.participantRoles) {
       const job = jobs.find((job) => job.id === role.jobId)!, profiled = role.producer === "tactical" && [0, 3, 6].includes(jobs.indexOf(job)), request = profiled

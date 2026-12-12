@@ -6,9 +6,9 @@ No milestone is active. The [v1.38 closeout](STATE.md) supersedes old continuati
 
 Use [local practice](../README.md#run-a-local-match) for one unranked TypeScript Match. The [service suite](../apps/web/e2e/workshop-to-replay.spec.ts) covers editing, revision locking, the Go queue, Docker execution, the canonical start, public replay privacy and a Strategy exception. The retired worker endpoint stays closed. Production execution still requires its separate [runtime proof](../docs/verification.md).
 
-## 2. Make routine verification reliable
+## 2. Routine verification
 
-Restore the missing historical replay commit and make the fixture owner explicit in the smoke command. Preserve the negative ownership cases. Resolve the [planner cleanup failure and league import checks](STATE.md#verification-on-december-12) before reviewing the slow lab tests and formatting backlog. Keep routine product checks distinct from historical experiments that depend on specific commits or local files.
+[Product CI](../.github/workflows/ci.yml) covers static checks, package tests, PostgreSQL integration, Go practice Matches and browser fixtures. Use a full checkout with tags. [Private research checks](../.github/workflows/research.yml) run separately on demand. See [development checks](../README.md#development-checks).
 
 ## 3. Test whether players understand contact
 

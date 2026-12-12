@@ -11,7 +11,12 @@ type FixtureCatalogResponse = {
   scenarios: FixtureScenario[]
 }
 
+// Loading the fixture catalogue, compiling the replay route and starting
+// software WebGL can share the first request on a cold CI runner.
+test.setTimeout(60_000)
+
 const screenshotOptions = {
+  timeout: 15_000,
   animations: "disabled" as const,
   maxDiffPixelRatio: 0.02,
 }
@@ -128,7 +133,9 @@ const readPngPixelStats = (png: Buffer): PngPixelStats => {
           rightNonblankPixels += 1
         }
       }
-      if (alpha > 0 && (red < 235 || green < 235 || blue < 235)) {
+      // The empty canvas shows the green-grey host behind it. Keep that
+      // background out of the ink count while Pixi initializes.
+      if (alpha > 0 && (red < 180 || green < 180 || blue < 180)) {
         if (x / bytesPerPixel < width / 2) {
           leftInkPixels += 1
         } else {
@@ -205,30 +212,21 @@ const expectNonblankCanvasPixels = async (page: Page): Promise<void> => {
   const canvas = page.getByLabel("Replay board canvas")
   await expect(canvas).toHaveCount(1)
   await expect(canvas).toBeVisible()
-  const screenshot = await canvas.screenshot({ animations: "disabled" })
-  const stats = readPngPixelStats(screenshot)
-
-  if (stats.nonblankPixels <= 0) {
-    throw new Error(
-      "[ui rendering] Replay board canvas screenshot has no nonblank pixels",
-    )
-  }
-  if (
-    stats.leftNonblankPixels <= stats.height ||
-    stats.rightNonblankPixels <= stats.height
-  ) {
-    throw new Error(
-      `[ui rendering] Replay board canvas is clipped or under-rendered (${stats.leftNonblankPixels}/${stats.rightNonblankPixels} nonblank pixels by half)`,
-    )
-  }
-  if (
-    stats.leftInkPixels <= stats.height * 3 ||
-    stats.rightInkPixels <= stats.height * 3
-  ) {
-    throw new Error(
-      `[ui rendering] Replay board grid or pieces are missing from one half (${stats.leftInkPixels}/${stats.rightInkPixels} ink pixels by half)`,
-    )
-  }
+  await expect(async () => {
+    const screenshot = await canvas.screenshot({ animations: "disabled" })
+    const stats = readPngPixelStats(screenshot)
+    expect(stats.nonblankPixels).toBeGreaterThan(0)
+    for (const side of ["left", "right"] as const) {
+      expect(
+        stats[`${side}NonblankPixels`],
+        `Replay board clipped on the ${side}`,
+      ).toBeGreaterThan(stats.height)
+      expect(
+        stats[`${side}InkPixels`],
+        `Missing grid or pieces on the ${side}`,
+      ).toBeGreaterThan(stats.height * 3)
+    }
+  }).toPass({ timeout: 15_000 })
 }
 
 const parseSequence = (label: string | null, eventType: string): number => {

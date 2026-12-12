@@ -27,14 +27,36 @@ describe("Phase 265 resolved league import/privacy boundary", () => {
     const transitive = { ...allowed, "scripts/lib/v1-38-league-authoring.ts": 'import { observeLeagueAvailableMemoryBytes } from "../run-v1-38-serious-league.js"; void observeLeagueAvailableMemoryBytes' }
     expect(checkSeriousLeagueBoundaries({ files: transitive }).violations).toContainEqual(expect.objectContaining({ path: "scripts/lib/v1-38-league-authoring.ts", rule: "unresolved-private-loader" }))
   })
-  it("permits zlib only in lean codec and bounded process access only in lean CLI", () => {
+  it("allows the baseline readers to reach the Darwin probe but rejects direct and unreviewed routes", () => {
+    const response = "scripts/lib/v1-38-league-response-runtime.ts"
+    const authority = "scripts/lib/v1-38-lean-experiment-authority.ts"
     const allowed = { ...base,
-      "packages/strategy-lab/src/league/lean-experiment.ts": 'import "node:zlib"',
+      "scripts/run-v1-38-serious-league.ts": 'import { spawnSync } from "node:child_process"; void spawnSync',
+      "scripts/run-v1-38-lean-baseline.ts": 'import "./run-v1-38-serious-league.js"',
+      "scripts/lib/v1-38-lean-baseline-retained.ts": 'import "../run-v1-38-serious-league.js"',
+      "scripts/lib/v1-38-lean-container-match-session.ts": 'import "../run-v1-38-lean-baseline.js"',
+      [response]: 'import "./v1-38-lean-container-match-session.js"',
+      [authority]: 'import "./v1-38-lean-baseline-retained.js"',
+    }
+    expect(checkSeriousLeagueBoundaries({ files: allowed }).ok).toBe(true)
+    for (const path of [response, authority] as const) {
+      const files = { ...allowed, [path]: allowed[path] + '; import "../run-v1-38-serious-league.js"' }
+      expect(checkSeriousLeagueBoundaries({ files }).violations).toContainEqual(expect.objectContaining({ path, rule: "unresolved-private-loader" }))
+    }
+    const path = "scripts/lib/v1-38-league-authoring.ts"
+    const files = { ...allowed, [path]: 'import "../run-v1-38-lean-baseline.js"' }
+    expect(checkSeriousLeagueBoundaries({ files }).violations).toContainEqual(expect.objectContaining({ path, rule: "unresolved-private-loader" }))
+  })
+  it("permits zlib and native type checks only in the lean codec and bounded process access only in the lean CLI", () => {
+    const allowed = { ...base,
+      "packages/strategy-lab/src/league/lean-experiment.ts": 'import "node:zlib"; import { types } from "node:util"; void types.isProxy',
       "scripts/run-v1-38-lean-experiment.ts": 'import "node:child_process"; import "../packages/strategy-lab/src/league/lean-experiment.js"',
       "scripts/lib/v1-38-lean-experiment-authority.ts": 'import "../run-v1-38-lean-experiment.js"',
     }
     expect(checkSeriousLeagueBoundaries({ files: allowed }).ok).toBe(true)
     expect(checkSeriousLeagueBoundaries({ files: { ...allowed, "packages/engine/src/codec.ts": 'import "node:zlib"' } }).ok).toBe(false)
+    const misplaced = { ...allowed, "scripts/lib/v1-38-league-authoring.ts": 'import { types } from "node:util"; void types.isProxy' }
+    expect(checkSeriousLeagueBoundaries({ files: misplaced }).violations).toContainEqual(expect.objectContaining({ path: "scripts/lib/v1-38-league-authoring.ts", rule: "unresolved-private-loader" }))
     const publicRoute = { ...allowed, "apps/web/app/page.ts": 'import "../../../scripts/run-v1-38-lean-experiment.js"' }
     expect(checkSeriousLeagueBoundaries({ files: publicRoute }).violations).toContainEqual(expect.objectContaining({ path: "apps/web/app/page.ts", rule: "public-or-deployment-reaches-private-league" }))
   })

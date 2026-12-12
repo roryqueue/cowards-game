@@ -47,10 +47,10 @@ For replay fixtures alone, let Playwright start its own server.
 
 ```sh
 pnpm exec playwright install chromium
-PLAYWRIGHT_BASE_URL=http://localhost:3187 COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID=bottom pnpm e2e:smoke
+PLAYWRIGHT_BASE_URL=http://localhost:3187 pnpm e2e:smoke
 ```
 
-The requester ID belongs to the test fixture. Keep it scoped to that command. The suite checks public privacy and owner-only views across desktop, tablet and mobile.
+The smoke command sets the owner ID only for its test fixtures. The suite checks public privacy and owner-only views across desktop, tablet and mobile.
 
 ## Development checks
 
@@ -61,7 +61,11 @@ pnpm --filter @cowards/replay test
 pnpm boundary:imports
 ```
 
-`pnpm test:fast` runs formatting, lint, typecheck and workspace tests in order. `pnpm verify` adds fixture and visual replay tests. Some historical tests depend on exact Git objects and tags. See [current status](.planning/STATE.md) for known issues.
+`pnpm test:fast` runs product checks and workspace tests. Use a full Git checkout with tags, Node 24, Rust with the wasm32-wasip1 target, Zig 0.16.0, Wasmtime and Python 3. The historical replay audit reconstructs the original pinned commit in a temporary Git object store. `pnpm verify` adds fixture and visual browser tests.
+
+- `pnpm format:changed` checks new and previously formatted files against HEAD, or the commit in `FORMAT_BASE`. CI uses the PR base or previous push. `pnpm format:check` still reports the full formatting backlog.
+- The persistence CI job runs `pnpm --filter @cowards/persistence test:database` with a disposable PostgreSQL database in `DATABASE_URL`. This includes the release rollback matrix, which requires database access.
+- The [research workflow](.github/workflows/research.yml) runs the private factory and league source checks on demand. It starts no experiments. `pnpm test` still includes private workspace packages.
 
 ## Rules and project history
 

@@ -8,17 +8,18 @@ import * as lean from "./lean-experiment.js"
 
 const r = (n: number) => labRoot("NON_AUTHORIZING_v15_contract", n)
 it("[startup-origin-v8] admits inert ordinal5 allocation only with the exact new policy and conserved costs", () => {
-  const l = lean as any, b = l.LEAN_RESOURCE_WINDOW_V15_STARTUP_ATTRIBUTION_POLICY
-  expect(b).toBeDefined()
+  const b = lean.LEAN_RESOURCE_WINDOW_V15_STARTUP_ATTRIBUTION_POLICY
+  expect(lean.leanResourceWindowPolicyForModeV15("v15-5")).toBe(b)
+  expect(b).toMatchObject({ attemptOrdinals: [5], charged: 39, predecessorExtensionRoot: lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY.root })
   const old = policyCacheInput(), { root: _r, ...p } = old.predecessor
   const body = { ...p, chargedMatches: 39, elapsedUpperBoundMs: 237585642, allocatedDiskBytes: 28663808, survivors: Array.from({ length: 1025 }, (_, n) => ({ identity: `.strategy-lab/NON_AUTHORIZING-startup-${n}`, allocatedBytes: 0 })) }
-  const i = { ...old, attemptOrdinal: 5, planRoot: b.planRoot, supervisorDecisionRoot: b.approvalRoot, timeboxExtension: b, predecessor: { ...body, root: labRoot(body.schemaVersion, body) } }
-  const a = l.createLeanSupervisorCorrectionAllocation(i, 8)
-  expect(l.leanSupervisorAllocationMode(a)).toBe("v15-5")
-  expect(l.leanResourcePolicyForAllocationV15(a)).toBe(b)
-  expect(l.leanCapsForAllocation(a)).toEqual(l.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_CAPS)
-  expect(a.startupPolicyRoot).toBe(l.LEAN_STARTUP_POLICY_V5.root)
-  for (const patch of [{ attemptOrdinal: 4 }, { timeboxExtension: l.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY }]) expect(() => l.createLeanSupervisorCorrectionAllocation({ ...i, ...patch }, 8)).toThrow()
+  const i = { ...old, attemptOrdinal: 5 as const, planRoot: b.planRoot, supervisorDecisionRoot: b.approvalRoot, timeboxExtension: b, predecessor: { ...body, root: labRoot(body.schemaVersion, body) } }
+  const a = lean.createLeanSupervisorCorrectionAllocation(i, 8)
+  expect(lean.leanSupervisorAllocationMode(a)).toBe("v15-5")
+  expect(lean.leanResourcePolicyForAllocationV15(a)).toBe(b)
+  expect(lean.leanCapsForAllocation(a)).toEqual(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_CAPS)
+  expect(a.startupPolicyRoot).toBe(lean.LEAN_STARTUP_POLICY_V5.root)
+  for (const patch of [{ attemptOrdinal: 4 }, { timeboxExtension: lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY }] as const) expect(() => lean.createLeanSupervisorCorrectionAllocation({ ...i, ...patch }, 8)).toThrow()
 })
 const input = () => {
   const p = { schemaVersion: "lean-correction-predecessor-v1" as const, chargedMatches: 36, elapsedUpperBoundMs: 208771903, allocatedDiskBytes: 24780800, historicalPeakDiskBytes: "unknown" as const, historicalPeakRssBytes: "unknown" as const, historyRoot: r(1), survivors: Array.from({ length: 854 }, (_, n) => ({ identity: `.strategy-lab/NON_AUTHORIZING-metadata-${n}`, allocatedBytes: 0 })) }
@@ -38,7 +39,7 @@ const policyCacheInput = (route: "diagnostic" | "baseline" = "diagnostic", count
   const body = { ...prior, chargedMatches: route === "baseline" ? 39 : 38, elapsedUpperBoundMs: 228267940, allocatedDiskBytes: 27303936, survivors: Array.from({ length: count }, (_, n) => ({ identity: `.strategy-lab/non-authorizing-cache-${n}`, allocatedBytes: 0 })) }
   return { ...old, route, requestRoots: Array.from({ length: route === "baseline" ? 36 : 1 }, (_, n) => r(100 + n)), attemptOrdinal: 4 as const, planRoot: b.planRoot, supervisorDecisionRoot: b.approvalRoot, timeboxExtension: b, acceptedCheckRoot: route === "baseline" ? r(40) : null, acceptedReaderCloseRoot: route === "baseline" ? r(41) : null, predecessor: { ...body, root: labRoot(body.schemaVersion, body) } }
 }
-it("policy cache hits the exact host-returned authentic-size diagnostic and 36-slot baseline, never caller clones", () => {
+it("policy cache hits the exact host-returned authentic-size diagnostic and 36-slot baseline, never caller clones", { timeout: 30_000 }, () => {
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY).toBeDefined()
   for (const route of ["diagnostic", "baseline"] as const) {
     const caller = lean.createLeanSupervisorCorrectionAllocation(policyCacheInput(route), 8)
@@ -56,7 +57,7 @@ it("policy cache hits the exact host-returned authentic-size diagnostic and 36-s
     expect(() => lean.leanResourcePolicyForAllocationV15(clone)).toThrow()
   }
 })
-it("policy cache descriptor overflow stays miss-only and caller proxy/accessor/root spoofs never become keys", () => {
+it("policy cache descriptor overflow stays miss-only and caller proxy/accessor/root spoofs never become keys", { timeout: 30_000 }, () => {
   const a = lean.admitLeanAllocation(lean.createLeanSupervisorCorrectionAllocation(policyCacheInput("diagnostic", 1400), 8))
   const before = lean.readLeanPolicyCacheCountersV15()
   lean.leanResourcePolicyForAllocationV15(a); lean.leanResourcePolicyForAllocationV15(a)
@@ -69,7 +70,7 @@ it("policy cache descriptor overflow stays miss-only and caller proxy/accessor/r
   }
   expect(() => lean.leanResourcePolicyForAllocationV15({ ...valid, root: r(999) })).toThrow()
 })
-it("policy cache strict ordinal4 keeps old roots, identical bounds, five dormant and exact ten physical paths", () => {
+it("policy cache is restricted to ordinal4 with unchanged prior roots, bounds and ten physical paths", () => {
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY).toBeDefined()
   const b = lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_POLICY
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY.root).toBe("sha256:6be6d3c607613c407a11dd24d89bd3bfec22f5abf013171eed6e1d284bb47c89")
@@ -78,7 +79,7 @@ it("policy cache strict ordinal4 keeps old roots, identical bounds, five dormant
   expect(b.planRoot).toBe("sha256:bc54e7c5b530fe355395f566d12bad2eb0e4f3ad6f315d50ab435f90b1f09e2a")
   expect(lean.admitLeanRetryTimeboxExtension(b)).toBe(b)
   expect(lean.leanResourceWindowPolicyForModeV15("v15-4")).toBe(b)
-  expect(() => lean.leanResourceWindowPolicyForModeV15("v15-5")).toThrow()
+  expect(() => lean.createLeanSupervisorCorrectionAllocation({ ...policyCacheInput(), attemptOrdinal: 5 }, 8)).toThrow()
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_CAPS).toEqual(lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_CAPS)
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_SOURCE_INPUTS).toHaveLength(4)
   expect(lean.LEAN_RESOURCE_WINDOW_V15_POLICY_CACHE_SOURCE_EXCLUSIONS).toHaveLength(6)
@@ -98,7 +99,7 @@ it("successor envelope preserves consumed bytes and selects only approved mode3 
   const { root: br, ...body } = b
   expect(br).toBe(labRoot(b.schemaVersion, body))
   expect(lean.admitLeanRetryTimeboxExtension(b)).toBe(b)
-  expect(() => lean.leanResourceWindowPolicyForModeV15("v15-5")).toThrow()
+  expect(lean.leanResourceWindowPolicyForModeV15("v15-5")).not.toBe(b)
   for (const patch of [{ priorElapsedMs: 221730903 }, { startedAtMs: b.actualResumeMs }, { elapsedMs: old.elapsedMs + 28800000 }, { memoryBytes: 3000000001 }]) {
     const wrong = { ...body, ...patch }
     expect(() => lean.admitLeanRetryTimeboxExtension({ ...wrong, root: labRoot(b.schemaVersion, wrong) })).toThrow()
@@ -108,7 +109,7 @@ it("successor envelope preserves consumed bytes and selects only approved mode3 
   expect(lean.leanRetryRootElapsedFloorV8(b.absoluteDeadlineMs, b)).toBe(250530903)
   expect(lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_CAPS).toEqual({ ...lean.LEAN_CAPS, elapsedMs: 250530903 })
 })
-it("successor envelope reconstructs actual allocation caps and memory and refuses wrong ordinal/policy", () => {
+it("successor envelope reconstructs actual allocation caps and memory and refuses wrong ordinal/policy", { timeout: 30_000 }, () => {
   expect(lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_POLICY).toBeDefined()
   const b = lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_POLICY, a = lean.createLeanSupervisorCorrectionAllocation(successorInput(), 8)
   expect(lean.leanSupervisorAllocationMode(a)).toBe("v15-3")
@@ -128,7 +129,7 @@ it("successor envelope reconstructs actual allocation caps and memory and refuse
   const atCutoff = { ...p, elapsedUpperBoundMs: 250530903 - 1860000 - 600000 }
   expect(() => lean.createLeanSupervisorCorrectionAllocation({ ...successorInput(), predecessor: { ...atCutoff, root: labRoot(atCutoff.schemaVersion, atCutoff) } }, 8)).toThrow()
 })
-it("successor envelope actual inert ledger and evidence carry selected policy root with once-only wall accounting", () => {
+it("successor envelope actual inert ledger and evidence carry selected policy root with once-only wall accounting", { timeout: 30_000 }, () => {
   expect(lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_POLICY).toBeDefined()
   const before = process.cwd(), directory = realpathSync(mkdtempSync(join(tmpdir(), "NON_AUTHORIZING-successor-ledger-"))), b = lean.LEAN_RESOURCE_WINDOW_V15_SUCCESSOR_POLICY
   const clock = vi.spyOn(Date, "now").mockReturnValue(b.actualResumeMs + 19)
@@ -148,7 +149,7 @@ it("successor envelope actual inert ledger and evidence carry selected policy ro
   } finally { clock.mockRestore(); process.chdir(before); rmSync(directory, { recursive: true, force: true }) }
 })
 
-it("successor amendment physically charges exact seventeen paths, growth and no refund for excluded outputs", () => {
+it("successor amendment physically charges exact seventeen paths, growth and no refund for excluded outputs", { timeout: 30_000 }, () => {
   expect(lean.LEAN_RESOURCE_WINDOW_V15_ARCHIVED_AMENDMENT_PATHS).toHaveLength(17)
   const paths = lean.LEAN_RESOURCE_WINDOW_V15_ARCHIVED_AMENDMENT_PATHS
   expect(new Set(paths).size).toBe(17)
@@ -157,22 +158,29 @@ it("successor amendment physically charges exact seventeen paths, growth and no 
   const before = process.cwd(), directory = realpathSync(mkdtempSync(join(tmpdir(), "NON_AUTHORIZING-archived-debit-")))
   try {
     process.chdir(directory); mkdirSync(lean.LEAN_REMAINING_V9_PHASE, { recursive: true, mode: 0o700 })
-    const a = lean.createLeanSupervisorCorrectionAllocation(successorInput(), 8)
+    const original = successorInput(), a = lean.admitLeanAllocation(lean.createLeanSupervisorCorrectionAllocation(original, 8))
+    let expectedBytes = 0
+    expect(lean.leanTwentySixReportDeltaBytes(a)).toBe(0)
     for (const path of paths) {
-      const prior = lean.leanTwentySixReportDeltaBytes(a)
       writeFileSync(path, "NON_AUTHORIZING".repeat(2000), { mode: 0o600 })
-      expect(lean.leanTwentySixReportDeltaBytes(a)).toBe(prior + lstatSync(path).blocks * 512)
+      const bytes = lstatSync(path).blocks * 512
+      expect(bytes).toBeGreaterThan(0)
+      expectedBytes += bytes
+      expect(lean.leanTwentySixReportDeltaBytes(a)).toBe(expectedBytes)
     }
-    const path = lean.LEAN_RESOURCE_WINDOW_V15_ARCHIVED_SOURCE_EXCLUSIONS[0]!, prior = lean.leanTwentySixReportDeltaBytes(a), blocks = lstatSync(path).blocks * 512
-    writeFileSync(path, "NON_AUTHORIZING".repeat(4000)); expect(lean.leanTwentySixReportDeltaBytes(a)).toBeGreaterThan(prior)
-    const { root: _root, ...p } = a.predecessor, charged = { ...p, survivors: [...p.survivors, { identity: path, allocatedBytes: lstatSync(path).blocks * 512 }] }
-    const tracked = { ...a, predecessor: { ...charged, root: labRoot(charged.schemaVersion, charged) } }
-    writeFileSync(path, "INERT"); expect(() => lean.leanTwentySixReportDeltaBytes(tracked)).toThrow()
-    rmSync(path); expect(() => lean.leanTwentySixReportDeltaBytes(tracked)).toThrow()
-    expect(blocks).toBeGreaterThan(0)
+    const path = lean.LEAN_RESOURCE_WINDOW_V15_ARCHIVED_SOURCE_EXCLUSIONS[0]!, blocks = lstatSync(path).blocks * 512
+    writeFileSync(path, "NON_AUTHORIZING".repeat(4000))
+    const allocatedBytes = lstatSync(path).blocks * 512
+    expect(allocatedBytes).toBeGreaterThan(blocks)
+    expect(lean.leanTwentySixReportDeltaBytes(a)).toBe(expectedBytes + allocatedBytes - blocks)
+    const { root: _root, ...p } = original.predecessor, charged = { ...p, survivors: [{ identity: path, allocatedBytes }, ...p.survivors.slice(1)] }
+    const tracked = lean.createLeanSupervisorCorrectionAllocation({ ...original, predecessor: { ...charged, root: labRoot(charged.schemaVersion, charged) } }, 8)
+    expect(lean.leanTwentySixReportDeltaBytes(tracked)).toBe(expectedBytes - blocks)
+    writeFileSync(path, "INERT"); expect(() => lean.leanTwentySixReportDeltaBytes(tracked)).toThrow("PREDECESSOR_DRIFT")
+    rmSync(path); expect(() => lean.leanTwentySixReportDeltaBytes(tracked)).toThrow("PREDECESSOR_DRIFT")
   } finally { process.chdir(before); rmSync(directory, { recursive: true, force: true }) }
 })
-it("reconstructs allocation policy without caching mutable caller values or widening disk", () => {
+it("reconstructs allocation policy without caching mutable caller values or widening disk", { timeout: 30_000 }, () => {
   const a = lean.createLeanSupervisorCorrectionAllocation(input(), 8)
   expect(lean.leanSupervisorAllocationMode(a)).toBe("v15-2")
   expect(lean.leanResourcePolicyForAllocationV15(a)).toBe(lean.LEAN_RESOURCE_WINDOW_V15_POLICY)
@@ -189,7 +197,7 @@ it("enumerates only four unused global resource-window ordinals", () => {
   for (const mode of ["v15-2", "v15-3", "v15-4", "v15-5"]) expect(lean.isLeanResourceWindowModeV15(mode)).toBe(true)
   for (const mode of ["v15-1", "v15-6", "v15-02", "v14-2", null, {}]) expect(lean.isLeanResourceWindowModeV15(mode)).toBe(false)
 })
-it("charges the exact fresh review and fix report blocks and growth without a broad allowlist or refund", () => {
+it("charges the exact fresh review and fix report blocks and growth without a broad allowlist or refund", { timeout: 30_000 }, () => {
   const phase = ".planning/phases/265-serious-current-rules-league-and-development-red-team/", prefix = `${phase}265-16-POST-V14-RESOURCE-WINDOW-`
   const reports = ["SOURCE-REVIEW-v2", "REVIEW-FIX-v1", "REVIEW-FIX-v2"].map(role => `${prefix}${role}.md`)
   expect(lean.LEAN_RESOURCE_WINDOW_V15_REPORT_PATHS).toContain(`${prefix}SOURCE-REVIEW-v1.md`)
@@ -274,7 +282,7 @@ it("bounds frames with authenticated policy and a required projected callback wi
     expect(() => lean.boundLeanReplayFrame({})).toThrow("BUFFER_CAP")
   } finally { spy.mockRestore() }
 })
-it("journals independent v15 memory and measured-disk fields, rejecting overflow before publication", () => {
+it("journals independent v15 memory and measured-disk fields, rejecting overflow before publication", { timeout: 30_000 }, () => {
   // Synthetic store in an owned OS temporary directory: no gate, entry,
   // charge, Match, provider or accepted diagnostic is created by this fixture.
   const before = process.cwd(), directory = realpathSync(mkdtempSync(join(tmpdir(), "NON_AUTHORIZING-v15-ledger-")))

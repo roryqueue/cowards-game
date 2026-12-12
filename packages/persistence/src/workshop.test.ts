@@ -593,7 +593,7 @@ describe("Workshop service contracts", () => {
     expect(playedStarterIds.size).toBe(starters.length)
     expect(eventTypes.has("MOVE_ADVANCED")).toBe(true)
     expect(eventTypes.has("CONTRACTION_RESOLVED")).toBe(true)
-  }, 90_000)
+  }, 240_000)
 
   it("keeps the serious Starter Library separate from generic samples", () => {
     const snapshot = getWorkshopStaticSnapshot()

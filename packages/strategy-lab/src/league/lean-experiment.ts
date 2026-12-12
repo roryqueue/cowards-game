@@ -1092,8 +1092,11 @@ export const LEAN_TWENTY_SIX_V10_REPORT_PATHS = Object.freeze([
 export const leanTwentySixReportDeltaBytes = (allocation: AnyLeanAllocation): number => {
   if ("timeboxExtension" in allocation && isLeanResourceWindowExtensionV15(allocation.timeboxExtension) && "route" in allocation) {
     if (!leanResourcePolicyForAllocationV15(allocation)) return fail("RESOURCE_POLICY")
+    // Resolve the authenticated setup path once per scan. The setup file is
+    // already charged separately and must be excluded consistently.
+    const setupPath = leanRetrySetupPath(leanSupervisorAllocationMode(allocation) as LeanResourceWindowModeV15)
     return LEAN_RESOURCE_WINDOW_V15_REPORT_PATHS.reduce((bytes, path) => {
-      if (path === leanRetrySetupPath(leanSupervisorAllocationMode(allocation) as LeanResourceWindowModeV15)) return bytes
+      if (path === setupPath) return bytes
       const prior = allocation.predecessor.survivors.find(row => row.identity === path)?.allocatedBytes ?? 0
       if (!existsSync(path)) { if (prior !== 0) return fail("PREDECESSOR_DRIFT"); return bytes }
       const stat = lstatSync(resolve(path))

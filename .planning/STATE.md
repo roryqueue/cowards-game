@@ -25,10 +25,9 @@ The [offline retest](v1.38-RETEST.md) and [local walkthrough](../README.md) are 
 
 ## Verification on December 12
 
-- Typechecking, engine tests, the v1.37 post-tag check, service import checks and worker retirement checks passed. The standalone walkthrough served successfully. All nine replay smoke cases passed with the [fixture owner setting](../README.md#run-locally). All four private recordings passed at three screen widths.
-- Two [historical replay tests](../packages/replay/src/historical-v1-4.test.ts) require commit `4fab0afc`. The commit was missing locally and origin rejected the fetch. Both source blobs at `db1f9ae5` match the manifest. Recover the original commit or independently verify its provenance before any change to the pins.
-- `pnpm test:fast` stopped at formatting with 640 files flagged before cleanup. The private league checker flagged five import paths. Two lab assertions still expect the v15-5 mode to be rejected, and two tests exceeded five seconds.
-- In the [pre-cleanup CI run](https://github.com/roryqueue/cowards-game/actions/runs/48975967060), the installed Playwright version rejected Ubuntu 26.04 during Chromium setup. The [planner cleanup test](../scripts/lib/v1-38-planner-supervised-runtime.test.ts#L205) also failed locally and in CI. It expects an exception when cleanup fails.
+- A local Workshop edit and a throwing TypeScript Strategy both completed through Go and Docker and opened public replays after reload. The [service job](https://github.com/roryqueue/cowards-game/actions/runs/48989391536/job/150680184312) passed on Ubuntu 24.04. Practice is unranked and uses the Smoke arena.
+- The historical replay audit can reconstruct the exact pinned commit `4fab0afc` from 18 reachable changes in a temporary Git object store. Keep the original manifest and the v1.4 tag.
+- Product verification and research source checks are separate. The smoke script supplies its fixture owner. Formatting checks cover new and previously clean files. The repository-wide backlog remains visible through `pnpm format:check`.
 
 ## Historical records
 

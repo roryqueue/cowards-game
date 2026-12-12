@@ -199,12 +199,25 @@ describe("private IPC diagnostics injected planner", () => {
     expect(dispatches).toBe(1); expect(closePlannerRuntime(host)).toEqual({ cleanupComplete: true, orphanedChild: false })
     expect(opts.calls.some((args) => args[0] === "rm")).toBe(true)
   })
-  it("does not issue diagnostics from pre-issuance accounting when cleanup throws", () => {
+  it("withholds pre-issuance diagnostics and preserves the original fault when cleanup throws", () => {
     const opts = options("request"), original = opts.transport
-    const host = createPlannerSupervisedRuntime({ ...opts, transport(command, args, config) { if (args[0] === "rm") throw Error("cleanup failed"); return original(command, args, config) } })
-    expect(() => host.invoke(request("selectActivations"), host.identity)).toThrow("cleanup failed")
-    const e = host.accounting[0]!
-    expect(host.verify(e)).toBe(false); expect((plannerApi as any).getPlannerPrivateDiagnostic(host, e)).toBeUndefined()
+    const duringCleanup: unknown[] = []
+    const host = createPlannerSupervisedRuntime({ ...opts, transport(command, args, config) {
+      if (args[0] === "rm") {
+        const pending = host.accounting[0]!
+        duringCleanup.push([host.verify(pending), plannerApi.getPlannerPrivateDiagnostic(host, pending)])
+        throw Error("cleanup failed")
+      }
+      return original(command, args, config)
+    } })
+    const e = host.invoke(request("selectActivations"), host.identity)
+    expect(duringCleanup).toEqual([[false, undefined]])
+    expect(host.accounting).toEqual([e])
+    expect(host.verify(e)).toBe(true)
+    expect(e).toMatchObject({ charged: true, completed: false, outputBytes: 0, result: { ok: false, systemFailure: { code: "MALFORMED_IPC", retryable: false } } })
+    expect(plannerApi.getPlannerPrivateDiagnostic(host, e)).toMatchObject({ stage: "outer_frame", reason: "correlation_invalid" })
+    expect(closePlannerRuntime(host)).toEqual({ cleanupComplete: false, orphanedChild: true })
+    expect(() => host.invoke(request("selectActivations", "next"), host.identity)).toThrow("LAB_RUNTIME_STOPPED")
     expect(opts.frames).toHaveLength(1)
   })
   it.each(["request", "inner-surplus", "inner-malformed", "unknown", "primitive", "null", "forged-code", "forged-name", "unknown-typed-code", "typed-spawn"])("binds %s without changing failure accounting or classification", (fault) => {

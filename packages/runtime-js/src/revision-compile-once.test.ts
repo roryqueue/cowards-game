@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { defaultRuntimeMetadata } from "@cowards/spec"
 import * as compiler from "./transpile.js"

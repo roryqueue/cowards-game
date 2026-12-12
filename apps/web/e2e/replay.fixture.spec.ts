@@ -12,6 +12,8 @@ type FixtureCatalogResponse = {
   scenarios: FixtureScenario[]
 }
 
+test.setTimeout(60_000)
+
 const privateMarkers = [
   "ownerDebug",
   "soldierInactivity",
@@ -77,7 +79,6 @@ const selectFirstTimelineEvent = async (
 test("replay fixture renders board, timeline, inspector, callouts, and public privacy", async ({
   page,
 }) => {
-  test.setTimeout(60_000)
   const fixture = await loadFixtureCatalog(page)
 
   expect(fixture.scenarioId).toBe("compound-tour")
@@ -171,20 +172,23 @@ test("owner debug replay fixture exposes Awareness Grid only through gated owner
   await expect(ownerToggle).not.toBeChecked()
   await ownerToggle.check()
   const awarenessGrid = page.getByLabel("Awareness Grid")
-  const awarenessEvents = page.getByRole("button", {
-    name: /^Timeline event \d+: AWARENESS_GRID_OBSERVED$/,
+  // The push fixture groups events by Activation, so all opponent events
+  // precede the owner's group in the DOM. Check one Cycle from both sides.
+  const opponentEvent = page.getByRole("button", {
+    name: "Timeline event 7: AWARENESS_GRID_OBSERVED",
+    exact: true,
   })
-  const awarenessEventCount = await awarenessEvents.count()
-  expect(awarenessEventCount).toBeGreaterThan(0)
-
-  for (let index = 0; index < awarenessEventCount; index += 1) {
-    await awarenessEvents.nth(index).click()
-    if (await awarenessGrid.isVisible()) {
-      break
-    }
-  }
-
+  await opponentEvent.click()
+  await expect(opponentEvent).toHaveAttribute("aria-current", "step")
+  await expect(awarenessGrid).toHaveCount(0)
+  const ownerEvent = page.getByRole("button", {
+    name: "Timeline event 12: AWARENESS_GRID_OBSERVED",
+    exact: true,
+  })
+  await ownerEvent.click()
+  await expect(ownerEvent).toHaveAttribute("aria-current", "step")
   await expect(awarenessGrid).toBeVisible()
+  await expect(awarenessGrid.locator(".replay-awareness-cell")).toHaveCount(25)
   await expect(
     awarenessGrid.getByText(/FRIENDLY|EMPTY|ENEMY/).first(),
   ).toBeVisible()
