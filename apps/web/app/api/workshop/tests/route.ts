@@ -1,3 +1,5 @@
+import { allowLocalWorkshopWrite } from "../../../../lib/local-workshop.js"
+import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
 import { workshopServer } from "../../../workshop/server.js"
 import type {
   WorkshopErrorResponse,
@@ -10,7 +12,15 @@ const isWorkshopInputError = (error: unknown): error is Error =>
 const readLaunchRequest = async (
   request: Request,
 ): Promise<WorkshopLaunchTestRequest | WorkshopErrorResponse> => {
-  const body = (await request.json()) as Record<string, unknown>
+  const body = await request.json().catch(() => null)
+  if (!body || typeof body !== "object")
+    return { error: "Expected a launch request." }
+  if (
+    body.practiceSeries !== undefined &&
+    (body.practiceSeries !== true || !localWorkshopEnabled())
+  ) {
+    return { error: "Practice series require the local Workshop." }
+  }
   if (
     typeof body.revisionId !== "string" ||
     typeof body.opponentId !== "string" ||
@@ -20,6 +30,7 @@ const readLaunchRequest = async (
   }
 
   return {
+    ...(body.practiceSeries === true ? { practiceSeries: true } : {}),
     revisionId: body.revisionId,
     opponentId: body.opponentId as WorkshopLaunchTestRequest["opponentId"],
     presetId: body.presetId as WorkshopLaunchTestRequest["presetId"],
@@ -27,6 +38,11 @@ const readLaunchRequest = async (
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!allowLocalWorkshopWrite(request))
+    return Response.json(
+      { error: "Expected a local Workshop JSON request." },
+      { status: 403 },
+    )
   const body = await readLaunchRequest(request)
   if ("error" in body) {
     return Response.json(body, { status: 400 })

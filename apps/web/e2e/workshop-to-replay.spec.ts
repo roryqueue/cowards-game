@@ -206,3 +206,69 @@ for (const scenario of ["edit", "exception", "contact"]) {
     },
   )
 }
+
+test("Practice series survives reload and opens a mirrored Match from the full start", async ({
+  page,
+}) => {
+  test.setTimeout(600_000)
+  const history = page.waitForResponse((r) =>
+    r.url().endsWith("/api/workshop/series"),
+  )
+  await page.goto("/workshop")
+  expect((await history).ok()).toBe(true)
+  const panel = page.getByRole("region", { name: "Practice series" })
+  const launch = panel.getByRole("button", { name: "Run 20 Matches" })
+  const editor = page.getByRole("textbox", {
+    name: "Strategy source",
+    exact: true,
+  })
+  const marker = "private-series-" + randomUUID()
+  const draft = await editor.inputValue()
+  const source = draft + "\n// " + marker
+  await editor.fill(source)
+  await expect(editor).toHaveValue(source)
+  await page.getByLabel("Revision label").fill("Cautious practice")
+  await page.getByRole("button", { name: "Validate source" }).click()
+  await expect(
+    page.getByText("Ready to submit", { exact: true }).first(),
+  ).toBeVisible({ timeout: 30000 })
+  await page.getByRole("button", { name: "Submit revision" }).click()
+  await expect(launch).toBeEnabled({ timeout: 30000 })
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await launch.click()
+  const queued = await response
+  expect(queued.status()).toBe(201)
+  const { matchSetId, matchIds } = await queued.json()
+  expect(matchIds).toHaveLength(20)
+  expect(new Set(matchIds).size).toBe(20)
+  await page.reload()
+  await expect(panel.getByLabel("Recent series")).toHaveValue(matchSetId, {
+    timeout: 30000,
+  })
+  await expect(
+    panel.getByText("20 / 20 finished", { exact: true }),
+  ).toBeVisible({ timeout: 520000 })
+  await expect(panel.locator(".series-cell")).toHaveCount(20)
+  await expect(panel.locator(".series-cell.Error")).toHaveCount(0)
+  const group = panel.locator("details").last()
+  await group.locator("summary").click()
+  const mirrored = group
+    .getByRole("link", { name: "Replay", exact: true })
+    .nth(2)
+  expect(await mirrored.getAttribute("href")).toBe(
+    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay",
+  )
+  const pop = page.waitForEvent("popup")
+  await mirrored.click()
+  const replay = await pop
+  await expect(replay.locator(".replay-status-chip")).toHaveText(
+    "Public view",
+    { timeout: 30000 },
+  )
+  await expectFullStart(replay)
+  expect(await replay.content()).not.toContain(marker)
+})

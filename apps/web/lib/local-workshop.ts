@@ -1,10 +1,20 @@
 import { localWorkshopEnabled } from "./workshop-read-service-adapter.js"
 import {
   SERVICE_API_VERSION,
+  isPracticeSeriesId,
+  practiceSeriesSlot,
+  PRACTICE_SERIES_SIZE,
+  parsePracticeSeriesMatchId,
   WorkshopTestSummarySchema,
   type MatchSetId,
   type WorkshopTestSummaryServiceDto,
 } from "@cowards/spec"
+
+import type {
+  PracticeSeries,
+  SeriesRef,
+  PracticeReview,
+} from "../app/workshop/types.js"
 
 type Environment = Record<string, string | undefined>
 
@@ -24,6 +34,28 @@ const loopbackOrigin = (value: string | undefined): string => {
   return url.origin
 }
 
+// Local writes can queue Docker work. Accept JSON from loopback only, with
+// an exact origin match for browser clients (including the port).
+export function allowLocalWorkshopWrite(request: Request): boolean {
+  if (process.env.COWARDS_LOCAL_WORKSHOP !== "1") return true
+  if (
+    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
+    "application/json"
+  )
+    return false
+  const origin = request.headers.get("origin")
+  const host = request.headers.get("host") ?? new URL(request.url).host
+  try {
+    const expected = loopbackOrigin("http://" + host)
+    return (
+      (origin === null || origin === expected) &&
+      request.headers.get("sec-fetch-site") !== "cross-site"
+    )
+  } catch {
+    return false
+  }
+}
+
 export const workshopRuntimeEndpoint = (env: Environment = process.env) =>
   localWorkshopEnabled(env)
     ? loopbackOrigin(env.COWARDS_RUNTIME_SERVICE_URL)
@@ -34,9 +66,10 @@ const practiceSet =
 
 export const isPracticeMatch = (matchId: string, env: Environment) =>
   localWorkshopEnabled(env) &&
-  matchId.startsWith("match:") &&
-  matchId.endsWith(":0") &&
-  practiceSet.test(matchId.slice(6, -2))
+  (parsePracticeSeriesMatchId(matchId) !== null ||
+    (matchId.startsWith("match:") &&
+      matchId.endsWith(":0") &&
+      practiceSet.test(matchId.slice(6, -2))))
 
 const readPractice = async (
   path: string,
@@ -79,7 +112,11 @@ export const readPracticeTestSummary = async (
   env: Environment = process.env,
   fetchImpl: typeof fetch = fetch,
 ): Promise<WorkshopTestSummaryServiceDto | null> => {
-  if (!localWorkshopEnabled(env) || !practiceSet.test(matchSetId)) return null
+  if (
+    !localWorkshopEnabled(env) ||
+    (!practiceSet.test(matchSetId) && !isPracticeSeriesId(matchSetId))
+  )
+    return null
   const body = await readPractice(
     `tests/${encodeURIComponent(matchSetId)}`,
     env,
@@ -89,6 +126,14 @@ export const readPracticeTestSummary = async (
   if (typeof body !== "object" || !("matches" in body))
     throw new Error("Invalid Workshop summary.")
   const matches = WorkshopTestSummarySchema.shape.matches.parse(body.matches)
+  if (isPracticeSeriesId(matchSetId)) {
+    return {
+      apiVersion: SERVICE_API_VERSION,
+      kind: "workshopTestSummary",
+      matchSetId,
+      summary: seriesSummary(matchSetId, body, matches),
+    }
+  }
   const match = matches[0]
   if (
     !match ||
@@ -117,6 +162,142 @@ export const readPracticeTestSummary = async (
         degraded: false,
         rankings: [],
       },
+    },
+  }
+}
+
+const isLocalRevision = (id: unknown): id is string =>
+  typeof id === "string" &&
+  /^strategy-revision:workshop:typescript:[0-9a-f]{64}$/.test(id)
+
+export async function readPracticeSeriesHistory(
+  env: Environment = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SeriesRef[] | null> {
+  if (!localWorkshopEnabled(env)) return null
+  const data = await readPractice("series", env, fetchImpl)
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("series" in data) ||
+    !Array.isArray(data.series) ||
+    data.series.length > 12
+  )
+    throw new Error("Invalid practice history.")
+  return data.series.map((item: unknown) => {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !("matchSetId" in item) ||
+      typeof item.matchSetId !== "string" ||
+      !isPracticeSeriesId(item.matchSetId) ||
+      !("revisionId" in item) ||
+      !isLocalRevision(item.revisionId)
+    )
+      throw new Error("Invalid practice series reference.")
+    return { matchSetId: item.matchSetId, revisionId: item.revisionId }
+  })
+}
+
+function readReview(input: unknown): PracticeReview {
+  if (!input || typeof input !== "object")
+    throw new Error("Missing practice review.")
+  const count = (key: keyof PracticeReview) => {
+    const n = (input as Record<string, unknown>)[key]
+    if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0)
+      throw new Error("Invalid practice review.")
+    return n
+  }
+  return {
+    backstabs: count("backstabs"),
+    falls: count("falls"),
+    noAdvance: count("noAdvance"),
+    violations: count("violations"),
+    firstSequence: count("firstSequence"),
+  }
+}
+
+function seriesSummary(
+  matchSetId: string,
+  body: object & { matches: unknown },
+  matches: PracticeSeries["matches"],
+): PracticeSeries {
+  if (
+    matches.length !== PRACTICE_SERIES_SIZE ||
+    !Array.isArray(body.matches) ||
+    !("revisionId" in body) ||
+    !isLocalRevision(body.revisionId) ||
+    !("opponentRevisionIds" in body) ||
+    !Array.isArray(body.opponentRevisionIds) ||
+    body.opponentRevisionIds.length !== matches.length
+  )
+    throw new Error("Incomplete practice series.")
+  const ids: unknown[] = body.opponentRevisionIds
+  const raw: unknown[] = body.matches
+  const conditions = matches.map(
+    (m, index): PracticeSeries["conditions"][number] => {
+      const slot = practiceSeriesSlot(index)
+      const id = ids[index]
+      const complete = m.status === "complete"
+      if (
+        m.matchId !== `match:${matchSetId}:${index}` ||
+        m.bottomPlayerId !== slot.bottomPlayerId ||
+        m.topPlayerId !== slot.topPlayerId ||
+        typeof id !== "string" ||
+        !/^strategy-revision:[0-9a-f]{64}$/.test(id) ||
+        id !== ids[index - slot.ordinal] ||
+        m.status === "blocked" ||
+        m.hasReplay !== complete ||
+        Boolean(m.outcome) !== complete ||
+        m.outcome?.type === "FAILED" ||
+        (m.outcome?.type === "WIN" &&
+          ![slot.bottomPlayerId, slot.topPlayerId].includes(
+            m.outcome.winnerPlayerId,
+          ))
+      )
+        throw new Error("Mismatched practice series condition.")
+      const item = raw[index]
+      return {
+        opponent: slot.label,
+        opponentRevisionId: id,
+        side:
+          slot.bottomPlayerId === "player:workshop-local" ? "bottom" : "top",
+        first: slot.initialInitiativePlayerId === "player:workshop-local",
+        review: complete
+          ? readReview(
+              item && typeof item === "object" && "review" in item
+                ? item.review
+                : null,
+            )
+          : null,
+      }
+    },
+  )
+  const failed = matches.filter((m) => m.status === "failed_system").length
+  const finished = matches.every(
+    (m) => m.status === "complete" || m.status === "failed_system",
+  )
+  const status = finished
+    ? failed === matches.length
+      ? "failed_system"
+      : failed
+        ? "degraded"
+        : "complete"
+    : matches.every((m) => m.status === "pending")
+      ? "pending"
+      : "running"
+  return {
+    matchSetId,
+    revisionId: body.revisionId,
+    matchCount: matches.length,
+    matchIds: matches.map((m) => m.matchId),
+    matches,
+    conditions,
+    status,
+    scoring: {
+      complete: status === "complete",
+      degraded: failed > 0,
+      rankings: [],
     },
   }
 }

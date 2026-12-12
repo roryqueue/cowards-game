@@ -13,6 +13,7 @@ import type {
   WorkshopTemplateSummary,
   WorkshopTestSummary,
 } from "./types.js"
+import { PracticeSeriesPanel } from "./practice-series.js"
 import { WorkshopHeatmap } from "./heatmap-client.js"
 import {
   canSubmitRevision,
@@ -92,6 +93,12 @@ export function WorkshopClient({
       id === "advanced:vanguard-pressure" && validation.valid,
   )
   const draftVersion = useRef(0)
+  // Keep the server-rendered draft read-only until React owns the textarea.
+  // A paste during hydration can otherwise be merged with the starter source.
+  const [editorReady, setEditorReady] = useState(false)
+  useEffect(() => {
+    if (localPractice) setEditorReady(true)
+  }, [localPractice])
   const validationRequest = useRef(0)
   const scheduledCheck = useRef<number | undefined>(undefined)
   const [selectedTemplateId, setSelectedTemplateId] = useState(
@@ -1008,6 +1015,7 @@ export function WorkshopClient({
               <textarea
                 className="editor-frame workshop-source"
                 aria-label="Strategy source"
+                readOnly={!editorReady}
                 autoCapitalize="off"
                 spellCheck={false}
                 wrap="off"
@@ -1023,6 +1031,14 @@ export function WorkshopClient({
             )}
           </section>
 
+          {localPractice && (
+            <PracticeSeriesPanel
+              revision={selectedRevision}
+              enabled={practiceLaunch.enabled}
+              message={practiceLaunch.message}
+              revisions={revisions}
+            />
+          )}
           <section className="workshop-panel workshop-validation-panel">
             <h2 className="workshop-heading">Validation</h2>
             <p>
@@ -1217,6 +1233,9 @@ export function WorkshopClient({
             >
               Submit revision
             </button>
+            {localPractice && (
+              <a href="#practice-series">Compare revisions over 20 Matches →</a>
+            )}
             {!localPractice && (
               <>
                 {" "}

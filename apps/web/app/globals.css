@@ -2016,3 +2016,124 @@ textarea.workshop-source {
   flex: 0 0 80px;
   color: var(--accent-hover);
 }
+
+.series-panel {
+  scroll-margin-top: 88px;
+  min-width: 0;
+}
+.series-panel p {
+  margin: 0;
+}
+.series-panel button {
+  white-space: nowrap;
+}
+.series-selectors,
+.series-score {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.series-selectors label {
+  min-width: 0;
+}
+.series-score {
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.series-score strong {
+  font-size: 18px;
+}
+.series-score span {
+  text-align: right;
+  color: var(--text-secondary);
+}
+.series-score progress {
+  width: 100%;
+  grid-column: 1/-1;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.series-delta {
+  background: var(--surface-secondary);
+  border-radius: 6px;
+  padding: 12px;
+}
+.series-groups details {
+  border-top: 1px solid var(--border);
+}
+.series-groups summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 12px 0;
+  line-height: 26px;
+}
+.series-strip {
+  float: right;
+  display: flex;
+  gap: 4px;
+}
+.series-cell {
+  display: inline-block;
+  width: 26px;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--surface-secondary);
+}
+.series-cell.Win {
+  background: #dcf1df;
+  color: #246337;
+}
+.series-cell.Loss {
+  background: #fae5dc;
+  color: #953c26;
+}
+.series-cell.Error {
+  color: var(--destructive);
+}
+.series-cell.Running {
+  background: var(--accent);
+  color: white;
+}
+.series-condition {
+  background: var(--app-bg);
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+}
+.series-condition > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.series-condition .series-links {
+  justify-content: flex-start;
+  font-size: 13px;
+  gap: 14px;
+  margin-top: 6px;
+}
+@media (max-width: 760px) {
+  .series-panel {
+    scroll-margin-top: 184px;
+    order: 6;
+  }
+  .series-selectors {
+    grid-template-columns: 1fr;
+  }
+  .series-score strong {
+    font-size: 15px;
+  }
+  .series-cell {
+    width: 22px;
+  }
+}
+
+.series-focus {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--owner-top);
+  background: #faf5f0;
+  font-size: 13px;
+}

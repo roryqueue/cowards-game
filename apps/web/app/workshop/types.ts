@@ -150,6 +150,7 @@ export interface WorkshopSourceResponse {
 }
 
 export interface WorkshopLaunchTestRequest {
+  practiceSeries?: boolean
   revisionId: StrategyRevisionId
   opponentId: WorkshopOpponentSummary["id"]
   presetId: WorkshopPresetSummary["id"]
@@ -170,3 +171,27 @@ export interface WorkshopLaunchTestResponse {
 export interface WorkshopErrorResponse {
   error: string
 }
+
+export interface SeriesRef {
+  matchSetId: string
+  revisionId: string
+}
+
+export interface PracticeReview {
+  backstabs: number
+  falls: number
+  noAdvance: number
+  violations: number
+  firstSequence: number
+}
+
+export type PracticeSeries = WorkshopTestSummary &
+  SeriesRef & {
+    conditions: {
+      opponent: string
+      opponentRevisionId: string
+      side: "bottom" | "top"
+      first: boolean
+      review: PracticeReview | null
+    }[]
+  }

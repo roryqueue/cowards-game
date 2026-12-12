@@ -1,4 +1,7 @@
-import { workshopRuntimeEndpoint } from "../../../../lib/local-workshop.js"
+import {
+  allowLocalWorkshopWrite,
+  workshopRuntimeEndpoint,
+} from "../../../../lib/local-workshop.js"
 import { getSupportedStrategyLanguageBySourceFormat } from "@cowards/spec"
 import { workshopServer } from "../../../workshop/server.js"
 import { isStorageUnavailableError } from "../../../workshop/server.js"
@@ -91,6 +94,11 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!allowLocalWorkshopWrite(request))
+    return Response.json(
+      { error: "Expected a local Workshop JSON request." },
+      { status: 403 },
+    )
   const body = (await request.json()) as Record<string, unknown>
   if (typeof body.source !== "string" || body.source.length === 0) {
     return Response.json(

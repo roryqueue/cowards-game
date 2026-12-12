@@ -16,6 +16,8 @@ import type {
 import {
   SERVICE_API_VERSION,
   ChronicleSchema,
+  parsePracticeSeriesMatchId,
+  practiceSeriesSlot,
   type Chronicle,
   type MatchExecutionLifecycleV1,
   toMatchExecutionReplayEvidenceV1,
@@ -292,13 +294,20 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
     if (data === null) return null
     const artifact = ChronicleSchema.parse(data) as Chronicle
     const metadata = createChronicleMetadata(artifact)
+    const index = parsePracticeSeriesMatchId(matchId)
+    const slot = index === null ? null : practiceSeriesSlot(index)
     if (
       metadata.matchId !== matchId ||
       metadata.arenaVariantId !== "arena:smoke:v1" ||
-      metadata.bottomPlayerId !== LOCAL_WORKSHOP_PLAYER_ID ||
-      !["player:opponent:cautious", "player:opponent:reckless"].includes(
-        metadata.topPlayerId,
-      )
+      artifact.reproducibility.seed !==
+        (slot?.seed ?? "seed:smoke:001:practice") ||
+      metadata.bottomPlayerId !==
+        (slot?.bottomPlayerId ?? LOCAL_WORKSHOP_PLAYER_ID) ||
+      (slot
+        ? metadata.topPlayerId !== slot.topPlayerId
+        : !["player:opponent:cautious", "player:opponent:reckless"].includes(
+            metadata.topPlayerId,
+          ))
     ) {
       throw new Error("Mismatched practice Chronicle.")
     }
