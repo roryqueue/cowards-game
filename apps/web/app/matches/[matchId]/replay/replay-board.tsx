@@ -22,6 +22,7 @@ export interface ReplayBoardProps {
   data: ReplayReadyDto
   selectedSequence: number
   selectedSoldierId: string | null
+  preferredVictimId?: string | undefined
   selectedEvent: ReplayTimelineEntryDto
   scrubbing: boolean
   onSelectSoldier: (soldierId: string) => void
@@ -638,6 +639,7 @@ export function ReplayBoard({
   selectedSequence,
   selectedSoldierId,
   selectedEvent,
+  preferredVictimId,
   scrubbing,
   onSelectSoldier,
 }: ReplayBoardProps) {
@@ -650,6 +652,7 @@ export function ReplayBoard({
     data,
     selectedSequence,
     selectedSoldierId,
+    preferredVictimId,
   )
   const proofDimensions = boardDimensions(proofModel)
   const proofPositionStyle = (position: Position) => ({
@@ -706,6 +709,7 @@ export function ReplayBoard({
       data,
       selectedSequence,
       selectedSoldierId,
+      preferredVictimId,
     )
     const start = window.performance.now()
     const duration = scrubbing ? 0 : animationDurationMs
@@ -728,7 +732,14 @@ export function ReplayBoard({
     draw()
 
     return () => window.cancelAnimationFrame(frameRef.current)
-  }, [data, onSelectSoldier, scrubbing, selectedSequence, selectedSoldierId])
+  }, [
+    data,
+    onSelectSoldier,
+    scrubbing,
+    selectedSequence,
+    selectedSoldierId,
+    preferredVictimId,
+  ])
 
   return (
     <div

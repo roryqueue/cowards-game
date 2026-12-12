@@ -297,15 +297,18 @@ const optionalPosition = (
   position: Position | null | undefined,
 ): Position | undefined => position ?? undefined
 
-const firstBackstabPair = (
+const backstabPair = (
   entry: ReplayTimelineEntryDto,
+  preferredVictimId?: string,
 ): { attackerId: string; victimId: string } | null => {
   const payload = getPayloadRecord(entry)
   const pairs = payload.pairs
   if (!Array.isArray(pairs)) {
     return null
   }
-  const pair = pairs[0]
+  const pair = preferredVictimId
+    ? (pairs.find((item) => item?.victimId === preferredVictimId) ?? pairs[0])
+    : pairs[0]
   if (
     pair !== null &&
     typeof pair === "object" &&
@@ -325,6 +328,7 @@ const inferCalloutPositions = (
   entry: ReplayTimelineEntryDto,
   previousBoard?: FullBoardSnapshot,
   currentBoard?: FullBoardSnapshot,
+  preferredVictimId?: string,
 ): { from?: Position | undefined; to?: Position | undefined } => {
   const explicit = {
     from: getPositionField(entry, ["from", "fromPosition", "start"]),
@@ -386,7 +390,7 @@ const inferCalloutPositions = (
         ),
       }
     case "BACKSTAB_RESOLVED": {
-      const pair = firstBackstabPair(entry)
+      const pair = backstabPair(entry, preferredVictimId)
       const attacker = findSoldier(previousBoard, pair?.attackerId)
       const victim = findSoldier(previousBoard, pair?.victimId)
       return {
@@ -413,8 +417,14 @@ export const getEventCalloutDescriptor = (
   entry: ReplayTimelineEntryDto,
   previousBoard?: FullBoardSnapshot,
   currentBoard?: FullBoardSnapshot,
+  preferredVictimId?: string,
 ): BoardEventCalloutDescriptor | null => {
-  const positions = inferCalloutPositions(entry, previousBoard, currentBoard)
+  const positions = inferCalloutPositions(
+    entry,
+    previousBoard,
+    currentBoard,
+    preferredVictimId,
+  )
   const base = {
     sequence: entry.sequence,
     ...positions,
@@ -530,6 +540,7 @@ export const buildReplayBoardModel = (
   data: ReplayReadyDto,
   selectedSequence: number,
   selectedSoldierId: string | null,
+  preferredVictimId?: string,
 ): ReplayBoardModel => {
   const state = stateAtSequence(data, selectedSequence)
   const previousState = previousStateAtSequence(data, selectedSequence)
@@ -584,7 +595,12 @@ export const buildReplayBoardModel = (
       shape: "terrain-square",
       texture: "hatched",
     })),
-    callout: getEventCalloutDescriptor(entry, previousState.board, state.board),
+    callout: getEventCalloutDescriptor(
+      entry,
+      previousState.board,
+      state.board,
+      preferredVictimId,
+    ),
   }
 }
 
@@ -605,7 +621,7 @@ export function firstReplayMoments(data: ReplayReadyDto) {
 
 export function replayMomentSoldier(entry: ReplayTimelineEntryDto) {
   if (entry.type === "BACKSTAB_RESOLVED")
-    return firstBackstabPair(entry)?.victimId ?? null
+    return backstabPair(entry)?.victimId ?? null
   const payload = getPayloadRecord(entry)
   const id =
     entry.type === "PUSH_RESOLVED" ? payload.targetSoldierId : payload.soldierId
@@ -655,7 +671,7 @@ export function describeReplayMoment(
       return `${side(target)} faced ${facingLabel[target.facing]}. ${side(actor)} pushed it ${result} from the side. ${explanation}`
     }
     case "BACKSTAB_RESOLVED": {
-      const pair = firstBackstabPair(entry)
+      const pair = backstabPair(entry)
       const victim = findSoldier(previous, pair?.victimId)
       const attacker = findSoldier(previous, pair?.attackerId)
       if (!victim?.facing || !attacker)

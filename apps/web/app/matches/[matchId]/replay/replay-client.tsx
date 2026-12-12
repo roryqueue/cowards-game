@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import type { ReplayReadyDto } from "../../types.js"
 import { buildReplayIntelligenceViewModel } from "../../../match-intelligence.js"
 import { replayEvidenceRows } from "../../../matchsets/evidence-copy.js"
@@ -22,6 +22,9 @@ import {
   replayMomentSoldier,
   describeReplayMoment,
 } from "./replay-board-model.js"
+import practiceStyles from "./practice-review.module.css"
+import { PracticeReviewPanel } from "./practice-review-panel.js"
+import type { PracticeReview } from "./practice-review.js"
 import { ReplayBoard } from "./replay-board.js"
 import {
   defaultReplaySpeed,
@@ -32,6 +35,7 @@ import {
 
 export interface ReplayClientProps {
   data: ReplayReadyDto
+  practiceReview?: PracticeReview | null
 }
 
 const shortId = (id: string): string =>
@@ -42,7 +46,13 @@ const firstSoldierId = (data: ReplayReadyDto): string | null =>
 
 type AnnotationFilter = "all" | string
 
-export function ReplayClient({ data }: ReplayClientProps) {
+export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
+  const boardRef = useRef<HTMLDivElement>(null)
+  const changeAt = (index: number) =>
+    practiceReview?.changes.find(
+      (change) =>
+        change.index === index || change.confirmations.includes(index),
+    )
   const initialIndex = data.timeline.findIndex(
     (entry) => entry.sequence === getInitialReplaySequence(data),
   )
@@ -51,10 +61,12 @@ export function ReplayClient({ data }: ReplayClientProps) {
   )
   const moments = useMemo(() => firstReplayMoments(data), [data])
   const [preview, setPreview] = useState<number | null>(null)
-  const comparing = preview !== null && preview === selectedIndex + 1
+  const comparing =
+    preview !== null &&
+    (changeAt(preview)?.index ?? preview) === selectedIndex + 1
   const [playing, setPlaying] = useState(false)
   const [selectedSoldierId, setSelectedSoldierId] = useState<string | null>(
-    firstSoldierId(data),
+    changeAt(initialIndex)?.soldierId ?? firstSoldierId(data),
   )
   const [scrubbing, setScrubbing] = useState(false)
   const [ownerDebugVisible, setOwnerDebugVisible] = useState(false)
@@ -65,10 +77,21 @@ export function ReplayClient({ data }: ReplayClientProps) {
 
   const selectedEntry = getTimelineEntryAt(data, selectedIndex)
   const highlighted = comparing ? data.timeline[preview]! : selectedEntry
-  const explanation = describeReplayMoment(data, highlighted, comparing)
-  const canCompare = moments.some(
-    ({ index }) => index > 0 && index === (comparing ? preview : selectedIndex),
-  )
+  const change = changeAt(comparing ? preview : selectedIndex)
+  const activeChange =
+    change?.soldierId === selectedSoldierId ? change : undefined
+  const explanation = activeChange
+    ? comparing
+      ? activeChange.before
+      : activeChange.after
+    : describeReplayMoment(data, highlighted, comparing)
+  const canCompare =
+    comparing ||
+    activeChange !== undefined ||
+    moments.some(
+      ({ index }) =>
+        index > 0 && index === (comparing ? preview : selectedIndex),
+    )
   const intelligence = useMemo(
     () => buildReplayIntelligenceViewModel(data),
     [data],
@@ -222,12 +245,17 @@ export function ReplayClient({ data }: ReplayClientProps) {
             </div>
           ) : null}
 
-          <div className="replay-arena-placeholder" aria-label="Replay board">
+          <div
+            className={`replay-arena-placeholder ${practiceReview ? practiceStyles.board : ""}`}
+            aria-label="Replay board"
+            ref={boardRef}
+          >
             <ReplayBoard
               data={data}
               selectedSequence={selectedEntry.sequence}
               selectedSoldierId={selectedSoldierId}
               selectedEvent={selectedEntry}
+              preferredVictimId={activeChange?.soldierId}
               scrubbing={scrubbing}
               onSelectSoldier={setSelectedSoldierId}
             />
@@ -266,9 +294,13 @@ export function ReplayClient({ data }: ReplayClientProps) {
                   type="button"
                   onClick={() => {
                     setPlaying(false)
-                    setSelectedSoldierId(replayMomentSoldier(highlighted))
+                    const resultIndex = activeChange?.index ?? selectedIndex
+                    setSelectedSoldierId(
+                      activeChange?.soldierId ??
+                        replayMomentSoldier(highlighted),
+                    )
                     setPreview(comparing ? null : selectedIndex)
-                    setSelectedIndex(comparing ? preview : selectedIndex - 1)
+                    setSelectedIndex(comparing ? preview : resultIndex - 1)
                   }}
                 >
                   {comparing ? "Show result" : "See before"}
@@ -343,6 +375,18 @@ export function ReplayClient({ data }: ReplayClientProps) {
               </label>
             </div>
           </div>
+
+          {practiceReview && (
+            <PracticeReviewPanel
+              review={practiceReview}
+              current={activeChange}
+              onJump={(target) => {
+                setSelectedSoldierId(target.soldierId)
+                selectSequence(target.sequence)
+                boardRef.current?.scrollIntoView({ block: "start" })
+              }}
+            />
+          )}
 
           <div className="replay-position-panel">
             <p className="replay-label">Current position</p>
