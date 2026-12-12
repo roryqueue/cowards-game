@@ -12,7 +12,13 @@ Read these planning files before implementation work:
 - `.planning/STATE.md`
 - `.planning/research/SUMMARY.md`
 
-Primary source specs:
+Current rules and architecture:
+
+- `./CowardsGameSpec_CycleInterleaved_v1.4.md`
+- `./CowardsGame_Technical_Architecture_Spec_v1.4.md`
+- `./CowardsGameSpec_RulesIntegrityAddendum_v1.37.md`
+
+Original specifications for background:
 
 - `./CowardsGameSpec_Full_Consolidated_v1.md`
 - `./CowardsGame_Technical_Architecture_Spec_V1.md`
@@ -29,9 +35,9 @@ Primary source specs:
 - Strategy Revisions are immutable once submitted for Match or MatchSet play.
 - Public replay output must not expose Strategy source, StrategyMemory, SoldierMemory, or objective payloads by default.
 
-## Build Order
+## Dependency Order
 
-Follow the roadmap:
+The original build sequence is complete. Preserve these dependencies:
 
 1. Foundation and Spec Contracts
 2. Pure Rules Engine
@@ -52,7 +58,6 @@ Follow the roadmap:
 
 ## GSD Workflow
 
-- Use `$gsd-discuss-phase 1` to clarify Phase 1.
-- Use `$gsd-plan-phase 1` to create an executable plan.
-- Use `$gsd-execute-phase 1` to implement a planned phase.
-- Keep planning docs committed when updated.
+- Read `.planning/STATE.md` for the current handoff. v1.38 is closed partial. Historical plans, approvals and review records retained for tests are inactive.
+- For a new milestone, agree on scope before using `$gsd-discuss-phase`, `$gsd-plan-phase` and `$gsd-execute-phase` with its actual phase number.
+- Keep planning docs committed when updated. Replace superseded handoffs with concise current decisions and link to Git history for detail. Check for test and proof dependencies before removing historical files.

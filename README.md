@@ -1,111 +1,48 @@
-# Coward's Game
+# Coward’s Game
 
-Coward's Game is a deterministic two-player programmable strategy game for the web. Players author autonomous Strategy Revisions that control Soldiers on a shrinking board.
+Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
-## Local Development
+## Try a Push and Backstab
 
-Install dependencies:
+Use Node 24 and pnpm 11.1.2. From the repository root, run
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
+node --import tsx tools/retest/demo.mjs
 ```
 
-Start the lightweight development loop:
+Open the printed loopback URL and choose **Play walkthrough**. Compare a sideways Push with turning away from the same opponent. The demo uses the current engine and a staged two-Soldier position. It needs no database, account or private files. Stop it with Ctrl+C.
+
+## Run locally
+
+Start the web interface with `pnpm --filter @cowards/web dev`. For replay fixtures, use a separate terminal with a free port and let Playwright start its own server.
 
 ```sh
-pnpm dev
+pnpm exec playwright install chromium
+PLAYWRIGHT_BASE_URL=http://localhost:3187 COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID=bottom pnpm e2e:smoke
 ```
 
-Start the Docker-backed local topology with PostgreSQL, Redis, the web app, and the worker:
+The requester ID belongs to the test fixture. Keep it scoped to that command. The suite checks public privacy and owner-only views across desktop, tablet and mobile.
+
+### Live Matches
+
+The [Go backend](apps/go-backend/README.md) owns live Match jobs. It defaults to fixtures. Live execution requires `COWARDS_GO_BACKEND_DATA_MODE=live`, PostgreSQL, the runtime service and its configured runtime evidence. `pnpm services:up` starts PostgreSQL and Redis. Preflight requires `COWARDS_GO_BACKEND_URL` and `COWARDS_GO_BACKEND_INTERNAL_TOKEN`.
+
+The TypeScript worker is retired. The legacy `dev:full` and `dev:local` commands still reference it, and `e2e:service` calls its retired test endpoint. The [roadmap](.planning/ROADMAP.md) tracks the work to restore the full local loop. See [verification notes](docs/verification.md) for the separate runtime proof setup.
+
+## Development checks
 
 ```sh
-pnpm dev:full
-```
-
-`pnpm dev:full` starts Docker Compose services, waits for service health, runs preflight checks, then starts the host-run web and worker dev processes. The application processes are intentionally still run on the host in this milestone; Docker owns the service layer.
-
-Start the local end-to-end loop without Docker, using a Homebrew-style local PostgreSQL binary:
-
-```sh
-pnpm dev:local
-```
-
-`pnpm dev:local` initializes or reuses `/tmp/cowards-game-postgres-data`, creates the `cowards` role and `cowards_game` database, runs migrations, runs local preflight without Redis, then starts the web app and worker against `postgresql://cowards:cowards@localhost:5432/cowards_game`. Use `pnpm dev:local -- --setup-only` when you only want to prepare the local database.
-
-## Reliability Commands
-
-```sh
-pnpm services:up
-pnpm preflight:docker
-pnpm preflight:local
-pnpm e2e:service
-pnpm e2e:smoke
-pnpm e2e:visual
-pnpm test:fast
-```
-
-`pnpm preflight:docker` verifies Dockerized Postgres and Redis, migrations, seeded Match execution, Chronicle replay, and public replay projection. `pnpm preflight:local` runs the same checks without Redis for the no-Docker Postgres path.
-
-Failure output is prefixed by layer: `service_startup`, `migration`, `seeding`, `worker_execution`, `chronicle_validation`, `replay_projection`, or `ui_rendering`.
-
-## Commands
-
-```sh
-pnpm build
-pnpm lint
 pnpm typecheck
-pnpm test
-pnpm test:fast
-pnpm verify
-```
-
-`pnpm verify` runs fast checks plus fixture replay smoke and visual replay regression. Service-backed E2E is intentionally separate as `pnpm e2e:service` because it requires running services.
-
-## v1.5 Advanced Strategy Demo
-
-Generate the local v1.5 Advanced seed evidence, example MatchSets, and demo tournament:
-
-```sh
-pnpm services:up
-STRATEGY_EXECUTION_ADAPTER=worker-thread pnpm exec tsx scripts/run-v1-5-advanced-demo.ts
-```
-
-The script seeds the Advanced Strategy library into local demo accounts, runs five representative example MatchSets, completes an 8-entrant Advanced-only demo tournament, validates replay-backed `chronicle-v1.4` / `cowards-rules-v1.4` evidence, and writes:
-
-- `.planning/phases/37-demo-and-regression-verification/v1-5-demo-report.json`
-- `.planning/phases/37-demo-and-regression-verification/v1-5-demo-report.md`
-
-The standings are deterministic local evidence for the current demo profile, not durable ratings or official public tournament results.
-
-## Engine
-
-```sh
 pnpm --filter @cowards/engine test
-pnpm --filter @cowards/engine typecheck
-pnpm verify
+pnpm --filter @cowards/replay test
+pnpm boundary:imports
 ```
 
-The current source of truth is `CowardsGameSpec_CycleInterleaved_v1.4.md`
-and `CowardsGame_Technical_Architecture_Spec_v1.4.md`. The original v1
-specs remain historical. v1.4 replaces full-Activation sequencing with
-Cycle-interleaved selected Soldier slots and uses Cycle-start/Cycle-end
-Backstab boundaries.
+`pnpm test:fast` runs formatting, lint, typecheck and workspace tests in order. `pnpm verify` adds fixture and visual replay tests. Some historical tests depend on exact Git objects and tags. See [current status](.planning/STATE.md) for known issues.
 
-## Package Boundaries
+## Rules and project history
 
-`packages/spec` is the canonical contract package. It owns Coward's Game types, constants, Zod schemas, compatibility versions, and canonical fixtures.
+Read the [Cycle-interleaved rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-`packages/spec` must not depend on internal workspace packages. Downstream packages can depend on `@cowards/spec`, but dependency direction should not point back from `spec` to engine, runtime, replay, worker, web, map configs, or test utilities.
-
-## Phase 1 Non-Goals
-
-Phase 1 does not implement:
-
-- engine rules
-- runtime sandbox execution
-- database schema
-- Chronicle generation
-- gameplay UI
-- hosted CI
-
-Runtime-related placeholders are inert. User Strategy code must not execute in the web/API process.
+[v1.37](.planning/MILESTONES.md) is the latest release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.

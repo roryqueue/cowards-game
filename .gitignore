@@ -17,3 +17,15 @@ redis-data
 # GSD transient agent tracking (runtime-owned, never milestone evidence)
 .planning/agent-history.json
 .planning/current-agent-id.txt
+
+# Machine-local planning caches and interrupted review state
+/.planning/research/.cache/
+/.planning/phases/*/.review-fix-recovery-*.json
+
+# Private experiment locks and empty result reservations left by closed attempts
+/.v138-successor-*.lock
+/.v138-lifecycle-staging/
+/.v138-pair-staging/
+/.planning/artifacts/v1.38-phase-265-run-result-v8.json
+/.planning/artifacts/v1.38-phase-265-run-result-v12.json
+/.planning/artifacts/v1.38-phase-265-run-result-v13.json
