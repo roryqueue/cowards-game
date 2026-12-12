@@ -36,6 +36,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-wasip1
+      # Rustup proxies may be hard links on Linux. The compiler runs with
+      # only PATH, so provide the actual toolchain binary before the proxy.
+      - if: matrix.group != 'static'
+        run: dirname "$(rustup which rustc)" >> "$GITHUB_PATH"
       - if: matrix.group != 'static'
         uses: mlugg/setup-zig@v2
         with:

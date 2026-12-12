@@ -1,4 +1,4 @@
-import { CANONICAL_ARENA_CATALOG_V1_37, DEFAULT_RUNTIME_LIMITS, type StrategyInputV119, type SoldierBrainInputV119 } from "@cowards/spec"
+import { CANONICAL_ARENA_CATALOG_V1_37, DEFAULT_RUNTIME_LIMITS, type JsonValue, type StrategyInputV119, type SoldierBrainInputV119 } from "@cowards/spec"
 import { createInitialGameState, createStrategyInputV119, createSoldierBrainInputV119 } from "@cowards/engine"
 import { LAB_ADMITTED_ROOTS, freezeLabValue, labRoot, type LabRoot } from "./contracts.js"
 import { mapPlannerMissionCorpus } from "./planner-corpus.js"
@@ -47,7 +47,7 @@ export const buildFixtureFeasibilityCorpus = () => {
       self.soldierMemory = family === "hostile-schema"
         ? { boundary: "x".repeat(2000) } : { fixtureContext: context, previous: family === "memory" ? "RIGHT" : "UP" }
       // This packet is explicitly fixture context, not the eventual mission ABI.
-      const objective = family === "hostile-schema" ? { boundary: "x".repeat(980) } : { fixtureContext: context, target: enemy.position, issuedPhase: family === "stale" ? 1 : state.phaseNumber }
+      const objective: JsonValue = family === "hostile-schema" ? { boundary: "x".repeat(980) } : { fixtureContext: context, target: enemy.position, issuedPhase: family === "stale" ? 1 : state.phaseNumber }
       const strategyInput = createStrategyInputV119(state, "bottom")
       const brainInput = createSoldierBrainInputV119(state, self.id, family === "fallback" ? 11 : familyIndex % 12, family === "Advance", objective)
       const add = <T>(method: string, input: T): FeasibilityCase<T> => {
