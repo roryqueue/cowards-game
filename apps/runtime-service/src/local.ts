@@ -1,5 +1,6 @@
 /** Loopback-only practice. No deployment authority, counted results or receipts. */
 import { createServer, type ServerResponse } from "node:http"
+import { Worker } from "node:worker_threads"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
@@ -21,6 +22,8 @@ import {
   RuntimeExecutionMatchInputSchema,
   StrategyRevisionSchema,
   createSetScenarioV137,
+  parsePracticeSeriesMatchId,
+  practiceSeriesSlot,
 } from "@cowards/spec"
 import {
   privateArtifactRequestAuthorized,
@@ -62,6 +65,46 @@ function revision(raw: unknown, expectedId: string) {
   return { ...checked, id: submitted.id }
 }
 
+// A practice request identifies one scheduled position. Never accept the
+// caller's own initiative or candidate authority, even on the loopback route.
+function practiceCondition(input: Record<string, unknown>) {
+  if (typeof input.matchId !== "string")
+    throw new Error("Practice request required")
+  const index = parsePracticeSeriesMatchId(input.matchId)
+  if (index !== null) {
+    const slot = practiceSeriesSlot(index)
+    return {
+      entrantA: {
+        entrantKey: "practice:local",
+        playerId: "player:workshop-local",
+      },
+      entrantB: {
+        entrantKey: `practice:${slot.slug}`,
+        playerId: `player:opponent:${slot.slug}`,
+      },
+      baseSeed: slot.seed,
+      ordinal: slot.ordinal,
+    }
+  }
+  if (
+    !/^match:match-set:workshop:practice:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:0$/.test(
+      input.matchId,
+    ) ||
+    (input.topPlayerId !== "player:opponent:cautious" &&
+      input.topPlayerId !== "player:opponent:reckless")
+  )
+    throw new Error("Practice request required")
+  return {
+    entrantA: {
+      entrantKey: "practice:bottom",
+      playerId: "player:workshop-local",
+    },
+    entrantB: { entrantKey: "practice:top", playerId: input.topPlayerId },
+    baseSeed: "seed:smoke:001:practice",
+    ordinal: 0,
+  }
+}
+
 export function admitPractice(raw: unknown) {
   const request = object(raw),
     input = object(request.match),
@@ -70,16 +113,6 @@ export function admitPractice(raw: unknown) {
     request.contractVersion !== protocol ||
     typeof request.requestId !== "string" ||
     !request.requestId ||
-    typeof input.matchId !== "string" ||
-    !/^match:match-set:workshop:practice:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:0$/.test(
-      input.matchId,
-    ) ||
-    input.bottomPlayerId !== "player:workshop-local" ||
-    (input.topPlayerId !== "player:opponent:cautious" &&
-      input.topPlayerId !== "player:opponent:reckless") ||
-    // Legacy Chronicle readers derive initiative from the seed. Keep it
-    // aligned with the first (bottom-first) v1.19 condition.
-    input.seed !== "seed:smoke:001:practice" ||
     input.topStrategyRevisionId === input.bottomStrategyRevisionId ||
     Object.keys(request).some(
       (key) =>
@@ -103,15 +136,21 @@ export function admitPractice(raw: unknown) {
     !isDeepStrictEqual(geometry.terrainStones, arena.terrainStones)
   )
     throw new Error("Arena mismatch")
-  // A single, unscored practice Match always uses the first canonical condition.
+  const { entrantA, entrantB, baseSeed, ordinal } = practiceCondition(input)
   const scenario = createSetScenarioV137({
     arenaCatalogVersion: ARENA_CATALOG_VERSION_V1_37,
     arenaSemanticGeometryHash: arena.semanticGeometryHash,
-    entrantA: { entrantKey: "practice:bottom", playerId: input.bottomPlayerId },
-    entrantB: { entrantKey: "practice:top", playerId: input.topPlayerId },
-    baseSeed: input.seed,
+    entrantA,
+    entrantB,
+    baseSeed,
   })
-  const condition = scenario.conditions[0]!
+  const condition = scenario.conditions[ordinal]!
+  if (
+    input.seed !== condition.baseSeed ||
+    input.bottomPlayerId !== condition.bottomPlayerId ||
+    input.topPlayerId !== condition.topPlayerId
+  )
+    throw new Error("Practice condition mismatch")
   const match = RuntimeExecutionMatchInputSchema.parse({
     ...input,
     initialInitiativePlayerId: condition.initialInitiativePlayerId,
@@ -260,7 +299,50 @@ export function createPracticeServer() {
     (process.env.COWARDS_PROVIDER_VALIDATION_SECRET?.trim().length ?? 0) < 32
   )
     throw new Error("Local Workshop configuration required")
-  return createServer(async (req, res) => {
+  // One serial runner for this practice queue. Never run two Matches in
+  // parallel, including when a manual run-once overlaps the poller.
+  let runner: Worker | undefined
+  let busy = false
+  const run = (request: Practice) => {
+    if (!runner) {
+      const worker = new Worker(
+        new URL("./local-runner.mjs", import.meta.url),
+        {
+          workerData: import.meta.url,
+          execArgv: [],
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            COWARDS_LOCAL_WORKSHOP: "1",
+          },
+        },
+      )
+      worker.on("error", () => {
+        // An unexpected exit fails the current job. Do not log private input.
+        if (runner === worker) runner = undefined
+      })
+      worker.on("exit", () => {
+        if (runner === worker) runner = undefined
+      })
+      runner = worker
+    }
+    const worker = runner
+    return new Promise<unknown>((resolve, reject) => {
+      function failed() {
+        worker.off("message", received)
+        reject(new Error("Practice runner stopped"))
+      }
+      function received(value: unknown) {
+        worker.off("exit", failed)
+        if (!value) reject(new Error("Practice execution failed"))
+        else resolve(value)
+      }
+      worker.once("exit", failed)
+      worker.once("message", received)
+      worker.postMessage(request)
+    })
+  }
+  const server = createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health")
       return send(res, 200, { ok: true, service: protocol, counted: false })
     if (
@@ -300,16 +382,22 @@ export function createPracticeServer() {
           },
         })
       }
+      if (busy) return send(res, 503, { ok: false, error: "practice_busy" })
       const request = admitPractice(data)
+      busy = true
       try {
-        return send(res, 200, executePractice(request))
+        return send(res, 200, await run(request))
       } catch {
         return send(res, 500, { ok: false, error: "practice_execution_failed" })
+      } finally {
+        busy = false
       }
     } catch {
       return send(res, 400, { ok: false, error: "invalid_practice_request" })
     }
   })
+  server.once("close", () => void runner?.terminate())
+  return server
 }
 
 if (

@@ -1,0 +1,149 @@
+//go:build localworkshop
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type practiceSeriesRef struct {
+	MatchSetID string `json:"matchSetId"`
+	RevisionID string `json:"revisionId"`
+}
+
+func (w *localWorkshop) recentPracticeSeries(ctx context.Context) ([]practiceSeriesRef, error) {
+	// Each series has exactly one slot zero, with the local revision at bottom.
+	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id
+        from local_workshop_matches
+        where slot=0 and match_set_id like $1
+        order by created_at desc,match_set_id desc limit 12`, practiceSeriesPrefix+"%")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[practiceSeriesRef])
+}
+
+type practiceMatchSummary struct {
+	MatchID        string          `json:"matchId"`
+	Status         string          `json:"status"`
+	BottomPlayerID string          `json:"bottomPlayerId"`
+	TopPlayerID    string          `json:"topPlayerId"`
+	HasReplay      bool            `json:"hasReplay"`
+	Outcome        json.RawMessage `json:"outcome,omitempty"`
+	Review         *practiceReview `json:"review,omitempty"`
+}
+
+type practiceTestSummary struct {
+	Matches             []practiceMatchSummary `json:"matches"`
+	RevisionID          string                 `json:"revisionId,omitempty"`
+	OpponentRevisionIDs []string               `json:"opponentRevisionIds,omitempty"`
+}
+
+func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practiceTestSummary, error) {
+	// The stored outcome comes from the verified TERMINAL snapshot. Never
+	// fetch entire Chronicles (or any Strategy source) on a status poll.
+	rows, err := w.pool.Query(ctx, `select id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,review,
+            bottom_strategy_revision_id,top_strategy_revision_id,seed
+        from local_workshop_matches where match_set_id=$1 order by slot`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var summary practiceTestSummary
+	series := strings.HasPrefix(id, practiceSeriesPrefix)
+	for rows.Next() {
+		var match practiceMatchSummary
+		var local, opponent, seed string
+		if err := rows.Scan(&match.MatchID, &match.Status, &match.BottomPlayerID, &match.TopPlayerID, &match.HasReplay, &match.Outcome, &match.Review, &local, &opponent, &seed); err != nil {
+			return nil, err
+		}
+		if series {
+			if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {
+				return nil, errors.New("invalid practice series condition")
+			}
+			if match.TopPlayerID == practicePlayer {
+				local, opponent = opponent, local
+			}
+			slot := len(summary.Matches)
+			if slot == 0 {
+				summary.RevisionID = local
+			}
+			if summary.RevisionID != local || (slot%practiceConditions != 0 && summary.OpponentRevisionIDs[slot-1] != opponent) {
+				return nil, errors.New("inconsistent practice revisions")
+			}
+			summary.OpponentRevisionIDs = append(summary.OpponentRevisionIDs, opponent)
+		}
+		summary.Matches = append(summary.Matches, match)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(summary.Matches) == 0 {
+		return nil, pgx.ErrNoRows
+	}
+	if series && len(summary.Matches) != len(practiceOpponents)*practiceConditions {
+		return nil, errors.New("incomplete practice series")
+	}
+	return &summary, nil
+}
+
+type practiceReview struct {
+	Backstabs     int `json:"backstabs"`
+	Falls         int `json:"falls"`
+	NoAdvance     int `json:"noAdvance"`
+	Violations    int `json:"violations"`
+	FirstSequence int `json:"firstSequence"`
+}
+
+// Review a validated Chronicle once at completion. Count events, not
+// distinct casualties (a STONE Soldier can also fall in a later contraction).
+// No private event, Strategy memory or objective data enters the summary.
+func reviewPractice(chronicle map[string]any) *practiceReview {
+	start := sliceValue(chronicle, "snapshots")[0].(map[string]any)
+	local := map[string]bool{}
+	for _, row := range sliceValue(mapValue(start, "board"), "soldiers") {
+		soldier := row.(map[string]any)
+		local[stringValue(soldier, "id")] = stringValue(soldier, "ownerPlayerId") == practicePlayer
+	}
+	review := &practiceReview{}
+	for sequence, row := range sliceValue(chronicle, "events") {
+		event := row.(map[string]any)
+		payload := mapValue(event, "payload")
+		owned := local[stringValue(payload, "soldierId")]
+		switch stringValue(event, "type") {
+		case "RUNTIME_VIOLATION":
+			if stringValue(payload, "playerId") != practicePlayer && !(owned && stringValue(payload, "ownerPlayerId") == practicePlayer) {
+				continue
+			}
+			review.Violations++
+		case "SOLDIER_FELL":
+			if !owned {
+				continue
+			}
+			review.Falls++
+		case "SOLDIER_STONED":
+			if !owned {
+				continue
+			}
+			switch stringValue(payload, "reason") {
+			case "BACKSTAB":
+				review.Backstabs++
+			case "NO_ADVANCE":
+				review.NoAdvance++
+			default:
+				continue
+			}
+		default:
+			continue
+		}
+		if review.FirstSequence == 0 {
+			review.FirstSequence = sequence
+		}
+	}
+	return review
+}

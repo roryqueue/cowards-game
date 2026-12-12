@@ -23,8 +23,12 @@ import {
   buildZigStrategyRevisionV117,
 } from "@cowards/runtime-wasm-wasi"
 import {
+  BOTTOM_STARTING_POSITIONS,
   INITIAL_BOUNDS,
+  TOP_STARTING_POSITIONS,
   CANONICAL_ARENA_CATALOG_V1_37,
+  isPracticeSeriesId,
+  practiceSeriesSlot,
   STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
   hashStrategyProviderValidationV117,
   STRATEGY_RUNTIME_ABI_VERSION,
@@ -38,6 +42,7 @@ import {
 import {
   assertWorkshopRevisionCanBeTested,
   buildWorkshopRevision,
+  createLocalWorkshopPractice,
   createWorkshopTestMatchSet,
   GET_WORKSHOP_REVISION_SOURCE_SQL,
   getWorkshopTestSummary,
@@ -55,6 +60,7 @@ import {
   zigWasiTacticalStarterSource,
   getWorkshopStaticSnapshot,
   WORKSHOP_STRATEGY_ID,
+  WORKSHOP_PLAYER_ID,
   WORKSHOP_MATCH_SET_PREFIX,
   WORKSHOP_OPPONENTS,
   workshopTemplateSource,
@@ -1050,6 +1056,143 @@ describe("Workshop service contracts", () => {
       initialBounds: smoke.initialBounds,
       terrainStones: smoke.terrainStones,
     })
+    for (const { x, y } of [
+      ...BOTTOM_STARTING_POSITIONS,
+      ...TOP_STARTING_POSITIONS,
+      ...arena.terrainStones,
+    ]) {
+      expect(x).toBeGreaterThanOrEqual(arena.initialBounds.minX)
+      expect(x).toBeLessThanOrEqual(arena.initialBounds.maxX)
+      expect(y).toBeGreaterThanOrEqual(arena.initialBounds.minY)
+      expect(y).toBeLessThanOrEqual(arena.initialBounds.maxY)
+    }
+  })
+
+  it("queues a repeatable series with locked opponents and rejects overlapping series", async () => {
+    // Match the player's source to a starter. The two entrants still require
+    // distinct revision identities and independent locks.
+    const revision = buildStrategyRevision({
+      strategyId: WORKSHOP_STRATEGY_ID,
+      source: listStarterStrategies().find(
+        (s) => s.id === "starter:centerline-bully",
+      )!.source,
+      metadata: { tags: ["local-practice"] },
+    })
+    const localId = `strategy-revision:workshop:typescript:${revision.sourceHash}`
+    const locks = new Set<unknown>()
+    const opponents = new Map<unknown, unknown>()
+    const queued: unknown[][] = []
+    let active = false
+    let guard = false
+    const query = async (sql: string, values: unknown[] = []) => {
+      if (sql.includes("from semantic_authority_selection_head"))
+        return { rows: [semanticHeadRow("bootstrap")], rowCount: 1 }
+      if (sql.includes("pg_advisory_xact_lock")) guard = true
+      if (sql === "commit" || sql === "rollback") guard = false
+      if (sql.includes("from local_workshop_matches")) {
+        expect(guard).toBe(true)
+        return { rowCount: active ? 1 : 0 }
+      }
+      if (sql.includes("from strategy_revisions")) {
+        return {
+          rows: [
+            {
+              ...revision,
+              id: localId,
+              strategy_id: WORKSHOP_STRATEGY_ID,
+              source_hash: revision.sourceHash,
+              source_bytes: revision.sourceBytes,
+              engine_compatibility: revision.engineCompatibility,
+              compiled_artifact: null,
+            },
+          ],
+        }
+      }
+      if (sql.includes("insert into strategy_revisions"))
+        opponents.set(values[1], values[0])
+      if (sql.includes("update strategy_revisions")) locks.add(values[0])
+      if (sql.includes("insert into local_workshop_matches")) {
+        expect(locks.has(values[6])).toBe(true)
+        expect(locks.has(values[7])).toBe(true)
+        queued.push(values)
+      }
+      return { rowCount: 0, rows: [] }
+    }
+    const pool = {
+      connect: async () => ({ query, release: () => undefined }),
+    } as unknown as Pool
+    const input = {
+      revisionId: localId,
+      opponentId: "opponent:reckless",
+      presetId: "smoke-v1",
+      practiceSeries: true,
+    } as const
+    try {
+      vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+      vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+      const series = await createLocalWorkshopPractice(pool, input)
+      expect(isPracticeSeriesId(series.matchSetId)).toBe(true)
+      expect(series.matchCount).toBe(20)
+      expect(queued).toHaveLength(20)
+      expect(locks.size).toBe(6)
+      expect(opponents.size).toBe(5)
+      const { arena } = localWorkshopScenario()
+      for (const [index, row] of queued.entries()) {
+        const {
+          slug,
+          seed,
+          bottomPlayerId,
+          topPlayerId,
+          initialInitiativePlayerId,
+        } = practiceSeriesSlot(index)
+        const opponent = opponents.get(`strategy:${slug}`)
+        expect(opponent).toEqual(expect.stringMatching(/^strategy-revision:/u))
+        const matchId = `match:${series.matchSetId}:${index}`
+        expect(row).toEqual([
+          matchId,
+          series.matchSetId,
+          seed,
+          arena,
+          bottomPlayerId,
+          topPlayerId,
+          bottomPlayerId === WORKSHOP_PLAYER_ID ? localId : opponent,
+          topPlayerId === WORKSHOP_PLAYER_ID ? localId : opponent,
+          index,
+        ])
+        expect(series.matchIds[index]).toBe(matchId)
+        expect(series.matches[index]).toEqual({
+          matchId,
+          status: "pending",
+          bottomPlayerId,
+          topPlayerId,
+          hasReplay: false,
+        })
+        expect(
+          getInitialInitiativePlayerId(seed, bottomPlayerId, topPlayerId),
+        ).toBe(initialInitiativePlayerId)
+      }
+      active = true
+      await expect(createLocalWorkshopPractice(pool, input)).rejects.toThrow(
+        "already in progress",
+      )
+      expect(queued).toHaveLength(20)
+      expect(guard).toBe(false)
+      active = false
+      const repeat = await createLocalWorkshopPractice(pool, input)
+      expect(repeat.matchSetId).not.toBe(series.matchSetId)
+      expect(queued.slice(20).map((row) => row.slice(2))).toEqual(
+        queued.slice(0, 20).map((row) => row.slice(2)),
+      )
+      const single = await createLocalWorkshopPractice(pool, {
+        ...input,
+        practiceSeries: false,
+      })
+      expect(single.matchCount).toBe(1)
+      expect(single.matches[0]?.topPlayerId).toBe("player:opponent:reckless")
+      expect(single.matchIds).toEqual([`match:${single.matchSetId}:0`])
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it("binds local TypeScript practice to the validated artifact without changing counted admission", () => {

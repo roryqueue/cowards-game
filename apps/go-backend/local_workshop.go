@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,7 +59,7 @@ func newLocalWorkshop(ctx context.Context) (*localWorkshop, error) {
 	if err != nil {
 		return nil, errors.New("invalid workshop database configuration")
 	}
-	if _, err := pool.Exec(ctx, "select id from local_workshop_matches limit 0"); err != nil {
+	if _, err := pool.Exec(ctx, "select id,slot,outcome,review from local_workshop_matches limit 0"); err != nil {
 		pool.Close()
 		return nil, errors.New("initialize the local workshop database before starting Go")
 	}
@@ -101,13 +102,12 @@ func (w *localWorkshop) routes() http.Handler {
 		localReply(rw, err, map[string]any{"chronicle": artifact})
 	})
 	mux.HandleFunc("GET /internal/workshop/tests/{matchSetId}", func(rw http.ResponseWriter, r *http.Request) {
-		var id, status, bottom, top string
-		var replay bool
-		err := w.pool.QueryRow(r.Context(), `select id,status,bottom_player_id,top_player_id,chronicle is not null
-      from local_workshop_matches where match_set_id=$1`, r.PathValue("matchSetId")).Scan(&id, &status, &bottom, &top, &replay)
-		localReply(rw, err, map[string]any{"matches": []any{map[string]any{
-			"matchId": id, "status": status, "bottomPlayerId": bottom, "topPlayerId": top, "hasReplay": replay,
-		}}})
+		summary, err := w.practiceSummary(r.Context(), r.PathValue("matchSetId"))
+		localReply(rw, err, summary)
+	})
+	mux.HandleFunc("GET /internal/workshop/series", func(rw http.ResponseWriter, r *http.Request) {
+		series, err := w.recentPracticeSeries(r.Context())
+		localReply(rw, err, map[string]any{"series": series})
 	})
 	mux.HandleFunc("POST /internal/match-jobs/run-once", func(rw http.ResponseWriter, r *http.Request) {
 		ids, ok := decodeRunMatchJobOnceAllowlist(rw, r)
@@ -183,7 +183,7 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
   update local_workshop_matches set status='running',claimed_at=now()
   where id=(select id from local_workshop_matches
     where status='pending' and ($1::text[] is null or id=any($1))
-    order by created_at,id limit 1 for update skip locked)
+    order by created_at,slot,id limit 1 for update skip locked)
   returning id,seed,arena_variant,bottom_player_id,top_player_id,bottom_strategy_revision_id,top_strategy_revision_id`, ids).
 		Scan(&m.MatchID, &m.Seed, &m.ArenaVariant, &m.BottomPlayerID, &m.TopPlayerID, &m.BottomStrategyRevisionID, &m.TopStrategyRevisionID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -195,31 +195,75 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 	}
 	input.RequestID = "practice:" + m.MatchID
 	result.MatchID = m.MatchID
-	chronicle, err := w.execute(ctx, &input)
+	var chronicle any
+	var review *practiceReview
+	recording, err := w.execute(ctx, &input)
 	result.Status = "complete"
 	if err != nil {
 		log.Printf("Local practice failed: %s", err)
 		result.Status = "failed_system"
-		chronicle = nil
+	} else {
+		chronicle = recording
+		if strings.HasPrefix(m.MatchID, "match:"+practiceSeriesPrefix) {
+			review = reviewPractice(recording)
+		}
 	}
 	// Even a disconnected manual caller must not leave a claimed job running.
 	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	tag, err := w.pool.Exec(commitCtx, `update local_workshop_matches set status=$2,chronicle=$3,finished_at=now()
-  where id=$1 and status='running'`, m.MatchID, result.Status, chronicle)
+	tag, err := w.pool.Exec(commitCtx, `update local_workshop_matches set status=$2,chronicle=$3,review=$4,finished_at=now()
+  where id=$1 and status='running'`, m.MatchID, result.Status, chronicle, review)
 	if err != nil || tag.RowsAffected() != 1 {
 		return result, errors.New("local practice completion unavailable")
 	}
 	return result, nil
 }
 
-var practiceMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:0$`)
+const (
+	practicePlayer       = "player:workshop-local"
+	practiceSeriesPrefix = "match-set:workshop:practice:series-v1:"
+	practiceConditions   = 4
+)
+
+var practiceOpponents = [...]string{"cautious", "reckless", "centerline-bully", "corner-lurker", "backstab-hunter"}
+var practiceMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:(series-v1:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:(0|[1-9][0-9]?)$`)
+
+// Entrant A is always local. The explicit condition determines initiative,
+// and the seed must give legacy public readers the same answer.
+func practiceInitialPlayer(m runtimeServiceMatch) string {
+	parts := practiceMatchID.FindStringSubmatch(m.MatchID)
+	if parts == nil {
+		return ""
+	}
+	slot, _ := strconv.Atoi(parts[2])
+	if slot >= len(practiceOpponents)*practiceConditions {
+		return ""
+	}
+	opponent := "player:opponent:" + practiceOpponents[slot/practiceConditions]
+	if parts[1] == "" {
+		if slot != 0 || (m.TopPlayerID != "player:opponent:cautious" && m.TopPlayerID != "player:opponent:reckless") {
+			return ""
+		}
+		opponent = m.TopPlayerID
+	}
+	catalog, ok := arenaSetAuthorityV137CandidateBySemanticAuthorityKey(currentSemanticAuthorityGenerated().SemanticAuthorityKey)
+	if !ok || len(catalog.ConditionRows) != practiceConditions {
+		return ""
+	}
+	condition := catalog.ConditionRows[slot%practiceConditions]
+	players := map[string]string{"a": practicePlayer, "b": opponent}
+	seed := "seed:smoke:001:practice"
+	if condition.InitialInitiative == condition.Top {
+		seed = "seed:smoke:001:practice1"
+	}
+	if m.Seed != seed || m.BottomPlayerID != players[condition.Bottom] || m.TopPlayerID != players[condition.Top] {
+		return ""
+	}
+	return players[condition.InitialInitiative]
+}
 
 func validPracticeMatch(m runtimeServiceMatch) bool {
-	// The public replay reader derives initiative from this seed. Practice
-	// always runs the first canonical condition, with bottom moving first.
-	if !practiceMatchID.MatchString(m.MatchID) || m.Seed != "seed:smoke:001:practice" || m.BottomPlayerID != "player:workshop-local" ||
-		(m.TopPlayerID != "player:opponent:cautious" && m.TopPlayerID != "player:opponent:reckless") ||
+	if practiceInitialPlayer(m) == "" ||
 		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || m.BottomStrategyRevisionID == m.TopStrategyRevisionID ||
 		!validateGoCanonicalArena(m.ArenaVariant).OK {
 		return false
@@ -258,21 +302,27 @@ func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s
 	return nil
 }
 
-func (w *localWorkshop) execute(ctx context.Context, input *practiceRequest) (json.RawMessage, error) {
+func (w *localWorkshop) execute(ctx context.Context, input *practiceRequest) (map[string]any, error) {
 	m := input.Match
 	if !validPracticeMatch(m) {
 		return nil, errors.New("invalid practice Match")
 	}
-	if err := w.loadRevision(ctx, m.BottomStrategyRevisionID, "strategy:local-workshop", &input.Strategies.Bottom); err != nil {
+	strategy := func(player string) string {
+		if player == practicePlayer {
+			return "strategy:local-workshop"
+		}
+		return "strategy:" + strings.TrimPrefix(player, "player:opponent:")
+	}
+	if err := w.loadRevision(ctx, m.BottomStrategyRevisionID, strategy(m.BottomPlayerID), &input.Strategies.Bottom); err != nil {
 		return nil, err
 	}
-	if err := w.loadRevision(ctx, m.TopStrategyRevisionID, "strategy:"+strings.TrimPrefix(m.TopPlayerID, "player:opponent:"), &input.Strategies.Top); err != nil {
+	if err := w.loadRevision(ctx, m.TopStrategyRevisionID, strategy(m.TopPlayerID), &input.Strategies.Top); err != nil {
 		return nil, err
 	}
 	return w.callRuntime(ctx, input)
 }
 
-func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest) (json.RawMessage, error) {
+func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest) (map[string]any, error) {
 	body, err := json.Marshal(input)
 	if err != nil {
 		return nil, errors.New("invalid practice input")

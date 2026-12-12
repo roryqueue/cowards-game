@@ -2,7 +2,12 @@ import { once } from "node:events"
 import { createReplay, projectPublicChronicle } from "@cowards/replay"
 import { buildStrategyRevision } from "@cowards/runtime-js"
 import { openPracticeContainer } from "@cowards/runtime-js/worker"
-import { CANONICAL_ARENA_CATALOG_V1_37, type Chronicle } from "@cowards/spec"
+import {
+  BOTTOM_STARTING_POSITIONS,
+  CANONICAL_ARENA_CATALOG_V1_37,
+  TOP_STARTING_POSITIONS,
+  type Chronicle,
+} from "@cowards/spec"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   admitPractice,
@@ -47,6 +52,36 @@ const request = {
   requestId: "request:local",
   match,
   strategies: { bottom, top },
+}
+const seriesId =
+  "match:match-set:workshop:practice:series-v1:10000000-aaaa-bbbb-cccc-000000000001"
+const opponents = [
+  "cautious",
+  "reckless",
+  "centerline-bully",
+  "corner-lurker",
+  "backstab-hunter",
+]
+function seriesRequest(index: number) {
+  const opponent = "player:opponent:" + opponents[Math.floor(index / 4)]
+  const ordinal = index % 4
+  const localBottom = ordinal < 2
+  const strategies = localBottom
+    ? { bottom, top }
+    : { bottom: top, top: bottom }
+  return {
+    ...request,
+    match: {
+      ...match,
+      matchId: `${seriesId}:${index}`,
+      seed: ordinal === 0 || ordinal === 3 ? match.seed : match.seed + "1",
+      bottomPlayerId: localBottom ? match.bottomPlayerId : opponent,
+      topPlayerId: localBottom ? opponent : match.bottomPlayerId,
+      bottomStrategyRevisionId: strategies.bottom.id,
+      topStrategyRevisionId: strategies.top.id,
+    },
+    strategies,
+  }
 }
 const token = "a".repeat(32)
 const credentials = { "x-cowards-private-artifact-token": token }
@@ -193,6 +228,47 @@ describe("loopback practice runtime", () => {
     expect(() => executePractice(admitPractice(request))).toThrow(/Practice/)
   }, 20000)
 
+  it("binds all 20 series positions to the scheduled opponent, side and initiative", () => {
+    const identities = new Set<string>()
+    for (let index = 0; index < 20; index++) {
+      const scheduled = seriesRequest(index)
+      const admitted = admitPractice(scheduled)
+      const candidate = admitted.match.candidateMatch!
+      const opponent = "player:opponent:" + opponents[Math.floor(index / 4)]
+      expect(admitted.match).toMatchObject(scheduled.match)
+      expect(candidate.conditionOrdinal).toBe(index % 4)
+      expect(candidate.initialInitiativePlayerId).toBe(
+        index % 2 === 0 ? match.bottomPlayerId : opponent,
+      )
+      expect(admitted.bottom.id).toBe(scheduled.strategies.bottom.id)
+      expect(admitted.top.id).toBe(scheduled.strategies.top.id)
+      identities.add(candidate.requestIdentity)
+    }
+    expect(identities.size).toBe(20)
+  })
+
+  it("rejects mismatched series conditions and out-of-range slots before execution", () => {
+    const scheduled = seriesRequest(2)
+    for (const change of [
+      { matchId: seriesId + ":20" },
+      { matchId: seriesId + ":02" },
+      { matchId: seriesId + ":-1" },
+      { matchId: seriesId + ":6" },
+      { seed: match.seed },
+      { bottomPlayerId: "player:opponent:reckless" },
+      { bottomPlayerId: match.bottomPlayerId, topPlayerId: match.topPlayerId },
+      { initialInitiativePlayerId: match.bottomPlayerId },
+      { candidateMatch: {} },
+    ]) {
+      expect(() =>
+        admitPractice({
+          ...scheduled,
+          match: { ...scheduled.match, ...change },
+        }),
+      ).toThrow()
+    }
+  })
+
   it.runIf(docker)(
     "limits hostile calls and starts a fresh process after timeout",
     () => {
@@ -224,9 +300,48 @@ describe("loopback practice runtime", () => {
   )
 
   it.runIf(docker)(
-    "runs real Strategies and produces a reconstructable Chronicle with a complete canonical start",
-    () => {
-      const result = executePractice(admitPractice(request))
+    "validates edits while one Match is executing",
+    async () => {
+      const server = createPracticeServer()
+      server.listen(0, "127.0.0.1")
+      await once(server, "listening")
+      try {
+        const address = server.address()
+        if (!address || typeof address === "string")
+          throw new Error("Missing port")
+        const post = (path: string, body: unknown) =>
+          fetch("http://127.0.0.1:" + address.port + path, {
+            method: "POST",
+            headers: { ...credentials, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          })
+        const started = once(server, "request")
+        const pending = post("/local/execute-match", seriesRequest(2))
+        await started
+        const validation = await post("/validate-strategy", {
+          sourceFormat: "typescript",
+          source,
+          includePrivateArtifact: true,
+        })
+        expect(validation.status).toBe(200)
+        expect((await post("/local/execute-match", request)).status).toBe(503)
+        const result = await pending
+        expect(result.status).toBe(200)
+        expect(await result.json()).toMatchObject({
+          ok: true,
+          requestId: seriesRequest(2).requestId,
+        })
+      } finally {
+        server.close()
+      }
+    },
+    40000,
+  )
+
+  it.runIf(docker).each([request, ...[0, 1, 2, 3].map(seriesRequest)])(
+    "reconstructs a Docker Match with a complete canonical start for $match.matchId",
+    (input) => {
+      const result = executePractice(admitPractice(input))
       const chronicle: Chronicle = JSON.parse(JSON.stringify(result.chronicle))
       expect(createReplay(chronicle).ok).toBe(true)
       const visible = projectPublicChronicle(chronicle)
@@ -239,13 +354,20 @@ describe("loopback practice runtime", () => {
       const board = visible.snapshots[0]!.board
       expect(board.bounds).toEqual(arena.initialBounds)
       expect(board.terrainStones).toEqual(arena.terrainStones)
-      for (const id of [match.bottomPlayerId, match.topPlayerId]) {
-        expect(
-          board.soldiers.filter(
-            (s) =>
-              s.ownerPlayerId === id && s.status === "ACTIVE" && s.position,
-          ),
-        ).toHaveLength(8)
+      for (const [player, starts, facing] of [
+        [input.match.bottomPlayerId, BOTTOM_STARTING_POSITIONS, "UP"],
+        [input.match.topPlayerId, TOP_STARTING_POSITIONS, "DOWN"],
+      ] as const) {
+        const soldiers = board.soldiers.filter(
+          (s) =>
+            s.ownerPlayerId === player &&
+            s.status === "ACTIVE" &&
+            s.facing === facing,
+        )
+        expect(soldiers).toHaveLength(starts.length)
+        expect(soldiers.map((s) => s.position)).toEqual(
+          expect.arrayContaining([...starts]),
+        )
       }
       for (const { board } of visible.snapshots) {
         const { minX, maxX, minY, maxY } = board.bounds

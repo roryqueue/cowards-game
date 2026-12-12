@@ -16,6 +16,8 @@ import {
   encodeCanonicalJson,
   getSupportedStrategyLanguageRecord,
   CURRENT_SEMANTIC_AUTHORITY_KEY,
+  PRACTICE_SERIES_SIZE,
+  practiceSeriesSlot,
   STRATEGY_RUNTIME_ABI_VERSION,
   STRATEGY_RUNTIME_ABI_VERSION_V1_17,
   StrategyRevisionV117Schema,
@@ -65,6 +67,7 @@ import {
 } from "./advanced-strategies.js"
 import {
   listStarterStrategies,
+  STARTER_STRATEGY_DEFINITIONS,
   type StarterStrategySummary,
 } from "./starter-strategies.js"
 import type { MatchSetScore } from "./scoring.js"
@@ -2026,11 +2029,43 @@ export const localWorkshopScenario = () => {
   return { arena, seed }
 }
 
-// Dedicated single-Match queue installed only by the loopback launcher.
+const preparePracticeOpponent = async (
+  repositories: ReturnType<typeof createRepositories>,
+  slug: string,
+): Promise<StrategyRevisionId> => {
+  const opponent = WORKSHOP_OPPONENTS.find(
+    ({ id }) => id === `opponent:${slug}`,
+  )
+  if (opponent) return opponent.revisionId
+
+  const starter = STARTER_STRATEGY_DEFINITIONS.find(
+    ({ id }) => id === `starter:${slug}`,
+  )
+  if (!starter) throw new WorkshopInputError("Practice opponent unavailable.")
+  const strategyId = `strategy:${slug}`
+  const revision = buildStrategyRevision({
+    source: starter.source,
+    strategyId,
+    metadata: { createdBy: WORKSHOP_USER_ID, label: starter.name },
+  })
+  if (!revision.validation.valid)
+    throw new WorkshopInputError("Invalid practice opponent.")
+  await repositories.upsertStrategy({
+    id: strategyId,
+    ownerUserId: WORKSHOP_USER_ID,
+    name: starter.name,
+  })
+  await repositories.insertStrategyRevision(revision)
+  return revision.id
+}
+
+// Dedicated practice queue installed only by the loopback launcher.
 // Practice never creates competition Matches, receipts or rankings.
 export const createLocalWorkshopPractice = async (
   pool: Pool,
-  input: Parameters<typeof createWorkshopTestMatchSet>[1],
+  input: Parameters<typeof createWorkshopTestMatchSet>[1] & {
+    practiceSeries?: boolean | undefined
+  },
 ): Promise<WorkshopTestSummary & { matchIds: MatchId[] }> => {
   if (!localWorkshopEnabled() || input.presetId !== "smoke-v1") {
     throw new WorkshopInputError("Local practice requires the smoke-v1 preset.")
@@ -2039,10 +2074,38 @@ export const createLocalWorkshopPractice = async (
   const { arena, seed } = localWorkshopScenario()
   await assertWorkshopDatabaseSemanticAuthority(pool)
   await ensureWorkshopSeed(pool)
+  const series = input.practiceSeries === true
   const matchSetId =
-    `${WORKSHOP_MATCH_SET_PREFIX}practice:${randomUUID()}` as MatchSetId
-  const matchId = `match:${matchSetId}:0` as MatchId
-  await withTransaction(pool, async (client) => {
+    `${WORKSHOP_MATCH_SET_PREFIX}practice:${series ? "series-v1:" : ""}${randomUUID()}` as MatchSetId
+  const slots = series
+    ? Array.from({ length: PRACTICE_SERIES_SIZE }, (_, index) =>
+        practiceSeriesSlot(index),
+      )
+    : [
+        {
+          index: 0,
+          slug: opponent.id.slice("opponent:".length),
+          bottomPlayerId: WORKSHOP_PLAYER_ID,
+          topPlayerId: opponent.playerId,
+          seed,
+        },
+      ]
+  const matches = await withTransaction(pool, async (client) => {
+    if (series) {
+      // Serialize admission even when the queue is empty and has no row to lock.
+      await client.query(
+        "select pg_advisory_xact_lock(hashtext('cowards-game:local-practice-series'))",
+      )
+      const active = await client.query(
+        `select 1 from local_workshop_matches
+         where match_set_id like 'match-set:workshop:practice:series-v1:%'
+           and status in ('pending', 'running') limit 1`,
+      )
+      if (active.rowCount)
+        throw new WorkshopInputError(
+          "A practice series is already in progress.",
+        )
+    }
     const repositories = createRepositories(client)
     const revision = assertWorkshopRevisionCanBeTested(
       await repositories.getStrategyRevision(input.revisionId),
@@ -2057,38 +2120,50 @@ export const createLocalWorkshopPractice = async (
       )
     }
     await repositories.lockStrategyRevision(revision.id)
-    await repositories.lockStrategyRevision(opponent.revisionId)
-    await client.query(
-      `insert into local_workshop_matches
-        (id, match_set_id, seed, arena_variant, bottom_player_id, top_player_id,
-         bottom_strategy_revision_id, top_strategy_revision_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [
+    const opponents = new Map<string, StrategyRevisionId>()
+    const pending: MatchSetMatchSummary[] = []
+    for (const { index, slug, bottomPlayerId, topPlayerId, seed } of slots) {
+      let opponentRevisionId = opponents.get(slug)
+      if (!opponentRevisionId) {
+        opponentRevisionId = await preparePracticeOpponent(repositories, slug)
+        await repositories.lockStrategyRevision(opponentRevisionId)
+        opponents.set(slug, opponentRevisionId)
+      }
+      const matchId = `match:${matchSetId}:${index}` as MatchId
+      const localBottom = bottomPlayerId === WORKSHOP_PLAYER_ID
+      await client.query(
+        `insert into local_workshop_matches
+          (id, match_set_id, seed, arena_variant, bottom_player_id, top_player_id,
+           bottom_strategy_revision_id, top_strategy_revision_id, slot)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          matchId,
+          matchSetId,
+          seed,
+          arena,
+          bottomPlayerId,
+          topPlayerId,
+          localBottom ? revision.id : opponentRevisionId,
+          localBottom ? opponentRevisionId : revision.id,
+          index,
+        ],
+      )
+      pending.push({
         matchId,
-        matchSetId,
-        seed,
-        arena,
-        WORKSHOP_PLAYER_ID,
-        opponent.playerId,
-        revision.id,
-        opponent.revisionId,
-      ],
-    )
+        status: "pending",
+        bottomPlayerId,
+        topPlayerId,
+        hasReplay: false,
+      })
+    }
+    return pending
   })
   return {
     matchSetId,
     status: "pending",
-    matchIds: [matchId],
-    matchCount: 1,
-    matches: [
-      {
-        matchId,
-        status: "pending",
-        bottomPlayerId: WORKSHOP_PLAYER_ID,
-        topPlayerId: opponent.playerId,
-        hasReplay: false,
-      },
-    ],
+    matchIds: matches.map(({ matchId }) => matchId),
+    matchCount: matches.length,
+    matches,
     scoring: { complete: false, degraded: false, rankings: [] },
   }
 }

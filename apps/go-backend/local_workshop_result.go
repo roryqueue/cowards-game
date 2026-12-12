@@ -16,17 +16,18 @@ type practiceResult struct {
 	BoundaryAnchors          json.RawMessage `json:"boundaryAnchors"`
 }
 
-// The container and runtime are separate trust boundaries. Persist only the
-// Chronicle, and only after independently checking the request, initial board,
+// The container and runtime are separate trust boundaries. Accept a
+// Chronicle only after independently checking the request, initial board,
 // every replay boundary and the final state in Go.
-func practiceChronicle(input *practiceRequest, raw []byte) (json.RawMessage, error) {
+func practiceChronicle(input *practiceRequest, raw []byte) (map[string]any, error) {
 	var response practiceResult
 	if err := decodeStrictJSONUseNumber(raw, &response); err != nil || !response.OK || response.RequestID != input.RequestID {
 		return nil, errors.New("invalid practice response")
 	}
 	m, state, chronicle := input.Match, response.FinalState, response.Chronicle
-	if stringValue(state, "matchId") != m.MatchID || stringValue(state, "seed") != m.Seed ||
-		!jsonValuesEqual(state["arenaVariant"], m.ArenaVariant) || stringValue(state, "initialInitiativePlayerId") != m.BottomPlayerID {
+	initialPlayer := practiceInitialPlayer(m)
+	if initialPlayer == "" || stringValue(state, "matchId") != m.MatchID || stringValue(state, "seed") != m.Seed ||
+		!jsonValuesEqual(state["arenaVariant"], m.ArenaVariant) || stringValue(state, "initialInitiativePlayerId") != initialPlayer {
 		return nil, errors.New("practice Match input mismatch")
 	}
 	// The shared semantic validator predates explicit initial initiative.
@@ -63,7 +64,7 @@ func practiceChronicle(input *practiceRequest, raw []byte) (json.RawMessage, err
 			return nil, errors.New("invalid practice board")
 		}
 	}
-	return json.Marshal(chronicle)
+	return chronicle, nil
 }
 
 func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial bool) bool {

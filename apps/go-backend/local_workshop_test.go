@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -53,6 +54,7 @@ func TestLocalWorkshopInternalOnly(t *testing.T) {
 		{"GET", "/health", "", 200},
 		{"GET", "/internal/workshop/matches/m/chronicle", "", 403},
 		{"GET", "/internal/workshop/tests/set", "invalid", 403},
+		{"GET", "/internal/workshop/series", "", 403},
 		{"POST", "/internal/match-jobs/run-once", "", 403},
 		{"POST", "/internal/match-jobs/run-once", w.internalToken, 400},
 		{"GET", "/matches/m/replay", w.internalToken, 404},
@@ -74,6 +76,10 @@ func localPracticeExample() (practiceRequest, practiceResult) {
 		BottomStrategyRevisionID: "revision:bottom", TopStrategyRevisionID: "revision:top",
 		ArenaVariant: map[string]any{"id": "arena:smoke:v1", "name": "Smoke", "initialBounds": map[string]any{"minX": 0, "maxX": 11, "minY": 0, "maxY": 11}, "terrainStones": []any{}},
 	}
+	return practiceExampleFor(m, m.BottomPlayerID)
+}
+
+func practiceExampleFor(m runtimeServiceMatch, first string) (practiceRequest, practiceResult) {
 	input := practiceRequest{ContractVersion: localContract, RequestID: "practice:" + m.MatchID, Match: m}
 	var soldiers, visible, players []any
 	for _, side := range []struct {
@@ -96,7 +102,7 @@ func localPracticeExample() (practiceRequest, practiceResult) {
 	state := map[string]any{
 		"matchId": m.MatchID, "seed": m.Seed, "arenaVariant": m.ArenaVariant, "players": players, "versions": semanticCompatibilityVersions,
 		"phase": "COMPLETE", "phaseNumber": 1, "roundNumber": 4, "activationCount": 4, "outcome": outcome,
-		"initiativePlayerId": m.TopPlayerID, "initialInitiativePlayerId": m.BottomPlayerID,
+		"initiativePlayerId": m.TopPlayerID, "initialInitiativePlayerId": first,
 		"bounds": board["bounds"], "soldiers": soldiers, "terrainStones": []any{},
 	}
 	chronicle := map[string]any{
@@ -126,7 +132,8 @@ func TestLocalWorkshopReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	artifact, err := practiceChronicle(&input, raw)
+	recording, err := practiceChronicle(&input, raw)
+	artifact, _ := json.Marshal(recording)
 	if err != nil || strings.Contains(string(artifact), "soldierMemory") {
 		t.Fatalf("expected only valid Chronicle: %v", err)
 	}
@@ -173,9 +180,8 @@ func TestLocalWorkshopReplay(t *testing.T) {
 	}
 }
 
-// The browser suite exercises successful execution. Here an interrupted
-// claim and an unlocked revision must both fail without a replay or retry.
-func TestLocalWorkshopQueue(t *testing.T) {
+func setupPracticeQueue(t *testing.T) (*localWorkshop, runtimeServiceMatch) {
+	t.Helper()
 	databaseURL := os.Getenv("COWARDS_GO_BACKEND_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("set COWARDS_GO_BACKEND_TEST_DATABASE_URL for the isolated queue test")
@@ -208,8 +214,17 @@ func TestLocalWorkshopQueue(t *testing.T) {
 		map[string]any{"valid": true, "sourceHash": hash, "sourceBytes": 1}); err != nil {
 		t.Fatal(err)
 	}
+	return &w, m
+}
+
+// An interrupted claim and an unlocked revision must both fail without a replay or retry.
+func TestLocalWorkshopQueue(t *testing.T) {
+	ctx := t.Context()
+	w, m := setupPracticeQueue(t)
+	var err error
+	var revision runtimeServiceStrategyRevision
 	load := func() error {
-		return w.loadRevision(ctx, m.BottomStrategyRevisionID, "strategy:local-workshop", &input.Strategies.Bottom)
+		return w.loadRevision(ctx, m.BottomStrategyRevisionID, "strategy:local-workshop", &revision)
 	}
 	if load() == nil {
 		t.Fatal("accepted an unlocked revision")
@@ -244,5 +259,167 @@ func TestLocalWorkshopQueue(t *testing.T) {
 	}
 	if err := load(); err != nil {
 		t.Fatalf("locked revision rejected: %v", err)
+	}
+}
+
+const testSeriesID = "match-set:workshop:practice:series-v1:12345678-1234-1234-1234-123456789abc"
+
+func seriesExample(m runtimeServiceMatch, slot int) (runtimeServiceMatch, string) {
+	slug := []string{"cautious", "reckless", "centerline-bully", "corner-lurker", "backstab-hunter"}[slot/4]
+	m.MatchID = fmt.Sprintf("match:%s:%d", testSeriesID, slot)
+	m.TopPlayerID = "player:opponent:" + slug
+	first := m.BottomPlayerID
+	if slot%2 == 1 {
+		first = m.TopPlayerID
+	}
+	if slot%4 >= 2 {
+		m.TopPlayerID, m.BottomPlayerID = m.BottomPlayerID, m.TopPlayerID
+		m.TopStrategyRevisionID, m.BottomStrategyRevisionID = m.BottomStrategyRevisionID, m.TopStrategyRevisionID
+	}
+	if slot%4 == 1 || slot%4 == 2 {
+		m.Seed += "1"
+	}
+	return m, first
+}
+
+func TestLocalWorkshopSeries(t *testing.T) {
+	base, _ := localPracticeExample()
+	for slot := range 20 {
+		m, first := seriesExample(base.Match, slot)
+		if !validPracticeMatch(m) || practiceInitialPlayer(m) != first {
+			t.Fatalf("rejected condition %d", slot)
+		}
+		input, response := practiceExampleFor(m, first)
+		raw, _ := json.Marshal(response)
+		if _, err := practiceChronicle(&input, raw); err != nil {
+			t.Fatalf("replay %d: %v", slot, err)
+		}
+		other := m.BottomPlayerID
+		if first == other {
+			other = m.TopPlayerID
+		}
+		response.FinalState["initialInitiativePlayerId"] = other
+		raw, _ = json.Marshal(response)
+		if _, err := practiceChronicle(&input, raw); err == nil {
+			t.Fatalf("wrong initiative %d", slot)
+		}
+		swapped := m
+		swapped.TopPlayerID, swapped.BottomPlayerID = m.BottomPlayerID, m.TopPlayerID
+		wrongSeed := m
+		wrongSeed.Seed = map[string]string{"seed:smoke:001:practice": "seed:smoke:001:practice1", "seed:smoke:001:practice1": "seed:smoke:001:practice"}[m.Seed]
+		otherOpponent, _ := seriesExample(base.Match, (slot+4)%20)
+		otherOpponent.MatchID = m.MatchID
+		if validPracticeMatch(swapped) || validPracticeMatch(wrongSeed) || validPracticeMatch(otherOpponent) {
+			t.Fatalf("accepted wrong condition %d", slot)
+		}
+	}
+	for _, id := range []string{"match:" + testSeriesID + ":00", "match:" + testSeriesID + ":20", "match:" + testSeriesID + ":-1", strings.TrimSuffix(base.Match.MatchID, "0") + "1"} {
+		m := base.Match
+		m.MatchID = id
+		if validPracticeMatch(m) {
+			t.Errorf("accepted %s", id)
+		}
+	}
+}
+
+func TestLocalWorkshopReview(t *testing.T) {
+	base, _ := localPracticeExample()
+	m, first := seriesExample(base.Match, 2)
+	_, response := practiceExampleFor(m, first)
+	recording := response.Chronicle
+	if *reviewPractice(recording) != (practiceReview{}) {
+		t.Fatal("empty review")
+	}
+	events := sliceValue(recording, "events")[:1]
+	add := func(kind string, payload map[string]any) {
+		events = append(events, map[string]any{"type": kind, "sequence": len(events), "payload": payload})
+	}
+	add("SOLDIER_STONED", map[string]any{"soldierId": "bottom-soldier-1", "reason": "BACKSTAB"})
+	add("SOLDIER_FELL", map[string]any{"soldierId": "bottom-soldier-2"})
+	add("RUNTIME_VIOLATION", map[string]any{"playerId": m.BottomPlayerID})
+	add("SOLDIER_STONED", map[string]any{"soldierId": "top-soldier-1", "reason": "TURN_TO_STONE"})
+	add("SOLDIER_STONED", map[string]any{"soldierId": "top-soldier-2", "reason": "BACKSTAB"})
+	add("SOLDIER_STONED", map[string]any{"soldierId": "top-soldier-3", "reason": "NO_ADVANCE"})
+	add("RUNTIME_VIOLATION", map[string]any{"playerId": m.TopPlayerID})
+	add("RUNTIME_VIOLATION", map[string]any{"ownerPlayerId": m.TopPlayerID, "soldierId": "top-soldier-4"})
+	add("SOLDIER_FELL", map[string]any{"soldierId": "top-soldier-2"})
+	recording["events"] = events
+	want := practiceReview{Backstabs: 1, NoAdvance: 1, Falls: 1, Violations: 2, FirstSequence: 5}
+	if got := reviewPractice(recording); *got != want {
+		t.Fatalf("wrong local events: %+v", got)
+	}
+}
+
+func TestLocalWorkshopSeriesReads(t *testing.T) {
+	ctx := t.Context()
+	w, base := setupPracticeQueue(t)
+	w.internalToken = "internal"
+	if _, err := w.pool.Exec(ctx, `insert into strategies(id,owner_user_id,name) values ('strategy:cautious','user:local','Cautious');
+	update strategy_revisions set locked_at=now() where strategy_id='strategy:local-workshop'`); err != nil {
+		t.Fatal(err)
+	}
+	hash := hashStrategySourceForGo("b")
+	if _, err := w.pool.Exec(ctx, `update strategy_revisions set strategy_id='strategy:cautious',source_hash=$1,
+	runtime=r.runtime,engine_compatibility=r.engine_compatibility,validation=$2,locked_at=now()
+	from (select runtime,engine_compatibility from strategy_revisions where strategy_id='strategy:local-workshop') r
+	where id='revision:top'`, hash, map[string]any{"valid": true, "sourceHash": hash, "sourceBytes": 1}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 19; i >= 0; i-- {
+		m, _ := seriesExample(base, i)
+		if _, err := w.pool.Exec(ctx, `insert into local_workshop_matches
+		(id,match_set_id,seed,arena_variant,bottom_player_id,top_player_id,bottom_strategy_revision_id,top_strategy_revision_id,slot)
+		values($1,$2,$3,$4,$5,$6,$7,$8,$9)`, m.MatchID, testSeriesID, m.Seed, m.ArenaVariant, m.BottomPlayerID, m.TopPlayerID, m.BottomStrategyRevisionID, m.TopStrategyRevisionID, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, first := seriesExample(base, 2)
+	_, response := practiceExampleFor(m, first)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		var req practiceRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Strategies.Bottom.ID != base.TopStrategyRevisionID || req.Strategies.Top.ID != base.BottomStrategyRevisionID {
+			t.Error("wrong side assignment")
+		}
+		json.NewEncoder(rw).Encode(response)
+	}))
+	defer srv.Close()
+	w.client, w.endpoint = srv.Client(), srv.URL
+	if result, err := w.runOnce(ctx, []string{m.MatchID}); err != nil || result.Status != "complete" {
+		t.Fatalf("result %+v %v", result, err)
+	}
+	get := func(path string, out any) {
+		r := httptest.NewRequest("GET", "/internal/workshop/"+path, nil)
+		r.Header.Set("X-Cowards-Internal-Token", w.internalToken)
+		rw := httptest.NewRecorder()
+		w.routes().ServeHTTP(rw, r)
+		if rw.Code != 200 || json.Unmarshal(rw.Body.Bytes(), out) != nil || strings.Contains(rw.Body.String(), "source") || strings.Contains(rw.Body.String(), "payload") {
+			t.Fatalf("invalid summary %s", rw.Body.String())
+		}
+	}
+	var history struct {
+		Series []practiceSeriesRef `json:"series"`
+	}
+	get("series", &history)
+	if len(history.Series) != 1 || history.Series[0] != (practiceSeriesRef{testSeriesID, base.BottomStrategyRevisionID}) {
+		t.Fatalf("history %+v", history)
+	}
+	var summary practiceTestSummary
+	get("tests/"+testSeriesID, &summary)
+	if len(summary.Matches) != 20 || len(summary.OpponentRevisionIDs) != 20 || summary.RevisionID != base.BottomStrategyRevisionID {
+		t.Fatalf("invalid summary %+v", summary)
+	}
+	for i, row := range summary.Matches {
+		match, _ := seriesExample(base, i)
+		if row.MatchID != match.MatchID || summary.OpponentRevisionIDs[i] != base.TopStrategyRevisionID {
+			t.Fatalf("order %d %+v", i, row)
+		}
+		if i == 2 {
+			var result runtimeSemanticOutcomeV117
+			if !row.HasReplay || row.Review == nil || json.Unmarshal(row.Outcome, &result) != nil || result.Type != "DRAW" {
+				t.Fatalf("missing outcome %+v", row)
+			}
+		} else if row.HasReplay || row.Outcome != nil || row.Review != nil {
+			t.Fatalf("premature outcome %+v", row)
+		}
 	}
 }
