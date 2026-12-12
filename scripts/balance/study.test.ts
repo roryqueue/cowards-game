@@ -3,7 +3,12 @@ import {
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
 } from "@cowards/spec"
-import { analyze, analyzeChallenge, readMatrix } from "./analysis.js"
+import {
+  analyze,
+  analyzeChallenge,
+  analyzeRecovery,
+  readMatrix,
+} from "./analysis.js"
 import {
   arenas,
   challengers,
@@ -16,7 +21,9 @@ import {
   probeSource,
   pursuers,
   references,
+  recoverySchedule,
   schedule,
+  sentinels,
 } from "./design.js"
 import { causes, centerCount, revision } from "./execute.js"
 
@@ -154,7 +161,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(12)
+    expect(new Set(hashes.values()).size).toBe(13)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -218,7 +225,7 @@ const hashes = new Map(
     ...probes,
     ...contactProbes,
     ...challengers,
-    "sentinel" as const,
+    ...sentinels,
   ].map((k) => [k, revision(k).sourceHash]),
 )
 function fixture(trials = schedule) {
@@ -241,6 +248,74 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("repeats the exact challenge starts for both Sentinel revisions", () => {
+    const original = challengeSchedule.filter((t) => t.b === "sentinel")
+    expect(original).toHaveLength(24)
+    expect(recoverySchedule).toHaveLength(48)
+    expect(recoverySchedule.filter((t) => t.b === "sentinel")).toEqual(
+      original.map((t) => ({ ...t, measureRecovery: true })),
+    )
+    const starts = (t: (typeof recoverySchedule)[number]) => [
+      t.a,
+      t.arena.semanticGeometryHash,
+      t.condition.baseSeed,
+      t.condition.bottomPlayerId === player(t.a),
+      t.condition.initialInitiativePlayerId === player(t.a),
+    ]
+    const layouts = sentinels.map((key) =>
+      recoverySchedule.filter((t) => t.b === key).map(starts),
+    )
+    expect(layouts[0]).toEqual(layouts[1])
+  })
+  it("pairs positions from Sentinel's perspective and accounts for each displacement", () => {
+    const rows = fixture(recoverySchedule).map((row, i) => {
+      const trial = recoverySchedule[i]!
+      const win = trial.b === "sentinel-v2" && trial.condition.ordinal === 0
+      return {
+        ...row,
+        center: null,
+        result: win ? "L" : "D",
+        a: { ...stats, pushes: 1 },
+        b: win ? { ...stats, active: 1, backstab: 7 } : stats,
+        recovery: {
+          outward: 1,
+          recovered: win ? 1 : 0,
+          lost: win ? 0 : 1,
+          pending: 0,
+        },
+      }
+    })
+    const report = analyzeRecovery(rows.reverse())
+    expect(report.total.original).toMatchObject({
+      points: 12,
+      recovery: { lost: 24 },
+    })
+    expect(report.total.v2).toMatchObject({
+      points: 15,
+      recovery: { recovered: 6, lost: 18 },
+    })
+    expect(report.total.change).toEqual({
+      better: 6,
+      same: 18,
+      worse: 0,
+      pointDelta: 3,
+    })
+    expect(report.opponent.press).toMatchObject({ change: { better: 2 } })
+    expect(report.side.top).toMatchObject({ change: { better: 6 } })
+    expect(report.initiative.second).toMatchObject({ change: { better: 6 } })
+    expect(() => analyzeRecovery(rows.slice(1))).toThrow()
+    expect(() => analyzeRecovery([...rows, rows[0]])).toThrow()
+    for (const recovery of [
+      undefined,
+      { outward: 2, recovered: 0, lost: 2, pending: 0 },
+      { outward: 1, recovered: 1, lost: 1, pending: 0 },
+      { outward: 1, recovered: 0, lost: 0, pending: 1 },
+    ]) {
+      expect(() =>
+        analyzeRecovery([{ ...rows[0], recovery }, ...rows.slice(1)]),
+      ).toThrow()
+    }
+  })
   it("reverses both outcomes and diagnostics for second entrants without double-counting Matches", () => {
     const rows = fixture(challengeSchedule).map((row, i) => ({
       ...row,

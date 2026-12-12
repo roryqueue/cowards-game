@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [challenger study](research/SUMMARY.md#defensive-play) exposed Sentinel's difficulty against Press. Next, test a separate Sentinel revision that prioritizes recovering interior space after displacement. Compare against the frozen original on both arenas and all four starts. Include Flanker and Citadel to check for regressions. Keep rules unchanged and the league closed.
+The [recovery comparison](research/SUMMARY.md#defensive-play) found two extra wins against Press. Test selection priority and inward movement separately on the eight Press starts. Compare with both frozen revisions and track direct falls alongside contraction losses. Keep rules unchanged and the league closed.
 
 ## 3. Prepare a playable alpha
 

@@ -1,6 +1,6 @@
 # Offline Strategy studies
 
-Each study covers 96 deterministic Matches with the v1.19 kernel. They use repository Strategies and the practice Docker adapter without contacting the Workshop, a database or the closed league. They make no changes to game rules.
+The first three studies each cover 96 deterministic Matches. The recovery comparison uses 48. All use the v1.19 kernel, repository Strategies and the practice Docker adapter without contacting the Workshop, a database or the closed league. They make no changes to game rules.
 
 ## Design
 
@@ -25,6 +25,14 @@ Three independently written challengers test different ways to contest Sentinel'
 Each challenger plays Sentinel, Center Turtle and Backstab Hunter at all eight starts (72 Matches). The two starters provide defensive and aggressive comparisons. The three challengers also play each other once per start (24 Matches). Read scores from the named Strategy's perspective. The two perspectives on each challenger pairing share the same Matches.
 
 The report counts ACTIVE Soldiers in the middle 4×4 square at the first selection of Phase 2, after one contraction. It excludes Matches that ended before that observation from center counts only. In each tally, `a` denotes the focal Strategy and `b` its opponent.
+
+### Sentinel v2 and recovery
+
+The [new revision](sentinel-v2.ts) remembers the distance to the center of idle Soldiers between Rounds. It gives priority to Soldiers displaced outward. Each Soldier also compares its actual position with its expected distance after the previous Action. When pushed away from the center, it favors inward moves, counter-Pushes and paths around a blocker. These decisions use only the normal Strategy inputs and memory.
+
+Play both revisions against Press, Flanker and Citadel from the same 24 positions as the challenger study. Keep the challengers in slot A to reproduce the original starts. The report shows scores from Sentinel's perspective. Compare paired outcomes against Press, then check both other opponents for regressions. The 24 repeated baseline Matches add diagnostics but no new independent evidence.
+
+The [event analysis](recovery.ts) starts an episode when an enemy Push increases a surviving Soldier's Manhattan distance to the center. Subsequent Pushes keep the original threshold. An Advance by that Soldier back to the threshold or closer counts as recovery. Otherwise the episode ends in loss of ACTIVE status or remains pending at Match end. Direct falls start no episode. Each revision encounters its own mix of Pushes, so compare counts alongside outcomes.
 
 ### Scoring
 
@@ -82,14 +90,28 @@ Across the eight Press–Sentinel Matches, Press initiated 59 successful Pushes 
 
 All 96 positions completed without Strategy violations. System failures left 12 positions missing on the first pass with six lanes. Eight completed after reducing concurrency. Four required fresh containers per Phase (zero-based positions 0, 7, 16 and 17). An excluded check at position 2 reproduced the original summary byte for byte with fresh containers. Each completed position counts once. The same Docker image was used throughout. The sorted summary SHA-256 is `8982822d893a5df7af9b4d3d9da26551adcfa6d290307247855d1cae480603f9`.
 
+## Recovery results on December 12, 2026
+
+Sentinel v2 scored 10½ of 24 points (10 wins, 1 draw, 13 losses). The original scored 8½ (8 wins, 1 draw, 15 losses). Two losses became wins against Press, both with Sentinel moving second. Sentinel started at the bottom on Smoke and at the top on Standard Cross. The other 22 outcomes stayed the same.
+
+| Opponent | Original points | V2 points | Original recoveries | V2 recoveries |
+| -------- | --------------: | --------: | ------------------: | ------------: |
+| Press    |               1 |         3 |            13 of 33 |      29 of 42 |
+| Citadel  |             4.5 |       4.5 |            11 of 14 |       9 of 12 |
+| Flanker  |               3 |         3 |             5 of 21 |       4 of 20 |
+
+Against Press, contraction losses fell from 11 to 7 but losses from being pushed off the board rose from 0 to 4. Both revisions lost 17 Soldiers for failing to Advance. The gain in recoveries describes these Matches. The two revisions faced different Pushes, and selection and movement changed together.
+
+All 24 original Match summaries exactly reproduced the previous study's corresponding fields. One original Match (index 38, Standard Cross against Press) required a retry after a system error. All 48 completed without runtime violations using the same Docker image and fresh containers per Phase. The sorted summary SHA-256 is `476c00ff6859317aaa261dbc339fa98ce23698b3f2bf8392c0287620fd4ced9a`.
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `design=pilot`, `design=contact` or `design=challenge`. The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `design=pilot`, `design=contact`, `design=challenge` or `design=recovery`. The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
 export STUDY="$(mktemp -d)"
-export design=challenge
+export design=recovery
 lanes=3
 seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
   node --import tsx scripts/balance/run.ts "$2" "$1" "$design" --per-phase > "$STUDY/$2.jsonl"
@@ -97,6 +119,6 @@ seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
 cat "$STUDY"/*.jsonl | node --import tsx scripts/balance/report.ts "$design" > "$STUDY/report.json"
 ```
 
-The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. To recover, rerun only that zero-based schedule index with `run.ts INDEX 96 "$design" --per-phase` and replace the missing row before reporting. Record any retries. Inspect `matchesWithViolations` separately. Never replace a completed result.
+The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. Rerun only that zero-based schedule index with `run.ts INDEX LENGTH "$design" --per-phase` (length 48 for recovery, 96 otherwise) and replace the missing row before reporting. Record any retries. Inspect `matchesWithViolations` separately. Never replace a completed result.
 
-Run `pnpm exec vitest run scripts/balance/study.test.ts` to check the schedule, exit accounting and analysis without Docker. Use `BALANCE_DOCKER=1 pnpm exec vitest run scripts/balance` to include tactical checks in isolated containers.
+Run `pnpm exec vitest run scripts/balance` to check the schedule, event accounting and analysis without Docker. Use `BALANCE_DOCKER=1 pnpm exec vitest run scripts/balance` to include tactical checks in isolated containers.

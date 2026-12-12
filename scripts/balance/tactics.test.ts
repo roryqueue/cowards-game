@@ -10,7 +10,7 @@ import {
   openPracticeContainer,
 } from "@cowards/runtime-js/worker"
 import type { Direction } from "@cowards/spec"
-import { arenas, challengers, contactProbes } from "./design.js"
+import { arenas, challengers, contactProbes, sentinels } from "./design.js"
 import { revision } from "./execute.js"
 
 // Synthetic tactical positions only. Use the same input builders, runtime
@@ -72,9 +72,57 @@ function decide(
   return result.value.action
 }
 
+function checkRecovery(runtime: StrategyRuntime, revised: boolean) {
+  const state = initialState()
+  const [edge, inner] = [state.soldiers[0]!, state.soldiers[1]!]
+  edge.position = { x: 0, y: 5 }
+  inner.position = { x: 7, y: 5 }
+  for (const s of state.soldiers.slice(2, 8)) s.status = "STONE"
+  const first = runtime.selectActivations(
+    createStrategyInputV119(state, edge.ownerPlayerId),
+  )
+  if (!first.ok) throw new Error(first.violation.message)
+  expect(first.value.activationOrders[0]?.soldierId).toBe(edge.id)
+  // The unselected Soldier has been pushed outward between selections.
+  state.players[0].strategyMemory = first.value.strategyMemory
+  inner.position = { x: 8, y: 5 }
+  expect(
+    runtime.selectActivations(
+      createStrategyInputV119(state, edge.ownerPlayerId),
+    ),
+  ).toMatchObject({
+    ok: true,
+    value: { activationOrders: [{ soldierId: revised ? inner.id : edge.id }] },
+  })
+
+  // An already advanced Soldier with rear cover would normally hold.
+  // A Push has put it one step farther from the center than expected.
+  edge.position = { x: 4, y: 5 }
+  edge.lastSuccessfulMoveDirection = "UP"
+  state.terrainStones.push({ x: 4, y: 6 })
+  const action = (expected: number) => {
+    edge.soldierMemory = { expected, goal: expected }
+    return runtime.runSoldierBrain(
+      createSoldierBrainInputV119(
+        state,
+        edge.id,
+        2,
+        true,
+        first.value.activationOrders[0]!.objective,
+      ),
+    )
+  }
+  const hold = { type: "TURN", direction: "UP" }
+  expect(action(2)).toMatchObject({ ok: true, value: { action: hold } })
+  expect(action(1)).toMatchObject({
+    ok: true,
+    value: { action: revised ? { type: "MOVE", direction: "RIGHT" } : hold },
+  })
+}
+
 it
   .runIf(process.env.BALANCE_DOCKER === "1")
-  .each([...contactProbes, ...challengers, "sentinel" as const])(
+  .each([...contactProbes, ...challengers, ...sentinels])(
   "checks %s against tactical positions in Docker",
   (key) => {
     const container = openPracticeContainer()
@@ -100,7 +148,8 @@ it
       } else {
         expect(headOn).toEqual({ type: "TURN", direction: "RIGHT" })
       }
-      if (key === "sentinel") {
+      if (key === "sentinel" || key === "sentinel-v2") {
+        checkRecovery(runtime, key === "sentinel-v2")
         expect(
           decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
         ).toEqual(right)

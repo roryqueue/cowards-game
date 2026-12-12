@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-12"
 last_activity: 2026-12-12
-last_activity_desc: Completed 96 offline Matches with three independent challengers and frozen Sentinel
+last_activity_desc: Compared Sentinel v2 with the frozen original in 24 paired positions
 progress:
   total_phases: 9
   completed_phases: 3

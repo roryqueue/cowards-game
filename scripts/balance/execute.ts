@@ -25,6 +25,8 @@ import {
   type Trial,
 } from "./design.js"
 import { sentinelSource } from "./sentinel.js"
+import { sentinelV2Source } from "./sentinel-v2.js"
+import { recovery } from "./recovery.js"
 import { citadelSource } from "./citadel.js"
 import { flankerSource } from "./flanker.js"
 import { pressSource } from "./press.js"
@@ -39,6 +41,8 @@ function strategySource(key: Policy) {
       return pressSource
     case "sentinel":
       return sentinelSource
+    case "sentinel-v2":
+      return sentinelV2Source
     case "separate":
     case "approach":
     case "separate-contact":
@@ -162,7 +166,7 @@ function studyPlayer(rev: ReturnType<typeof revision>, perPhase: boolean) {
 }
 
 export function execute(
-  { id, a, b, condition: c, arena }: Trial,
+  { id, a, b, condition: c, arena, measureRecovery }: Trial,
   perPhase = false,
 ) {
   assert.equal(CURRENT_SEMANTIC_AUTHORITY_KEY, "runtime-v1.19")
@@ -281,6 +285,9 @@ export function execute(
         violations: events.filter((e) => e.type === "RUNTIME_VIOLATION").length,
         ...(a === "sentinel" || a.endsWith("-contact") ? { observations } : {}),
         ...(challenge ? phaseTwo : {}),
+        ...(measureRecovery
+          ? { recovery: recovery(start, events, player(b)) }
+          : {}),
         a: metrics(a),
         b: metrics(b),
       } as const

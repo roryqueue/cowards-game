@@ -7,6 +7,7 @@ import {
   player,
   probes,
   pursuers,
+  sentinels,
   studySchedule,
   type Policy,
   type Trial,
@@ -72,7 +73,26 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     assert(Number.isSafeInteger(row.violations) && row.violations >= 0)
     metrics(row.a)
     metrics(row.b)
-    if (study === "challenge" && row.center !== null) {
+    if (study === "recovery") {
+      const stats = row.recovery
+      assert(stats, "Missing displacement counts")
+      const { outward, recovered, lost, pending } = stats
+      assert(
+        [outward, recovered, lost, pending].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        ) &&
+          outward === recovered + lost + pending &&
+          outward <= row.a.pushes &&
+          recovered <= row.b.advances &&
+          lost <= BOTTOM_STARTING_POSITIONS.length - row.b.active &&
+          pending <= row.b.active,
+        "Inconsistent displacement counts",
+      )
+    }
+    if (
+      (study === "challenge" || study === "recovery") &&
+      row.center !== null
+    ) {
       const counts = row.center
       assert(
         counts &&
@@ -163,25 +183,28 @@ export function tally(entries: Entry[], reverse = false) {
   }
 }
 
-const position = ({ b, arena, condition }: Trial) =>
-  [b, arena.id, condition.suffix].join("/")
 function paired(
   entries: Entry[],
-  [away, toward]: typeof probes | typeof contactProbes,
+  [candidate, baseline]: readonly [Policy, Policy],
+  side: "a" | "b" = "a",
 ) {
-  const approach = new Map(
+  const position = (t: Trial) =>
+    [side === "a" ? t.b : t.a, t.arena.id, t.condition.suffix].join("/")
+  const reference = new Map(
     entries
-      .filter((e) => e.trial.a === toward)
+      .filter((e) => e.trial[side] === baseline)
       .map((e) => [position(e.trial), e.row]),
   )
   const changes = entries
-    .filter((e) => e.trial.a === away)
+    .filter((e) => e.trial[side] === candidate)
     .map(({ trial, row }) => {
-      const other = approach.get(position(trial))
+      const other = reference.get(position(trial))
       assert(other, "Incomplete comparison")
-      return outcomes[row.result] - outcomes[other.result]
+      // Stored outcomes always describe entrant A.
+      const delta = outcomes[row.result] - outcomes[other.result]
+      return side === "a" ? delta : -delta
     })
-  assert.equal(changes.length, approach.size)
+  assert.equal(changes.length, reference.size)
   return {
     better: changes.filter((x) => x > 0).length,
     same: changes.filter((x) => x === 0).length,
@@ -253,6 +276,50 @@ export function analyzeChallenge(rows: unknown[]) {
           }),
         ]
       }),
+    ),
+  }
+}
+
+export function analyzeRecovery(rows: unknown[]) {
+  const all = readMatrix(rows, "recovery")
+  const [original, revision] = sentinels
+  function summarize(items: Entry[], key: Policy) {
+    const games = items.filter((e) => e.trial.b === key)
+    const recovery = { outward: 0, recovered: 0, lost: 0, pending: 0 }
+    for (const { row } of games) {
+      const counts = row.recovery!
+      recovery.outward += counts.outward
+      recovery.recovered += counts.recovered
+      recovery.lost += counts.lost
+      recovery.pending += counts.pending
+    }
+    return { ...tally(games, true), recovery }
+  }
+  const compare = (items: Entry[]) => ({
+    original: summarize(items, original),
+    v2: summarize(items, revision),
+    change: paired(items, [revision, original], "b"),
+  })
+  return {
+    matches: all.length,
+    matchesWithViolations: all
+      .filter((e) => e.row.violations > 0)
+      .map((e) => e.trial.id),
+    total: compare(all),
+    opponent: by(all, (t) => t.a, compare),
+    arena: by(all, (t) => t.arena.name, compare),
+    side: by(
+      all,
+      (t) => (t.condition.bottomPlayerId === player(t.b) ? "bottom" : "top"),
+      compare,
+    ),
+    initiative: by(
+      all,
+      (t) =>
+        t.condition.initialInitiativePlayerId === player(t.b)
+          ? "first"
+          : "second",
+      compare,
     ),
   }
 }

@@ -9,6 +9,7 @@ export const pursuers = ["aggro-chaser", "backstab-hunter"] as const
 export const probes = ["separate", "approach"] as const
 export const contactProbes = ["separate-contact", "approach-contact"] as const
 export const challengers = ["citadel", "flanker", "press"] as const
+export const sentinels = ["sentinel", "sentinel-v2"] as const
 export const references = [
   "sentinel",
   "center-turtle",
@@ -21,7 +22,7 @@ export type Policy =
   | (typeof probes)[number]
   | (typeof contactProbes)[number]
   | (typeof challengers)[number]
-  | "sentinel"
+  | (typeof sentinels)[number]
 
 const pairs = [
   ...defenders.flatMap((a) => pursuers.map((b) => ({ a, b }))),
@@ -72,13 +73,18 @@ export const challengeSchedule = makeSchedule([
     challengers.slice(i + 1).map((b) => ({ a, b })),
   ),
 ])
+// Keep the challengers in slot A to reproduce the original positions exactly.
+export const recoverySchedule = makeSchedule(
+  challengers.flatMap((a) => sentinels.map((b) => ({ a, b }))),
+).map((trial) => ({ ...trial, measureRecovery: true }))
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
   if (study === "challenge") return challengeSchedule
-  throw new Error("Expected pilot, contact or challenge")
+  if (study === "recovery") return recoverySchedule
+  throw new Error("Expected pilot, contact, challenge or recovery")
 }
-export type Trial = (typeof schedule)[number]
+export type Trial = (typeof schedule)[number] & { measureRecovery?: boolean }
 
 // Both follow-up probes use this same branch even if contact is blocked.
 // A Soldier that has already advanced can hold a safe facing instead of
