@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
+  getInitialInitiativePlayerId,
   runMatch,
   violation,
   type RuntimeResult,
@@ -8,6 +9,7 @@ import {
 import { adaptRuntimeForCurrentKernel } from "@cowards/engine/test/current-kernel-runtime"
 import {
   buildStrategyRevisionV117,
+  buildStrategyRevision,
   transpileStrategySource,
   validateStrategySource,
 } from "@cowards/runtime-js"
@@ -22,6 +24,9 @@ import {
 } from "@cowards/runtime-wasm-wasi"
 import {
   INITIAL_BOUNDS,
+  CANONICAL_ARENA_CATALOG_V1_37,
+  STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
+  hashStrategyProviderValidationV117,
   STRATEGY_RUNTIME_ABI_VERSION,
   type SoldierBrainResult,
   type StrategyInput,
@@ -38,6 +43,7 @@ import {
   getWorkshopTestSummary,
   insertWorkshopRevision,
   LIST_WORKSHOP_REVISIONS_SQL,
+  localWorkshopScenario,
   listWorkshopOpponents,
   listWorkshopPresets,
   listWorkshopSamples,
@@ -1030,6 +1036,76 @@ describe("Workshop service contracts", () => {
         localRevision.id,
       ),
     ).toThrow("valid Strategy revision")
+  })
+
+  it("starts bottom in both the first practice condition and the seed-based public replay", () => {
+    const { arena, seed } = localWorkshopScenario()
+    expect(seed).toBe("seed:smoke:001:practice")
+    expect(getInitialInitiativePlayerId(seed, "bottom", "top")).toBe("bottom")
+    const smoke = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+      ({ id }) => id === "arena:smoke:v1",
+    )!
+    expect(arena).toMatchObject({
+      id: smoke.id,
+      initialBounds: smoke.initialBounds,
+      terrainStones: smoke.terrainStones,
+    })
+  })
+
+  it("binds local TypeScript practice to the validated artifact without changing counted admission", () => {
+    const revision = buildStrategyRevision({ source: workshopTemplateSource })
+    const artifact = revision.metadata.sourceArtifact!
+    const identity = {
+      providerId: "strategy-language-provider-js-ts",
+      contractVersion: STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
+      sourceHash: revision.sourceHash,
+      sourceBytes: revision.sourceBytes,
+      artifactHash: artifact.hash,
+      artifactBytes: artifact.bytes,
+    } as const
+    const proof = hashStrategyProviderValidationV117(identity)
+    const input = {
+      ...revision,
+      sourceFormat: "typescript" as const,
+      metadata: {
+        ...revision.metadata,
+        providerValidation: { ...identity, proof },
+      },
+      runtimeServiceValidated: true,
+    }
+    try {
+      vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+      vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+      const practice = buildWorkshopRevision(input)
+      expect(workshopRuntimeSemantics(practice).countedPlayEligible).toBe(false)
+      expect(practice.metadata.tags).not.toContain("counted")
+      for (const mismatch of [
+        { source: input.source + " " },
+        { runtimeServiceValidated: false },
+        {
+          metadata: {
+            ...input.metadata,
+            providerValidation: { ...identity, proof: "forged" },
+          },
+        },
+        {
+          metadata: {
+            ...input.metadata,
+            sourceArtifact: { ...artifact, bytesBase64: "YmFk" },
+          },
+        },
+      ]) {
+        expect(() => buildWorkshopRevision({ ...input, ...mismatch })).toThrow(
+          "runtime-service provider validation",
+        )
+      }
+      vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "0")
+      expect(() => buildWorkshopRevision(input)).toThrow(
+        "runtime-service provider validation",
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it("admits only exact selected runtime-service revisions with collision-safe identity", () => {

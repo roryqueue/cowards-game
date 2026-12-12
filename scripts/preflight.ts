@@ -469,6 +469,7 @@ export const runPreflight = async (
 ): Promise<number> => {
   const dependencies = { ...defaultDependencies, ...overrides }
   const options = parseOptions([...argv], dependencies.environment)
+  const localWorkshop = dependencies.environment.COWARDS_LOCAL_WORKSHOP === "1"
   const results: CheckResult[] = []
   let smokeResult: DevelopmentMatchSetSmokeResult | undefined
 
@@ -534,6 +535,9 @@ export const runPreflight = async (
           `Go backend health returned HTTP ${response.status}; response body is intentionally not echoed.`,
         )
       }
+      if (localWorkshop && (await response.json()).mode !== "local-workshop") {
+        throw safePreflightError("Go backend is not in local Workshop mode.")
+      }
       return "health endpoint accepted without forwarding the internal credential"
     }),
   )
@@ -542,7 +546,11 @@ export const runPreflight = async (
     return 1
   }
 
-  const pool = dependencies.createPool()
+  const pool = dependencies.createPool(
+    localWorkshop
+      ? { connectionString: dependencies.environment.DATABASE_URL ?? "" }
+      : undefined,
+  )
   let cleanupFailed = false
 
   try {
@@ -556,7 +564,9 @@ export const runPreflight = async (
     if (options.requireRedis) {
       results.push(
         await check("service_startup", "Redis", true, () =>
-          checkTcp("localhost", 6379),
+          localWorkshop
+            ? checkTcp("127.0.0.1", 56379)
+            : checkTcp("localhost", 6379),
         ),
       )
     } else {
@@ -569,145 +579,156 @@ export const runPreflight = async (
       })
     }
 
-    results.push(
-      await check("migration", "Database migrations", true, async () => {
-        const result = await migrate(pool)
-        return `applied ${result.applied.length}, skipped ${result.skipped.length}`
-      }),
-    )
-
-    results.push(
-      await check(
-        "seeding",
-        "Development seed and MatchSet smoke",
-        true,
-        async () => {
-          smokeResult = await runDevelopmentMatchSetSmoke(pool, {
-            matchSetId: `match-set:preflight:${randomUUID()}` as MatchSetId,
-            evidenceResolver: createFixtureMatchSetEvidenceResolver(),
-            runQueuedMatch: async (matchIds) => {
-              const remaining = new Set(matchIds)
-              const maxAttempts = matchIds.length + 16
-              for (let index = 0; index < maxAttempts; index += 1) {
-                const status = await runGoMatchJobOnce(
-                  options,
-                  matchIds,
-                  dependencies.fetch,
-                )
-                if (status === "idle") {
-                  await sleep(100)
-                }
-                const completed = await pool.query<{ id: string }>(
-                  "select id from matches where id = any($1) and status = 'complete'",
-                  [matchIds],
-                )
-                for (const row of completed.rows) {
-                  remaining.delete(row.id)
-                }
-                if (remaining.size === 0) {
-                  break
-                }
-              }
-              if (remaining.size > 0) {
-                throw safePreflightError(
-                  `Go-owned orchestration did not complete the allowed Match set after ${maxAttempts} attempts; Match identifiers are intentionally not echoed.`,
-                )
-              }
-            },
-          })
-          if (
-            smokeResult.status !== "complete" ||
-            smokeResult.chronicleCount < smokeResult.matchCount
-          ) {
-            throw safePreflightError(
-              `Development MatchSet smoke did not complete; chronicles=${smokeResult.chronicleCount}/${smokeResult.matchCount}.`,
-            )
-          }
-          return `MatchSet complete; chronicles=${smokeResult.chronicleCount}/${smokeResult.matchCount}`
-        },
-      ),
-    )
-
-    results.push(
-      await check(
-        "chronicle_validation",
-        "Preflight MatchSet Chronicle replay parse",
-        true,
-        async () => {
-          if (!smokeResult) {
-            throw new Error("Smoke MatchSet did not complete.")
-          }
-          const { chronicle } = await latestChronicle(
-            pool,
-            smokeResult.matchSetId,
-          )
-          const replay = createReplay(chronicle)
-          if (!replay.ok) {
-            throw new Error(
-              replay.errors[0]?.message ?? "Chronicle could not be replayed.",
-            )
-          }
-          return `${chronicle.events.length} Chronicle events accepted`
-        },
-      ),
-    )
-
-    results.push(
-      await check(
-        "replay_projection",
-        "Preflight MatchSet public projection",
-        true,
-        async () => {
-          if (!smokeResult) {
-            throw new Error("Smoke MatchSet did not complete.")
-          }
-          const { chronicle } = await latestChronicle(
-            pool,
-            smokeResult.matchSetId,
-          )
-          const projection = projectPublicChronicle(chronicle)
-          return `${projection.events.length} public events projected`
-        },
-      ),
-    )
-
-    if (options.requireWeb) {
+    if (localWorkshop) {
+      // The browser drives the real practice Match. A production seed would
+      // require separate competition evidence and cannot verify this queue.
       results.push(
-        await check("ui_rendering", "Web replay route", true, async () => {
-          if (!smokeResult) {
-            throw new Error("Smoke MatchSet did not complete.")
-          }
-          if (!options.webUrl) {
-            throw new Error("Web preflight requires a non-empty web URL")
-          }
-          const { matchId } = await latestChronicle(
-            pool,
-            smokeResult.matchSetId,
-          )
-          const replayUrl = new URL(
-            `/matches/${encodeURIComponent(matchId)}/replay`,
-            options.webUrl,
-          )
-          const response = await safeHttpFetch(
-            replayUrl,
-            { method: "GET" },
-            dependencies.fetch,
-            "Web replay",
-          )
-          if (!response.ok) {
-            throw safePreflightError(
-              `Web replay route returned HTTP ${response.status}; response body is intentionally not echoed.`,
-            )
-          }
-          const html = await response.text()
-          if (!html.includes("Replay")) {
-            throw safePreflightError(
-              "Web replay route did not render expected public content.",
-            )
-          }
-          return "Web replay route returned public replay content"
+        await check("migration", "Local practice schema", true, async () => {
+          await pool.query("select id from local_workshop_matches limit 0")
+          return "Practice queue ready. Use e2e:service for execution and replay."
         }),
       )
+    } else {
+      results.push(
+        await check("migration", "Database migrations", true, async () => {
+          const result = await migrate(pool)
+          return `applied ${result.applied.length}, skipped ${result.skipped.length}`
+        }),
+      )
+
+      results.push(
+        await check(
+          "seeding",
+          "Development seed and MatchSet smoke",
+          true,
+          async () => {
+            smokeResult = await runDevelopmentMatchSetSmoke(pool, {
+              matchSetId: `match-set:preflight:${randomUUID()}` as MatchSetId,
+              evidenceResolver: createFixtureMatchSetEvidenceResolver(),
+              runQueuedMatch: async (matchIds) => {
+                const remaining = new Set(matchIds)
+                const maxAttempts = matchIds.length + 16
+                for (let index = 0; index < maxAttempts; index += 1) {
+                  const status = await runGoMatchJobOnce(
+                    options,
+                    matchIds,
+                    dependencies.fetch,
+                  )
+                  if (status === "idle") {
+                    await sleep(100)
+                  }
+                  const completed = await pool.query<{ id: string }>(
+                    "select id from matches where id = any($1) and status = 'complete'",
+                    [matchIds],
+                  )
+                  for (const row of completed.rows) {
+                    remaining.delete(row.id)
+                  }
+                  if (remaining.size === 0) {
+                    break
+                  }
+                }
+                if (remaining.size > 0) {
+                  throw safePreflightError(
+                    `Go-owned orchestration did not complete the allowed Match set after ${maxAttempts} attempts; Match identifiers are intentionally not echoed.`,
+                  )
+                }
+              },
+            })
+            if (
+              smokeResult.status !== "complete" ||
+              smokeResult.chronicleCount < smokeResult.matchCount
+            ) {
+              throw safePreflightError(
+                `Development MatchSet smoke did not complete; chronicles=${smokeResult.chronicleCount}/${smokeResult.matchCount}.`,
+              )
+            }
+            return `MatchSet complete; chronicles=${smokeResult.chronicleCount}/${smokeResult.matchCount}`
+          },
+        ),
+      )
+
+      results.push(
+        await check(
+          "chronicle_validation",
+          "Preflight MatchSet Chronicle replay parse",
+          true,
+          async () => {
+            if (!smokeResult) {
+              throw new Error("Smoke MatchSet did not complete.")
+            }
+            const { chronicle } = await latestChronicle(
+              pool,
+              smokeResult.matchSetId,
+            )
+            const replay = createReplay(chronicle)
+            if (!replay.ok) {
+              throw new Error(
+                replay.errors[0]?.message ?? "Chronicle could not be replayed.",
+              )
+            }
+            return `${chronicle.events.length} Chronicle events accepted`
+          },
+        ),
+      )
+
+      results.push(
+        await check(
+          "replay_projection",
+          "Preflight MatchSet public projection",
+          true,
+          async () => {
+            if (!smokeResult) {
+              throw new Error("Smoke MatchSet did not complete.")
+            }
+            const { chronicle } = await latestChronicle(
+              pool,
+              smokeResult.matchSetId,
+            )
+            const projection = projectPublicChronicle(chronicle)
+            return `${projection.events.length} public events projected`
+          },
+        ),
+      )
+
+      if (options.requireWeb) {
+        results.push(
+          await check("ui_rendering", "Web replay route", true, async () => {
+            if (!smokeResult) {
+              throw new Error("Smoke MatchSet did not complete.")
+            }
+            if (!options.webUrl) {
+              throw new Error("Web preflight requires a non-empty web URL")
+            }
+            const { matchId } = await latestChronicle(
+              pool,
+              smokeResult.matchSetId,
+            )
+            const replayUrl = new URL(
+              `/matches/${encodeURIComponent(matchId)}/replay`,
+              options.webUrl,
+            )
+            const response = await safeHttpFetch(
+              replayUrl,
+              { method: "GET" },
+              dependencies.fetch,
+              "Web replay",
+            )
+            if (!response.ok) {
+              throw safePreflightError(
+                `Web replay route returned HTTP ${response.status}; response body is intentionally not echoed.`,
+              )
+            }
+            const html = await response.text()
+            if (!html.includes("Replay")) {
+              throw safePreflightError(
+                "Web replay route did not render expected public content.",
+              )
+            }
+            return "Web replay route returned public replay content"
+          }),
+        )
+      }
     }
   } finally {
     try {

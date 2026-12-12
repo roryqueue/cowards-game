@@ -19,6 +19,9 @@ import {
   STRATEGY_RUNTIME_ABI_VERSION,
   STRATEGY_RUNTIME_ABI_VERSION_V1_17,
   StrategyRevisionV117Schema,
+  StrategyRevisionSchema,
+  STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
+  hashStrategyProviderValidationV117,
 } from "@cowards/spec"
 import type {
   JsonValue,
@@ -34,6 +37,7 @@ import type {
   StrategyRuntimeProductSemantics,
 } from "@cowards/spec"
 import type { Pool } from "pg"
+import { localWorkshopEnabled } from "./local-workshop.js"
 import { withTransaction } from "./db.js"
 import {
   createMatchSetService,
@@ -46,7 +50,11 @@ import {
   type MatchSetMatchSummary,
   refreshMatchSetStatus,
 } from "./matchset-status.js"
-import { getMatchSetPresetV117, type MatchSetPresetId } from "./presets.js"
+import {
+  resolveVersionedMatchSetPreset,
+  getMatchSetPresetV117,
+  type MatchSetPresetId,
+} from "./presets.js"
 import {
   buildSourceIdentityV2PersistenceRecord,
   createRepositories,
@@ -1318,6 +1326,14 @@ export const workshopRuntimeSemantics = (
   const language = getSupportedStrategyLanguageRecord(
     revision.runtime.language.id,
   )
+  if (revision.metadata.tags?.includes("local-practice")) {
+    return {
+      ...semantics,
+      countedPlayEligible: false,
+      countedPlayLabel: "Not counted",
+      countedPlayReason: "Local practice results do not affect rankings.",
+    }
+  }
   if (!revision.validation.valid) {
     return {
       ...semantics,
@@ -1525,13 +1541,24 @@ export const buildWorkshopRevision = (input: {
   label?: string | undefined
   notes?: string | undefined
 }): StrategyRevision => {
+  const practice = localWorkshopEnabled()
+  if (practice && input.sourceFormat !== "typescript") {
+    throw new WorkshopInputError("Local practice requires TypeScript.")
+  }
   const metadata = {
     createdBy: WORKSHOP_USER_ID,
     ...(input.metadata ?? {}),
     ...(input.label ? { label: input.label } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
     ...(input.sourceFormat === "typescript"
-      ? { tags: ["typescript", "artifact-proven", "counted", "provider"] }
+      ? {
+          tags: [
+            "typescript",
+            "artifact-proven",
+            practice ? "local-practice" : "counted",
+            "provider",
+          ],
+        }
       : input.sourceFormat === "python"
         ? { tags: ["python", "counted", "provider"] }
         : input.sourceFormat === "rust"
@@ -1576,13 +1603,14 @@ export const buildWorkshopRevision = (input: {
         artifactHash: artifact.hash,
         artifactBytes: artifact.bytes,
         language: "typescript",
+        practice,
       })
     ) {
       throw new WorkshopInputError(
         "TypeScript Workshop revisions require runtime-service provider validation.",
       )
     }
-    return {
+    const revision: StrategyRevision = {
       id: `strategy-revision:workshop:typescript:${sourceHash}` as StrategyRevisionId,
       strategyId: WORKSHOP_STRATEGY_ID,
       source: input.source,
@@ -1593,6 +1621,12 @@ export const buildWorkshopRevision = (input: {
       validation: input.validation,
       metadata,
     }
+    if (practice && !StrategyRevisionSchema.safeParse(revision).success) {
+      throw new WorkshopInputError(
+        "Invalid local TypeScript Strategy Revision.",
+      )
+    }
+    return revision
   }
   if (input.sourceFormat === "python") {
     const sourceHash = createHash("sha256").update(input.source).digest("hex")
@@ -1779,13 +1813,12 @@ const sourceArtifactProviderValidationMatches = (
     artifactHash?: string | undefined
     artifactBytes?: number | undefined
     language: "typescript" | "python"
+    practice?: boolean
   },
 ): boolean => {
   const validation = metadata?.providerValidation
   if (
     validation?.providerId !== source.providerId ||
-    validation.contractVersion !==
-      "strategy-language-provider-contract-v1.33" ||
     validation.sourceHash !== source.sourceHash ||
     validation.sourceBytes !== source.sourceBytes ||
     validation.artifactHash !== source.artifactHash ||
@@ -1810,6 +1843,29 @@ const sourceArtifactProviderValidationMatches = (
   ) {
     return false
   }
+  if (source.practice) {
+    // Local practice uses the runtime-service content proof. Counted submissions
+    // still require the signed provider contract below.
+    return (
+      validation.contractVersion ===
+        STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17 &&
+      safeEqual(
+        validation.proof,
+        hashStrategyProviderValidationV117({
+          providerId: validation.providerId,
+          contractVersion: STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
+          sourceHash: source.sourceHash,
+          sourceBytes: source.sourceBytes,
+          artifactHash: artifact.hash,
+          artifactBytes: artifact.bytes,
+        }),
+      )
+    )
+  }
+  if (
+    validation.contractVersion !== "strategy-language-provider-contract-v1.33"
+  )
+    return false
   const expected = pythonProviderValidationProof({
     providerId: validation.providerId,
     contractVersion: validation.contractVersion,
@@ -1949,6 +2005,92 @@ export const assertWorkshopRevisionCanBeTested = (
     )
   }
   return revision
+}
+
+export const localWorkshopScenario = () => {
+  const preset = resolveVersionedMatchSetPreset({
+    semanticAuthorityKey: CURRENT_SEMANTIC_AUTHORITY_KEY,
+    presetId: "smoke-v1",
+  })
+  if (!preset || !("baseSeeds" in preset))
+    throw new WorkshopInputError("Local practice requires v1.19.")
+  // The first v1.19 condition starts bottom. Use a dedicated seed that
+  // gives the same initiative under the public Chronicle reader's seed rule.
+  const baseSeed = preset.baseSeeds[0]
+  const arena = createDevelopmentSeedData().arenas.find(
+    ({ id }) => id === preset.arenaVariantIds[0],
+  )
+  if (!baseSeed || !arena)
+    throw new WorkshopInputError("Smoke arena is unavailable.")
+  const seed = `${baseSeed}:practice`
+  return { arena, seed }
+}
+
+// Dedicated single-Match queue installed only by the loopback launcher.
+// Practice never creates competition Matches, receipts or rankings.
+export const createLocalWorkshopPractice = async (
+  pool: Pool,
+  input: Parameters<typeof createWorkshopTestMatchSet>[1],
+): Promise<WorkshopTestSummary & { matchIds: MatchId[] }> => {
+  if (!localWorkshopEnabled() || input.presetId !== "smoke-v1") {
+    throw new WorkshopInputError("Local practice requires the smoke-v1 preset.")
+  }
+  const opponent = findWorkshopOpponent(input.opponentId)
+  const { arena, seed } = localWorkshopScenario()
+  await assertWorkshopDatabaseSemanticAuthority(pool)
+  await ensureWorkshopSeed(pool)
+  const matchSetId =
+    `${WORKSHOP_MATCH_SET_PREFIX}practice:${randomUUID()}` as MatchSetId
+  const matchId = `match:${matchSetId}:0` as MatchId
+  await withTransaction(pool, async (client) => {
+    const repositories = createRepositories(client)
+    const revision = assertWorkshopRevisionCanBeTested(
+      await repositories.getStrategyRevision(input.revisionId),
+      input.revisionId,
+    )
+    if (
+      revision.runtime.language.id !== "typescript" ||
+      !revision.metadata.tags?.includes("local-practice")
+    ) {
+      throw new WorkshopInputError(
+        "Submit a TypeScript revision for local practice first.",
+      )
+    }
+    await repositories.lockStrategyRevision(revision.id)
+    await repositories.lockStrategyRevision(opponent.revisionId)
+    await client.query(
+      `insert into local_workshop_matches
+        (id, match_set_id, seed, arena_variant, bottom_player_id, top_player_id,
+         bottom_strategy_revision_id, top_strategy_revision_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        matchId,
+        matchSetId,
+        seed,
+        arena,
+        WORKSHOP_PLAYER_ID,
+        opponent.playerId,
+        revision.id,
+        opponent.revisionId,
+      ],
+    )
+  })
+  return {
+    matchSetId,
+    status: "pending",
+    matchIds: [matchId],
+    matchCount: 1,
+    matches: [
+      {
+        matchId,
+        status: "pending",
+        bottomPlayerId: WORKSHOP_PLAYER_ID,
+        topPlayerId: opponent.playerId,
+        hasReplay: false,
+      },
+    ],
+    scoring: { complete: false, degraded: false, rankings: [] },
+  }
 }
 
 export const createWorkshopTestMatchSet = async (

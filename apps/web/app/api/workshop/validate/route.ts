@@ -1,3 +1,4 @@
+import { workshopRuntimeEndpoint } from "../../../../lib/local-workshop.js"
 import { Buffer } from "node:buffer"
 import { createHash } from "node:crypto"
 import {
@@ -175,7 +176,7 @@ const runtimeServiceValidateStrategy = async (
   sourceFormat: WorkshopCheckerSourceFormat,
   source: string,
 ): Promise<WorkshopValidateResponse> => {
-  const endpoint = process.env.COWARDS_RUNTIME_SERVICE_URL?.replace(/\/$/, "")
+  const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
     return unavailableResponse(
       sourceFormat,
@@ -187,6 +188,7 @@ const runtimeServiceValidateStrategy = async (
   try {
     response = await fetch(`${endpoint}/validate-strategy`, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sourceFormat, source }),
     })
@@ -255,6 +257,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const sourceFormat = body.sourceFormat ?? "typescript"
+  if (
+    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
+    sourceFormat !== "typescript"
+  ) {
+    return Response.json(
+      { error: "Local practice requires TypeScript." },
+      { status: 400 },
+    )
+  }
   const response = await validateWithCache(sourceFormat, body.source)
   return Response.json(response)
 }

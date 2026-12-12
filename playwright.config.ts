@@ -12,9 +12,10 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: `pnpm --dir apps/web exec next dev --port ${webServerPort}`,
+    command: `pnpm --dir apps/web exec next dev --port ${webServerPort} ${process.env.COWARDS_LOCAL_WORKSHOP === "1" ? "--hostname 127.0.0.1" : ""}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer:
+      !process.env.CI && process.env.COWARDS_LOCAL_WORKSHOP !== "1",
     timeout: 120_000,
     env: {
       PLAYWRIGHT_TEST: "1",

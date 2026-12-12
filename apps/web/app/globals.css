@@ -249,6 +249,20 @@ textarea {
   background: var(--code-bg);
 }
 
+textarea.workshop-source {
+  display: block;
+  width: 100%;
+  overflow: auto;
+  resize: vertical;
+  padding: 1rem;
+  background: var(--code-bg);
+  color: #fff;
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+  tab-size: 2;
+}
+
 .editor-loading {
   display: grid;
   place-items: center;

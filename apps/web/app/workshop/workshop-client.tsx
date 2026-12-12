@@ -51,6 +51,7 @@ import {
 
 export interface WorkshopClientProps {
   initialData: WorkshopInitialData
+  localPractice?: boolean
 }
 
 const replaceDraftCopy =
@@ -81,7 +82,10 @@ const normalizeEditorSourceFormat = (
         ? "zig"
         : "typescript"
 
-export function WorkshopClient({ initialData }: WorkshopClientProps) {
+export function WorkshopClient({
+  initialData,
+  localPractice = false,
+}: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     firstTemplate?.id ?? "",
@@ -500,17 +504,24 @@ export function WorkshopClient({ initialData }: WorkshopClientProps) {
     if (!matchSetId) {
       return
     }
-    const response = await fetch(
-      `/api/workshop/tests/${encodeURIComponent(matchSetId)}`,
-    )
-    const body = (await response.json()) as typeof testResult & {
-      error?: string
+    try {
+      const response = await fetch(
+        `/api/workshop/tests/${encodeURIComponent(matchSetId)}`,
+      )
+      const body = (await response.json()) as typeof testResult & {
+        error?: string
+      }
+      if (!response.ok || !body) {
+        setTestError(body?.error ?? "Test status could not be loaded.")
+        return
+      }
+      setTestError("")
+      setTestResult((current) =>
+        current?.matchSetId === matchSetId ? body : current,
+      )
+    } catch {
+      setTestError("Test status could not be loaded. Refresh to try again.")
     }
-    if (!response.ok || !body) {
-      setTestError(body?.error ?? "Test status could not be loaded.")
-      return
-    }
-    setTestResult(body)
   }
 
   const launchTest = async () => {
@@ -576,7 +587,11 @@ export function WorkshopClient({ initialData }: WorkshopClientProps) {
                         : "Draft"}
               </span>
             </div>
-            <p className="workshop-muted">Local Player</p>
+            <p className="workshop-muted">
+              {localPractice
+                ? "Local practice · Unranked TypeScript Matches"
+                : "Local Player"}
+            </p>
           </section>
 
           <section className="workshop-panel workshop-template-panel">
@@ -873,28 +888,42 @@ export function WorkshopClient({ initialData }: WorkshopClientProps) {
                 Validate source
               </button>
             </div>
-            <div className="segmented-control" aria-label="Strategy language">
-              {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
-                <button
-                  className={sourceFormat === format ? "active" : ""}
-                  key={format}
-                  type="button"
-                  onClick={() => setSourceFormat(format)}
-                >
-                  {sourceFormatShortLabel(format)}
-                </button>
-              ))}
-            </div>
-            {sourceFormatRuntimeCue(sourceFormat) ? (
+            {!localPractice && (
+              <div className="segmented-control" aria-label="Strategy language">
+                {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
+                  <button
+                    className={sourceFormat === format ? "active" : ""}
+                    key={format}
+                    type="button"
+                    onClick={() => setSourceFormat(format)}
+                  >
+                    {sourceFormatShortLabel(format)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!localPractice && sourceFormatRuntimeCue(sourceFormat) ? (
               <p className="workshop-muted">
                 {sourceFormatRuntimeCue(sourceFormat)}
               </p>
             ) : null}
-            <StrategySourceEditor
-              language={sourceFormat}
-              value={source}
-              onChange={onSourceChange}
-            />
+            {localPractice ? (
+              <textarea
+                className="editor-frame workshop-source"
+                aria-label="Strategy source"
+                autoCapitalize="off"
+                spellCheck={false}
+                wrap="off"
+                value={source}
+                onChange={(event) => onSourceChange(event.target.value)}
+              />
+            ) : (
+              <StrategySourceEditor
+                language={sourceFormat}
+                value={source}
+                onChange={onSourceChange}
+              />
+            )}
           </section>
 
           <section className="workshop-panel workshop-validation-panel">
@@ -1091,25 +1120,33 @@ export function WorkshopClient({ initialData }: WorkshopClientProps) {
             >
               Submit revision
             </button>
-            <button
-              disabled={!submitEnabled || accountSaving}
-              type="button"
-              onClick={() => void saveAccountRevision()}
-            >
-              {accountSaving ? "Saving..." : "Save to account"}
-            </button>
-            <a className="workshop-replay-link" href="/account">
-              Competitive account
-            </a>
+            {!localPractice && (
+              <>
+                {" "}
+                <button
+                  disabled={!submitEnabled || accountSaving}
+                  type="button"
+                  onClick={() => void saveAccountRevision()}
+                >
+                  {accountSaving ? "Saving..." : "Save to account"}
+                </button>
+                <a className="workshop-replay-link" href="/account">
+                  Competitive account
+                </a>
+              </>
+            )}
           </section>
 
           <section className="workshop-panel workshop-stack workshop-test-panel">
             <div className="workshop-row">
               <div>
-                <h2 className="workshop-heading">Gauntlet results</h2>
+                <h2 className="workshop-heading">
+                  {localPractice ? "Practice Match" : "Gauntlet results"}
+                </h2>
                 <p className="workshop-muted">
-                  Test matrices use immutable revisions and profile-scoped
-                  summaries.
+                  {localPractice
+                    ? "Run one Match on the Smoke arena. Results do not affect rankings."
+                    : "Test matrices use immutable revisions and profile-scoped summaries."}
                 </p>
               </div>
               <span className="workshop-chip">Smoke first</span>
@@ -1186,10 +1223,12 @@ export function WorkshopClient({ initialData }: WorkshopClientProps) {
                   MatchSet ID: {testResult.matchSetId} · Status:{" "}
                   {testResult.status} · Match count: {testResult.matchCount}
                 </p>
-                <p className="workshop-muted">
-                  Profile summary: W-L-D and reliability are scoped to this
-                  exact preset/opponent profile.
-                </p>
+                {!localPractice && (
+                  <p className="workshop-muted">
+                    Profile summary: W-L-D and reliability are scoped to this
+                    exact preset/opponent profile.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => void refreshTestStatus(testResult.matchSetId)}

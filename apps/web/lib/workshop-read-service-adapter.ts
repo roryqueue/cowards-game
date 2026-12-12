@@ -1,6 +1,8 @@
 import { createDatabasePool } from "@cowards/persistence/db"
 import { createCowardsLocalService } from "@cowards/service"
 
+export { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
+
 type WorkshopReadPool = ReturnType<typeof createDatabasePool>
 type WithPool = <T>(fn: (pool: WorkshopReadPool) => Promise<T>) => Promise<T>
 

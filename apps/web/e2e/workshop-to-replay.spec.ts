@@ -1,136 +1,179 @@
-import { expect, test } from "@playwright/test"
-
-const privateReplayMarkers = [
-  "Owner debug",
-  "Why this Soldier did nothing",
-  "ownerDebug",
-  "soldierInactivity",
-  "StrategyMemory",
-  "SoldierMemory",
-  "objectivePayload",
-  "Awareness Grid",
-  "strategySource",
-  "rawRuntimeDetails",
-]
+import { createDatabasePool } from "@cowards/persistence/db"
+import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
+import { randomUUID } from "node:crypto"
+import { expect, test, type Page } from "@playwright/test"
+import {
+  BOTTOM_STARTING_POSITIONS,
+  TOP_STARTING_POSITIONS,
+  CANONICAL_ARENA_CATALOG_V1_37,
+} from "@cowards/spec"
 
 test.skip(
   process.env.RUN_SERVICE_E2E !== "1",
-  "Service-backed Workshop-to-replay smoke requires local Postgres/Redis; set RUN_SERVICE_E2E=1 when services are available.",
+  "Use pnpm e2e:service with the local Workshop stack.",
 )
+test.use({ trace: "off" })
 
-test("Workshop edit-to-replay path opens a completed Match replay", async ({
-  page,
-}) => {
-  await page.goto("/workshop")
-  await expect(
-    page.getByRole("heading", { name: "Strategy Workshop" }),
-  ).toBeVisible()
-
-  await page.getByRole("button", { name: "Validate source" }).click()
-  await expect(page.getByText("Valid draft").first()).toBeVisible()
-
-  await page.getByRole("button", { name: "Submit revision" }).click()
-  await expect(page.getByText("Revision submitted")).toBeVisible()
-
-  await page.getByRole("button", { name: "Launch test" }).click()
-  const workerResponse = await page.request.post(
-    "/api/test-support/run-worker-once",
+async function expectFullStart(page: Page) {
+  const canvas = page.getByLabel("Replay board canvas")
+  await expect(canvas).toBeVisible()
+  await expect(page.getByText("Match start").first()).toBeVisible()
+  const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+    (a) => a.id === "arena:smoke:v1",
+  )!
+  const points = page.locator(".replay-board-proof-point")
+  const positions = [
+    ...BOTTOM_STARTING_POSITIONS,
+    ...TOP_STARTING_POSITIONS,
+    ...arena.terrainStones,
+  ]
+  await expect(points).toHaveCount(positions.length)
+  const { minX, minY, maxX, maxY } = arena.initialBounds
+  const observed = await points.evaluateAll((items) =>
+    items.map((item) => {
+      const node = item as HTMLElement
+      return [parseFloat(node.style.left), parseFloat(node.style.top)]
+    }),
   )
-  const workerPayload = await workerResponse.json()
-  expect(
-    workerResponse.status(),
-    `[worker_execution] ${JSON.stringify(workerPayload)}`,
-  ).toBe(200)
-  expect(
-    workerPayload,
-    "[worker_execution] worker did not complete queued Match",
-  ).toMatchObject({
-    status: "ok",
-  })
-
-  await expect(
-    page.getByText(/Test complete|Some Matches failed/),
-    "[chronicle_validation] Match did not reach a replayable terminal state",
-  ).toBeVisible()
-  await page.getByRole("link", { name: "Open replay" }).first().click()
-  await expect(page, "[replay_projection] Replay route did not open").toHaveURL(
-    /\/matches\/.*\/replay/,
-  )
-  await expect(
-    page.getByRole("heading", { name: "Replay" }),
-    "[ui_rendering] Replay heading did not render",
-  ).toBeVisible()
-  await expect(
-    page.getByRole("slider", { name: "Replay timeline" }),
-    "[ui_rendering] Replay timeline did not render",
-  ).toBeVisible()
-  await expect(
-    page.getByText("Inspector"),
-    "[ui_rendering] Replay inspector did not render",
-  ).toBeVisible()
-})
-
-test("Workshop failure sample keeps local replay public-only", async ({
-  page,
-}) => {
-  test.setTimeout(90_000)
-
-  await page.goto("/workshop")
-  await expect(
-    page.getByRole("heading", { name: "Strategy Workshop" }),
-  ).toBeVisible()
-
-  await page
-    .locator('[data-sample-id="sample:failure-thrown-exception"]')
-    .click()
-  await expect(page.getByText("Valid draft").first()).toBeVisible()
-
-  await page.getByRole("button", { name: "Submit revision" }).click()
-  await expect(page.getByText("Revision submitted")).toBeVisible()
-
-  await page.getByRole("button", { name: "Launch test" }).click()
-  const workerResponse = await page.request.post(
-    "/api/test-support/run-worker-once",
-  )
-  const workerPayload = await workerResponse.json()
-  expect(
-    workerResponse.status(),
-    `[worker_execution] ${JSON.stringify(workerPayload)}`,
-  ).toBe(200)
-  expect(
-    workerPayload,
-    "[worker_execution] worker did not complete queued failure-mode Match",
-  ).toMatchObject({ status: "ok" })
-
-  await expect(
-    page.getByText(/Test complete|Some Matches failed/),
-    "[chronicle_validation] failure-mode Match did not reach a replayable terminal state",
-  ).toBeVisible()
-
-  const ownerReplayLink = page.getByRole("link", { name: "Open owner debug" })
-  await expect(
-    ownerReplayLink,
-    "[replay_projection] local Workshop identity must not expose owner-debug replay links",
-  ).toHaveCount(0)
-
-  await page.getByRole("link", { name: "Open replay" }).first().click()
-  await expect(page.locator(".replay-status-chip")).toHaveText("Public view")
-  const runtimeViolationEvents = page.getByRole("button", {
-    name: /Timeline event \d+: RUNTIME_VIOLATION/,
-  })
-  const ownerSoldiers = page.getByRole("button", {
-    name: /Soldier player:workshop-local:/,
-  })
-  const runtimeViolationCount = await runtimeViolationEvents.count()
-  const ownerSoldierCount = await ownerSoldiers.count()
-  expect(runtimeViolationCount).toBeGreaterThan(0)
-  expect(ownerSoldierCount).toBeGreaterThan(0)
-
-  const publicBody = await page.locator("body").innerText()
-  for (const marker of privateReplayMarkers) {
-    expect(
-      publicBody,
-      `[public_privacy] public persisted replay leaked ${marker}`,
-    ).not.toContain(marker)
+  for (const { x, y } of positions) {
+    expect(x).toBeGreaterThanOrEqual(minX)
+    expect(x).toBeLessThanOrEqual(maxX)
+    expect(y).toBeGreaterThanOrEqual(minY)
+    expect(y).toBeLessThanOrEqual(maxY)
+    expect(observed).toContainEqual([
+      expect.closeTo((100 * (x - minX + 0.5)) / (maxX - minX + 1), 2),
+      expect.closeTo((100 * (y - minY + 0.5)) / (maxY - minY + 1), 2),
+    ])
   }
-})
+  const bounds = await canvas.boundingBox()
+  expect(bounds!.width).toBeGreaterThan(240)
+  expect(bounds!.x).toBeGreaterThanOrEqual(0)
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  )
+  await expect
+    .poll(async () => (await canvas.screenshot({ timeout: 12000 })).length, {
+      timeout: 30000,
+    })
+    .toBeGreaterThan(10000)
+}
+
+for (const failure of [false, true]) {
+  test(
+    failure
+      ? "Thrown Strategy exception yields a public violation replay"
+      : "Edited revision completes a Go-owned practice Match and replays after reload",
+    async ({ page }) => {
+      test.setTimeout(300_000)
+      const marker = "private-editor-" + randomUUID()
+      await page.goto("/workshop")
+      await expect(
+        page.getByRole("heading", { name: "Strategy Workshop" }),
+      ).toBeVisible()
+      if (failure)
+        await page
+          .locator('[data-sample-id="sample:failure-thrown-exception"]')
+          .click()
+      const editor = page.getByRole("textbox", {
+        name: "Strategy source",
+        exact: true,
+      })
+      const draft = await editor.inputValue()
+      const source = failure
+        ? draft + "\n// " + marker
+        : draft.replace(
+            "input.soldierMemory",
+            JSON.stringify({ secret: marker }),
+          )
+      expect(source).toContain(marker)
+      await editor.fill(source)
+      await page.getByRole("button", { name: "Validate source" }).click()
+      await expect(
+        page.getByText("Ready to submit", { exact: true }).first(),
+      ).toBeVisible({ timeout: 30000 })
+      const revisionResponse = page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/api/workshop/revisions") &&
+          r.request().method() === "POST",
+      )
+      await page.getByRole("button", { name: "Submit revision" }).click()
+      const revision = await revisionResponse
+      expect(revision.status()).toBe(201)
+      const revisionId = (await revision.json()).revision.id
+      await expect(page.getByText("Revision submitted")).toBeVisible()
+      const launchResponse = page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/api/workshop/tests") &&
+          r.request().method() === "POST",
+      )
+      await page.getByRole("button", { name: "Launch test" }).click()
+      const launch = await launchResponse
+      expect(launch.status()).toBe(201)
+      expect(launch.request().postDataJSON().revisionId).toBe(revisionId)
+      const { matchIds, matchCount } = await launch.json()
+      expect(matchCount).toBe(1)
+      const status = page.locator(".workshop-test-status")
+      await expect(status).toHaveText(/Test complete|Test failed/, {
+        timeout: 245000,
+      })
+      await expect(status).toHaveText("Test complete")
+      const pool = createDatabasePool({
+        connectionString: checkWorkshopDatabase(process.env.DATABASE_URL ?? "")
+          .href,
+      })
+      try {
+        const result = await pool.query(
+          `select r.locked_at is not null as locked, r.source = $3 as edited,
+           m.status, m.chronicle is not null as recorded
+           from local_workshop_matches m join strategy_revisions r
+             on m.bottom_strategy_revision_id = r.id
+           where m.id = $1 and r.id = $2`,
+          [matchIds[0], revisionId, source],
+        )
+        expect(result.rows).toEqual([
+          { locked: true, edited: true, status: "complete", recorded: true },
+        ])
+      } finally {
+        await pool.end()
+      }
+      await expect(
+        page.getByRole("link", { name: "Open owner debug" }),
+      ).toHaveCount(0)
+      await page.getByRole("link", { name: "Open replay" }).first().click()
+      await page.waitForURL(/\/matches\/.*\/replay/)
+      expect(decodeURIComponent(new URL(page.url()).pathname)).toBe(
+        "/matches/" + matchIds[0] + "/replay",
+      )
+      const response = await page.reload()
+      expect(response?.ok()).toBe(true)
+      await expect(page.locator(".replay-status-chip")).toHaveText(
+        "Public view",
+      )
+      await expect(
+        page.getByRole("slider", { name: "Replay timeline" }),
+      ).toBeVisible()
+      await expectFullStart(page)
+      const html = await response!.text()
+      for (const name of [
+        marker,
+        "strategyMemory",
+        "soldierMemory",
+        "objectivePayload",
+        "strategySource",
+        "rawRuntimeDetails",
+        "awarenessGrid",
+      ]) {
+        expect(html.includes(name), "Public response exposed " + name).toBe(
+          false,
+        )
+      }
+      const violations = page.getByRole("button", {
+        name: /Timeline event \d+: RUNTIME_VIOLATION/,
+      })
+      if (failure) await expect(violations.first()).toBeVisible()
+      else await expect(violations).toHaveCount(0)
+      await page.getByRole("button", { name: "Step forward" }).click()
+      await expect(page.getByText(/Round 1/).first()).toBeVisible()
+    },
+  )
+}

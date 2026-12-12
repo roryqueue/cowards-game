@@ -878,9 +878,3 @@ func runGoBackendWithDependencies(ctx context.Context, dependencies liveServerDe
 	}
 	return nil
 }
-
-func main() {
-	if err := runGoBackendWithDependencies(context.Background(), defaultLiveServerDependencies(), http.ListenAndServe); err != nil {
-		log.Fatal(err)
-	}
-}

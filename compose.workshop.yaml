@@ -1,0 +1,28 @@
+name: cowards-workshop
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: cowards
+      POSTGRES_PASSWORD: cowards
+      POSTGRES_DB: cowards_workshop
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - workshop-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cowards -d cowards_workshop"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis:8
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  workshop-data:

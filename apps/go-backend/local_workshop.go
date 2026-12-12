@@ -1,0 +1,300 @@
+//go:build localworkshop
+
+package main
+
+// A separate binary for unranked practice. No production routes, job queue,
+// receipts, competition tables, or installed authority are available here.
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const localContract = "local-workshop-v1"
+
+type localWorkshop struct {
+	pool                           *pgxpool.Pool
+	client                         *http.Client
+	endpoint, token, internalToken string
+}
+
+func localLoopback(host string) bool {
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+}
+
+func newLocalWorkshop(ctx context.Context) (*localWorkshop, error) {
+	host, _, err := net.SplitHostPort(listenAddr())
+	runtime, parseErr := url.Parse(os.Getenv("COWARDS_RUNTIME_SERVICE_URL"))
+	token := runtimeServicePrivateArtifactToken()
+	internalToken := strings.TrimSpace(os.Getenv("COWARDS_GO_BACKEND_INTERNAL_TOKEN"))
+	if os.Getenv("COWARDS_LOCAL_WORKSHOP") != "1" || dataMode() != "local-workshop" || os.Getenv("NODE_ENV") == "production" ||
+		err != nil || !localLoopback(host) || parseErr != nil || runtime.Scheme != "http" || runtime.User != nil || !localLoopback(runtime.Hostname()) ||
+		runtime.Port() == "" || (runtime.Path != "" && runtime.Path != "/") || runtime.RawQuery != "" || runtime.Fragment != "" ||
+		len(internalToken) < 32 || len(token) < 32 || internalToken == token {
+		return nil, errors.New("local workshop requires explicit local mode, loopback addresses and separate credentials")
+	}
+	db := os.Getenv("DATABASE_URL")
+	uri, err := url.Parse(db)
+	if err != nil || (uri.Scheme != "postgres" && uri.Scheme != "postgresql") || !localLoopback(uri.Hostname()) || uri.RawQuery != "" || uri.Fragment != "" ||
+		(uri.Path != "/cowards_workshop" && uri.Path != "/cowards_workshop_test") {
+		return nil, errors.New("local workshop requires a dedicated loopback database")
+	}
+	pool, err := pgxpool.New(ctx, db)
+	if err != nil {
+		return nil, errors.New("invalid workshop database configuration")
+	}
+	if _, err := pool.Exec(ctx, "select id from local_workshop_matches limit 0"); err != nil {
+		pool.Close()
+		return nil, errors.New("initialize the local workshop database before starting Go")
+	}
+	return &localWorkshop{
+		pool: pool, endpoint: runtime.JoinPath("local/execute-match").String(), token: token, internalToken: internalToken,
+		client: &http.Client{Timeout: 4 * time.Minute, Transport: &http.Transport{DisableCompression: true},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	}, nil
+}
+
+func main() {
+	ctx := context.Background()
+	w, err := newLocalWorkshop(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer w.pool.Close()
+	listener, err := net.Listen("tcp", listenAddr())
+	if err != nil {
+		log.Fatal(err)
+	}
+	if os.Getenv("COWARDS_GO_ORCHESTRATION") != "0" {
+		go w.poll(ctx)
+	}
+	log.Printf("local Workshop practice listening on %s", listener.Addr())
+	server := http.Server{Handler: w.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+func (w *localWorkshop) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(rw http.ResponseWriter, r *http.Request) {
+		writeJSON(rw, 200, json.RawMessage(`{"status":"ok","mode":"local-workshop","counted":false}`))
+	})
+	mux.HandleFunc("GET /internal/workshop/matches/{matchId}/chronicle", func(rw http.ResponseWriter, r *http.Request) {
+		var artifact json.RawMessage
+		err := w.pool.QueryRow(r.Context(), "select chronicle from local_workshop_matches where id=$1 and status='complete'", r.PathValue("matchId")).Scan(&artifact)
+		localReply(rw, err, map[string]any{"chronicle": artifact})
+	})
+	mux.HandleFunc("GET /internal/workshop/tests/{matchSetId}", func(rw http.ResponseWriter, r *http.Request) {
+		var id, status, bottom, top string
+		var replay bool
+		err := w.pool.QueryRow(r.Context(), `select id,status,bottom_player_id,top_player_id,chronicle is not null
+      from local_workshop_matches where match_set_id=$1`, r.PathValue("matchSetId")).Scan(&id, &status, &bottom, &top, &replay)
+		localReply(rw, err, map[string]any{"matches": []any{map[string]any{
+			"matchId": id, "status": status, "bottomPlayerId": bottom, "topPlayerId": top, "hasReplay": replay,
+		}}})
+	})
+	mux.HandleFunc("POST /internal/match-jobs/run-once", func(rw http.ResponseWriter, r *http.Request) {
+		ids, ok := decodeRunMatchJobOnceAllowlist(rw, r)
+		if !ok {
+			return
+		}
+		if len(ids) == 0 {
+			http.Error(rw, "Specify a local Match", 400)
+			return
+		}
+		result, err := w.runOnce(r.Context(), ids)
+		localReply(rw, err, result)
+	})
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path != "/health" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Cowards-Internal-Token")), []byte(w.internalToken)) != 1 {
+			http.Error(rw, "Forbidden", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(rw, r)
+	})
+}
+
+func localReply(rw http.ResponseWriter, err error, value any) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(rw, "Not found", 404)
+		return
+	}
+	payload, marshalErr := json.Marshal(value)
+	if err != nil || marshalErr != nil {
+		http.Error(rw, "Workshop unavailable", 503)
+		return
+	}
+	writeJSON(rw, 200, payload)
+}
+
+func (w *localWorkshop) poll(ctx context.Context) {
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if _, err := w.runOnce(ctx, nil); err != nil {
+				log.Print("Unable to process local Workshop queue")
+			}
+		}
+	}
+}
+
+type practiceRequest struct {
+	ContractVersion string              `json:"contractVersion"`
+	RequestID       string              `json:"requestId"`
+	Match           runtimeServiceMatch `json:"match"`
+	Strategies      struct {
+		Bottom runtimeServiceStrategyRevision `json:"bottom"`
+		Top    runtimeServiceStrategyRevision `json:"top"`
+	} `json:"strategies"`
+}
+
+func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrchestrationResult, error) {
+	var result goMatchOrchestrationResult
+	// A crashed executor cannot issue a result later. Fail closed once the
+	// request deadline plus one minute of bookkeeping time has expired.
+	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='failed_system',finished_at=now()
+  where status='running' and claimed_at < now()-interval '5 minutes' and ($1::text[] is null or id=any($1))`, ids); err != nil {
+		return result, err
+	}
+	input := practiceRequest{ContractVersion: localContract}
+	m := &input.Match
+	err := w.pool.QueryRow(ctx, `
+  update local_workshop_matches set status='running',claimed_at=now()
+  where id=(select id from local_workshop_matches
+    where status='pending' and ($1::text[] is null or id=any($1))
+    order by created_at,id limit 1 for update skip locked)
+  returning id,seed,arena_variant,bottom_player_id,top_player_id,bottom_strategy_revision_id,top_strategy_revision_id`, ids).
+		Scan(&m.MatchID, &m.Seed, &m.ArenaVariant, &m.BottomPlayerID, &m.TopPlayerID, &m.BottomStrategyRevisionID, &m.TopStrategyRevisionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		result.Status = "idle"
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	input.RequestID = "practice:" + m.MatchID
+	result.MatchID = m.MatchID
+	chronicle, err := w.execute(ctx, &input)
+	result.Status = "complete"
+	if err != nil {
+		log.Printf("Local practice failed: %s", err)
+		result.Status = "failed_system"
+		chronicle = nil
+	}
+	// Even a disconnected manual caller must not leave a claimed job running.
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	tag, err := w.pool.Exec(commitCtx, `update local_workshop_matches set status=$2,chronicle=$3,finished_at=now()
+  where id=$1 and status='running'`, m.MatchID, result.Status, chronicle)
+	if err != nil || tag.RowsAffected() != 1 {
+		return result, errors.New("local practice completion unavailable")
+	}
+	return result, nil
+}
+
+var practiceMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:0$`)
+
+func validPracticeMatch(m runtimeServiceMatch) bool {
+	// The public replay reader derives initiative from this seed. Practice
+	// always runs the first canonical condition, with bottom moving first.
+	if !practiceMatchID.MatchString(m.MatchID) || m.Seed != "seed:smoke:001:practice" || m.BottomPlayerID != "player:workshop-local" ||
+		(m.TopPlayerID != "player:opponent:cautious" && m.TopPlayerID != "player:opponent:reckless") ||
+		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || m.BottomStrategyRevisionID == m.TopStrategyRevisionID ||
+		!validateGoCanonicalArena(m.ArenaVariant).OK {
+		return false
+	}
+	catalog, ok := arenaSetAuthorityV137CandidateBySemanticAuthorityKey(currentSemanticAuthorityGenerated().SemanticAuthorityKey)
+	if !ok {
+		return false
+	}
+	for _, arena := range catalog.Arenas {
+		if arena.ID == "arena:smoke:v1" && arena.Schedulable {
+			canonical := candidateArenaConfigV119(arena)
+			for _, key := range []string{"id", "name", "initialBounds", "terrainStones"} {
+				if !jsonValuesEqual(m.ArenaVariant[key], canonical[key]) {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s *runtimeServiceStrategyRevision) error {
+	err := w.pool.QueryRow(ctx, `select id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata
+   from strategy_revisions where id=$1 and strategy_id=$2 and locked_at is not null
+     and (strategy_id <> 'strategy:local-workshop' or
+       (id = 'strategy-revision:workshop:typescript:' || source_hash and metadata->'tags' @> '["local-practice"]'::jsonb))`, id, strategy).
+		Scan(&s.ID, &s.Source, &s.SourceHash, &s.SourceBytes, &s.Runtime, &s.EngineCompatibility, &s.Validation, &s.Metadata)
+	current := currentSemanticAuthorityGenerated()
+	if err != nil || s.SourceBytes <= 0 || s.SourceBytes > 65536 || len(s.Source) != s.SourceBytes || hashStrategySourceForGo(s.Source) != s.SourceHash ||
+		stringValue(s.Runtime, "abiVersion") != current.RuntimeABI || stringValue(mapValue(s.Runtime, "language"), "id") != "typescript" ||
+		stringValue(s.EngineCompatibility, "spec") != current.Rules || stringValue(s.EngineCompatibility, "engine") != current.Engine ||
+		!boolValue(s.Validation, "valid") || stringValue(s.Validation, "sourceHash") != s.SourceHash || runtimeServiceIntValue(s.Validation, "sourceBytes") != s.SourceBytes {
+		return errors.New("invalid or unlocked practice revision")
+	}
+	return nil
+}
+
+func (w *localWorkshop) execute(ctx context.Context, input *practiceRequest) (json.RawMessage, error) {
+	m := input.Match
+	if !validPracticeMatch(m) {
+		return nil, errors.New("invalid practice Match")
+	}
+	if err := w.loadRevision(ctx, m.BottomStrategyRevisionID, "strategy:local-workshop", &input.Strategies.Bottom); err != nil {
+		return nil, err
+	}
+	if err := w.loadRevision(ctx, m.TopStrategyRevisionID, "strategy:"+strings.TrimPrefix(m.TopPlayerID, "player:opponent:"), &input.Strategies.Top); err != nil {
+		return nil, err
+	}
+	return w.callRuntime(ctx, input)
+}
+
+func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest) (json.RawMessage, error) {
+	body, err := json.Marshal(input)
+	if err != nil {
+		return nil, errors.New("invalid practice input")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, errors.New("invalid practice service")
+	}
+	req.Header.Set(runtimeServicePrivateArtifactTokenHeader, w.token)
+	req.Header.Set("Content-Type", "application/json")
+	response, err := w.client.Do(req)
+	if err != nil {
+		return nil, errors.New("runtime unavailable")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("runtime HTTP %d", response.StatusCode)
+	}
+	const limit = 32 << 20
+	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil || len(raw) > limit {
+		return nil, errors.New("invalid runtime response size")
+	}
+	return practiceChronicle(input, raw)
+}

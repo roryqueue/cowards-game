@@ -327,7 +327,7 @@ const privateArtifactToken = (configured?: string | undefined): string =>
   process.env.COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN?.trim() ??
   ""
 
-const privateArtifactRequestAuthorized = (
+export const privateArtifactRequestAuthorized = (
   request: IncomingMessage,
   token: string,
 ): boolean => {
@@ -413,7 +413,7 @@ const publicValidationMetadata = (
   }
 }
 
-const validateStrategyRequest = (
+export const validateStrategyRequest = (
   rawRequest: unknown,
   options: {
     includePrivateArtifact?: boolean

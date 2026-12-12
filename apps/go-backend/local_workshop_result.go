@@ -1,0 +1,117 @@
+//go:build localworkshop
+
+package main
+
+import (
+	"encoding/json"
+	"errors"
+)
+
+type practiceResult struct {
+	RequestID                string          `json:"requestId"`
+	OK                       bool            `json:"ok"`
+	Chronicle                map[string]any  `json:"chronicle"`
+	FinalState               map[string]any  `json:"finalState"`
+	CandidateReproducibility json.RawMessage `json:"candidateReproducibility"`
+	BoundaryAnchors          json.RawMessage `json:"boundaryAnchors"`
+}
+
+// The container and runtime are separate trust boundaries. Persist only the
+// Chronicle, and only after independently checking the request, initial board,
+// every replay boundary and the final state in Go.
+func practiceChronicle(input *practiceRequest, raw []byte) (json.RawMessage, error) {
+	var response practiceResult
+	if err := decodeStrictJSONUseNumber(raw, &response); err != nil || !response.OK || response.RequestID != input.RequestID {
+		return nil, errors.New("invalid practice response")
+	}
+	m, state, chronicle := input.Match, response.FinalState, response.Chronicle
+	if stringValue(state, "matchId") != m.MatchID || stringValue(state, "seed") != m.Seed ||
+		!jsonValuesEqual(state["arenaVariant"], m.ArenaVariant) || stringValue(state, "initialInitiativePlayerId") != m.BottomPlayerID {
+		return nil, errors.New("practice Match input mismatch")
+	}
+	// The shared semantic validator predates explicit initial initiative.
+	// Check that field above before passing it the common projection.
+	delete(state, "initialInitiativePlayerId")
+	players := sliceValue(state, "players")
+	if !validateGoCanonicalGameState(state).OK || len(players) != 2 {
+		return nil, errors.New("invalid practice final state")
+	}
+	for _, rawPlayer := range players {
+		player := rawPlayer.(map[string]any)
+		id, revision := m.BottomPlayerID, m.BottomStrategyRevisionID
+		if stringValue(player, "side") == "top" {
+			id, revision = m.TopPlayerID, m.TopStrategyRevisionID
+		}
+		if stringValue(player, "id") != id || stringValue(player, "strategyRevisionId") != revision {
+			return nil, errors.New("practice player mismatch")
+		}
+	}
+	if err := validateGoChronicleShape(chronicle); err != nil {
+		return nil, errors.New("invalid practice Chronicle")
+	}
+	if _, err := runtimeSemanticReconstructedTerminalStateHashV117(chronicle, state); err != nil {
+		return nil, err
+	}
+	events := sliceValue(chronicle, "events")
+	first := mapValue(events[0].(map[string]any), "payload")
+	if stringValue(first, "matchId") != m.MatchID || stringValue(first, "seed") != m.Seed {
+		return nil, errors.New("practice start mismatch")
+	}
+	for i, snapshot := range sliceValue(chronicle, "snapshots") {
+		board := mapValue(snapshot.(map[string]any), "board")
+		if !validPracticeBoard(m, board, i == 0) {
+			return nil, errors.New("invalid practice board")
+		}
+	}
+	return json.Marshal(chronicle)
+}
+
+func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial bool) bool {
+	bounds, ok := semanticBoundsValue(board["bounds"])
+	arena, _ := semanticBoundsValue(m.ArenaVariant["initialBounds"])
+	if !ok || bounds.MinX < arena.MinX || bounds.MaxX > arena.MaxX || bounds.MinY < arena.MinY || bounds.MaxY > arena.MaxY ||
+		bounds.MinX >= bounds.MaxX || bounds.MinY >= bounds.MaxY || (initial && bounds != arena) {
+		return false
+	}
+	// Practice accepts only the terrain-free canonical Smoke arena.
+	if !jsonValuesEqual(board["terrainStones"], m.ArenaVariant["terrainStones"]) {
+		return false
+	}
+	expected := map[semanticPosition]string{}
+	for _, p := range semanticBottomStarts {
+		expected[p] = m.BottomPlayerID
+	}
+	for _, p := range semanticTopStarts {
+		expected[p] = m.TopPlayerID
+	}
+	soldiers := sliceValue(board, "soldiers")
+	if len(soldiers) != len(expected) {
+		return false
+	}
+	occupied := map[semanticPosition]bool{}
+	for _, raw := range soldiers {
+		s, ok := semanticMap(raw)
+		if !ok || !semanticExactKeys(s, "id", "ownerPlayerId", "position", "status", "facing", "lastSuccessfulMoveDirection") {
+			return false
+		}
+		if !initial && stringValue(s, "status") == "FALLEN" {
+			continue
+		}
+		p, ok := semanticPositionValue(s["position"])
+		if !ok || !semanticWithinBounds(p, bounds) || occupied[p] {
+			return false
+		}
+		occupied[p] = true
+		if initial {
+			owner := expected[p]
+			facing := "UP"
+			if owner == m.TopPlayerID {
+				facing = "DOWN"
+			}
+			if owner == "" || owner != stringValue(s, "ownerPlayerId") || stringValue(s, "facing") != facing || stringValue(s, "status") != "ACTIVE" || s["lastSuccessfulMoveDirection"] != nil {
+				return false
+			}
+		}
+	}
+	return true
+}

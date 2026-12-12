@@ -8,8 +8,9 @@ PGHOST="${PGHOST:-localhost}"
 PGPORT="${PGPORT:-5432}"
 PGUSER_APP="${PGUSER_APP:-cowards}"
 PGPASSWORD_APP="${PGPASSWORD_APP:-cowards}"
-PGDATABASE_APP="${PGDATABASE_APP:-cowards_game}"
-DATABASE_URL="${DATABASE_URL:-postgresql://${PGUSER_APP}:${PGPASSWORD_APP}@${PGHOST}:${PGPORT}/${PGDATABASE_APP}}"
+PGDATABASE_APP="cowards_workshop"
+LOCAL_DATABASE_URL="postgresql://${PGUSER_APP}:${PGPASSWORD_APP}@${PGHOST}:${PGPORT}/${PGDATABASE_APP}"
+DATABASE_URL="${DATABASE_URL:-$LOCAL_DATABASE_URL}"
 
 require_command() {
   if ! command -v "$1" >/dev/null 2>&1; then
@@ -66,62 +67,19 @@ ensure_database() {
   fi
 }
 
-migrate_database() {
-  echo "Running database migrations."
-  DATABASE_URL="$DATABASE_URL" pnpm exec tsx -e "
-    import { createDatabasePool } from './packages/persistence/src/db.ts';
-    import { migrate } from './packages/persistence/src/migrations.ts';
-    void (async () => {
-      const pool = createDatabasePool();
-      try {
-        const result = await migrate(pool);
-        console.log(JSON.stringify(result));
-      } finally {
-        await pool.end();
-      }
-    })();
-  "
-}
-
-run_preflight() {
-  echo "Running local preflight checks."
-  DATABASE_URL="$DATABASE_URL" pnpm preflight -- --skip-redis --skip-web
-}
-
 main() {
-  if [ "${1:-}" = "--" ]; then
-    shift
-  fi
-
+  if [ "${1:-}" = "--" ]; then shift; fi
   cd "$ROOT_DIR"
-  require_command pnpm
-  start_postgres
-  ensure_database
-  migrate_database
-
-  if [ "${1:-}" = "--setup-only" ]; then
-    echo "Local database is ready at ${DATABASE_URL}."
-    echo "Run: DATABASE_URL=\"${DATABASE_URL}\" pnpm preflight -- --skip-redis --skip-web"
-    return 0
+  export DATABASE_URL COWARDS_LOCAL_WORKSHOP=1
+  node --import tsx --input-type=module -e 'import { checkWorkshopDatabase } from "./packages/persistence/src/local-workshop.ts"; checkWorkshopDatabase(process.env.DATABASE_URL)'
+  if [ "$DATABASE_URL" = "$LOCAL_DATABASE_URL" ]; then
+    start_postgres
+    ensure_database
   fi
-
-  run_preflight
-
-  echo "Starting Coward's Game web app and worker."
-  echo "Web: http://localhost:3000"
-
-  DATABASE_URL="$DATABASE_URL" pnpm --filter @cowards/web dev &
-  web_pid=$!
-  DATABASE_URL="$DATABASE_URL" pnpm --filter @cowards/worker dev &
-  worker_pid=$!
-
-  cleanup() {
-    kill "$web_pid" "$worker_pid" >/dev/null 2>&1 || true
-    wait "$web_pid" "$worker_pid" >/dev/null 2>&1 || true
-  }
-  trap cleanup INT TERM EXIT
-
-  wait "$web_pid" "$worker_pid"
+  if [ "${1:-}" = "--setup-only" ]; then
+    exec node --import tsx scripts/local-workshop-db.ts
+  fi
+  exec node --import tsx scripts/local-workshop.ts --skip-redis "$@"
 }
 
 main "$@"

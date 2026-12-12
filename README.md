@@ -13,9 +13,37 @@ node --import tsx tools/retest/demo.mjs
 
 Open the printed loopback URL and choose **Play walkthrough**. Compare a sideways Push with turning away from the same opponent. The demo uses the current engine and a staged two-Soldier position. It needs no database, account or private files. Stop it with Ctrl+C.
 
-## Run locally
+## Run a local Match
 
-Start the web interface with `pnpm --filter @cowards/web dev`. For replay fixtures, use a separate terminal with a free port and let Playwright start its own server.
+Use Node 24, pnpm 11.1.2, Go 1.25 and Docker with Compose on macOS or Linux. Start Docker, leave `DATABASE_URL` unset and run the following from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [Strategy Workshop](http://127.0.0.1:3000/workshop). Edit the TypeScript draft, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
+
+This practice mode runs one unranked Match on the canonical Smoke arena. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
+
+- The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal credentials each time.
+- Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
+- `pnpm dev:local` uses native PostgreSQL on port 5432 and skips Redis. Docker is still required for Strategy isolation.
+
+### Browser checks
+
+Stop any existing web dev server first. With Docker running, use
+
+```sh
+pnpm exec playwright install chromium
+pnpm workshop:up
+pnpm e2e:service
+pnpm workshop:down
+```
+
+The service suite launches the same Go and runtime processes as local development. It exercises a saved edit and a throwing Strategy, checks the canonical start and reloads each public replay.
+
+For replay fixtures alone, let Playwright start its own server.
 
 ```sh
 pnpm exec playwright install chromium
@@ -23,12 +51,6 @@ PLAYWRIGHT_BASE_URL=http://localhost:3187 COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_I
 ```
 
 The requester ID belongs to the test fixture. Keep it scoped to that command. The suite checks public privacy and owner-only views across desktop, tablet and mobile.
-
-### Live Matches
-
-The [Go backend](apps/go-backend/README.md) owns live Match jobs. It defaults to fixtures. Live execution requires `COWARDS_GO_BACKEND_DATA_MODE=live`, PostgreSQL, the runtime service and its configured runtime evidence. `pnpm services:up` starts PostgreSQL and Redis. Preflight requires `COWARDS_GO_BACKEND_URL` and `COWARDS_GO_BACKEND_INTERNAL_TOKEN`.
-
-The TypeScript worker is retired. The legacy `dev:full` and `dev:local` commands still reference it, and `e2e:service` calls its retired test endpoint. The [roadmap](.planning/ROADMAP.md) tracks the work to restore the full local loop. See [verification notes](docs/verification.md) for the separate runtime proof setup.
 
 ## Development checks
 

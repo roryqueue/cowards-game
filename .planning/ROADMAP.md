@@ -2,11 +2,9 @@
 
 No milestone is active. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
-## 1. Restore the live Workshop to replay check
+## 1. Local Workshop and replay
 
-The [service test](../apps/web/e2e/workshop-to-replay.spec.ts) expects HTTP 200 from a [retired endpoint](../apps/web/app/api/test-support/run-worker-once/route.ts) that always returns 404. The [CI service job](../.github/workflows/ci.yml) also runs [preflight](../scripts/preflight.ts) without the required Go URL and internal token.
-
-Use a CI image supported by the pinned Playwright version so the browser jobs can start. Start PostgreSQL, Redis, the configured runtime service and the live Go backend before preflight. Route the test through Go-owned execution. Keep the retired endpoint closed. Align local startup, sample environment settings and CI. Verify from a clean checkout that a player can edit, submit a revision, create a MatchSet, execute and replay it with a plausible full board and private fields withheld.
+Use [local practice](../README.md#run-a-local-match) for one unranked TypeScript Match. The [service suite](../apps/web/e2e/workshop-to-replay.spec.ts) covers editing, revision locking, the Go queue, Docker execution, the canonical start, public replay privacy and a Strategy exception. The retired worker endpoint stays closed. Production execution still requires its separate [runtime proof](../docs/verification.md).
 
 ## 2. Make routine verification reliable
 

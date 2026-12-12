@@ -11,6 +11,9 @@ importers:
       '@cowards/golden':
         specifier: workspace:*
         version: link:packages/golden
+      '@cowards/persistence':
+        specifier: workspace:*
+        version: link:packages/persistence
       '@cowards/spec':
         specifier: workspace:*
         version: link:packages/spec

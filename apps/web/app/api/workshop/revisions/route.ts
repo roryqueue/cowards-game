@@ -1,3 +1,4 @@
+import { workshopRuntimeEndpoint } from "../../../../lib/local-workshop.js"
 import { getSupportedStrategyLanguageBySourceFormat } from "@cowards/spec"
 import { workshopServer } from "../../../workshop/server.js"
 import { isStorageUnavailableError } from "../../../workshop/server.js"
@@ -22,7 +23,7 @@ const runtimeServiceValidateStrategy = async (
   sourceFormat: "typescript" | "python" | "rust" | "zig",
   source: string,
 ): Promise<Partial<WorkshopSubmitRequest> | { error: string }> => {
-  const endpoint = process.env.COWARDS_RUNTIME_SERVICE_URL?.replace(/\/$/, "")
+  const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
     return {
       error: runtimeServiceSubmitError(sourceFormat),
@@ -39,6 +40,7 @@ const runtimeServiceValidateStrategy = async (
   try {
     response = await fetch(`${endpoint}/validate-strategy`, {
       method: "POST",
+      redirect: "error",
       headers: {
         "content-type": "application/json",
         "x-cowards-private-artifact-token": privateArtifactToken,
@@ -111,6 +113,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const sourceFormat = body.sourceFormat ?? "typescript"
+  if (
+    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
+    sourceFormat !== "typescript"
+  ) {
+    return Response.json(
+      { error: "Local practice requires TypeScript." },
+      { status: 400 },
+    )
+  }
   const runtimeValidation =
     sourceFormat === "typescript" ||
     sourceFormat === "python" ||

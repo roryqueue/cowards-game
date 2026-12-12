@@ -1,7 +1,10 @@
+import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { createDatabasePool } from "@cowards/persistence/db"
 import {
   buildWorkshopRevision,
   createWorkshopTestMatchSet,
+  createLocalWorkshopPractice,
+  workshopRuntimeSemantics,
   getWorkshopRevisionSource,
   getWorkshopSnapshot,
   getWorkshopStaticSnapshot,
@@ -26,7 +29,6 @@ import type {
   StrategyRevisionId,
 } from "@cowards/spec"
 import {
-  describeStrategyRuntimeProductSemantics,
   getSupportedStrategyLanguageBySourceFormat,
   getSupportedStrategyLanguageRecord,
   type StrategyArtifactSourceFormat,
@@ -54,6 +56,7 @@ export interface WorkshopServerDeps {
 }
 
 const withDatabasePool: WithPool = async (fn) => {
+  localWorkshopEnabled()
   const pool = createDatabasePool()
   try {
     return await fn(pool)
@@ -82,7 +85,7 @@ const revisionToSummary = (
     valid: revision.validation.valid,
     validation: revision.validation,
     metadata: publicWorkshopRevisionMetadata(revision.metadata),
-    runtimeSemantics: describeStrategyRuntimeProductSemantics(revision.runtime),
+    runtimeSemantics: workshopRuntimeSemantics(revision),
     createdAt: new Date().toISOString(),
     usedInMatches: 0,
   },
@@ -101,7 +104,11 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
   const source = deps.getSource ?? getWorkshopRevisionSource
   const insertRevision = deps.insertRevision ?? insertWorkshopRevision
   const revisionBuilder = deps.buildRevision ?? buildWorkshopRevision
-  const createTest = deps.createTestMatchSet ?? createWorkshopTestMatchSet
+  const createTest =
+    deps.createTestMatchSet ??
+    (localWorkshopEnabled()
+      ? createLocalWorkshopPractice
+      : createWorkshopTestMatchSet)
   const testSummary = deps.getTestSummary ?? getWorkshopTestSummary
   const analyticsSnapshot =
     deps.getAnalyticsSnapshot ?? getWorkshopAnalyticsSnapshot

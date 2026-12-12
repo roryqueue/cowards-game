@@ -1,6 +1,7 @@
 import { createDatabasePool } from "@cowards/persistence/db"
 import {
   createPostgresChronicleStore,
+  createChronicleMetadata,
   type ChronicleMetadata,
   type ChronicleStore,
 } from "@cowards/persistence/quarantine-lifecycle"
@@ -14,6 +15,8 @@ import type {
 } from "@cowards/spec"
 import {
   SERVICE_API_VERSION,
+  ChronicleSchema,
+  type Chronicle,
   type MatchExecutionLifecycleV1,
   toMatchExecutionReplayEvidenceV1,
 } from "@cowards/spec"
@@ -41,6 +44,10 @@ import {
   getReplayFixtureScenarioId,
   isReplayFixtureMatch,
 } from "./replay-fixture.js"
+import {
+  isPracticeMatch,
+  readPracticeChronicle,
+} from "../../lib/local-workshop.js"
 import { replayCompetitionEvidenceRows } from "../matchsets/evidence-copy.js"
 
 type WithPool = <T>(fn: (pool: Queryable) => Promise<T>) => Promise<T>
@@ -280,6 +287,24 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
   const matchExecutionFixtureClient =
     createMatchExecutionFixturePublicReadClient(env)
 
+  const loadPracticeReplay = async (matchId: MatchId) => {
+    const data = await readPracticeChronicle(matchId, env, deps.fetchImpl)
+    if (data === null) return null
+    const artifact = ChronicleSchema.parse(data) as Chronicle
+    const metadata = createChronicleMetadata(artifact)
+    if (
+      metadata.matchId !== matchId ||
+      metadata.arenaVariantId !== "arena:smoke:v1" ||
+      metadata.bottomPlayerId !== LOCAL_WORKSHOP_PLAYER_ID ||
+      !["player:opponent:cautious", "player:opponent:reckless"].includes(
+        metadata.topPlayerId,
+      )
+    ) {
+      throw new Error("Mismatched practice Chronicle.")
+    }
+    return { artifact, metadata }
+  }
+
   const resolveReplayCompetitionContext = async (
     matchId: MatchId,
   ): Promise<ReplayCompetitionContextDto | undefined> => {
@@ -335,6 +360,10 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
       matchId: MatchId,
     ): Promise<PublicReplayMetadataServiceDto | null> {
       const resolvedMatchId = decodeMatchId(matchId)
+      if (isPracticeMatch(resolvedMatchId, env)) {
+        const stored = await loadPracticeReplay(resolvedMatchId)
+        return stored && toPublicReplayMetadata(stored.metadata)
+      }
       const fixture =
         await matchExecutionFixtureClient?.getPublicReplayMetadata(
           resolvedMatchId,
@@ -363,6 +392,26 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
       options: GetMatchReplayOptions = {},
     ): Promise<ReplayPageData> {
       const resolvedMatchId = decodeMatchId(matchId)
+      if (isPracticeMatch(resolvedMatchId, env)) {
+        try {
+          const stored = await loadPracticeReplay(resolvedMatchId)
+          if (stored)
+            return buildReadyReplayFromStoredChronicle(stored, options)
+          return {
+            status: "unavailable",
+            matchId: resolvedMatchId,
+            reason: "missing-chronicle",
+            message: publicReplayUnavailableMessage("missing-chronicle"),
+          }
+        } catch {
+          return {
+            status: "unavailable",
+            matchId: resolvedMatchId,
+            reason: "invalid-chronicle",
+            message: publicReplayUnavailableMessage("invalid-chronicle"),
+          }
+        }
+      }
       if (isReplayFixtureMatch(resolvedMatchId, env)) {
         return attachReplayCompetitionContext(
           createReplayFixtureData({

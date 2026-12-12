@@ -48,57 +48,30 @@ jobs:
 
   service-e2e:
     name: Service-backed E2E
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: cowards
-          POSTGRES_PASSWORD: cowards
-          POSTGRES_DB: cowards_game
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U cowards -d cowards_game"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:8
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://cowards:cowards@localhost:5432/cowards_game
-      REDIS_URL: redis://localhost:6379
-      COWARDS_RUNTIME_SERVICE_URL: http://127.0.0.1:3107
-      COWARDS_PROVIDER_VALIDATION_SECRET: cowards-provider-validation-ci-secret-v1.33
-      STRATEGY_EXECUTION_ADAPTER: worker-thread
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/go-backend/go.mod
+          cache-dependency-path: apps/go-backend/go.sum
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm preflight -- --skip-web
-      - name: Start runtime service
-        run: |
-          pnpm --filter @cowards/runtime-service start > /tmp/cowards-runtime-service.log 2>&1 &
-          for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:3107/health >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/cowards-runtime-service.log
-          exit 1
+      - run: pnpm workshop:up
+      - run: go test -tags localworkshop -run '^TestLocalWorkshop' .
+        working-directory: apps/go-backend
+        env:
+          COWARDS_GO_BACKEND_TEST_DATABASE_URL: postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop
+      - run: docker pull node:24-alpine
+      - run: COWARDS_RUN_CONTAINER_SANDBOX=1 pnpm exec vitest run --maxWorkers=1 apps/runtime-service/src/local.test.ts scripts/local-workshop-db.test.ts scripts/preflight-v1-17.test.ts
       - run: pnpm e2e:service
+      - if: always()
+        run: pnpm workshop:down
 
   visual-e2e:
     name: Replay visual regression
