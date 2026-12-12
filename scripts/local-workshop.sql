@@ -30,11 +30,17 @@ alter table local_workshop_matches
 
 do $$ begin
   if not exists (select 1 from pg_constraint where conrelid='local_workshop_matches'::regclass
-      and conname='local_workshop_slot') then
-    alter table local_workshop_matches add constraint local_workshop_slot check (
+      and conname='local_workshop_slot_v2') then
+    alter table local_workshop_matches
+      drop constraint if exists local_workshop_slot,
+      add constraint local_workshop_slot_v2 check (
       id = 'match:' || match_set_id || ':' || slot::text and
       (case when match_set_id like 'match-set:workshop:practice:series-v1:%'
-        then slot between 0 and 19 else slot = 0 end)
+        then slot between 0 and 19
+        when match_set_id like 'match-set:workshop:practice:rematch-v1:%'
+          then slot between 0 and 3 and match_set_id ~
+            '^match-set:workshop:practice:rematch-v1:(cautious|reckless|centerline-bully|corner-lurker|backstab-hunter):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+        else slot = 0 end)
     );
   end if;
 end $$;

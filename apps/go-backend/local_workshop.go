@@ -204,7 +204,7 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 		result.Status = "failed_system"
 	} else {
 		chronicle = recording
-		if strings.HasPrefix(m.MatchID, "match:"+practiceSeriesPrefix) {
+		if !practiceSingleMatchID.MatchString(m.MatchID) {
 			review = reviewPractice(recording)
 		}
 	}
@@ -220,31 +220,50 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 }
 
 const (
-	practicePlayer       = "player:workshop-local"
-	practiceSeriesPrefix = "match-set:workshop:practice:series-v1:"
-	practiceConditions   = 4
+	practicePlayer     = "player:workshop-local"
+	practiceUUID       = `[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`
+	practiceConditions = 4
 )
 
 var practiceOpponents = [...]string{"cautious", "reckless", "centerline-bully", "corner-lurker", "backstab-hunter"}
-var practiceMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:(series-v1:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:(0|[1-9][0-9]?)$`)
+var practiceSingleMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:` + practiceUUID + `:0$`)
+
+// Both the Go worker and the history query use the same versioned roster.
+// Capture 1 is an opponent slug only for a four-condition rematch.
+var practiceBatchPattern = `match-set:workshop:practice:(?:series-v1:|rematch-v1:(` + strings.Join(practiceOpponents[:], "|") + `):)` + practiceUUID
+var practiceBatchID = regexp.MustCompile(`^` + practiceBatchPattern + `$`)
+var practiceBatchMatchID = regexp.MustCompile(`^match:` + practiceBatchPattern + `:(0|[1-9][0-9]?)$`)
+
+func practiceBatchSize(slug string) int {
+	if slug != "" {
+		return practiceConditions
+	}
+	return len(practiceOpponents) * practiceConditions
+}
 
 // Entrant A is always local. The explicit condition determines initiative,
 // and the seed must give legacy public readers the same answer.
 func practiceInitialPlayer(m runtimeServiceMatch) string {
-	parts := practiceMatchID.FindStringSubmatch(m.MatchID)
-	if parts == nil {
-		return ""
-	}
-	slot, _ := strconv.Atoi(parts[2])
-	if slot >= len(practiceOpponents)*practiceConditions {
-		return ""
-	}
-	opponent := "player:opponent:" + practiceOpponents[slot/practiceConditions]
-	if parts[1] == "" {
-		if slot != 0 || (m.TopPlayerID != "player:opponent:cautious" && m.TopPlayerID != "player:opponent:reckless") {
+	slot := 0
+	opponent := m.TopPlayerID
+	if practiceSingleMatchID.MatchString(m.MatchID) {
+		if opponent != "player:opponent:cautious" && opponent != "player:opponent:reckless" {
 			return ""
 		}
-		opponent = m.TopPlayerID
+	} else {
+		parts := practiceBatchMatchID.FindStringSubmatch(m.MatchID)
+		if parts == nil {
+			return ""
+		}
+		slug := parts[1]
+		slot, _ = strconv.Atoi(parts[2])
+		if slot >= practiceBatchSize(slug) {
+			return ""
+		}
+		if slug == "" {
+			slug = practiceOpponents[slot/practiceConditions]
+		}
+		opponent = "player:opponent:" + slug
 	}
 	catalog, ok := arenaSetAuthorityV137CandidateBySemanticAuthorityKey(currentSemanticAuthorityGenerated().SemanticAuthorityKey)
 	if !ok || len(catalog.ConditionRows) != practiceConditions {

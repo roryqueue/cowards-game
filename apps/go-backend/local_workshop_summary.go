@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -17,11 +16,11 @@ type practiceSeriesRef struct {
 }
 
 func (w *localWorkshop) recentPracticeSeries(ctx context.Context) ([]practiceSeriesRef, error) {
-	// Each series has exactly one slot zero, with the local revision at bottom.
+	// Each series or rematch has exactly one slot zero, with the local revision at bottom.
 	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id
         from local_workshop_matches
-        where slot=0 and match_set_id like $1
-        order by created_at desc,match_set_id desc limit 12`, practiceSeriesPrefix+"%")
+        where slot=0 and match_set_id ~ $1
+        order by created_at desc,match_set_id desc limit 12`, practiceBatchID.String())
 	if err != nil {
 		return nil, err
 	}
@@ -45,24 +44,40 @@ type practiceTestSummary struct {
 }
 
 func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practiceTestSummary, error) {
+	batch := practiceBatchID.FindStringSubmatch(id)
+	if batch == nil && !practiceSingleMatchID.MatchString("match:"+id+":0") {
+		return nil, pgx.ErrNoRows
+	}
 	// The stored outcome comes from the verified TERMINAL snapshot. Never
 	// fetch entire Chronicles (or any Strategy source) on a status poll.
-	rows, err := w.pool.Query(ctx, `select id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,review,
+	// Older series did not record voluntary STONE. Derive just the two
+	// missing numbers inside PostgreSQL without rewriting completed rows.
+	rows, err := w.pool.Query(ctx, `select id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,
+            case when review is null or review ? 'chosenStone' then review
+            else review || (
+              select jsonb_build_object('chosenStone',count(*),
+                'firstSequence',coalesce(least(nullif((review->>'firstSequence')::int,0),min(i)-1),0))
+              from jsonb_array_elements(chronicle->'events') with ordinality as events(e,i)
+              where e->>'type'='SOLDIER_STONED' and e#>>'{payload,reason}'='TURN_TO_STONE'
+                and e#>>'{payload,soldierId}' in (
+                  select s->>'id' from jsonb_array_elements(chronicle#>'{snapshots,0,board,soldiers}') s
+                  where s->>'ownerPlayerId'=$2
+                )
+            ) end,
             bottom_strategy_revision_id,top_strategy_revision_id,seed
-        from local_workshop_matches where match_set_id=$1 order by slot`, id)
+        from local_workshop_matches where match_set_id=$1 order by slot`, id, practicePlayer)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var summary practiceTestSummary
-	series := strings.HasPrefix(id, practiceSeriesPrefix)
 	for rows.Next() {
 		var match practiceMatchSummary
 		var local, opponent, seed string
 		if err := rows.Scan(&match.MatchID, &match.Status, &match.BottomPlayerID, &match.TopPlayerID, &match.HasReplay, &match.Outcome, &match.Review, &local, &opponent, &seed); err != nil {
 			return nil, err
 		}
-		if series {
+		if batch != nil {
 			if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {
 				return nil, errors.New("invalid practice series condition")
 			}
@@ -86,7 +101,7 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practi
 	if len(summary.Matches) == 0 {
 		return nil, pgx.ErrNoRows
 	}
-	if series && len(summary.Matches) != len(practiceOpponents)*practiceConditions {
+	if batch != nil && len(summary.Matches) != practiceBatchSize(batch[1]) {
 		return nil, errors.New("incomplete practice series")
 	}
 	return &summary, nil
@@ -96,6 +111,7 @@ type practiceReview struct {
 	Backstabs     int `json:"backstabs"`
 	Falls         int `json:"falls"`
 	NoAdvance     int `json:"noAdvance"`
+	ChosenStone   int `json:"chosenStone"`
 	Violations    int `json:"violations"`
 	FirstSequence int `json:"firstSequence"`
 }
@@ -133,6 +149,8 @@ func reviewPractice(chronicle map[string]any) *practiceReview {
 			switch stringValue(payload, "reason") {
 			case "BACKSTAB":
 				review.Backstabs++
+			case "TURN_TO_STONE":
+				review.ChosenStone++
 			case "NO_ADVANCE":
 				review.NoAdvance++
 			default:

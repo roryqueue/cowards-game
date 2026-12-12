@@ -16,7 +16,9 @@ import {
   encodeCanonicalJson,
   getSupportedStrategyLanguageRecord,
   CURRENT_SEMANTIC_AUTHORITY_KEY,
+  PRACTICE_REMATCH_SIZE,
   PRACTICE_SERIES_SIZE,
+  practiceRematchOffset,
   practiceSeriesSlot,
   STRATEGY_RUNTIME_ABI_VERSION,
   STRATEGY_RUNTIME_ABI_VERSION_V1_17,
@@ -2065,22 +2067,39 @@ export const createLocalWorkshopPractice = async (
   pool: Pool,
   input: Parameters<typeof createWorkshopTestMatchSet>[1] & {
     practiceSeries?: boolean | undefined
+    rematchOpponent?: string | undefined
   },
 ): Promise<WorkshopTestSummary & { matchIds: MatchId[] }> => {
   if (!localWorkshopEnabled() || input.presetId !== "smoke-v1") {
     throw new WorkshopInputError("Local practice requires the smoke-v1 preset.")
   }
   const opponent = findWorkshopOpponent(input.opponentId)
+  const series = input.practiceSeries === true
+  const rematch = input.rematchOpponent
+  const offset = rematch === undefined ? 0 : practiceRematchOffset(rematch)
+  if (offset === null || (rematch !== undefined && !series)) {
+    throw new WorkshopInputError(
+      "A rematch requires a known practice series opponent.",
+    )
+  }
   const { arena, seed } = localWorkshopScenario()
   await assertWorkshopDatabaseSemanticAuthority(pool)
   await ensureWorkshopSeed(pool)
-  const series = input.practiceSeries === true
+  const scope =
+    rematch !== undefined
+      ? `rematch-v1:${rematch}:`
+      : series
+        ? "series-v1:"
+        : ""
   const matchSetId =
-    `${WORKSHOP_MATCH_SET_PREFIX}practice:${series ? "series-v1:" : ""}${randomUUID()}` as MatchSetId
+    `${WORKSHOP_MATCH_SET_PREFIX}practice:${scope}${randomUUID()}` as MatchSetId
+  const seriesSize =
+    rematch === undefined ? PRACTICE_SERIES_SIZE : PRACTICE_REMATCH_SIZE
   const slots = series
-    ? Array.from({ length: PRACTICE_SERIES_SIZE }, (_, index) =>
-        practiceSeriesSlot(index),
-      )
+    ? Array.from({ length: seriesSize }, (_, index) => ({
+        ...practiceSeriesSlot(offset + index),
+        index,
+      }))
     : [
         {
           index: 0,
@@ -2098,7 +2117,8 @@ export const createLocalWorkshopPractice = async (
       )
       const active = await client.query(
         `select 1 from local_workshop_matches
-         where match_set_id like 'match-set:workshop:practice:series-v1:%'
+         where (match_set_id like 'match-set:workshop:practice:series-v1:%'
+             or match_set_id like 'match-set:workshop:practice:rematch-v1:%')
            and status in ('pending', 'running') limit 1`,
       )
       if (active.rowCount)

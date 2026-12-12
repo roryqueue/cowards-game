@@ -83,6 +83,13 @@ function seriesRequest(index: number) {
     strategies,
   }
 }
+function rematchRequest(index: number) {
+  const scheduled = seriesRequest(index)
+  const opponent = opponents[Math.floor(index / 4)]
+  scheduled.match.matchId =
+    seriesId.replace("series-v1", "rematch-v1:" + opponent) + ":" + (index % 4)
+  return scheduled
+}
 const token = "a".repeat(32)
 const credentials = { "x-cowards-private-artifact-token": token }
 const docker = process.env.COWARDS_RUN_CONTAINER_SANDBOX === "1"
@@ -247,6 +254,29 @@ describe("loopback practice runtime", () => {
     expect(identities.size).toBe(20)
   })
 
+  it("reuses the same four scheduled conditions for each practice opponent", () => {
+    for (let index = 0; index < 20; index++) {
+      const full = admitPractice(seriesRequest(index))
+      const rematch = admitPractice(rematchRequest(index))
+      expect(rematch.match.candidateMatch?.initialInitiativePlayerId).toBe(
+        full.match.candidateMatch?.initialInitiativePlayerId,
+      )
+      expect(rematch.match.candidateMatch?.conditionOrdinal).toBe(index % 4)
+      expect(rematch.match.seed).toBe(full.match.seed)
+    }
+    const scheduled = rematchRequest(19)
+    for (const matchId of [
+      scheduled.match.matchId.replace("backstab-hunter", "cautious"),
+      scheduled.match.matchId.replace("backstab-hunter", "other"),
+      scheduled.match.matchId.replace(/:3$/, ":19"),
+      scheduled.match.matchId.replace(/:3$/, ":03"),
+    ]) {
+      expect(() =>
+        admitPractice({ ...scheduled, match: { ...scheduled.match, matchId } }),
+      ).toThrow()
+    }
+  })
+
   it("rejects mismatched series conditions and out-of-range slots before execution", () => {
     const scheduled = seriesRequest(2)
     for (const change of [
@@ -338,7 +368,9 @@ describe("loopback practice runtime", () => {
     40000,
   )
 
-  it.runIf(docker).each([request, ...[0, 1, 2, 3].map(seriesRequest)])(
+  it
+    .runIf(docker)
+    .each([request, ...[0, 1, 2, 3].map(seriesRequest), rematchRequest(18)])(
     "reconstructs a Docker Match with a complete canonical start for $match.matchId",
     (input) => {
       const result = executePractice(admitPractice(input))

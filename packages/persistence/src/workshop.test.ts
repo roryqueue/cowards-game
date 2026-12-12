@@ -28,6 +28,7 @@ import {
   TOP_STARTING_POSITIONS,
   CANONICAL_ARENA_CATALOG_V1_37,
   isPracticeSeriesId,
+  practiceSeriesScope,
   practiceSeriesSlot,
   STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
   hashStrategyProviderValidationV117,
@@ -1068,7 +1069,38 @@ describe("Workshop service contracts", () => {
     }
   })
 
-  it("queues a repeatable series with locked opponents and rejects overlapping series", async () => {
+  it("rejects unknown or out-of-scope rematches before touching storage", async () => {
+    const { pool, calls } = semanticHeadPool("absent")
+    const input = {
+      revisionId: "strategy-revision:workshop:test",
+      opponentId: "opponent:cautious",
+      presetId: "smoke-v1",
+      practiceSeries: true,
+      rematchOpponent: "centerline-bully",
+    } as const
+    try {
+      vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+      vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+      for (const change of [
+        { practiceSeries: false },
+        { practiceSeries: undefined },
+        { rematchOpponent: "" },
+        { rematchOpponent: "opponent:reckless" },
+        { rematchOpponent: "ring-runner" },
+        { rematchOpponent: "cautious:other" },
+        { presetId: "standard-v1" as const },
+      ]) {
+        await expect(
+          createLocalWorkshopPractice(pool, { ...input, ...change }),
+        ).rejects.toMatchObject({ name: "WorkshopInputError" })
+      }
+      expect(calls).toHaveLength(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it("locks the same positions for series and rematches and rejects overlapping runs", async () => {
     // Match the player's source to a starter. The two entrants still require
     // distinct revision identities and independent locks.
     const revision = buildStrategyRevision({
@@ -1091,6 +1123,8 @@ describe("Workshop service contracts", () => {
       if (sql === "commit" || sql === "rollback") guard = false
       if (sql.includes("from local_workshop_matches")) {
         expect(guard).toBe(true)
+        expect(sql).toContain("practice:series-v1:%")
+        expect(sql).toContain("practice:rematch-v1:%")
         return { rowCount: active ? 1 : 0 }
       }
       if (sql.includes("from strategy_revisions")) {
@@ -1175,6 +1209,12 @@ describe("Workshop service contracts", () => {
       await expect(createLocalWorkshopPractice(pool, input)).rejects.toThrow(
         "already in progress",
       )
+      await expect(
+        createLocalWorkshopPractice(pool, {
+          ...input,
+          rematchOpponent: "reckless",
+        }),
+      ).rejects.toThrow("already in progress")
       expect(queued).toHaveLength(20)
       expect(guard).toBe(false)
       active = false
@@ -1183,6 +1223,35 @@ describe("Workshop service contracts", () => {
       expect(queued.slice(20).map((row) => row.slice(2))).toEqual(
         queued.slice(0, 20).map((row) => row.slice(2)),
       )
+      for (let offset = 0; offset < 20; offset += 4) {
+        const { slug } = practiceSeriesSlot(offset)
+        const rematch = await createLocalWorkshopPractice(pool, {
+          ...input,
+          rematchOpponent: slug,
+        })
+        expect(practiceSeriesScope(rematch.matchSetId)).toEqual({
+          rematchOpponent: slug,
+          offset,
+          size: 4,
+        })
+        expect(rematch.matchCount).toBe(4)
+        expect(rematch.matches).toHaveLength(4)
+        for (const [index, row] of queued.slice(-4).entries()) {
+          const matchId = `match:${rematch.matchSetId}:${index}`
+          expect(row).toEqual([
+            matchId,
+            rematch.matchSetId,
+            ...queued[offset + index]!.slice(2, 8),
+            index,
+          ])
+          expect(rematch.matchIds[index]).toBe(matchId)
+          expect(rematch.matches[index]).toEqual({
+            ...series.matches[offset + index],
+            matchId,
+          })
+        }
+      }
+      active = true
       const single = await createLocalWorkshopPractice(pool, {
         ...input,
         practiceSeries: false,

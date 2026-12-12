@@ -322,6 +322,44 @@ func TestLocalWorkshopSeries(t *testing.T) {
 	}
 }
 
+const testRematchID = "match-set:workshop:practice:rematch-v1:cautious:12345678-1234-1234-1234-123456789abc"
+
+func TestLocalWorkshopRematch(t *testing.T) {
+	base, _ := localPracticeExample()
+	for index, slug := range practiceOpponents {
+		id := strings.Replace(testRematchID, "cautious", slug, 1)
+		for slot := range 4 {
+			m, first := seriesExample(base.Match, index*4+slot)
+			m.MatchID = fmt.Sprintf("match:%s:%d", id, slot)
+			if !validPracticeMatch(m) || practiceInitialPlayer(m) != first {
+				t.Fatalf("rematch differs from series at %s", m.MatchID)
+			}
+			other, _ := seriesExample(base.Match, ((index+1)%5)*4+slot)
+			other.MatchID = m.MatchID
+			swapped := m
+			swapped.BottomPlayerID, swapped.TopPlayerID = m.TopPlayerID, m.BottomPlayerID
+			wrongSeed, _ := seriesExample(base.Match, index*4+(slot^1))
+			wrongSeed.MatchID = m.MatchID
+			if validPracticeMatch(other) || validPracticeMatch(swapped) || validPracticeMatch(wrongSeed) {
+				t.Fatalf("accepted wrong rematch condition at %s", m.MatchID)
+			}
+		}
+	}
+	for _, id := range []string{
+		testRematchID + ":00", testRematchID + ":4", testRematchID + ":19", testRematchID + ":-1",
+		strings.Replace(testRematchID, "cautious", "unknown", 1) + ":0",
+		strings.Replace(testRematchID, "cautious", "", 1) + ":0",
+		strings.Replace(testRematchID, "abc", "ABC", 1) + ":0",
+		strings.Replace(testRematchID, "v1:", "v2:", 1) + ":0",
+	} {
+		m := base.Match
+		m.MatchID = "match:" + id
+		if validPracticeMatch(m) {
+			t.Errorf("accepted %s", m.MatchID)
+		}
+	}
+}
+
 func TestLocalWorkshopReview(t *testing.T) {
 	base, _ := localPracticeExample()
 	m, first := seriesExample(base.Match, 2)
@@ -344,7 +382,7 @@ func TestLocalWorkshopReview(t *testing.T) {
 	add("RUNTIME_VIOLATION", map[string]any{"ownerPlayerId": m.TopPlayerID, "soldierId": "top-soldier-4"})
 	add("SOLDIER_FELL", map[string]any{"soldierId": "top-soldier-2"})
 	recording["events"] = events
-	want := practiceReview{Backstabs: 1, NoAdvance: 1, Falls: 1, Violations: 2, FirstSequence: 5}
+	want := practiceReview{Backstabs: 1, NoAdvance: 1, ChosenStone: 1, Falls: 1, Violations: 2, FirstSequence: 4}
 	if got := reviewPractice(recording); *got != want {
 		t.Fatalf("wrong local events: %+v", got)
 	}
@@ -365,28 +403,24 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 	where id='revision:top'`, hash, map[string]any{"valid": true, "sourceHash": hash, "sourceBytes": 1}); err != nil {
 		t.Fatal(err)
 	}
-	for i := 19; i >= 0; i-- {
-		m, _ := seriesExample(base, i)
+	insert := func(setID string, slot int, m runtimeServiceMatch) {
+		t.Helper()
 		if _, err := w.pool.Exec(ctx, `insert into local_workshop_matches
 		(id,match_set_id,seed,arena_variant,bottom_player_id,top_player_id,bottom_strategy_revision_id,top_strategy_revision_id,slot)
-		values($1,$2,$3,$4,$5,$6,$7,$8,$9)`, m.MatchID, testSeriesID, m.Seed, m.ArenaVariant, m.BottomPlayerID, m.TopPlayerID, m.BottomStrategyRevisionID, m.TopStrategyRevisionID, i); err != nil {
+		values($1,$2,$3,$4,$5,$6,$7,$8,$9)`, fmt.Sprintf("match:%s:%d", setID, slot), setID, m.Seed, m.ArenaVariant, m.BottomPlayerID, m.TopPlayerID, m.BottomStrategyRevisionID, m.TopStrategyRevisionID, slot); err != nil {
 			t.Fatal(err)
 		}
 	}
-	m, first := seriesExample(base, 2)
-	_, response := practiceExampleFor(m, first)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		var req practiceRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Strategies.Bottom.ID != base.TopStrategyRevisionID || req.Strategies.Top.ID != base.BottomStrategyRevisionID {
 			t.Error("wrong side assignment")
 		}
+		_, response := practiceExampleFor(req.Match, practicePlayer)
 		json.NewEncoder(rw).Encode(response)
 	}))
 	defer srv.Close()
 	w.client, w.endpoint = srv.Client(), srv.URL
-	if result, err := w.runOnce(ctx, []string{m.MatchID}); err != nil || result.Status != "complete" {
-		t.Fatalf("result %+v %v", result, err)
-	}
 	get := func(path string, out any) {
 		r := httptest.NewRequest("GET", "/internal/workshop/"+path, nil)
 		r.Header.Set("X-Cowards-Internal-Token", w.internalToken)
@@ -396,30 +430,92 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 			t.Fatalf("invalid summary %s", rw.Body.String())
 		}
 	}
+	for _, trial := range []struct {
+		id   string
+		size int
+	}{{testSeriesID, 20}, {testRematchID, 4}} {
+		for i := trial.size - 1; i >= 0; i-- {
+			m, _ := seriesExample(base, i)
+			insert(trial.id, i, m)
+			if i == 1 {
+				if _, err := w.practiceSummary(ctx, trial.id); err == nil {
+					t.Fatalf("accepted incomplete %s", trial.id)
+				}
+			}
+		}
+		if result, err := w.runOnce(ctx, []string{"match:" + trial.id + ":2"}); err != nil || result.Status != "complete" {
+			t.Fatalf("result %+v %v", result, err)
+		}
+		var summary practiceTestSummary
+		get("tests/"+trial.id, &summary)
+		if len(summary.Matches) != trial.size || len(summary.OpponentRevisionIDs) != trial.size || summary.RevisionID != base.BottomStrategyRevisionID {
+			t.Fatalf("invalid summary %+v", summary)
+		}
+		for i, row := range summary.Matches {
+			if row.MatchID != fmt.Sprintf("match:%s:%d", trial.id, i) || summary.OpponentRevisionIDs[i] != base.TopStrategyRevisionID {
+				t.Fatalf("order %d %+v", i, row)
+			}
+			if i == 2 {
+				var result runtimeSemanticOutcomeV117
+				if !row.HasReplay || row.Review == nil || json.Unmarshal(row.Outcome, &result) != nil || result.Type != "DRAW" {
+					t.Fatalf("missing outcome %+v", row)
+				}
+			} else if row.HasReplay || row.Outcome != nil || row.Review != nil {
+				t.Fatalf("premature outcome %+v", row)
+			}
+		}
+	}
+
 	var history struct {
 		Series []practiceSeriesRef `json:"series"`
 	}
 	get("series", &history)
-	if len(history.Series) != 1 || history.Series[0] != (practiceSeriesRef{testSeriesID, base.BottomStrategyRevisionID}) {
-		t.Fatalf("history %+v", history)
+	if len(history.Series) != 2 || history.Series[0] != (practiceSeriesRef{testRematchID, base.BottomStrategyRevisionID}) || history.Series[1] != (practiceSeriesRef{testSeriesID, base.BottomStrategyRevisionID}) {
+		t.Fatalf("mixed history %+v", history)
 	}
-	var summary practiceTestSummary
-	get("tests/"+testSeriesID, &summary)
-	if len(summary.Matches) != 20 || len(summary.OpponentRevisionIDs) != 20 || summary.RevisionID != base.BottomStrategyRevisionID {
-		t.Fatalf("invalid summary %+v", summary)
+	// A completed run from the original series schema has no chosenStone
+	// count. Only the local Soldier's event should enter the public summary.
+	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='running', claimed_at=now()
+		where match_set_id=$1 and slot=0`, testSeriesID); err != nil {
+		t.Fatal(err)
 	}
-	for i, row := range summary.Matches {
-		match, _ := seriesExample(base, i)
-		if row.MatchID != match.MatchID || summary.OpponentRevisionIDs[i] != base.TopStrategyRevisionID {
-			t.Fatalf("order %d %+v", i, row)
-		}
+	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='complete', finished_at=now(),
+		review='{"firstSequence":0}', chronicle='{
+		  "snapshots":[{"board":{"soldiers":[{"id":"local","ownerPlayerId":"player:workshop-local"}]}}],
+		  "events":[{},{"type":"SOLDIER_STONED","payload":{"soldierId":"other","reason":"TURN_TO_STONE"}},
+		    {"type":"SOLDIER_STONED","payload":{"soldierId":"local","reason":"TURN_TO_STONE"}}]
+		}' where match_set_id=$1 and slot=0`, testSeriesID); err != nil {
+		t.Fatal(err)
+	}
+	var old practiceTestSummary
+	get("tests/"+testSeriesID, &old)
+	if r := old.Matches[0].Review; r == nil || r.ChosenStone != 1 || r.FirstSequence != 2 {
+		t.Fatalf("incorrect legacy STONE review: %+v", r)
+	}
+	// Reject a rematch with another opponent substituted at one position.
+	wrongID := strings.Replace(testRematchID, "12345678", "12345679", 1)
+	for i := range 4 {
+		slot := i
 		if i == 2 {
-			var result runtimeSemanticOutcomeV117
-			if !row.HasReplay || row.Review == nil || json.Unmarshal(row.Outcome, &result) != nil || result.Type != "DRAW" {
-				t.Fatalf("missing outcome %+v", row)
-			}
-		} else if row.HasReplay || row.Outcome != nil || row.Review != nil {
-			t.Fatalf("premature outcome %+v", row)
+			slot += 4
 		}
+		m, _ := seriesExample(base, slot)
+		insert(wrongID, i, m)
+	}
+	if _, err := w.practiceSummary(ctx, wrongID); err == nil {
+		t.Fatal("accepted mixed rematch opponents")
+	}
+
+	// New rematches share the same 12-run history window as the full series.
+	for i := range 12 {
+		id := strings.Replace(testRematchID, "12345678", fmt.Sprintf("%08d", i), 1)
+		for slot := range 4 {
+			m, _ := seriesExample(base, slot)
+			insert(id, slot, m)
+		}
+	}
+	get("series", &history)
+	if len(history.Series) != 12 || history.Series[0].MatchSetID != strings.Replace(testRematchID, "12345678", "00000011", 1) || history.Series[11].MatchSetID != strings.Replace(testRematchID, "12345678", "00000000", 1) {
+		t.Fatalf("expected latest twelve rematches, got %+v", history)
 	}
 }
