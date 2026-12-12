@@ -1,5 +1,9 @@
 # Project Research Summary
 
+## December 12, 2026 · Closed partial
+
+[Final exploratory observations and caveats](../v1.38-RETEST.md). The incomplete sample supports a qualitative comparison of contact under current rules only. Older next steps below are inactive.
+
 ## Current handshake diagnosis and repair — 2026-10-06
 
 Fresh v7 failure is explained by a confirmed static producer/consumer mismatch: host computed v5 binding for version7 while generatedbroker requiredv7, rejecting beforeWorker. It predicts finite firstexchangeMALFORMED_IPC and unsuccessful streamclose; actual brokerexit/cleanupsubresults were not separately retained, not guesttimeoutproof. One-line source repair5077e3ac independently reviewed/validated/verified4/4 with actualproducer/generatedbindingguard tests; v5/v6/bounds/rules preserved. Failedv7/29spent remainsimmutable/no baselinecredit. Latestexactenvelopeended; proposed same-budget atmost3freshdiagnostics/conditionalONE36 pendinghumanapproval. No newroute/run or downstreamauthority; STATE governs.

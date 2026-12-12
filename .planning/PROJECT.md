@@ -1,5 +1,9 @@
 # Coward's Game
 
+## December 12, 2026 · Closed partial
+
+The [v1.38 private retest](v1.38-RETEST.md) is the final deliverable for this scope. Current rules are unchanged. The historical checkpoints below no longer request action.
+
 ## Current private diagnostic closure — 2026-10-11
 
 The fresh V3 private current-rules game completed successfully: top/cold-opponent won in111348ms,449 runtime invocations and1325 compact board frames, with complete cleanup and43 cumulative charges. Source research/plan/execute/review-fix/validation/source verification closed; ROOT122 focused tests/configured runtime types/privacy boundary passed, exact strict retains13 inherited errors/zero new. The independent fresh retrospective inspector validated the saved game/board/accounting/resource/commit/carry components and unchanged evidence, but reported a live source-prefix gap. ROOT's separate source-only diagnosis matched all95 committed rows and identified two known planning-note edits after game closure; executable source remained unchanged. This is qualified saved-evidence validity, not a fully passing expired ordinary reader, release certification or league completion. All processes/holds are closed; original data/failures remain immutable. See265-16-PRIVATE-STARTUP-INTEGRATION-SUMMARY-v2.md.

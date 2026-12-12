@@ -1,5 +1,9 @@
 # Roadmap: Coward's Game
 
+## December 12, 2026 · Closed partial
+
+[Offline retest delivered](v1.38-RETEST.md). Stop v1.38 at the incomplete Phase 265 experiment. Defer the freeze and all downstream work. No automatic continuation. The roadmap below is historical.
+
 ## Current verified repair and pending continuation — 2026-10-06
 
 Plan265-16/Phase265 remain incomplete after refusedv7diagnostic. Confirmed handshake mismatch repaired5077e3ac through checked source-only GSD TDD/review/validation/verification;4/4source truths, no empiricalcredit. Latestone-shotended. Proposed same-budget atmost3distinctfreshdiagnostics/conditionalONE36 pendingdirecthumanapproval, no newnumberedplan or activeentry. Phase266freeze/formation/holdout remain gated. STATE's top frontier supersedes earlier snapshots.

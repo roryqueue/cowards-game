@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Coward’s Game · Private replay</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:dark; --gold:#FFD166; --line:#405264; --panel:#243240; --muted:#b7c7d6}
+  body {margin:auto; padding:16px; max-width:1104px; background:#101820; color:#f8fafc;
+    font:400 16px/1.5 system-ui; font-variant-numeric:tabular-nums}
+  h1,h2,p {margin:0}
+  h1 {font:600 28px/1.2 system-ui; letter-spacing:-1px}
+  h2 {font:600 20px/1.2 system-ui}
+  small,label,button,select,.label,strong {font:600 14px/1.5 system-ui}
+  small,label,.label {color:var(--muted)}
+  header,.row {display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between}
+  header {padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--line)}
+  header label {display:flex; align-items:center; gap:8px; max-width:100%; min-width:0}
+  main {display:grid; grid-template-columns:minmax(0,528px) minmax(352px,1fr); gap:24px}
+  section,aside,select {min-width:0}
+  button,select {border:1px solid var(--line); background:var(--panel); color:inherit; padding:4px 8px;
+    min-height:48px; border-radius:8px; cursor:pointer}
+  button {flex:1}
+  button:enabled:not([aria-pressed=true]):hover,select:hover {background:#354a5d}
+  button:disabled {opacity:.48; cursor:default}
+  :focus-visible {outline:2px solid var(--gold); outline-offset:2px}
+  #play {background:var(--gold); color:#101820; flex:1.5}
+  #play:hover {filter:brightness(1.1)}
+  input {accent-color:#d4e3f0; width:100%; margin:0; height:48px; cursor:pointer}
+  #board {display:grid; grid-template-columns:repeat(12,1fr); grid-template-rows:repeat(12,1fr);
+    aspect-ratio:1; width:100%; margin:8px auto; container-type:inline-size;
+    background:#101820; outline:1px solid var(--line)}
+  .cell {display:grid; place-items:center; position:relative; background:var(--panel);
+    box-shadow:inset 0 0 0 1px #10182044}
+  .cell.light {background:#304254}
+  .cell.out {background:repeating-linear-gradient(135deg,#131d27 0 4px,#1a2630 4px 6px)}
+  .cell.changed {box-shadow:inset 0 0 0 2px var(--gold); background-color:#584f38}
+  .cell.origin:after {content:""; position:absolute; inset:2px; border:2px dashed #fff}
+  .piece {display:grid; place-items:center; width:72%; height:72%; font:bold 4.4cqw/1 system-ui;
+    box-shadow:0 2px 0 #0007, inset 0 1px 0 #ffffff99}
+  .top {background:#8de1f7; border-radius:50%; color:#0d2438}
+  .bottom {background:#ffab93; border-radius:20%; color:#381513}
+  .stone {border:2px solid; background:#101820; font-size:max(11px,3cqw)}
+  .stone.top {color:#8de1f7}
+  .stone.bottom {color:#ffab93}
+  .team {display:grid; grid-template-columns:16px 1fr auto; align-items:center; gap:8px; overflow-wrap:anywhere}
+  .team i,.key i {display:inline-block; width:16px; height:16px; vertical-align:middle}
+  .key {justify-content:flex-start; gap:16px; margin-top:8px}
+  .key i {border:2px dashed white}
+  .key i+span {margin-left:4px}
+  .key i.delta {border:2px solid var(--gold)}
+  .panel {padding:16px; border:1px solid var(--line); border-radius:16px; background:#17232e}
+  .panel+.panel {margin-top:32px}
+  .panel .row+.row,.panel p {margin-top:8px}
+  .panel p {overflow-wrap:anywhere}
+  #mode {padding:4px 8px; background:var(--panel); border-radius:4px}
+  #mode.preview,button[aria-pressed=true] {color:#101820; background:#c5dbec}
+  button.recorded {border-color:white; box-shadow:inset 0 -4px white}
+  button.recorded[aria-pressed=true] {box-shadow:inset 0 -4px #101820}
+  #options .row .label {width:48px}
+  #options p.label,#actor {margin-bottom:8px}
+  #move button,#turn button {font-size:20px}
+  [hidden] {display:none !important}
+  @media(min-width:768px) {
+    section {position:sticky; top:16px; align-self:start; width:100%; max-width:clamp(352px,calc(100vh - 256px),528px); margin:auto; margin-top:0}
+  }
+  @media(max-width:767px) {
+    body {max-width:560px}
+    main {grid-template-columns:100%; gap:16px}
+    .row button {padding-inline:4px}
+    .key {gap:8px}
+    #speed {width:100%}
+    .jumps button {flex-basis:72px}
+  }
+</style>
+<header>
+  <div>
+    <h1>Coward’s Game</h1>
+    <small>Private · Current rules · Incomplete sample set</small>
+  </div>
+  <label>Sample <select id="sample"></select></label>
+</header>
+<p id="error" role="alert" hidden>Replay unavailable. Select another sample.</p>
+<main id="viewer">
+  <section>
+    <div class="row"><h2 id="phase"></h2><strong id="mode"></strong></div>
+    <div id="board" role="img" aria-label="Replay board"></div>
+    <div class="team"><i class="top"></i><strong id="top"></strong><small id="topCount"></small></div>
+    <div class="team"><i class="bottom"></i><strong id="bottom"></strong><small id="bottomCount"></small></div>
+    <div class="row key label">
+      <span><i></i> Actor start</span><span><i class="delta"></i> Changed</span><span>S = STONE</span>
+    </div>
+    <small>Coordinates (x, y) from top left (0, 0) · Stripes = contracted</small>
+  </section>
+  <aside>
+    <div class="panel">
+      <div class="row"><label for="frame" id="progress"></label><strong id="result"></strong></div>
+      <input id="frame" type="range" min="0" value="0">
+      <div class="row">
+        <button id="prev">Previous frame</button><button id="play">Play replay</button><button id="next">Next frame</button>
+        <select id="speed" aria-label="Playback speed"><option value="1">Auto</option><option value="4">Slow</option><option value="12">Study</option></select>
+      </div>
+      <div class="row jumps"><button>First Push</button><button>First Backstab</button><button>First contraction</button></div>
+      <p class="label">Space to play or pause · ← → step · Home / End</p>
+    </div>
+    <div class="panel">
+      <h2>Test one Action</h2>
+      <p id="actor"></p>
+      <div class="row"><button id="prevAction">Previous Action</button><button id="nextAction">Next Action</button></div>
+      <p id="recording"></p>
+      <div id="options">
+        <p class="label">Choose a preview · Underline = recorded</p>
+        <div class="row" id="move"><span class="label">MOVE</span></div>
+        <div class="row" id="turn"><span class="label">TURN</span></div>
+        <div class="row"><button id="stone">Become STONE</button><button id="restore">Restore recording</button></div>
+        <p id="comparison" aria-live="polite"></p>
+      </div>
+      <p class="label">Includes the Cycle-end scan and STONE for no Advance if the Activation ends. Only this Action is tested. No later turns are simulated.</p>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+const samples = __SAMPLES__;
+const $ = id => document.getElementById(id);
+const arrows = ['↑','→','↓','←'];
+const directions = ['up','right','down','left'];
+const actionName = n => n === 8 ? 'Become STONE' : (n < 4 ? 'Move ' : 'Turn ') + directions[n % 4];
+const point = u => '(' + u[0] + ', ' + u[1] + ')';
+const index = u => u[1] * 12 + u[0];
+const soldier = n => (n < 8 ? 'Top ' : 'Bottom ') + (n % 8 + 1);
+const cells = Array.from({length:144}, () => $('board').appendChild(document.createElement('div')));
+const buttons = Array.from({length:9}, (_, n) => {
+  const button = n === 8 ? $('stone') : $(n < 4 ? 'move' : 'turn').appendChild(document.createElement('button'));
+  if (n < 8) button.textContent = arrows[n % 4];
+  button.title = actionName(n);
+  button.setAttribute('aria-label', button.title);
+  button.onclick = () => {pause(); preview = n; render()};
+  return button;
+});
+let sample, frames, cursor = 0, preview = null, timer = null, stops;
+
+function draw(frame, before, units) {
+  const origin = before[frame.actor];
+  const changed = new Set();
+  units.forEach((u, n) => {
+    const prior = before[n];
+    if (String(u) === String(prior)) return;
+    if (prior) changed.add(index(prior));
+    if (u) changed.add(index(u));
+  });
+  cells.forEach((cell, n) => {
+    const x = n % 12, y = Math.floor(n / 12);
+    const out = Math.min(x, y, 11-x, 11-y) < frame.inset;
+    cell.className = 'cell' + (out ? ' out' : (x+y)%2 ? ' light' : '')
+      + (changed.has(n) ? ' changed' : '') + (origin && index(origin) === n ? ' origin' : '');
+    cell.title = point([x,y]) + (out ? ' contracted' : '');
+    cell.replaceChildren();
+  });
+  const occupants = [];
+  units.forEach((u,n) => {
+    if (!u) return;
+    const piece = document.createElement('span');
+    piece.className = 'piece ' + (n < 8 ? 'top' : 'bottom') + (u[2] === 4 ? ' stone' : '');
+    piece.textContent = arrows[u[2]] || 'S';
+    const cell = cells[index(u)];
+    cell.title += ' · ' + soldier(n) + ' · ' + (directions[u[2]] || 'STONE');
+    occupants.push(cell.title);
+    cell.appendChild(piece);
+  });
+  $('board').setAttribute('aria-label', occupants.join('; ') || 'Empty board');
+  ['top','bottom'].forEach((side,n) => {
+    $('' + side + 'Count').textContent = units.slice(n*8,n*8+8).filter(u => !u).length + ' FALLEN';
+  });
+}
+
+function seekAction(step) {
+  for (let i = cursor + step; i >= 0 && i < frames.length; i += step) {
+    if (frames[i].choices) return i;
+  }
+  return -1;
+}
+function render() {
+  const frame = frames[cursor];
+  const before = frames[Math.max(0,cursor-1)].units;
+  const projected = frame.choices?.[preview];
+  const last = cursor === frames.length - 1;
+  draw(frame, before, projected ? projected.units : frame.units);
+  $('phase').textContent = 'Phase ' + frame.phase + ' · Round ' + frame.round;
+  $('mode').textContent = projected ? 'Preview' : 'Recorded';
+  $('mode').classList.toggle('preview', !!projected);
+  $('frame').value = cursor;
+  $('progress').textContent = 'Frame ' + (cursor+1) + ' / ' + frames.length;
+  $('frame').setAttribute('aria-valuetext', $('progress').textContent);
+  $('result').textContent = last && !projected ? sample[sample.winner] + ' wins' : '';
+  $('prev').disabled = !cursor;
+  $('next').disabled = last;
+  $('prevAction').disabled = seekAction(-1) < 0;
+  $('nextAction').disabled = seekAction(1) < 0;
+  $('options').hidden = !frame.choices;
+  $('actor').textContent = frame.choices
+    ? soldier(frame.actor) + ' starts at ' + point(before[frame.actor]) + ' ' + arrows[before[frame.actor][2]]
+    : 'No preview here. Choose a recorded Action.';
+  const outcome = (state,n) => {
+    const u = state.units[frame.actor];
+    const end = u ? point(u) + ' ' + (arrows[u[2]] || 'STONE') : 'FALLEN';
+    return [actionName(n) + ' → ' + end, ...state.events.filter(e => e !== 'STONE' || u?.[2] !== 4)].join(' · ');
+  };
+  $('recording').textContent = 'Recorded: ' + (frame.choices ? outcome(frame,frame.action)
+    : frame.events.join(' · ') || (cursor ? 'No change' : 'Match start'));
+  buttons.forEach((button,n) => {
+    button.classList.toggle('recorded', frame.action === n);
+    button.setAttribute('aria-pressed', String(preview === n));
+  });
+  $('restore').disabled = !projected;
+  $('comparison').textContent = projected ? 'Preview: ' + outcome(projected,preview) : '';
+}
+function pause() {
+  clearTimeout(timer);
+  timer = null;
+  $('play').textContent = 'Play replay';
+}
+function go(i) {
+  pause();
+  preview = null;
+  cursor = Math.max(0,Math.min(frames.length - 1,i));
+  render();
+}
+function play() {
+  if (timer !== null) return pause();
+  go(cursor === frames.length-1 ? 0 : cursor);
+  $('play').textContent = 'Pause';
+  function schedule() {
+    const next = stops.find(i => i > cursor);
+    if (next === undefined) return pause();
+    const highlight = frames[cursor].events.some(e => /push|backstab|contraction/i.test(e));
+    const delay = Math.min(420, 30000 / stops.length) * Number($('speed').value);
+    timer = setTimeout(() => {
+      cursor = next;
+      render();
+      schedule();
+    }, highlight ? Math.max(480,delay) : delay);
+  }
+  schedule();
+}
+function load() {
+  pause();
+  sample = samples[$('sample').selectedIndex];
+  frames = sample?.frames;
+  $('viewer').hidden = !frames?.length;
+  $('error').hidden = !$('viewer').hidden;
+  if (!frames?.length) return;
+  $('top').textContent = 'Top · ' + sample.top;
+  $('bottom').textContent = 'Bottom · ' + sample.bottom;
+  $('frame').max = frames.length-1;
+  stops = [];
+  frames.forEach((frame,i) => {
+    if (i === 0 || i === frames.length-1 || String(frame.units) !== String(frames[i-1].units)
+        || frame.inset !== frames[i-1].inset || frame.events.some(e => /push|backstab|contraction/i.test(e))) stops.push(i);
+  });
+  document.querySelectorAll('.jumps button').forEach((button,n) => {
+    const event = [/^push$/i,/^backstab$/i,/^contraction$/i][n];
+    const i = frames.findIndex(f => f.events.some(e => event.test(e)));
+    button.disabled = i < 0;
+    button.onclick = () => go(i);
+  });
+  go(0);
+}
+$('play').onclick = play;
+$('prev').onclick = () => go(cursor-1);
+$('next').onclick = () => go(cursor+1);
+$('prevAction').onclick = () => go(seekAction(-1));
+$('nextAction').onclick = () => go(seekAction(1));
+$('restore').onclick = () => go(cursor);
+$('frame').oninput = event => go(Number(event.target.value));
+document.addEventListener('keydown', event => {
+  if (!frames?.length || event.ctrlKey || event.altKey || event.metaKey || event.target.matches('select,input')) return;
+  if (event.key === ' ' && !event.target.matches('button')) play();
+  else if (event.key === 'ArrowLeft') go(cursor-1);
+  else if (event.key === 'ArrowRight') go(cursor+1);
+  else if (event.key === 'Home') go(0);
+  else if (event.key === 'End') go(frames.length-1);
+  else return;
+  event.preventDefault();
+});
+for (const data of samples) {
+  const option = document.createElement('option');
+  option.textContent = data.title;
+  $('sample').appendChild(option);
+}
+$('sample').selectedIndex = samples.length > 2 ? 2 : 0;
+$('sample').onchange = load;
+load();
+</script>
+</html>

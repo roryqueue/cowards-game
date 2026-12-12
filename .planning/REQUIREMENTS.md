@@ -1,5 +1,9 @@
 # Requirements: Coward's Game v1.38 Competitive Strategy Factory and Adversarial League
 
+## December 12, 2026 · Closed partial
+
+[Same-day retest scope and audit](v1.38-RETEST.md). LEAG-01 through LEAG-09 remain unverified. Outstanding requirements are deferred, not waived or accepted. No active run or approval request.
+
 ## Current verified repair and pending continuation — 2026-10-06
 
 Fresh v7 diagnostic refused/29spent; no baseline/LEAG-01–09 credit. Confirmed handshake source defect repaired5077e3ac and independently verified4/4; source-only truth, no empirical requirement checked. Latest one-shot ended; proposed same-budget atmost3freshdiagnostics/conditionalONE36 is pendinghumanapproval in NEW265-16-POST-HANDSHAKE-CONTINUATION-DECISION-v1.md. Old records/readers remain immutable; no newMatch/freeze/formation/holdout/public/counting/production authority. STATE governs; earlier frontiershistory.

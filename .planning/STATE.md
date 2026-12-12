@@ -4,11 +4,11 @@ milestone: v1.38
 milestone_name: Competitive Strategy Factory and Adversarial League
 current_phase: 265
 current_phase_name: serious-current-rules-league-and-development-red-team
-status: in_progress
-stopped_at: V13 actual DATA passed; final request and one preparation next
-last_updated: "2026-10-17"
-last_activity: 2026-10-17
-last_activity_desc: Task8 source6aaf0762 clean review, focused tests/build/factory and exact strict delta pass; same actual window
+status: closed_partial
+stopped_at: Scope cut. Offline retest delivered. Do not restart the league.
+last_updated: "2026-12-12"
+last_activity: 2026-12-12
+last_activity_desc: Closed v1.38 as an inconclusive experiment with four private interactive replays
 progress:
   total_phases: 9
   completed_phases: 3
@@ -21,7 +21,15 @@ total_plans_in_phase: 16
 
 # State: Coward's Game
 
-## Current continuation — V11 closed; bounded source correction
+## December 12 scope cut
+
+**Closed partial.** See [retest and findings](v1.38-RETEST.md). Progress counts below the original milestone target are intentional. No pending approval or follow-up run. Earlier continuations are history.
+
+The operator requested a useful same-day wrap. End the league attempt here. Preserve all spent evidence, skip outstanding experiments, and deliver an offline board retest using existing recordings and single-action engine previews. No new Match, retry, holdout, formation, publication of private data or gameplay change. Do not follow older “next” instructions below.
+
+V13 preparation passed and allocation 729372a4 was pushed. The run ended with SIGKILL on October 18 after 25 of 36 charges with successful terminal records and a failure stop. Cause unknown. The sole retained check (92641) refused at INITIAL_WINDOW after expiry, exit 1. No result, claim by the reader, or acceptance. Both processes and the verifier are closed, source hold released. Cumulative charges 75 including 50 earlier. All nine league requirements remain unverified.
+
+## Historical continuation — V11 closed; bounded source correction
 
 Actual V13 DATA99506/24d39f CLOSED PASS0blocker0warning, reviewer/root/review_265_opening_fix checked all698 implementation rows against reviewedGit and stable canonical window/roots/custody/roles/ancestry/chronology/fourabsences; ownership released. Sole canonical DATA published. ROOT final request and ONE preparation next; if admitted, ONLY allocation committed/pushed as direct child of request.sourceHead, then ONE ROOT run with fresh SAME-PROCESS capacity. Hold source/HEAD/pinnedplanning from preparation through terminal and ONE unique retained verifier except allocation-only commit. Planned reader/root/verify_265_owned_source, no actual reader invoked. No repeat approval, newclock, oldartifactreuse or empiricalcredit.
 
