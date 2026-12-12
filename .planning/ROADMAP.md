@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-Fixed-roster practice can suggest hypotheses. It cannot establish a ranking or justify a rule change. A controlled study needs independent Strategies, both active arenas, all side and initiative conditions, and explicit treatment of missing observations. Do not resume the closed league.
+The [offline pilot](research/SUMMARY.md#defensive-play) found a disadvantage for always favoring distance. Next, give both variants the same response to adjacent enemies and vary distance preference only before contact. Include an independent defense that protects its rear and avoids the contracting edge. Retain both arenas and all four starts. Keep rules unchanged and the league closed.
 
 ## 3. Prepare a playable alpha
 

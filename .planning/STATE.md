@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-12"
 last_activity: 2026-12-12
-last_activity_desc: Added four-Match rematches, comparable event totals and local Soldier review
+last_activity_desc: Completed a 96-Match offline study of distance preference on both active arenas
 progress:
   total_phases: 9
   completed_phases: 3

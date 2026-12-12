@@ -8,12 +8,18 @@ importers:
 
   .:
     devDependencies:
+      '@cowards/engine':
+        specifier: workspace:*
+        version: link:packages/engine
       '@cowards/golden':
         specifier: workspace:*
         version: link:packages/golden
       '@cowards/persistence':
         specifier: workspace:*
         version: link:packages/persistence
+      '@cowards/runtime-js':
+        specifier: workspace:*
+        version: link:packages/runtime-js
       '@cowards/spec':
         specifier: workspace:*
         version: link:packages/spec
