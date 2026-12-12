@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Coward’s Game · A single decision</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0f1822;
+      color: #f4f7fa;
+      font: 16px/1.45 system-ui;
+    }
+    main {
+      max-width: 990px;
+      padding: clamp(14px, 3vw, 34px);
+      margin: auto;
+    }
+    header,
+    .buttons,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding-bottom: 16px;
+      border-bottom: 1px solid #354458;
+      font-weight: 700;
+      font-size: 20px;
+    }
+    small,
+    footer {
+      color: #b7c7d6;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      align-items: center;
+      gap: 5%;
+      margin-top: 24px;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      grid-template-rows: repeat(12, 1fr);
+      width: 100%;
+      aspect-ratio: 1;
+      border: 1px solid #617387;
+      container-type: inline-size;
+      background: #253542;
+    }
+    #board div {
+      display: grid;
+      place-items: center;
+      border: 1px solid #16243250;
+    }
+    #board .light {
+      background: #304356;
+    }
+    #board .hot {
+      background: #614f32;
+      box-shadow: inset 0 0 0 2px #ffd166;
+    }
+    #board span {
+      display: grid;
+      place-items: center;
+      height: 83%;
+      width: 83%;
+      background: #8de1f7;
+      color: #12202c;
+      border-radius: 50%;
+      font: 800 5cqw/1 system-ui;
+    }
+    #board .coral {
+      background: #ffab93;
+      border-radius: 20%;
+    }
+    #board .stone {
+      background: #101820;
+      color: #ffab93;
+      outline: 2px solid #ffab93;
+      font-size: 4cqw;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 34px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin: 10px 0;
+    }
+    p {
+      color: #d4e1ec;
+      margin: 14px 0 24px;
+    }
+    button {
+      border: 1px solid #536479;
+      background: #243240;
+      color: inherit;
+      font: 600 15px system-ui;
+      padding: 12px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    button:enabled:hover {
+      filter: brightness(1.2);
+    }
+    #next {
+      flex: 1;
+      background: #ffd166;
+      color: #162231;
+    }
+    #step {
+      color: #ffd166;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+    footer {
+      margin-top: 16px;
+    }
+    b {
+      color: #8de1f7;
+    }
+    strong {
+      color: #ffab93;
+    }
+    #all {
+      margin-top: 12px;
+      width: 100%;
+    }
+    @media (max-width: 700px) {
+      article {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        margin-top: 12px;
+      }
+      #board {
+        max-width: min(45vh, 100%);
+        margin: auto;
+      }
+      p {
+        margin: 10px 0 14px;
+      }
+      header {
+        font-size: 17px;
+        padding-bottom: 8px;
+      }
+      main {
+        max-width: 510px;
+      }
+    }
+  </style>
+  <body>
+    <main>
+      <header>
+        Coward’s Game <small>Current rules · Staged example</small>
+      </header>
+      <article>
+        <div>
+          <div id="board" role="img"></div>
+          <footer>
+            <b>● Blue</b><strong>■ Coral</strong> Arrows show facing
+          </footer>
+        </div>
+        <section aria-live="polite">
+          <div id="step"></div>
+          <h1 id="title"></h1>
+          <p id="copy"></p>
+          <div class="buttons">
+            <button id="back">Back</button><button id="next"></button>
+          </div>
+          <button id="all">Play walkthrough</button>
+        </section>
+      </article>
+    </main>
+    <script>
+      const frames = __FRAMES__
+      const text = [
+        [
+          "One position, two choices",
+          "Coral faces up. Blue stands immediately to its left, facing down. Watch what happens when Coral moves sideways.",
+          "Move left ←",
+        ],
+        [
+          "A sideways Push",
+          "Coral takes Blue’s square and faces left. Blue slides one square left and still faces down. Neither Soldier becomes STONE.",
+          "Rewind to the choice",
+        ],
+        [
+          "Same start, different Action",
+          "This time, Coral will turn to the right without moving. Watch the square directly behind Coral.",
+          "Turn right →",
+        ],
+        [
+          "An exposed back",
+          "Blue now stands directly behind Coral. Blue still faces down. This is the instant before the end-of-Cycle check.",
+          "Resolve Backstab",
+        ],
+        [
+          "Coral becomes STONE",
+          "Blue did not have to turn. Under the current rules, an active enemy directly behind Coral is enough. The S marks a Soldier that can no longer act.",
+          "Start again",
+        ],
+      ]
+      let n = 0,
+        timer
+      const get = (id) => document.getElementById(id)
+      function render() {
+        const units = frames[n],
+          board = get("board")
+        board.replaceChildren()
+        board.setAttribute(
+          "aria-label",
+          units
+            .map(
+              ([x, y, d], i) =>
+                (i ? "Coral" : "Blue") + " at " + x + ", " + y + " " + d,
+            )
+            .join("; "),
+        )
+        for (let i = 0; i < 144; i++) {
+          const c = document.createElement("div"),
+            x = i % 12,
+            y = Math.floor(i / 12)
+          c.className = (x + y) % 2 ? "light" : ""
+          if (y === 5 && x >= (n === 1 ? 4 : 5) && x <= 6)
+            c.classList.add("hot")
+          units.forEach(([a, b, d], j) => {
+            if (a === x && b === y) {
+              const s = document.createElement("span")
+              s.className = (j ? "coral" : "") + (d === "S" ? " stone" : "")
+              s.textContent = d
+              c.append(s)
+            }
+          })
+          board.append(c)
+        }
+        get("step").textContent = "STEP " + (n + 1) + " / 5"
+        get("title").textContent = text[n][0]
+        get("copy").textContent = text[n][1]
+        get("next").textContent = text[n][2]
+        get("back").disabled = !n
+      }
+      function stop() {
+        clearTimeout(timer)
+        timer = null
+        get("all").textContent = "Play walkthrough"
+      }
+      get("next").onclick = () => {
+        stop()
+        n = (n + 1) % 5
+        render()
+      }
+      get("back").onclick = () => {
+        stop()
+        n = Math.max(0, n - 1)
+        render()
+      }
+      get("all").onclick = () => {
+        if (timer) return stop()
+        n = 0
+        render()
+        get("all").textContent = "Pause walkthrough"
+        function advance() {
+          n++
+          render()
+          if (n === 4) stop()
+          else timer = setTimeout(advance, 4300)
+        }
+        timer = setTimeout(advance, 3500)
+      }
+      render()
+    </script>
+  </body>
+</html>
