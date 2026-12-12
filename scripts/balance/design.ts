@@ -7,9 +7,14 @@ import {
 export const defenders = ["center-turtle", "escape-artist"] as const
 export const pursuers = ["aggro-chaser", "backstab-hunter"] as const
 export const probes = ["separate", "approach"] as const
+export const contactProbes = ["separate-contact", "approach-contact"] as const
 const starters = [...defenders, ...pursuers]
 type Starter = (typeof starters)[number]
-export type Policy = Starter | (typeof probes)[number]
+export type Policy =
+  | Starter
+  | (typeof probes)[number]
+  | (typeof contactProbes)[number]
+  | "sentinel"
 
 const pairs = [
   ...defenders.flatMap((a) => pursuers.map((b) => ({ a, b }))),
@@ -26,31 +31,74 @@ const entrant = (key: Policy) => ({
 })
 
 // The kernel assigns initiative explicitly. Keep the seed constant throughout.
-export const schedule = pairs.flatMap(({ a, b }) =>
-  arenas.flatMap((arena) => {
-    const scenario = createSetScenarioV137({
-      arenaCatalogVersion: ARENA_CATALOG_VERSION_V1_37,
-      arenaSemanticGeometryHash: arena.semanticGeometryHash,
-      entrantA: entrant(a),
-      entrantB: entrant(b),
-      baseSeed: "seed:balance:distance-v1",
-    })
-    return scenario.conditions.map((condition) => ({
-      a,
-      b,
-      arena,
-      condition,
-      id: [a, b, arena.id, condition.ordinal].join("/"),
-    }))
-  }),
+function makeSchedule(matchups: readonly { a: Policy; b: Starter }[]) {
+  return matchups.flatMap(({ a, b }) =>
+    arenas.flatMap((arena) => {
+      const scenario = createSetScenarioV137({
+        arenaCatalogVersion: ARENA_CATALOG_VERSION_V1_37,
+        arenaSemanticGeometryHash: arena.semanticGeometryHash,
+        entrantA: entrant(a),
+        entrantB: entrant(b),
+        baseSeed: "seed:balance:distance-v1",
+      })
+      return scenario.conditions.map((condition) => ({
+        a,
+        b,
+        arena,
+        condition,
+        id: [a, b, arena.id, condition.ordinal].join("/"),
+      }))
+    }),
+  )
+}
+export const schedule = makeSchedule(pairs)
+export const contactSchedule = makeSchedule(
+  ([...contactProbes, "sentinel"] as const).flatMap((a) =>
+    starters.map((b) => ({ a, b })),
+  ),
 )
+export function studySchedule(study = "pilot") {
+  if (study === "pilot") return schedule
+  if (study === "contact") return contactSchedule
+  throw new Error("Expected pilot or contact")
+}
 export type Trial = (typeof schedule)[number]
+
+// Both follow-up probes use this same branch even if contact is blocked.
+// A Soldier that has already advanced can hold a safe facing instead of
+// exposing its back to an adjacent enemy on an unnecessary retreat.
+const contactResponse = `
+    if (enemies.some(c => Math.abs(c.dx) + Math.abs(c.dy) === 1)) {
+      const at = (x,y) => cells.find(c => c.dx === x && c.dy === y)
+      const rear = enemies.map(c => {
+        const facing = moves.find(m => m[0] === c.facing)
+        return [c.dx - facing[1], c.dy - facing[2]]
+      })
+      let score = input.hasAdvancedThisActivation ? 1 : -1
+      let move = null
+      for (const [direction,x,y,reverse] of moves) {
+        if (input.self.lastSuccessfulMoveDirection === reverse) continue
+        const cell = at(x,y)
+        let value = 0
+        if (cell.contents === "ENEMY_ACTIVE") {
+          if (cell.facing === direction || cell.facing === reverse) continue
+          const beyond = at(2*x,2*y).contents
+          if (beyond !== "EMPTY" && beyond !== "WALL") continue
+          value = beyond === "WALL" ? 4 : 2
+        } else if (cell.contents !== "EMPTY") continue
+        if (rear.some(([dx,dy]) => dx === x && dy === y)) value += 3
+        if (value > score) { score = value; move = direction }
+      }
+      return {action:move ? {type:"MOVE",direction:move} : {type:"TURN",direction:input.self.facing},soldierMemory:{}}
+    }`
 
 // The only treatment is the sign of the nearest visible enemy distance.
 // Both policies select the same way, avoid immediate reversals, prefer
 // open ground to occupied cells on ties and never choose TURN_TO_STONE.
-export const probeSource = (key: (typeof probes)[number]) => `
-const preference = ${key === "separate" ? 1 : -1}
+export const probeSource = (
+  key: (typeof probes)[number] | (typeof contactProbes)[number],
+) => `
+const preference = ${key.startsWith("separate") ? 1 : -1}
 const moves = [["UP",0,-1,"DOWN"],["RIGHT",1,0,"LEFT"],["DOWN",0,1,"UP"],["LEFT",-1,0,"RIGHT"]]
 export default {
   selectActivations(input) {
@@ -59,7 +107,7 @@ export default {
   },
   soldierBrain(input) {
     const cells = input.awarenessGrid.cells
-    const enemies = cells.filter(c => c.contents === "ENEMY_ACTIVE")
+    const enemies = cells.filter(c => c.contents === "ENEMY_ACTIVE")${key.endsWith("-contact") ? contactResponse : ""}
     let best = -1000
     let choice = null
     for (const [direction,x,y,reverse] of moves) {

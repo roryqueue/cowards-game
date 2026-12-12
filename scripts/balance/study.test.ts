@@ -6,6 +6,8 @@ import {
 import { analyze, readMatrix } from "./analysis.js"
 import {
   arenas,
+  contactProbes,
+  contactSchedule,
   defenders,
   player,
   probes,
@@ -63,17 +65,38 @@ describe("two-arena balance study", () => {
       }
     }
   })
+  it("keeps all 32 pilot positions per variant and adds an independent defender", () => {
+    const layout = (t: (typeof schedule)[number]) => [
+      t.b,
+      t.arena.semanticGeometryHash,
+      t.condition.baseSeed,
+      player(t.a) === t.condition.bottomPlayerId,
+      player(t.a) === t.condition.initialInitiativePlayerId,
+    ]
+    const original = schedule.filter((t) => t.a === "separate").map(layout)
+    expect(original).toHaveLength(32)
+    for (const a of [...contactProbes, "sentinel"]) {
+      expect(contactSchedule.filter((t) => t.a === a).map(layout)).toEqual(
+        original,
+      )
+    }
+    expect(
+      new Set(
+        [...schedule, ...contactSchedule].map((t) => t.condition.conditionId),
+      ).size,
+    ).toBe(192)
+  })
   it("holds selection, mobility constraints and ties fixed across probes", () => {
     expect(
       probeSource("separate").replace("preference = 1", "preference = -1"),
     ).toBe(probeSource("approach"))
     expect(
-      new Set(
-        [...defenders, ...pursuers, ...probes].map(
-          (k) => revision(k).sourceHash,
-        ),
-      ).size,
-    ).toBe(6)
+      probeSource("separate-contact").replace(
+        "preference = 1",
+        "preference = -1",
+      ),
+    ).toBe(probeSource("approach-contact"))
+    expect(new Set(hashes.values()).size).toBe(9)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -131,16 +154,20 @@ const stats = {
   pushes: 0,
 }
 const hashes = new Map(
-  [...defenders, ...pursuers, ...probes].map((k) => [
-    k,
-    revision(k).sourceHash,
-  ]),
+  [
+    ...defenders,
+    ...pursuers,
+    ...probes,
+    ...contactProbes,
+    "sentinel" as const,
+  ].map((k) => [k, revision(k).sourceHash]),
 )
-function fixture() {
+function fixture(trials = schedule) {
   const winner = { ...stats, active: 1, backstab: 7 }
-  return schedule.map(({ id, a, b, condition }) => {
-    const result =
-      a === "separate" ? ["W", "L", "W", "D"][condition.ordinal] : "D"
+  return trials.map(({ id, a, b, condition }) => {
+    const result = a.startsWith("separate")
+      ? ["W", "L", "W", "D"][condition.ordinal]
+      : "D"
     return {
       id,
       conditionId: condition.conditionId,
@@ -160,7 +187,7 @@ describe("complete study comparisons", () => {
     data[0]!.violations = 1
     const result = analyze(data.reverse())
     expect(result.matchesWithViolations).toEqual([schedule[0]!.id])
-    expect(result.starter.total).toMatchObject({ draws: 32, points: 16 })
+    expect(result.starter?.total).toMatchObject({ draws: 32, points: 16 })
     expect(result.separateMinusApproach.total).toEqual({
       better: 16,
       same: 8,
@@ -175,6 +202,31 @@ describe("complete study comparisons", () => {
       Smoke: { pointDelta: 2 },
       "Standard Cross": { pointDelta: 2 },
     })
+  })
+  it("compares only the two contact variants and rejects mixed studies or bad counts", () => {
+    const data = fixture(contactSchedule).map((row) => ({
+      ...row,
+      observations: { adjacent: 1, distant: 2, unseen: 3 },
+    }))
+    const result = analyze(data, "contact")
+    expect(result.starter).toBeUndefined()
+    expect(result.policies.sentinel).toMatchObject({
+      total: {
+        draws: 32,
+        observations: { adjacent: 32, distant: 64, unseen: 96 },
+      },
+    })
+    expect(result.separateMinusApproach.total).toEqual({
+      better: 16,
+      same: 8,
+      worse: 8,
+      pointDelta: 4,
+    })
+    expect(() => analyze(data)).toThrow()
+    expect(() => analyze(fixture(), "contact")).toThrow()
+    expect(() => analyze(data, "typo")).toThrow()
+    data[0]!.observations.distant = -1
+    expect(() => analyze(data, "contact")).toThrow("Invalid observation count")
   })
   it("rejects partial, repeated, failed, malformed, reordered-condition and changed-revision data", () => {
     const data = fixture()

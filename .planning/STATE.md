@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-12"
 last_activity: 2026-12-12
-last_activity_desc: Completed a 96-Match offline study of distance preference on both active arenas
+last_activity_desc: Tested Sentinel and shared contact tactics in a second 96-Match offline study
 progress:
   total_phases: 9
   completed_phases: 3

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
 import { BOTTOM_STARTING_POSITIONS } from "@cowards/spec"
 import {
+  contactProbes,
   defenders,
   player,
   probes,
   pursuers,
-  schedule,
+  studySchedule,
   type Policy,
   type Trial,
 } from "./design.js"
@@ -55,7 +56,8 @@ function metrics(input: unknown) {
 
 // Never infer a payoff from a missing job, an incomplete group or reruns.
 // Bind each result to the same roster, side, initiative and geometry.
-export function readMatrix(rows: unknown[]) {
+export function readMatrix(rows: unknown[], study = "pilot") {
+  const schedule = studySchedule(study)
   const byId = new Map<string, Observation>()
   for (const raw of rows) {
     assert(raw && typeof raw === "object")
@@ -69,6 +71,23 @@ export function readMatrix(rows: unknown[]) {
     assert(Number.isSafeInteger(row.violations) && row.violations >= 0)
     metrics(row.a)
     metrics(row.b)
+    if (study === "contact") {
+      const obs = row.observations
+      assert(obs, "Missing observation counts")
+      const counts = [obs.adjacent, obs.distant, obs.unseen]
+      assert(
+        counts.every((n) => Number.isSafeInteger(n) && n >= 0),
+        "Invalid observation count",
+      )
+      assert(
+        row.a.advances <= obs.adjacent + obs.distant + obs.unseen,
+        "More Advances than decisions",
+      )
+      assert(
+        row.a.pushes <= obs.adjacent,
+        "More Pushes than adjacent decisions",
+      )
+    }
     // The terminal 2×2 board also uses remaining ACTIVE counts.
     assert.equal(
       row.result,
@@ -105,11 +124,19 @@ export function tally(entries: Entry[]) {
     Object.fromEntries(
       keys.map((k) => [k, entries.reduce((n, { row }) => n + row[side][k], 0)]),
     )
+  const observations = { adjacent: 0, distant: 0, unseen: 0 }
+  for (const { row } of entries) {
+    if (!row.observations) continue
+    observations.adjacent += row.observations.adjacent
+    observations.distant += row.observations.distant
+    observations.unseen += row.observations.unseen
+  }
   return {
     wins,
     draws,
     losses,
     points: wins + draws / 2,
+    ...(entries[0]?.row.observations ? { observations } : {}),
     a: totals("a"),
     b: totals("b"),
   }
@@ -117,14 +144,17 @@ export function tally(entries: Entry[]) {
 
 const position = ({ b, arena, condition }: Trial) =>
   [b, arena.id, condition.suffix].join("/")
-export function paired(entries: Entry[]) {
+function paired(
+  entries: Entry[],
+  [away, toward]: typeof probes | typeof contactProbes,
+) {
   const approach = new Map(
     entries
-      .filter((e) => e.trial.a === "approach")
+      .filter((e) => e.trial.a === toward)
       .map((e) => [position(e.trial), e.row]),
   )
   const changes = entries
-    .filter((e) => e.trial.a === "separate")
+    .filter((e) => e.trial.a === away)
     .map(({ trial, row }) => {
       const other = approach.get(position(trial))
       assert(other, "Incomplete comparison")
@@ -156,13 +186,15 @@ function by(
   )
 }
 
-export function analyze(rows: unknown[]) {
-  const all = readMatrix(rows)
+export function analyze(rows: unknown[], study = "pilot") {
+  const all = readMatrix(rows, study)
+  const variants = study === "contact" ? contactProbes : probes
+  const compare = (items: Entry[]) => paired(items, variants)
   const starter = all.filter(
     (e) => e.trial.a === defenders[0] || e.trial.a === defenders[1],
   )
   const matched = all.filter(
-    (e) => e.trial.a === probes[0] || e.trial.a === probes[1],
+    (e) => e.trial.a === variants[0] || e.trial.a === variants[1],
   )
   const arena = (t: Trial) => t.arena.name
   const side = (t: Trial) =>
@@ -182,20 +214,20 @@ export function analyze(rows: unknown[]) {
   return {
     matches: all.length,
     matchesWithViolations: violations.map((e) => e.trial.id),
-    starter: split(starter),
+    ...(starter.length ? { starter: split(starter) } : {}),
     policies: by(all, (t) => t.a, split),
     matchups: by(all, (t) => [t.a, t.b, arena(t)].join("/")),
     separateMinusApproach: {
-      total: paired(matched),
-      arena: by(matched, arena, paired),
-      side: by(matched, side, paired),
-      initiative: by(matched, order, paired),
-      opponent: by(matched, opponent, paired),
+      total: compare(matched),
+      arena: by(matched, arena, compare),
+      side: by(matched, side, compare),
+      initiative: by(matched, order, compare),
+      opponent: by(matched, opponent, compare),
       opponentsByStyle: by(
         matched,
         (t) =>
           t.b === pursuers[0] || t.b === pursuers[1] ? "pursuit" : "defense",
-        paired,
+        compare,
       ),
     },
   }

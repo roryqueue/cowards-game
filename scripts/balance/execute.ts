@@ -17,13 +17,25 @@ import {
   CURRENT_SEMANTIC_AUTHORITY_KEY,
 } from "@cowards/spec"
 import { player, probeSource, type Policy, type Trial } from "./design.js"
+import { sentinelSource } from "./sentinel.js"
+
+function strategySource(key: Policy) {
+  switch (key) {
+    case "sentinel":
+      return sentinelSource
+    case "separate":
+    case "approach":
+    case "separate-contact":
+    case "approach-contact":
+      return probeSource(key)
+    default:
+      return STARTER_STRATEGY_DEFINITIONS.find((s) => s.id === "starter:" + key)
+        ?.source
+  }
+}
 
 export function revision(key: Policy) {
-  const source =
-    key === "separate" || key === "approach"
-      ? probeSource(key)
-      : STARTER_STRATEGY_DEFINITIONS.find((s) => s.id === "starter:" + key)
-          ?.source
+  const source = strategySource(key)
   assert(source)
   const result = buildStrategyRevision({
     source,
@@ -107,6 +119,7 @@ export function execute({ id, a, b, condition: c, arena }: Trial) {
         })
       const one = runtime(ra, first),
         two = runtime(rb, second)
+      const observations = { adjacent: 0, distant: 0, unseen: 0 }
       function side(owner?: string): StrategyRuntime {
         if (owner === player(a)) return one
         if (owner === player(b)) return two
@@ -129,8 +142,18 @@ export function execute({ id, a, b, condition: c, arena }: Trial) {
         runtime: {
           selectActivations: (input) =>
             side(input.mySoldiers[0]?.ownerPlayerId).selectActivations(input),
-          runSoldierBrain: (input) =>
-            side(input.self.ownerPlayerId).runSoldierBrain(input),
+          runSoldierBrain: (input) => {
+            if (input.self.ownerPlayerId === player(a)) {
+              const enemies = input.awarenessGrid.cells.filter(
+                (c) => c.contents === "ENEMY_ACTIVE",
+              )
+              if (enemies.some((c) => Math.abs(c.dx) + Math.abs(c.dy) === 1))
+                observations.adjacent++
+              else if (enemies.length) observations.distant++
+              else observations.unseen++
+            }
+            return side(input.self.ownerPlayerId).runSoldierBrain(input)
+          },
         },
       })
       if (run.kind !== "completed") throw new Error(run.failure.code)
@@ -185,6 +208,7 @@ export function execute({ id, a, b, condition: c, arena }: Trial) {
               ? "W"
               : "L",
         violations: events.filter((e) => e.type === "RUNTIME_VIOLATION").length,
+        ...(a === "sentinel" || a.endsWith("-contact") ? { observations } : {}),
         a: metrics(a),
         b: metrics(b),
       } as const

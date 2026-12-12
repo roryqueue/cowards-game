@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [offline pilot](research/SUMMARY.md#defensive-play) found a disadvantage for always favoring distance. Next, give both variants the same response to adjacent enemies and vary distance preference only before contact. Include an independent defense that protects its rear and avoids the contracting edge. Retain both arenas and all four starts. Keep rules unchanged and the league closed.
+The [follow-up](research/SUMMARY.md#defensive-play) found that a defender can win consistently against the four starters. Next, keep Sentinel fixed and test it against independently designed opponents outside this roster, including one that contests the center. Retain both arenas and all four starts. Keep rules unchanged and the league closed.
 
 ## 3. Prepare a playable alpha
 

@@ -1,0 +1,107 @@
+import { expect, it } from "vitest"
+import {
+  createInitialGameState,
+  createSoldierBrainInputV119,
+  createStrategyInputV119,
+  type StrategyRuntime,
+} from "@cowards/engine"
+import {
+  createSelectedCurrentRuntimeFromRevisionV119,
+  openPracticeContainer,
+} from "@cowards/runtime-js/worker"
+import type { Direction } from "@cowards/spec"
+import { arenas, contactProbes } from "./design.js"
+import { revision } from "./execute.js"
+
+// Synthetic tactical positions only. Use the same input builders, runtime
+// and isolated adapter as the study rather than evaluating Strategy strings.
+function decide(
+  runtime: StrategyRuntime,
+  enemyX: number,
+  facing: Direction,
+  { advanced = false, closing = false, blocked = false, selfX = 5 } = {},
+) {
+  const { id, name, initialBounds, terrainStones } = arenas[0]!
+  const state = createInitialGameState({
+    matchId: "match:tactics",
+    seed: "seed:tactics",
+    arenaVariant: { id, name, initialBounds, terrainStones },
+    bottomPlayerId: "player:bottom",
+    topPlayerId: "player:top",
+    bottomStrategyRevisionId: "revision:bottom",
+    topStrategyRevisionId: "revision:top",
+  })
+  // Isolate the actor except when checking edge priority against a
+  // second ACTIVE Soldier that would otherwise be selected first.
+  const self = state.soldiers[closing ? 1 : 0]!
+  const enemy = state.soldiers[8]!
+  for (const soldier of state.soldiers) {
+    if (soldier !== self && soldier !== enemy) soldier.status = "STONE"
+  }
+  if (closing) {
+    const other = state.soldiers[0]!
+    other.status = "ACTIVE"
+    other.position = { x: 5, y: 5 }
+  }
+  self.position = { x: selfX, y: 5 }
+  enemy.position = { x: enemyX, y: 5 }
+  enemy.facing = facing
+  if (advanced) self.lastSuccessfulMoveDirection = "UP"
+  if (blocked) state.terrainStones.push({ x: enemyX + 1, y: 5 })
+  if (closing) state.roundNumber = state.activationCount = 4
+  const orders = runtime.selectActivations(
+    createStrategyInputV119(state, self.ownerPlayerId),
+  )
+  if (!orders.ok) throw new Error(orders.violation.message)
+  const first = orders.value.activationOrders[0]!
+  expect(first.soldierId).toBe(self.id)
+  const result = runtime.runSoldierBrain(
+    createSoldierBrainInputV119(
+      state,
+      self.id,
+      advanced ? 2 : 1,
+      advanced,
+      first.objective,
+    ),
+  )
+  if (!result.ok) throw new Error(result.violation.message)
+  return result.value.action
+}
+
+it
+  .runIf(process.env.BALANCE_DOCKER === "1")
+  .each([...contactProbes, "sentinel" as const])(
+  "checks %s against tactical positions in Docker",
+  (key) => {
+    const container = openPracticeContainer()
+    try {
+      const rev = revision(key)
+      const runtime = createSelectedCurrentRuntimeFromRevisionV119(rev, {
+        adapter: container.adapter,
+        timeoutMs: rev.runtime.limits.timeoutMs,
+      })
+      const right = { type: "MOVE", direction: "RIGHT" }
+      const up = { type: "MOVE", direction: "UP" }
+      expect(decide(runtime, 6, "UP")).toEqual(right)
+      expect(decide(runtime, 7, "RIGHT")).toEqual(
+        key === "separate-contact" ? up : right,
+      )
+      const headOn = decide(runtime, 6, "LEFT", { advanced: true })
+      if (key === "sentinel") {
+        expect(headOn).toEqual({ type: "TURN", direction: "RIGHT" })
+        expect(
+          decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
+        ).toEqual(right)
+      } else {
+        expect(headOn).toEqual({ type: "TURN", direction: "UP" })
+        expect(decide(runtime, 6, "UP", { blocked: true })).toEqual(up)
+        expect(
+          decide(runtime, 6, "UP", { blocked: true, advanced: true }),
+        ).toEqual(headOn)
+      }
+    } finally {
+      container.close()
+    }
+  },
+  30000,
+)

@@ -6,9 +6,9 @@ The private v1.38 work added a legal planner, a deterministic runner and a facto
 
 ## Defensive play
 
-On December 12, the [offline study](../../scripts/balance/README.md) completed 96 distinct Matches across both arenas and every combination of starting side and initiative. Keeping distance scored 8 of 32 possible points against four starters. Approaching scored 21½. In 32 paired positions, keeping distance did better in 3, tied in 13 and did worse in 16. Center Turtle accounted for 8 of the 13½ points of difference.
+The two [offline studies](../../scripts/balance/README.md) each covered 96 distinct Matches across both arenas and all four starts. In the pilot, approaching led keeping distance 21½ to 8. Giving both variants the same tactics against adjacent enemies narrowed the gap to 22 versus 15½. Center Turtle accounted for 7 points of the 6½-point lead. Across the other three opponents, keeping distance led by half a point.
 
-Separately, Center Turtle and Escape Artist lost all 16 Matches against Backstab Hunter but scored 7½ of 16 against Aggro Chaser. Neither defender attempts a Push. These results identify weaknesses in the tested Strategies and leave open whether skilled defensive play faces a structural disadvantage.
+Sentinel won 29 of 32 Matches. Against the two pursuers it scored 13 of 16, compared with 4 for Center Turtle and 3½ for Escape Artist. Defensive play with active counterattacks worked on this roster. The study cannot isolate the contribution of any one Sentinel tactic or establish a general ranking.
 
 ## What the recordings show
 
