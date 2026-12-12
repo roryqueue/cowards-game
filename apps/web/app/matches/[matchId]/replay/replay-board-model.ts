@@ -536,3 +536,97 @@ export const buildReplayBoardModel = (
     callout: getEventCalloutDescriptor(entry, previousState.board, state.board),
   }
 }
+
+// Describe only the recorded result. In particular, read the victim's facing
+// before the scan, while the arrow is still visible on the board.
+const replayMoments = [
+  { type: "MOVE_ADVANCED", label: "Advance" },
+  { type: "PUSH_RESOLVED", label: "Push" },
+  { type: "BACKSTAB_RESOLVED", label: "Backstab" },
+] as const
+
+export function firstReplayMoments(data: ReplayReadyDto) {
+  return replayMoments.map(({ type, label }) => ({
+    label,
+    index: data.timeline.findIndex((event) => event.type === type),
+  }))
+}
+
+export function replayMomentSoldier(entry: ReplayTimelineEntryDto) {
+  if (entry.type === "BACKSTAB_RESOLVED")
+    return firstBackstabPair(entry)?.victimId ?? null
+  const payload = getPayloadRecord(entry)
+  const id =
+    entry.type === "PUSH_RESOLVED" ? payload.targetSoldierId : payload.soldierId
+  return typeof id === "string" ? id : null
+}
+
+const facingLabel = {
+  UP: "up ↑",
+  RIGHT: "right →",
+  DOWN: "down ↓",
+  LEFT: "left ←",
+}
+
+export function describeReplayMoment(
+  data: ReplayReadyDto,
+  entry: ReplayTimelineEntryDto,
+  before = false,
+): string {
+  const payload = getPayloadRecord(entry)
+  const previous = previousStateAtSequence(data, entry.sequence).board
+  const side = (unit: SoldierSnapshot) =>
+    unit.ownerPlayerId === data.metadata.bottomPlayerId ? "Blue" : "Orange"
+  const actor = findSoldier(previous, payload.soldierId)
+  switch (entry.type) {
+    case "MOVE_ADVANCED": {
+      if (before)
+        return "Watch the circled Soldier. An Advance changes its square and can change its facing."
+      const moved = findSoldier(
+        stateAtSequence(data, entry.sequence).board,
+        payload.soldierId,
+      )
+      return moved?.facing
+        ? `${side(moved)} advanced one square and now faces ${facingLabel[moved.facing]}. An ACTIVE Soldier that ends its Activation without an Advance becomes STONE.`
+        : "An Advance moves the Soldier into a new square."
+    }
+    case "PUSH_RESOLVED": {
+      const target = findSoldier(previous, payload.targetSoldierId)
+      if (before)
+        return "The circled Soldier is the target. Look at its arrow. The mover approaches from the side."
+      if (!actor || !target?.facing)
+        return "The Push displaced the target. The mover gets the Advance."
+      const result =
+        payload.pushedOffBoard === true ? "off the board" : "one square"
+      return `${side(target)} faced ${facingLabel[target.facing]}. ${side(actor)} pushed it ${result} from the side. Only the mover gets the Advance.`
+    }
+    case "BACKSTAB_RESOLVED": {
+      const pair = firstBackstabPair(entry)
+      const victim = findSoldier(previous, pair?.victimId)
+      const attacker = findSoldier(previous, pair?.attackerId)
+      if (!victim?.facing || !attacker)
+        return "Backstab checks the square directly behind the victim. The attacker can face any direction."
+      const facing = facingLabel[victim.facing]
+      if (before)
+        return `The circled Soldier faces ${facing}. Who stands directly behind it? The attacker can face any direction.`
+      const when =
+        payload.boundary === "cycle-start"
+          ? "at Cycle start"
+          : payload.boundary === "cycle-end"
+            ? "at Cycle end"
+            : "during the scan"
+      return `${side(victim)} faced ${facing}. ${side(attacker)} stood directly behind it ${when}, so the ${side(victim)} Soldier became STONE.`
+    }
+    case "MOVE_BLOCKED":
+    case "PUSH_BLOCKED":
+      return "Blocked. This Action used a Cycle without an Advance."
+    case "TURN_RESOLVED":
+      return "A turn changes facing without an Advance. Check the square behind the new arrow."
+    case "SOLDIER_STONED":
+      if (payload.reason === "NO_ADVANCE")
+        return "This Soldier ended its Activation without an Advance and became STONE."
+      if (payload.reason === "TURN_TO_STONE")
+        return "The Strategy chose to turn this Soldier to STONE."
+  }
+  return "Arrows show facing. Blue starts at the bottom and Orange at the top. A diamond marks STONE."
+}

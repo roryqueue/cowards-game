@@ -226,3 +226,42 @@ test("owner debug replay fixture shows Soldier inactivity explanations only afte
   await expect(explanation.getByText("Strategy timed out")).toBeVisible()
   await expect(explanation.getByText("Reduce per-call work")).toBeVisible()
 })
+
+test("contact jumps show the recorded facing before a Backstab and restore the result", async ({
+  page,
+}) => {
+  const catalog = await loadFixtureCatalog(page)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const guide = page.getByRole("region", { name: "Read the board" })
+  await page.goto(scenarioHref(catalog, "legal-backstab"))
+  await expect(button("First Push")).toBeDisabled()
+  await button("First Advance").click()
+  await expect(guide).toContainText("advanced one square")
+  await button("First Backstab").click()
+  await expect(guide).toContainText("Blue faced left")
+  await expect(guide).toContainText("at Cycle end")
+  await expect(guide).toContainText("became STONE")
+  const timeline = page.getByRole("slider", { name: "Replay timeline" })
+  const resolved = Number(await timeline.inputValue())
+  await button("See before").click()
+  await expect(guide).toContainText("circled Soldier faces left")
+  await expect(timeline).toHaveValue(String(resolved - 1))
+  await expect(button("First Backstab")).toHaveAttribute("aria-pressed", "true")
+  await button("Show result").click()
+  await expect(timeline).toHaveValue(String(resolved))
+  await expect(guide).toContainText("became STONE")
+  await button("See before").click()
+  await button("Step back").click()
+  await expect(button("Show result")).toHaveCount(0)
+  await page.goto(scenarioHref(catalog, "push"))
+  await button("First Push").click()
+  await expect(guide).toContainText("Only the mover gets the Advance")
+  await button("See before").click()
+  await expect(guide).toContainText("approaches from the side")
+  const bounds = await guide.boundingBox()
+  expect(bounds!.x).toBeGreaterThanOrEqual(0)
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  )
+})

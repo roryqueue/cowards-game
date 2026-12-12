@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type {
   StrategyArtifactSourceFormat,
   StrategyRevisionValidationReport,
@@ -30,6 +30,8 @@ import {
   getOwnerReplayHref,
   getDraftStatusClass,
   getDraftStatusLabel,
+  getPracticeDraftStatus,
+  getPracticeLaunchState,
   getReplayAvailability,
   getSampleChipLabels,
   getTestStatusCopy,
@@ -56,8 +58,6 @@ export interface WorkshopClientProps {
 
 const replaceDraftCopy =
   "Replace draft: this will overwrite the current unsaved source with the selected template."
-const invalidSubmitBlockedReason =
-  "Resolve validation errors before submitting."
 const runtimeDisplayLabel = (revision: {
   sourceFormat?: string | undefined
   runtimeSemantics?: WorkshopInitialData["revisions"][number]["runtimeSemantics"]
@@ -87,6 +87,13 @@ export function WorkshopClient({
   localPractice = false,
 }: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
+  const contactExample = initialData.advancedStrategies.find(
+    ({ id, validation }) =>
+      id === "advanced:vanguard-pressure" && validation.valid,
+  )
+  const draftVersion = useRef(0)
+  const validationRequest = useRef(0)
+  const scheduledCheck = useRef<number | undefined>(undefined)
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     firstTemplate?.id ?? "",
   )
@@ -117,7 +124,7 @@ export function WorkshopClient({
   const [notes, setNotes] = useState("")
   const [revisions, setRevisions] = useState(initialData.revisions)
   const [selectedRevisionId, setSelectedRevisionId] = useState(
-    initialData.revisions[0]?.id ?? "",
+    localPractice ? "" : (initialData.revisions[0]?.id ?? ""),
   )
   const [submitting, setSubmitting] = useState(false)
   const [submitMessage, setSubmitMessage] = useState("")
@@ -170,21 +177,41 @@ export function WorkshopClient({
   const validationIsStale =
     Boolean(validation) &&
     (validationSource !== source || validationSourceFormat !== sourceFormat)
-  const displayedValidation = currentValidation ?? validation
+  const displayedValidation = localPractice
+    ? currentValidation
+    : (currentValidation ?? validation)
   const currentChecker =
     validationIsStale || !checkerMatchesValidation(checker, currentValidation)
       ? null
       : checker
-  const displayedChecker = checker
-  const draftState = checker
-    ? validationStateFromChecker(currentChecker, checking, validationIsStale)
-    : validationStateFromReport(currentValidation, checking, validationIsStale)
-  const submitEnabled = canSubmitRevision({
-    validation: currentValidation,
-    checker: currentChecker,
-    checking,
-    submitting,
-  })
+  const displayedChecker = localPractice ? currentChecker : checker
+  const submitted = localPractice && Boolean(submitMessage)
+  const draftState =
+    checker || (localPractice && currentValidation?.valid)
+      ? validationStateFromChecker(currentChecker, checking, validationIsStale)
+      : validationStateFromReport(
+          currentValidation,
+          checking,
+          validationIsStale,
+        )
+  const draftStatus = localPractice
+    ? getPracticeDraftStatus({
+        validation: currentValidation,
+        checker: currentChecker,
+        checking,
+        stale: validationIsStale,
+        submitting,
+        submitted,
+      })
+    : getDraftStatusLabel(draftState)
+  const submitEnabled =
+    !submitted &&
+    canSubmitRevision({
+      validation: currentValidation,
+      checker: currentChecker,
+      checking,
+      submitting,
+    })
   const submitBlockedReason = getSubmitBlockedReason({
     validation: currentValidation,
     checker: currentChecker,
@@ -192,13 +219,19 @@ export function WorkshopClient({
     checking,
   })
   const displayedSubmitBlockedReason =
-    submitBlockedReason === invalidSubmitBlockedReason
-      ? invalidSubmitBlockedReason
-      : submitBlockedReason
+    submitted || submitting ? null : submitBlockedReason
   const selectedRevision = revisions.find(
     (revision) => revision.id === selectedRevisionId,
   )
-  const canLaunchTest = Boolean(selectedRevision?.valid) && !launchingTest
+  const practiceLaunch = getPracticeLaunchState({
+    revision: selectedRevision,
+    dirty: isDirty,
+    submitting,
+    launching: launchingTest,
+  })
+  const canLaunchTest = localPractice
+    ? practiceLaunch.enabled
+    : Boolean(selectedRevision?.valid) && !launchingTest
   const checkerDiagnostics = displayedChecker?.diagnostics ?? []
   const validationIssues =
     checkerDiagnostics.length > 0
@@ -223,7 +256,22 @@ export function WorkshopClient({
     return index >= 0 ? (revisions[index + 1] ?? null) : null
   }, [revisions, selectedRevision])
 
+  const replacePracticeDraft = () => {
+    if (!localPractice) return
+    draftVersion.current++
+    validationRequest.current++
+    window.clearTimeout(scheduledCheck.current)
+    setChecking(false)
+    setSelectedRevisionId("")
+    setSubmitMessage("")
+    setSubmitError("")
+    setTestError("")
+    setChecker(null)
+  }
+
   const validateSource = async (nextSource = source) => {
+    window.clearTimeout(scheduledCheck.current)
+    const request = ++validationRequest.current
     setChecking(true)
     try {
       const response = await fetch("/api/workshop/validate", {
@@ -235,12 +283,19 @@ export function WorkshopClient({
         checker?: WorkshopCheckerResponse
         validation: StrategyRevisionValidationReport
       }
+      if (request !== validationRequest.current) return
+      if (!body.validation) throw new Error("Missing validation")
       setValidation(body.validation)
       setChecker(body.checker ?? null)
       setValidationSource(nextSource)
       setValidationSourceFormat(sourceFormat)
+    } catch {
+      if (request !== validationRequest.current) return
+      setChecker(null)
+      setValidation(null)
+      setSubmitError("Could not validate this source. Try again.")
     } finally {
-      setChecking(false)
+      if (request === validationRequest.current) setChecking(false)
     }
   }
 
@@ -248,17 +303,19 @@ export function WorkshopClient({
     if (!isDirty) {
       return
     }
-    const timeout = window.setTimeout(() => {
+    scheduledCheck.current = window.setTimeout(() => {
       void validateSource(source)
     }, 500)
-    return () => window.clearTimeout(timeout)
+    return () => window.clearTimeout(scheduledCheck.current)
   }, [source, sourceFormat, isDirty])
 
   const applyTemplate = (template: WorkshopTemplateSummary) => {
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
+    replacePracticeDraft()
     setSelectedTemplateId(template.id)
+    setSelectedAdvancedId("")
     setSelectedStarterId("")
     setSelectedSampleId("")
     setSourceFormat(normalizeEditorSourceFormat(template.sourceFormat))
@@ -276,6 +333,7 @@ export function WorkshopClient({
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
+    replacePracticeDraft()
     setSelectedTemplateId("")
     setSelectedStarterId(starter.id)
     setSelectedAdvancedId("")
@@ -297,6 +355,7 @@ export function WorkshopClient({
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
+    replacePracticeDraft()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId(advanced.id)
@@ -316,6 +375,7 @@ export function WorkshopClient({
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
+    replacePracticeDraft()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
@@ -330,11 +390,14 @@ export function WorkshopClient({
   }
 
   const onSourceChange = (nextSource: string) => {
+    replacePracticeDraft()
     setSource(nextSource)
     setSelectedStarterId("")
     setSelectedAdvancedId("")
-    setValidationSource(source)
-    setValidationSourceFormat(sourceFormat)
+    if (!localPractice) {
+      setValidationSource(source)
+      setValidationSourceFormat(sourceFormat)
+    }
     setIsDirty(true)
   }
 
@@ -342,6 +405,7 @@ export function WorkshopClient({
     if (!submitEnabled) {
       return
     }
+    const version = draftVersion.current
     setSubmitting(true)
     setSubmitError("")
     setSubmitMessage("")
@@ -357,6 +421,7 @@ export function WorkshopClient({
         revision?: WorkshopInitialData["revisions"][number]
         validation?: StrategyRevisionValidationReport
       }
+      if (version !== draftVersion.current) return
       if (!response.ok || body.ok === false || !body.revision) {
         setValidation(body.validation ?? validation)
         setChecker(null)
@@ -368,7 +433,11 @@ export function WorkshopClient({
       setValidation(body.validation ?? body.revision.validation)
       setChecker(null)
       setValidationSource(source)
+      if (localPractice) setIsDirty(false)
       setSubmitMessage("Revision submitted")
+    } catch {
+      if (version === draftVersion.current)
+        setSubmitError("Could not submit the revision. Try again.")
     } finally {
       setSubmitting(false)
     }
@@ -576,15 +645,17 @@ export function WorkshopClient({
               <span
                 className={`workshop-chip ${getDraftStatusClass(draftState)}`}
               >
-                {draftState === "valid"
-                  ? "Valid"
-                  : draftState === "invalid"
-                    ? "Invalid"
-                    : draftState === "stale"
-                      ? "Stale"
-                      : draftState === "unavailable"
-                        ? "Unavailable"
-                        : "Draft"}
+                {localPractice
+                  ? draftStatus
+                  : draftState === "valid"
+                    ? "Valid"
+                    : draftState === "invalid"
+                      ? "Invalid"
+                      : draftState === "stale"
+                        ? "Stale"
+                        : draftState === "unavailable"
+                          ? "Unavailable"
+                          : "Draft"}
               </span>
             </div>
             <p className="workshop-muted">
@@ -654,14 +725,16 @@ export function WorkshopClient({
                     {selectedAdvanced.usesMemory ? "uses memory" : "stateless"}
                   </dd>
                 </dl>
-                <button
-                  className="primary"
-                  disabled={forkingAdvanced}
-                  type="button"
-                  onClick={() => void forkAdvanced()}
-                >
-                  {forkingAdvanced ? "Forking..." : "Fork advanced seed"}
-                </button>
+                {!localPractice && (
+                  <button
+                    className="primary"
+                    disabled={forkingAdvanced}
+                    type="button"
+                    onClick={() => void forkAdvanced()}
+                  >
+                    {forkingAdvanced ? "Forking..." : "Fork advanced seed"}
+                  </button>
+                )}
               </div>
             ) : null}
           </section>
@@ -712,14 +785,16 @@ export function WorkshopClient({
                     {selectedStarter.usesMemory ? "uses memory" : "stateless"}
                   </dd>
                 </dl>
-                <button
-                  className="primary"
-                  disabled={forkingStarter}
-                  type="button"
-                  onClick={() => void forkStarter()}
-                >
-                  {forkingStarter ? "Forking..." : "Fork to my account"}
-                </button>
+                {!localPractice && (
+                  <button
+                    className="primary"
+                    disabled={forkingStarter}
+                    type="button"
+                    onClick={() => void forkStarter()}
+                  >
+                    {forkingStarter ? "Forking..." : "Fork to my account"}
+                  </button>
+                )}
               </div>
             ) : null}
           </section>
@@ -824,6 +899,7 @@ export function WorkshopClient({
                   >
                     <button
                       type="button"
+                      disabled={localPractice && (isDirty || submitting)}
                       onClick={() => setSelectedRevisionId(revision.id)}
                     >
                       {revision.label ?? "Untitled revision"}
@@ -836,12 +912,14 @@ export function WorkshopClient({
                       {runtimeDisplayLabel(revision) ??
                         formatUsedInMatches(revision)}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => void loadRevisionSource(revision.id)}
-                    >
-                      Load source
-                    </button>
+                    {!localPractice && (
+                      <button
+                        type="button"
+                        onClick={() => void loadRevisionSource(revision.id)}
+                      >
+                        Load source
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -881,13 +959,32 @@ export function WorkshopClient({
                 <span
                   className={`workshop-chip ${getDraftStatusClass(draftState)}`}
                 >
-                  {getDraftStatusLabel(draftState)}
+                  {draftStatus}
                 </span>
               </div>
-              <button type="button" onClick={() => void validateSource()}>
+              <button
+                type="button"
+                disabled={
+                  localPractice && (checking || submitting || submitted)
+                }
+                onClick={() => void validateSource()}
+              >
                 Validate source
               </button>
             </div>
+            {localPractice && contactExample && (
+              <div className="workshop-row">
+                <p className="workshop-muted">
+                  Try a Strategy that moves into contact early.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => applyAdvanced(contactExample)}
+                >
+                  Load {contactExample.name}
+                </button>
+              </div>
+            )}
             {!localPractice && (
               <div className="segmented-control" aria-label="Strategy language">
                 {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
@@ -929,7 +1026,7 @@ export function WorkshopClient({
           <section className="workshop-panel workshop-validation-panel">
             <h2 className="workshop-heading">Validation</h2>
             <p>
-              {getDraftStatusLabel(draftState)} ·{" "}
+              {draftStatus} ·{" "}
               {checkerDiagnostics.filter((issue) => issue.severity === "error")
                 .length ||
                 displayedValidation?.errors.length ||
@@ -943,7 +1040,7 @@ export function WorkshopClient({
               warnings
             </p>
             <p aria-live="polite" role="status">
-              {getDraftStatusLabel(draftState)}
+              {draftStatus}
             </p>
             {validationIsStale ? (
               <div className="validation-empty warning">
@@ -969,7 +1066,7 @@ export function WorkshopClient({
                 </p>
               </div>
             ) : null}
-            {currentValidation?.valid ? (
+            {localPractice ? null : currentValidation?.valid ? (
               <div className="validation-empty">
                 <p>Ready to submit</p>
                 <p className="workshop-muted">
@@ -1154,6 +1251,7 @@ export function WorkshopClient({
             <label>
               <span className="workshop-label">Revision</span>
               <select
+                disabled={localPractice && (isDirty || submitting)}
                 value={selectedRevisionId}
                 onChange={(event) => setSelectedRevisionId(event.target.value)}
               >
@@ -1163,6 +1261,9 @@ export function WorkshopClient({
                   .map((revision) => (
                     <option key={revision.id} value={revision.id}>
                       {revision.label ?? revision.sourceHash.slice(0, 10)}
+                      {localPractice && revision.label
+                        ? ` · ${revision.sourceHash.slice(0, 10)}`
+                        : ""}
                     </option>
                   ))}
               </select>
@@ -1204,7 +1305,9 @@ export function WorkshopClient({
             >
               Launch test
             </button>
-            {!canLaunchTest ? (
+            {localPractice ? (
+              <p className="workshop-muted">{practiceLaunch.message}</p>
+            ) : !canLaunchTest ? (
               <p className="workshop-muted">
                 Select a revision to launch a Workshop test.
               </p>
@@ -1317,12 +1420,14 @@ export function WorkshopClient({
               </div>
             ) : null}
           </section>
-          <WorkshopHeatmap
-            profiles={initialData.analytics.profiles}
-            runs={initialData.analytics.runs}
-            selectedProfileId={initialData.analytics.selectedProfileId}
-            selectedRunId={initialData.analytics.selectedRunId}
-          />
+          {!localPractice && (
+            <WorkshopHeatmap
+              profiles={initialData.analytics.profiles}
+              runs={initialData.analytics.runs}
+              selectedProfileId={initialData.analytics.selectedProfileId}
+              selectedRunId={initialData.analytics.selectedRunId}
+            />
+          )}
         </aside>
       </div>
     </main>

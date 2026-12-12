@@ -1967,3 +1967,52 @@ textarea.workshop-source {
     overflow-wrap: anywhere;
   }
 }
+
+.replay-moments {
+  display: grid;
+  gap: 8px;
+}
+
+.replay-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.replay-jumps button,
+.replay-reading button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.replay-jumps button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.replay-reading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.replay-reading p {
+  flex: 1;
+  margin: 0;
+}
+
+.replay-reading button {
+  flex: 0 0 80px;
+  color: var(--accent-hover);
+}

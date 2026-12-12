@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-12"
 last_activity: 2026-12-12
-last_activity_desc: Consolidated planning history and assessed local verification
+last_activity_desc: Restored local practice, separated product CI and tested replay contact controls
 progress:
   total_phases: 9
   completed_phases: 3
@@ -28,6 +28,8 @@ The [offline retest](v1.38-RETEST.md) and [local walkthrough](../README.md) are 
 - A local Workshop edit and a throwing TypeScript Strategy both completed through Go and Docker and opened public replays after reload. The [service job](https://github.com/roryqueue/cowards-game/actions/runs/48989391536/job/150680184312) passed on Ubuntu 24.04. Practice is unranked and uses the Smoke arena.
 - The historical replay audit can reconstruct the exact pinned commit `4fab0afc` from 18 reachable changes in a temporary Git object store. Keep the original manifest and the v1.4 tag.
 - Product verification and research source checks are separate. The smoke script supplies its fixture owner. Formatting checks cover new and previously clean files. The repository-wide backlog remains visible through `pnpm format:check`.
+- All seven [product CI jobs](https://github.com/roryqueue/cowards-game/actions/runs/48990713845) passed after pinning Rust and Wasmtime. Private research stays closed.
+- In one local Vanguard Pressure versus Reckless Match, the first Advance came at sequence 9, the first Backstab at 159 and the first Push at 476. The browser check compared each event with the preceding position at 1280, 390 and 320 pixels. The four offline recordings also passed at these widths. No human playtest or new league run took place.
 
 ## Historical records
 

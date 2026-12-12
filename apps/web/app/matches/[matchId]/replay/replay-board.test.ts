@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest"
 import {
   buildReplayBoardModel,
   getEventCalloutDescriptor,
+  describeReplayMoment,
+  firstReplayMoments,
+  replayMomentSoldier,
   ReplayBoardColors,
 } from "./replay-board-model.js"
 
@@ -262,5 +265,102 @@ describe("replay board model", () => {
       from: { x: 6, y: 3 },
       to: { x: 6, y: 3 },
     })
+  })
+})
+
+describe("contact review", () => {
+  it("jumps by public timeline index, ignoring blocked and absent events", () => {
+    const moments = firstReplayMoments({
+      ...staticData,
+      timeline: [
+        entry("MATCH_STARTED", 0),
+        entry("PUSH_BLOCKED", 12),
+        entry("MOVE_ADVANCED", 17),
+        entry("MOVE_ADVANCED", 23),
+      ],
+    })
+    expect(moments.map(({ index }) => index)).toEqual([2, -1, -1])
+    expect(describeReplayMoment(staticData, entry("PUSH_BLOCKED"))).toContain(
+      "without an Advance",
+    )
+  })
+
+  it("follows the pushed Soldier and distinguishes a fall from a blocked Push", () => {
+    const push = {
+      ...entry("PUSH_RESOLVED"),
+      payload: {
+        soldierId: "soldier:bottom:1",
+        targetSoldierId: "soldier:top:1",
+        pushedOffBoard: true,
+      },
+    }
+    expect(replayMomentSoldier(push)).toBe("soldier:top:1")
+    const previous = {
+      ...board,
+      soldiers: [
+        { ...board.soldiers[0]!, position: { x: 2, y: 1 } },
+        {
+          ...board.soldiers[2]!,
+          position: { x: 2, y: 0 },
+          status: "ACTIVE" as const,
+          facing: "LEFT" as const,
+        },
+      ],
+    }
+    const replay = data([
+      { sequence: 0, board: previous },
+      {
+        sequence: 1,
+        board: {
+          ...previous,
+          soldiers: [
+            previous.soldiers[0]!,
+            {
+              ...previous.soldiers[1]!,
+              position: null,
+              status: "FALLEN" as const,
+            },
+          ],
+        },
+      },
+    ])
+    expect(describeReplayMoment(replay, push)).toContain("off the board")
+  })
+
+  it("explains the first recorded victim from the pre-scan board", () => {
+    const victim = board.soldiers[0]!
+    const attacker = {
+      ...board.soldiers[2]!,
+      status: "ACTIVE" as const,
+      position: { x: 2, y: 10 },
+    }
+    const previous = {
+      ...board,
+      soldiers: [{ ...victim, facing: "DOWN" as const }, attacker],
+    }
+    const result = {
+      ...board,
+      soldiers: [
+        { ...victim, status: "STONE" as const, facing: null },
+        attacker,
+      ],
+    }
+    const replay = data([
+      { sequence: 0, board: previous },
+      { sequence: 1, board: result },
+    ])
+    const event = {
+      ...entry("BACKSTAB_RESOLVED"),
+      payload: {
+        boundary: "cycle-start",
+        pairs: [{ attackerId: attacker.id, victimId: victim.id }],
+      },
+    }
+    expect(replayMomentSoldier(event)).toBe(victim.id)
+    expect(describeReplayMoment(replay, event, true)).toContain("faces down")
+    expect(describeReplayMoment(replay, event)).toContain(
+      "directly behind it at Cycle start",
+    )
+    expect(describeReplayMoment(replay, event)).toContain("became STONE")
   })
 })

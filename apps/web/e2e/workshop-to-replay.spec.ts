@@ -58,11 +58,15 @@ async function expectFullStart(page: Page) {
     .toBeGreaterThan(10000)
 }
 
-for (const failure of [false, true]) {
+for (const scenario of ["edit", "exception", "contact"]) {
+  const failure = scenario === "exception"
+  const contact = scenario === "contact"
   test(
     failure
       ? "Thrown Strategy exception yields a public violation replay"
-      : "Edited revision completes a Go-owned practice Match and replays after reload",
+      : contact
+        ? "Vanguard Pressure and Reckless provide all three contact examples"
+        : "Edited revision completes a Go-owned practice Match and replays after reload",
     async ({ page }) => {
       test.setTimeout(300_000)
       const marker = "private-editor-" + randomUUID()
@@ -70,6 +74,19 @@ for (const failure of [false, true]) {
       await expect(
         page.getByRole("heading", { name: "Strategy Workshop" }),
       ).toBeVisible()
+      const launchButton = page.getByRole("button", { name: "Launch test" })
+      await expect(launchButton).toBeDisabled()
+      await expect(
+        page.getByText("Ready to submit", { exact: true }),
+      ).toHaveCount(0)
+      if (contact) {
+        await page
+          .getByRole("button", { name: "Load Vanguard Pressure" })
+          .click()
+        await page
+          .getByRole("combobox", { name: /Opponent/ })
+          .selectOption({ label: "Reckless" })
+      }
       if (failure)
         await page
           .locator('[data-sample-id="sample:failure-thrown-exception"]')
@@ -79,12 +96,13 @@ for (const failure of [false, true]) {
         exact: true,
       })
       const draft = await editor.inputValue()
-      const source = failure
-        ? draft + "\n// " + marker
-        : draft.replace(
-            "input.soldierMemory",
-            JSON.stringify({ secret: marker }),
-          )
+      const source =
+        failure || contact
+          ? draft + "\n// " + marker
+          : draft.replace(
+              "input.soldierMemory",
+              JSON.stringify({ secret: marker }),
+            )
       expect(source).toContain(marker)
       await editor.fill(source)
       await page.getByRole("button", { name: "Validate source" }).click()
@@ -106,7 +124,7 @@ for (const failure of [false, true]) {
           r.url().endsWith("/api/workshop/tests") &&
           r.request().method() === "POST",
       )
-      await page.getByRole("button", { name: "Launch test" }).click()
+      await launchButton.click()
       const launch = await launchResponse
       expect(launch.status()).toBe(201)
       expect(launch.request().postDataJSON().revisionId).toBe(revisionId)
@@ -174,6 +192,17 @@ for (const failure of [false, true]) {
       else await expect(violations).toHaveCount(0)
       await page.getByRole("button", { name: "Step forward" }).click()
       await expect(page.getByText(/Round 1/).first()).toBeVisible()
+      if (contact) {
+        for (const label of ["Advance", "Push", "Backstab"]) {
+          const jump = page.getByRole("button", { name: "First " + label })
+          await jump.click()
+          await expect(jump).toHaveAttribute("aria-pressed", "true")
+        }
+        await page.getByRole("button", { name: "See before" }).click()
+        await expect(page.locator(".replay-reading")).toContainText(
+          "The attacker can face any direction",
+        )
+      }
     },
   )
 }

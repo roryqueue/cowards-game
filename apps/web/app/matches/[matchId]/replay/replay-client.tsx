@@ -17,6 +17,11 @@ import {
   groupTimelineEntries,
   stepReplayIndex,
 } from "./replay-state.js"
+import {
+  firstReplayMoments,
+  replayMomentSoldier,
+  describeReplayMoment,
+} from "./replay-board-model.js"
 import { ReplayBoard } from "./replay-board.js"
 import {
   defaultReplaySpeed,
@@ -44,6 +49,9 @@ export function ReplayClient({ data }: ReplayClientProps) {
   const [selectedIndex, setSelectedIndex] = useState(
     initialIndex >= 0 ? initialIndex : 0,
   )
+  const moments = useMemo(() => firstReplayMoments(data), [data])
+  const [preview, setPreview] = useState<number | null>(null)
+  const comparing = preview !== null && preview === selectedIndex + 1
   const [playing, setPlaying] = useState(false)
   const [selectedSoldierId, setSelectedSoldierId] = useState<string | null>(
     firstSoldierId(data),
@@ -56,6 +64,11 @@ export function ReplayClient({ data }: ReplayClientProps) {
     useState<AnnotationFilter>("all")
 
   const selectedEntry = getTimelineEntryAt(data, selectedIndex)
+  const highlighted = comparing ? data.timeline[preview]! : selectedEntry
+  const explanation = describeReplayMoment(data, highlighted, comparing)
+  const canCompare = moments.some(
+    ({ index }) => index > 0 && index === (comparing ? preview : selectedIndex),
+  )
   const intelligence = useMemo(
     () => buildReplayIntelligenceViewModel(data),
     [data],
@@ -108,6 +121,7 @@ export function ReplayClient({ data }: ReplayClientProps) {
     if (!playing) {
       return
     }
+    setPreview(null)
     const interval = window.setInterval(() => {
       setSelectedIndex((current) => {
         const next = stepReplayIndex(current, 1, data.timeline.length)
@@ -123,6 +137,7 @@ export function ReplayClient({ data }: ReplayClientProps) {
 
   const step = (direction: -1 | 1) => {
     setPlaying(false)
+    setPreview(null)
     setSelectedIndex((current) =>
       stepReplayIndex(current, direction, data.timeline.length),
     )
@@ -134,6 +149,7 @@ export function ReplayClient({ data }: ReplayClientProps) {
     )
     if (index >= 0) {
       setPlaying(false)
+      setPreview(null)
       setSelectedIndex(index)
     }
   }
@@ -217,6 +233,50 @@ export function ReplayClient({ data }: ReplayClientProps) {
             />
           </div>
 
+          <section className="replay-moments" aria-label="Read the board">
+            <div className="replay-jumps">
+              {moments.map(({ label, index }) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={index < 0}
+                  aria-pressed={
+                    index >= 0 &&
+                    index === (comparing ? preview : selectedIndex)
+                  }
+                  title={
+                    index < 0
+                      ? `No ${label} in this Match`
+                      : `Jump to the first ${label}`
+                  }
+                  onClick={() => {
+                    const event = data.timeline[index]!
+                    setSelectedSoldierId(replayMomentSoldier(event))
+                    selectSequence(event.sequence)
+                  }}
+                >
+                  First {label}
+                </button>
+              ))}
+            </div>
+            <div className="replay-reading">
+              <p>{explanation}</p>
+              {canCompare && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false)
+                    setSelectedSoldierId(replayMomentSoldier(highlighted))
+                    setPreview(comparing ? null : selectedIndex)
+                    setSelectedIndex(comparing ? preview : selectedIndex - 1)
+                  }}
+                >
+                  {comparing ? "Show result" : "See before"}
+                </button>
+              )}
+            </div>
+          </section>
+
           <div className="replay-timeline" aria-label="Replay timeline panel">
             <label className="replay-label" htmlFor="replay-timeline">
               Replay timeline
@@ -233,6 +293,7 @@ export function ReplayClient({ data }: ReplayClientProps) {
               onBlur={() => setScrubbing(false)}
               onChange={(event) => {
                 setPlaying(false)
+                setPreview(null)
                 setSelectedIndex(Number(event.currentTarget.value))
               }}
             />

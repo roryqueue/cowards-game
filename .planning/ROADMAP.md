@@ -1,4 +1,4 @@
-# Proposed next steps
+# Product status and next steps
 
 No milestone is active. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
@@ -10,6 +10,8 @@ Use [local practice](../README.md#run-a-local-match) for one unranked TypeScript
 
 [Product CI](../.github/workflows/ci.yml) covers static checks, package tests, PostgreSQL integration, Go practice Matches and browser fixtures. Use a full checkout with tags. [Private research checks](../.github/workflows/research.yml) run separately on demand. See [development checks](../README.md#development-checks).
 
-## 3. Test whether players understand contact
+## 3. Test contact comprehension with players
 
-Use the [walkthrough](../README.md) and existing private recordings to find where players lose track of facing, Advance and Backstab. Prioritize the first confusing moment in the Workshop or viewer. A fresh league or balance experiment would need a separate decision, a narrow question and a bounded protocol.
+The browser playtest exposed two issues. The editor showed a bundled validation result before checking the draft, and a Backstab replaced the victim’s facing arrow with STONE before the viewer could inspect it. Local practice now offers a contact example and clears the selected revision after edits. Replay can show the previous position for the first Advance, Push and Backstab.
+
+Next, give a new player [Vanguard Pressure against Reckless](../README.md#run-a-local-match). Before showing each result, ask which Soldier gets the Advance and which rear square is exposed. Check whether the player can explain the result on a second position without help. The browser run verified the controls. Human comprehension and balance remain open questions.

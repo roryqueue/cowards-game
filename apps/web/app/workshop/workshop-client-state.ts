@@ -235,6 +235,53 @@ export const getSubmitBlockedReason = (input: {
   return null
 }
 
+export const getPracticeDraftStatus = (input: {
+  validation: StrategyRevisionValidationReport | null
+  checker: WorkshopCheckerResponse | null
+  checking: boolean
+  stale: boolean
+  submitting: boolean
+  submitted: boolean
+}) => {
+  if (input.submitted) return "Submitted"
+  if (input.submitting) return "Submitting..."
+  if (input.checking) return "Checking source..."
+  if (input.stale) return "Stale check"
+  if (canSubmitRevision(input)) return "Ready to submit"
+  if (input.validation && !input.validation.valid && !input.checker)
+    return "Invalid draft"
+  const state = validationStateFromChecker(input.checker, false)
+  return state === "valid" ? "Not checked" : getDraftStatusLabel(state)
+}
+
+export const getPracticeLaunchState = (input: {
+  revision:
+    | Pick<WorkshopRevisionSummary, "valid" | "label" | "sourceHash">
+    | undefined
+  dirty: boolean
+  submitting: boolean
+  launching: boolean
+}) => {
+  if (input.launching)
+    return { enabled: false, message: "Queuing the Match..." }
+  if (input.submitting)
+    return { enabled: false, message: "Waiting for the submitted revision." }
+  if (input.dirty)
+    return {
+      enabled: false,
+      message: "Submit your edits before launching a Match.",
+    }
+  if (!input.revision?.valid)
+    return {
+      enabled: false,
+      message: "Submit the draft or select a saved revision to launch a Match.",
+    }
+  return {
+    enabled: true,
+    message: `Launch uses the saved revision ${input.revision.label ?? "Untitled"} (${input.revision.sourceHash.slice(0, 10)}).`,
+  }
+}
+
 export const getRevisionTitle = (revision: WorkshopRevisionSummary): string =>
   revision.label ?? "Untitled revision"
 

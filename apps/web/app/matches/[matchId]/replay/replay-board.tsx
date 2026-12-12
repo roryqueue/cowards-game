@@ -269,7 +269,7 @@ const drawFacing = (
   radius: number,
   progress: number,
 ) => {
-  if (!soldier.facing) {
+  if (!soldier.facing || soldier.status !== "ACTIVE") {
     return
   }
   const angles = {
@@ -286,23 +286,27 @@ const drawFacing = (
   const delta = Math.atan2(Math.sin(rawDelta), Math.cos(rawDelta))
   const angle =
     soldier.motion === "turn" ? from + delta * easeOut(progress) : to
-  const tip = {
-    x: center.x + Math.cos(angle) * radius * 0.96,
-    y: center.y + Math.sin(angle) * radius * 0.96,
-  }
-  const left = {
-    x: center.x + Math.cos(angle + 2.55) * radius * 0.42,
-    y: center.y + Math.sin(angle + 2.55) * radius * 0.42,
-  }
-  const right = {
-    x: center.x + Math.cos(angle - 2.55) * radius * 0.42,
-    y: center.y + Math.sin(angle - 2.55) * radius * 0.42,
-  }
+  // Keep the white arrow clear of the number on larger pieces. On compact
+  // boards use the center for facing and keep the ID in the inspector.
+  const compact = radius < 12
+  const base = radius * (compact ? -0.48 : 0.48)
+  const width = radius * (compact ? 0.52 : 0.34)
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  const tip = radius * (compact ? 0.72 : 0.96)
 
-  graphics.setFillStyle({ color: 0xffffff, alpha: 0.96 })
-  graphics.moveTo(tip.x, tip.y)
-  graphics.lineTo(left.x, left.y)
-  graphics.lineTo(right.x, right.y)
+  graphics.setFillStyle({ color: 0xffffff })
+  graphics.moveTo(center.x + dx * tip, center.y + dy * tip)
+  graphics.lineTo(
+    center.x + dx * base - dy * width,
+    center.y + dy * base + dx * width,
+  )
+  if (compact)
+    graphics.lineTo(center.x - dx * radius * 0.2, center.y - dy * radius * 0.2)
+  graphics.lineTo(
+    center.x + dx * base + dy * width,
+    center.y + dy * base - dx * width,
+  )
   graphics.closePath()
   graphics.fill()
 }
@@ -454,19 +458,21 @@ const drawSoldier = (
   drawFacing(graphics, soldier, point, radius, progress)
   layer.addChild(graphics)
 
-  const badge = new Text({
-    text: soldier.shortLabel,
-    style: new TextStyle({
-      fill: "#ffffff",
-      fontFamily: "Arial",
-      fontSize: Math.max(12, projection.cellSize * 0.24),
-      fontWeight: "700",
-    }),
-  })
-  badge.alpha = alpha
-  badge.anchor.set(0.5)
-  badge.position.set(point.x, point.y)
-  layer.addChild(badge)
+  if (radius >= 12) {
+    const badge = new Text({
+      text: soldier.shortLabel,
+      style: new TextStyle({
+        fill: "#ffffff",
+        fontFamily: "Arial",
+        fontSize: Math.max(10, projection.cellSize * 0.24),
+        fontWeight: "700",
+      }),
+    })
+    badge.alpha = alpha
+    badge.anchor.set(0.5)
+    badge.position.set(point.x, point.y)
+    layer.addChild(badge)
+  }
 
   if (soldier.transition === "fall" && progress > 0.72) {
     const marker = new Graphics()

@@ -20,6 +20,8 @@ import {
   getSampleChipLabels,
   getSampleKindLabel,
   getDraftStatusLabel,
+  getPracticeDraftStatus,
+  getPracticeLaunchState,
   getReplayAvailability,
   getReplayHref,
   getOwnerReplayHref,
@@ -121,6 +123,81 @@ const validChecker: WorkshopCheckerResponse = {
     excludedFields: [],
   },
 }
+
+describe("Local practice guidance", () => {
+  const checked = {
+    checking: false,
+    stale: false,
+    submitting: false,
+    submitted: false,
+    validation: validReport,
+    checker: validChecker,
+  }
+  it("requires the same runtime check for the Ready label and submit action", () => {
+    expect(getPracticeDraftStatus({ ...checked, checker: null })).toBe(
+      "Not checked",
+    )
+    expect(
+      getPracticeDraftStatus({
+        ...checked,
+        checker: {
+          ...validChecker,
+          source: { ...validChecker.source, hash: "other" },
+        },
+      }),
+    ).toBe("Not checked")
+    expect(getPracticeDraftStatus({ ...checked, checking: true })).toBe(
+      "Checking source...",
+    )
+    expect(getPracticeDraftStatus({ ...checked, stale: true })).toBe(
+      "Stale check",
+    )
+    expect(getPracticeDraftStatus(checked)).toBe("Ready to submit")
+    expect(getPracticeDraftStatus({ ...checked, submitting: true })).toBe(
+      "Submitting...",
+    )
+    expect(
+      getPracticeDraftStatus({ ...checked, submitted: true, checker: null }),
+    ).toBe("Submitted")
+    expect(
+      getPracticeDraftStatus({
+        ...checked,
+        validation: invalidReport,
+        checker: null,
+      }),
+    ).toBe("Invalid draft")
+  })
+  it("blocks a stale launch and identifies the exact selected revision when ready", () => {
+    const launch = {
+      revision: {
+        label: "Vanguard Pressure",
+        sourceHash: validReport.sourceHash,
+        valid: true,
+      },
+      dirty: false,
+      submitting: false,
+      launching: false,
+    }
+    for (const blocked of [
+      { revision: undefined },
+      { revision: { ...launch.revision, valid: false } },
+      { dirty: true },
+      { submitting: true },
+      { launching: true },
+    ]) {
+      expect(getPracticeLaunchState({ ...launch, ...blocked }).enabled).toBe(
+        false,
+      )
+    }
+    expect(
+      getPracticeLaunchState({ ...launch, dirty: true }).message,
+    ).toContain("Submit your edits")
+    expect(getPracticeLaunchState(launch)).toEqual({
+      enabled: true,
+      message: expect.stringContaining("Vanguard Pressure (abcdef1234)"),
+    })
+  })
+})
 
 describe("Strategy Workshop validation helpers", () => {
   it("formats the Strategy Workshop status labels", () => {

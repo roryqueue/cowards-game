@@ -24,6 +24,8 @@ pnpm dev
 
 Open [Strategy Workshop](http://127.0.0.1:3000/workshop). Edit the TypeScript draft, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
 
+For a Match with early contact, choose **Load Vanguard Pressure** before validating and select **Reckless** as the opponent. In replay, jump to **First Advance**, **First Push** or **First Backstab**. Choose **See before** to study the circled Soldier’s facing, then **Show result** to check your prediction. A disabled jump means that event never occurred.
+
 This practice mode runs one unranked Match on the canonical Smoke arena. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
 - The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal credentials each time.
@@ -41,7 +43,7 @@ pnpm e2e:service
 pnpm workshop:down
 ```
 
-The service suite launches the same Go and runtime processes as local development. It exercises a saved edit and a throwing Strategy, checks the canonical start and reloads each public replay.
+The service suite launches the same Go and runtime processes as local development. It exercises a saved edit, a throwing Strategy and the contact example. It checks the canonical start and reloads each public replay.
 
 For replay fixtures alone, let Playwright start its own server.
 
