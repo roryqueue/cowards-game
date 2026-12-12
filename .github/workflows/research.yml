@@ -16,16 +16,14 @@ jobs:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: 1.95.0
           targets: wasm32-wasip1
-      # Rustup proxies may be hard links on Linux. The compiler runs with
-      # only PATH, so provide the actual toolchain binary before the proxy.
-      - run: dirname "$(rustup which rustc)" >> "$GITHUB_PATH"
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
       - uses: bytecodealliance/actions/wasmtime/setup@v1
         with:
-          version: latest
+          version: 45.0.0
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Private factory source and evaluation checks (no experimental runs)

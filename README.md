@@ -61,7 +61,7 @@ pnpm --filter @cowards/replay test
 pnpm boundary:imports
 ```
 
-`pnpm test:fast` runs product checks and workspace tests. Use a full Git checkout with tags, Node 24, Rust with the wasm32-wasip1 target, Zig 0.16.0, Wasmtime and Python 3. The historical replay audit reconstructs the original pinned commit in a temporary Git object store. `pnpm verify` adds fixture and visual browser tests.
+`pnpm test:fast` runs product checks and workspace tests. Use a full Git checkout with tags, Node 24, Rust 1.95.0 with the wasm32-wasip1 target, Zig 0.16.0, Wasmtime 45.0.0 and Python 3. The historical replay audit reconstructs the original pinned commit in a temporary Git object store. `pnpm verify` adds fixture and visual browser tests.
 
 - `pnpm format:changed` checks new and previously formatted files against HEAD, or the commit in `FORMAT_BASE`. CI uses the PR base or previous push. `pnpm format:check` still reports the full formatting backlog.
 - The persistence CI job runs `pnpm --filter @cowards/persistence test:database` with a disposable PostgreSQL database in `DATABASE_URL`. This includes the release rollback matrix, which requires database access.
