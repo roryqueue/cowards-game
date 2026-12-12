@@ -6,9 +6,11 @@ The private v1.38 work added a legal planner, a deterministic runner and a facto
 
 ## Defensive play
 
-The two [offline studies](../../scripts/balance/README.md) each covered 96 distinct Matches across both arenas and all four starts. In the pilot, approaching led keeping distance 21½ to 8. Giving both variants the same tactics against adjacent enemies narrowed the gap to 22 versus 15½. Center Turtle accounted for 7 points of the 6½-point lead. Across the other three opponents, keeping distance led by half a point.
+The three [offline studies](../../scripts/balance/README.md) each covered 96 distinct Matches across both arenas and all four starts. In the pilot, approaching led keeping distance 21½ to 8. Giving both variants the same tactics against adjacent enemies narrowed the gap to 22 versus 15½. Center Turtle accounted for 7 points of the 6½-point lead. Across the other three opponents, keeping distance led by half a point.
 
 Sentinel won 29 of 32 Matches. Against the two pursuers it scored 13 of 16, compared with 4 for Center Turtle and 3½ for Escape Artist. Defensive play with active counterattacks worked on this roster. The study cannot isolate the contribution of any one Sentinel tactic or establish a general ranking.
+
+Against three independent challengers, the same Sentinel won 8, drew 1 and lost 15. Press won 7 of 8 against Sentinel and lost no Soldiers to contraction while Sentinel lost 11. Flanker won all five of its series. The challengers won 46 of 48 against the two reference starters. This limits how much the original roster can tell us about balance.
 
 ## What the recordings show
 

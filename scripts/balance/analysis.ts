@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { BOTTOM_STARTING_POSITIONS } from "@cowards/spec"
 import {
+  challengers,
   contactProbes,
   defenders,
   player,
@@ -71,6 +72,19 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     assert(Number.isSafeInteger(row.violations) && row.violations >= 0)
     metrics(row.a)
     metrics(row.b)
+    if (study === "challenge" && row.center !== null) {
+      const counts = row.center
+      assert(
+        counts &&
+          [counts.a, counts.b].every(
+            (n) =>
+              Number.isSafeInteger(n) &&
+              n >= 0 &&
+              n <= BOTTOM_STARTING_POSITIONS.length,
+          ),
+        "Invalid Phase 2 center counts",
+      )
+    }
     if (study === "contact") {
       const obs = row.observations
       assert(obs, "Missing observation counts")
@@ -114,18 +128,24 @@ export function readMatrix(rows: unknown[], study = "pilot") {
 }
 type Entry = ReturnType<typeof readMatrix>[number]
 
-export function tally(entries: Entry[]) {
+export function tally(entries: Entry[], reverse = false) {
   const count = (v: Observation["result"]) =>
     entries.filter((e) => e.row.result === v).length
-  const wins = count("W"),
+  const wins = count(reverse ? "L" : "W"),
     draws = count("D"),
-    losses = count("L")
+    losses = count(reverse ? "W" : "L")
   const totals = (side: "a" | "b") =>
     Object.fromEntries(
       keys.map((k) => [k, entries.reduce((n, { row }) => n + row[side][k], 0)]),
     )
   const observations = { adjacent: 0, distant: 0, unseen: 0 }
+  const center = { matches: 0, a: 0, b: 0 }
   for (const { row } of entries) {
+    if (row.center) {
+      center.matches++
+      center.a += reverse ? row.center.b : row.center.a
+      center.b += reverse ? row.center.a : row.center.b
+    }
     if (!row.observations) continue
     observations.adjacent += row.observations.adjacent
     observations.distant += row.observations.distant
@@ -137,8 +157,9 @@ export function tally(entries: Entry[]) {
     losses,
     points: wins + draws / 2,
     ...(entries[0]?.row.observations ? { observations } : {}),
-    a: totals("a"),
-    b: totals("b"),
+    ...(entries[0]?.row.center !== undefined ? { center } : {}),
+    a: totals(reverse ? "b" : "a"),
+    b: totals(reverse ? "a" : "b"),
   }
 }
 
@@ -186,7 +207,58 @@ function by(
   )
 }
 
+// Each challenger pair was played once. Show both perspectives, reversing
+// the score and both sets of counts together when the focal player was B.
+export function analyzeChallenge(rows: unknown[]) {
+  const all = readMatrix(rows, "challenge")
+  const sentinel = all.filter(({ trial }) => trial.b === "sentinel")
+  const arena = (t: Trial) => t.arena.name
+  const fromB = (items: Entry[]) => tally(items, true)
+  return {
+    matches: all.length,
+    matchesWithViolations: all
+      .filter((e) => e.row.violations > 0)
+      .map((e) => e.trial.id),
+    sentinel: {
+      total: fromB(sentinel),
+      arena: by(sentinel, arena, fromB),
+      opponent: by(sentinel, (t) => t.a, fromB),
+      side: by(
+        sentinel,
+        (t) =>
+          t.condition.bottomPlayerId === player("sentinel") ? "bottom" : "top",
+        fromB,
+      ),
+      initiative: by(
+        sentinel,
+        (t) =>
+          t.condition.initialInitiativePlayerId === player("sentinel")
+            ? "first"
+            : "second",
+        fromB,
+      ),
+    },
+    challengers: Object.fromEntries(
+      challengers.map((key) => {
+        const games = all.filter(({ trial: t }) => t.a === key || t.b === key)
+        const opponent = (t: Trial) => (t.a === key ? t.b : t.a)
+        return [
+          key,
+          by(games, opponent, (items) => {
+            const reverse = items[0]!.trial.b === key
+            return {
+              total: tally(items, reverse),
+              arena: by(items, arena, (group) => tally(group, reverse)),
+            }
+          }),
+        ]
+      }),
+    ),
+  }
+}
+
 export function analyze(rows: unknown[], study = "pilot") {
+  assert(study === "pilot" || study === "contact", "Expected pilot or contact")
   const all = readMatrix(rows, study)
   const variants = study === "contact" ? contactProbes : probes
   const compare = (items: Entry[]) => paired(items, variants)

@@ -4,7 +4,8 @@ import assert from "node:assert/strict"
 import { studySchedule } from "./design.js"
 import { execute } from "./execute.js"
 
-const [index = "0", count = "1", study] = process.argv.slice(2)
+const [index = "0", count = "1", study, option] = process.argv.slice(2)
+assert(option === undefined || option === "--per-phase")
 const schedule = studySchedule(study)
 const lane = Number(index)
 const lanes = Number(count)
@@ -13,7 +14,7 @@ assert(Number.isInteger(lane) && lane >= 0 && lane < lanes)
 for (let i = lane; i < schedule.length; i += lanes) {
   const trial = schedule[i]!
   try {
-    console.log(JSON.stringify(execute(trial)))
+    console.log(JSON.stringify(execute(trial, option === "--per-phase")))
   } catch (error) {
     console.error(
       trial.id,

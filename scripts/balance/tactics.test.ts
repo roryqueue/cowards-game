@@ -10,19 +10,14 @@ import {
   openPracticeContainer,
 } from "@cowards/runtime-js/worker"
 import type { Direction } from "@cowards/spec"
-import { arenas, contactProbes } from "./design.js"
+import { arenas, challengers, contactProbes } from "./design.js"
 import { revision } from "./execute.js"
 
 // Synthetic tactical positions only. Use the same input builders, runtime
 // and isolated adapter as the study rather than evaluating Strategy strings.
-function decide(
-  runtime: StrategyRuntime,
-  enemyX: number,
-  facing: Direction,
-  { advanced = false, closing = false, blocked = false, selfX = 5 } = {},
-) {
+function initialState() {
   const { id, name, initialBounds, terrainStones } = arenas[0]!
-  const state = createInitialGameState({
+  return createInitialGameState({
     matchId: "match:tactics",
     seed: "seed:tactics",
     arenaVariant: { id, name, initialBounds, terrainStones },
@@ -31,6 +26,15 @@ function decide(
     bottomStrategyRevisionId: "revision:bottom",
     topStrategyRevisionId: "revision:top",
   })
+}
+
+function decide(
+  runtime: StrategyRuntime,
+  enemyX: number,
+  facing: Direction,
+  { advanced = false, closing = false, blocked = false, selfX = 5 } = {},
+) {
+  const state = initialState()
   // Isolate the actor except when checking edge priority against a
   // second ACTIVE Soldier that would otherwise be selected first.
   const self = state.soldiers[closing ? 1 : 0]!
@@ -70,7 +74,7 @@ function decide(
 
 it
   .runIf(process.env.BALANCE_DOCKER === "1")
-  .each([...contactProbes, "sentinel" as const])(
+  .each([...contactProbes, ...challengers, "sentinel" as const])(
   "checks %s against tactical positions in Docker",
   (key) => {
     const container = openPracticeContainer()
@@ -87,17 +91,41 @@ it
         key === "separate-contact" ? up : right,
       )
       const headOn = decide(runtime, 6, "LEFT", { advanced: true })
-      if (key === "sentinel") {
-        expect(headOn).toEqual({ type: "TURN", direction: "RIGHT" })
-        expect(
-          decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
-        ).toEqual(right)
-      } else {
+      if (key === "separate-contact" || key === "approach-contact") {
         expect(headOn).toEqual({ type: "TURN", direction: "UP" })
         expect(decide(runtime, 6, "UP", { blocked: true })).toEqual(up)
         expect(
           decide(runtime, 6, "UP", { blocked: true, advanced: true }),
         ).toEqual(headOn)
+      } else {
+        expect(headOn).toEqual({ type: "TURN", direction: "RIGHT" })
+      }
+      if (key === "sentinel") {
+        expect(
+          decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
+        ).toEqual(right)
+      } else if (key === "press") {
+        expect(decide(runtime, 11, "UP", { selfX: 10 })).toEqual(right)
+      } else if (key === "flanker") {
+        expect(decide(runtime, 6, "UP", { blocked: true })).toEqual({
+          type: "MOVE",
+          direction: "DOWN",
+        })
+      } else if (key === "citadel") {
+        const state = initialState()
+        state.roundNumber = state.activationCount = 2
+        const orders = runtime.selectActivations(
+          createStrategyInputV119(state, "player:bottom"),
+        )
+        expect(orders).toMatchObject({
+          ok: true,
+          value: {
+            activationOrders: [
+              { objective: { post: { x: 5, y: 6 } } },
+              { objective: { post: { x: 6, y: 6 } } },
+            ],
+          },
+        })
       }
     } finally {
       container.close()

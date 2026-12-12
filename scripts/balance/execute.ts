@@ -15,12 +15,28 @@ import {
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
   CURRENT_SEMANTIC_AUTHORITY_KEY,
+  type SoldierSnapshot,
 } from "@cowards/spec"
-import { player, probeSource, type Policy, type Trial } from "./design.js"
+import {
+  challengers,
+  player,
+  probeSource,
+  type Policy,
+  type Trial,
+} from "./design.js"
 import { sentinelSource } from "./sentinel.js"
+import { citadelSource } from "./citadel.js"
+import { flankerSource } from "./flanker.js"
+import { pressSource } from "./press.js"
 
 function strategySource(key: Policy) {
   switch (key) {
+    case "citadel":
+      return citadelSource
+    case "flanker":
+      return flankerSource
+    case "press":
+      return pressSource
     case "sentinel":
       return sentinelSource
     case "separate":
@@ -45,8 +61,22 @@ export function revision(key: Policy) {
     result.validation.valid &&
       result.runtime.abiVersion === "strategy-runtime-abi-v1.19",
   )
+  if (key === "sentinel") {
+    assert.equal(
+      result.sourceHash,
+      "62a3bf6ebb9675b7f873efdfa72f4f4e63c6a287489350120633b7324c25ab80",
+      "Sentinel changed since the shared-contact study",
+    )
+  }
   return result
 }
+
+// The middle four rows and columns are the same on both 12x12 arenas.
+export const centerCount = (soldiers: readonly SoldierSnapshot[]) =>
+  soldiers.filter(
+    ({ status, position: p }) =>
+      status === "ACTIVE" && p && p.x >= 4 && p.x <= 7 && p.y >= 4 && p.y <= 7,
+  ).length
 
 function checkBoard(state: GameState) {
   const { minX, minY, maxX, maxY } = state.bounds
@@ -103,26 +133,54 @@ export function causes(
   return { ...counts, active: ids.size - left.size }
 }
 
-export function execute({ id, a, b, condition: c, arena }: Trial) {
+// The kernel carries Strategy and Soldier memory in the inputs. Each call
+// already gets a fresh guest process. For long trials the trusted relay can
+// also be replaced between Phases without changing any invocation limit.
+function studyPlayer(rev: ReturnType<typeof revision>, perPhase: boolean) {
+  let container = openPracticeContainer()
+  const bind = () =>
+    createSelectedCurrentRuntimeFromRevisionV119(rev, {
+      adapter: container.adapter,
+      timeoutMs: rev.runtime.limits.timeoutMs,
+    })
+  let runtime = bind()
+  let phase = 1
+  return {
+    selectActivations(input) {
+      if (perPhase && input.phaseNumber !== phase) {
+        const previous = container
+        container = openPracticeContainer()
+        previous.close()
+        runtime = bind()
+        phase = input.phaseNumber
+      }
+      return runtime.selectActivations(input)
+    },
+    runSoldierBrain: (input) => runtime.runSoldierBrain(input),
+    close: () => container.close(),
+  } satisfies StrategyRuntime & { close(): void }
+}
+
+export function execute(
+  { id, a, b, condition: c, arena }: Trial,
+  perPhase = false,
+) {
   assert.equal(CURRENT_SEMANTIC_AUTHORITY_KEY, "runtime-v1.19")
   const ra = revision(a),
     rb = revision(b)
   const bottomA = c.bottomPlayerId === player(a)
-  const first = openPracticeContainer()
+  const first = studyPlayer(ra, perPhase)
   try {
-    const second = openPracticeContainer()
+    const second = studyPlayer(rb, perPhase)
     try {
-      const runtime = (rev: typeof ra, container: typeof first) =>
-        createSelectedCurrentRuntimeFromRevisionV119(rev, {
-          adapter: container.adapter,
-          timeoutMs: rev.runtime.limits.timeoutMs,
-        })
-      const one = runtime(ra, first),
-        two = runtime(rb, second)
       const observations = { adjacent: 0, distant: 0, unseen: 0 }
+      const challenge = challengers.some((key) => key === a)
+      const phaseTwo: { center: { a: number; b: number } | null } = {
+        center: null,
+      }
       function side(owner?: string): StrategyRuntime {
-        if (owner === player(a)) return one
-        if (owner === player(b)) return two
+        if (owner === player(a)) return first
+        if (owner === player(b)) return second
         throw new Error("Unrecognized entrant")
       }
       const run = MATCH_KERNEL.runMatchV119({
@@ -140,10 +198,23 @@ export function execute({ id, a, b, condition: c, arena }: Trial) {
         bottomStrategyRevisionId: bottomA ? ra.id : rb.id,
         topStrategyRevisionId: bottomA ? rb.id : ra.id,
         runtime: {
-          selectActivations: (input) =>
-            side(input.mySoldiers[0]?.ownerPlayerId).selectActivations(input),
+          selectActivations: (input) => {
+            const owner = input.mySoldiers[0]?.ownerPlayerId
+            if (
+              challenge &&
+              owner === player(a) &&
+              input.phaseNumber === 2 &&
+              input.roundNumber === 1
+            ) {
+              phaseTwo.center = {
+                a: centerCount(input.mySoldiers),
+                b: centerCount(input.enemySoldiers),
+              }
+            }
+            return side(owner).selectActivations(input)
+          },
           runSoldierBrain: (input) => {
-            if (input.self.ownerPlayerId === player(a)) {
+            if (!challenge && input.self.ownerPlayerId === player(a)) {
               const enemies = input.awarenessGrid.cells.filter(
                 (c) => c.contents === "ENEMY_ACTIVE",
               )
@@ -209,6 +280,7 @@ export function execute({ id, a, b, condition: c, arena }: Trial) {
               : "L",
         violations: events.filter((e) => e.type === "RUNTIME_VIOLATION").length,
         ...(a === "sentinel" || a.endsWith("-contact") ? { observations } : {}),
+        ...(challenge ? phaseTwo : {}),
         a: metrics(a),
         b: metrics(b),
       } as const

@@ -3,9 +3,11 @@ import {
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
 } from "@cowards/spec"
-import { analyze, readMatrix } from "./analysis.js"
+import { analyze, analyzeChallenge, readMatrix } from "./analysis.js"
 import {
   arenas,
+  challengers,
+  challengeSchedule,
   contactProbes,
   contactSchedule,
   defenders,
@@ -13,11 +15,67 @@ import {
   probes,
   probeSource,
   pursuers,
+  references,
   schedule,
 } from "./design.js"
-import { causes, revision } from "./execute.js"
+import { causes, centerCount, revision } from "./execute.js"
 
 describe("two-arena balance study", () => {
+  it("freezes Sentinel and schedules both arenas and four starts once for every challenge pairing", () => {
+    expect(revision("sentinel").sourceHash).toBe(
+      "62a3bf6ebb9675b7f873efdfa72f4f4e63c6a287489350120633b7324c25ab80",
+    )
+    expect(challengeSchedule).toHaveLength(96)
+    expect(
+      new Set(challengeSchedule.map((t) => t.condition.conditionId)).size,
+    ).toBe(96)
+    for (const key of challengers) {
+      for (const other of [...references, ...challengers]) {
+        if (key === other) continue
+        for (const arena of arenas) {
+          const games = challengeSchedule.filter(
+            (t) =>
+              t.arena === arena &&
+              ((t.a === key && t.b === other) ||
+                (t.a === other && t.b === key)),
+          )
+          expect(
+            games
+              .map(({ condition: c }) => [
+                player(key) === c.bottomPlayerId,
+                player(key) === c.initialInitiativePlayerId,
+              ])
+              .sort(),
+          ).toEqual([
+            [false, false],
+            [false, true],
+            [true, false],
+            [true, true],
+          ])
+        }
+      }
+    }
+  })
+  it("counts only ACTIVE Soldiers in the central four rows and columns", () => {
+    const soldier = {
+      id: "a",
+      ownerPlayerId: "player:a",
+      facing: "UP",
+      status: "ACTIVE",
+      lastSuccessfulMoveDirection: null,
+      position: { x: 4, y: 7 },
+    } as const
+    expect(
+      centerCount([
+        soldier,
+        { ...soldier, position: { x: 7, y: 4 } },
+        { ...soldier, position: { x: 3, y: 7 } },
+        { ...soldier, position: { x: 4, y: 8 } },
+        { ...soldier, status: "STONE" },
+        { ...soldier, status: "FALLEN", position: null },
+      ]),
+    ).toBe(2)
+  })
   it("uses each geometry and every side and initiative combination once per pairing", () => {
     expect(arenas.map((a) => a.name)).toEqual(["Smoke", "Standard Cross"])
     expect(new Set(arenas.map((a) => a.semanticGeometryHash)).size).toBe(2)
@@ -96,7 +154,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(9)
+    expect(new Set(hashes.values()).size).toBe(12)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -159,6 +217,7 @@ const hashes = new Map(
     ...pursuers,
     ...probes,
     ...contactProbes,
+    ...challengers,
     "sentinel" as const,
   ].map((k) => [k, revision(k).sourceHash]),
 )
@@ -182,6 +241,38 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("reverses both outcomes and diagnostics for second entrants without double-counting Matches", () => {
+    const rows = fixture(challengeSchedule).map((row, i) => ({
+      ...row,
+      result: "W",
+      a: { ...stats, active: 1, backstab: 7 },
+      center: i === 0 ? null : { a: 3, b: 2 },
+    }))
+    const report = analyzeChallenge(rows.reverse())
+    expect(report.matches).toBe(96)
+    expect(report.sentinel.total).toMatchObject({
+      losses: 24,
+      points: 0,
+      a: { active: 0 },
+      b: { active: 24 },
+      center: { matches: 23, a: 46, b: 69 },
+    })
+    expect(report.challengers).toMatchObject({
+      citadel: {
+        flanker: { total: { wins: 8, points: 8, center: { a: 24, b: 16 } } },
+      },
+      flanker: {
+        citadel: { total: { losses: 8, points: 0, center: { a: 16, b: 24 } } },
+      },
+    })
+    expect(() => analyzeChallenge(rows.slice(1))).toThrow()
+    expect(() => analyzeChallenge(fixture(contactSchedule))).toThrow()
+    for (const center of [undefined, { a: 9, b: 0 }, { a: 1.5, b: 3 }]) {
+      expect(() =>
+        analyzeChallenge([{ ...rows[0], center }, ...rows.slice(1)]),
+      ).toThrow()
+    }
+  })
   it("pairs by opponent, arena, side and initiative, including draws, regardless of completion order", () => {
     const data = fixture()
     data[0]!.violations = 1

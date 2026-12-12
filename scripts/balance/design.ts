@@ -8,12 +8,19 @@ export const defenders = ["center-turtle", "escape-artist"] as const
 export const pursuers = ["aggro-chaser", "backstab-hunter"] as const
 export const probes = ["separate", "approach"] as const
 export const contactProbes = ["separate-contact", "approach-contact"] as const
+export const challengers = ["citadel", "flanker", "press"] as const
+export const references = [
+  "sentinel",
+  "center-turtle",
+  "backstab-hunter",
+] as const
 const starters = [...defenders, ...pursuers]
 type Starter = (typeof starters)[number]
 export type Policy =
   | Starter
   | (typeof probes)[number]
   | (typeof contactProbes)[number]
+  | (typeof challengers)[number]
   | "sentinel"
 
 const pairs = [
@@ -31,7 +38,7 @@ const entrant = (key: Policy) => ({
 })
 
 // The kernel assigns initiative explicitly. Keep the seed constant throughout.
-function makeSchedule(matchups: readonly { a: Policy; b: Starter }[]) {
+function makeSchedule(matchups: readonly { a: Policy; b: Policy }[]) {
   return matchups.flatMap(({ a, b }) =>
     arenas.flatMap((arena) => {
       const scenario = createSetScenarioV137({
@@ -57,10 +64,19 @@ export const contactSchedule = makeSchedule(
     starters.map((b) => ({ a, b })),
   ),
 )
+// The three reference opponents are fixed. Each unordered pair of
+// challengers also gets exactly one set of eight positions.
+export const challengeSchedule = makeSchedule([
+  ...references.flatMap((b) => challengers.map((a) => ({ a, b }))),
+  ...challengers.flatMap((a, i) =>
+    challengers.slice(i + 1).map((b) => ({ a, b })),
+  ),
+])
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
-  throw new Error("Expected pilot or contact")
+  if (study === "challenge") return challengeSchedule
+  throw new Error("Expected pilot, contact or challenge")
 }
 export type Trial = (typeof schedule)[number]
 
