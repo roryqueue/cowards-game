@@ -210,7 +210,8 @@ for (const scenario of ["edit", "exception", "contact"]) {
 test("Practice series survives reload and opens a mirrored Match from the full start", async ({
   page,
 }) => {
-  test.setTimeout(600_000)
+  test.setTimeout(750_000)
+  page.setDefaultTimeout(30000)
   const history = page.waitForResponse((r) =>
     r.url().endsWith("/api/workshop/series"),
   )
@@ -243,6 +244,10 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   const queued = await response
   expect(queued.status()).toBe(201)
   const { matchSetId, matchIds } = await queued.json()
+  const saved = page
+    .locator(".workshop-test-panel")
+    .getByRole("combobox", { name: "Revision", exact: true })
+  const revisionId = await saved.inputValue()
   expect(matchIds).toHaveLength(20)
   expect(new Set(matchIds).size).toBe(20)
   await page.reload()
@@ -254,7 +259,7 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   ).toBeVisible({ timeout: 520000 })
   await expect(panel.locator(".series-cell")).toHaveCount(20)
   await expect(panel.locator(".series-cell.Error")).toHaveCount(0)
-  const group = panel.locator("details").last()
+  const group = panel.locator(".series-groups details").last()
   await group.locator("summary").click()
   const mirrored = group
     .getByRole("link", { name: "Replay", exact: true })
@@ -271,4 +276,57 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   )
   await expectFullStart(replay)
   expect(await replay.content()).not.toContain(marker)
+  await replay.close()
+
+  await saved.selectOption(revisionId)
+  await group
+    .getByRole("button", { name: "Set up rematch with Backstab Hunter" })
+    .click()
+  await expect(panel.getByLabel("Practice format")).toHaveValue(
+    "backstab-hunter",
+  )
+  const rematchResponse = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await panel.getByRole("button", { name: "Run 4 Matches" }).click()
+  const rematch = await (await rematchResponse).json()
+  expect(rematch.matchIds).toHaveLength(4)
+  expect(rematch.matchSetId).toContain(":rematch-v1:backstab-hunter:")
+  await page.reload()
+  await expect(panel.getByLabel("Recent series")).toHaveValue(
+    rematch.matchSetId,
+    { timeout: 30000 },
+  )
+  await panel.getByLabel("Compare with").selectOption(matchSetId)
+  await expect(panel.getByText("4 / 4 finished", { exact: true })).toBeVisible({
+    timeout: 160000,
+  })
+  await expect(panel.locator(".series-cell")).toHaveCount(4)
+  await expect(panel.locator(".series-delta")).toContainText("4 unchanged")
+  const choices = panel.getByRole("row", { name: /Chose STONE/ })
+  await expect(choices.getByRole("cell")).toHaveText(["32", "32"])
+  await expect(
+    panel.getByRole("link", { name: "Baseline replay" }).nth(2),
+  ).toHaveAttribute(
+    "href",
+    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay",
+  )
+  const newReplay = page.waitForEvent("popup")
+  await panel.getByRole("link", { name: "Replay", exact: true }).nth(2).click()
+  const practice = await newReplay
+  await expectFullStart(practice)
+  const review = practice.getByRole("region", {
+    name: "Your Soldiers in practice",
+  })
+  await expect(review).toContainText("Your Soldiers · Orange")
+  await review.getByRole("button", { name: /Last ACTIVE/ }).click()
+  const slider = practice.getByRole("slider", { name: "Replay timeline" })
+  const result = Number(await slider.inputValue())
+  await practice.getByRole("button", { name: "See before" }).click()
+  await expect(slider).toHaveValue(String(result - 1))
+  await practice.getByRole("button", { name: "Show result" }).click()
+  await expect(slider).toHaveValue(String(result))
+  expect(await practice.content()).not.toContain(marker)
 })

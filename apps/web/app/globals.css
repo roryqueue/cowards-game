@@ -2137,3 +2137,46 @@ textarea.workshop-source {
   background: #faf5f0;
   font-size: 13px;
 }
+
+.series-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.series-launch label {
+  min-width: 0;
+}
+.series-events {
+  font-size: 13px;
+}
+.series-events summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.series-events table {
+  width: 100%;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-collapse: collapse;
+}
+.series-events th,
+.series-events td {
+  padding: 4px 2px;
+}
+.series-events th:first-child {
+  text-align: left;
+}
+.series-events tbody th {
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  .series-launch {
+    grid-template-columns: 1fr;
+  }
+}
+.series-panel .series-choose {
+  white-space: normal;
+  margin: 4px 0 8px;
+}

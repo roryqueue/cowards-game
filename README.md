@@ -34,14 +34,16 @@ The single-Match shortcut runs one unranked Match on the canonical Smoke arena. 
 
 ### Compare Strategy Revisions
 
-1. In the local Workshop, submit a TypeScript Strategy or select a saved revision. Choose **Run 20 Matches** in **Practice series**.
-2. Keep the services running. The queue plays one Match at a time and takes several minutes. You can close the tab and reopen **Recent series**. Keep your editor tab open if you want to keep editing the same draft.
-3. Expand an opponent to see your side, who went first and the outcome for each starting position. **Replay** opens the full Match in a new tab. **Review event** jumps to the first recorded Backstab suffered, fall, missed Advance or runtime violation on your side. Event counts can include multiple events involving the same Soldier.
-4. Edit, validate and submit again. Run another series. **Compare with** defaults to the most recent different revision among the last 12 runs. Each row shows the baseline result followed by the new result. A win beats a draw, and a draw beats a loss. **Open this comparison** opens a local link that works while both runs are in recent history.
+1. Submit a TypeScript Strategy or select a saved revision. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
+2. Keep local services running. The queue plays one Match at a time. You can edit during a run or return to **Recent series** after closing the tab. Unsaved edits live only in that tab.
+3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
+4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.
 
-A series always uses Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on Smoke. Each plays four times, covering both starting sides and both initiative orders. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync. Changing the single-Match opponent does not change this roster.
+A full series covers Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on Smoke. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
 
-Only one series runs at a time. System errors never count as losses. Replays for finished Matches stay available, but comparisons require 20 completed positions with the same opponent revisions. A practice series is unranked and measures performance against this fixed roster only.
+Only one series or rematch runs at a time. System errors never count as losses. Both runs must finish successfully to compare them. Full series compare all 20 positions. A rematch compares only the matching four positions from a full series or another rematch against the same opponent revision. Rows show the baseline result first. A win beats a draw, and a draw beats a loss.
+
+Event totals separate a Strategy choosing STONE from a Soldier becoming STONE after a Backstab or an Activation without an Advance. A STONE Soldier can later fall, so totals can count the same Soldier twice. Replay review counts each Soldier leaving ACTIVE play once. Practice is unranked and measures performance against this fixed roster only.
 
 ### Browser checks
 
@@ -54,7 +56,7 @@ pnpm e2e:service
 pnpm workshop:down
 ```
 
-The service suite launches the same Go and runtime processes as local development. It exercises a saved edit, a throwing Strategy the contact example and a full practice series. It checks the canonical start and reloads each public replay.
+The service suite launches the same Go and runtime processes as local development. It exercises a saved edit, a throwing Strategy, the contact example, a full practice series and a rematch. It checks the canonical start and reloads each public replay.
 
 For replay fixtures alone, let Playwright start its own server.
 

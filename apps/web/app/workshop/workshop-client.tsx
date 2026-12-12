@@ -55,6 +55,7 @@ import {
 export interface WorkshopClientProps {
   initialData: WorkshopInitialData
   localPractice?: boolean
+  practiceOpponents?: { slug: string; label: string }[]
 }
 
 const replaceDraftCopy =
@@ -86,6 +87,7 @@ const normalizeEditorSourceFormat = (
 export function WorkshopClient({
   initialData,
   localPractice = false,
+  practiceOpponents = [],
 }: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
   const contactExample = initialData.advancedStrategies.find(
@@ -1033,6 +1035,7 @@ export function WorkshopClient({
 
           {localPractice && (
             <PracticeSeriesPanel
+              opponents={practiceOpponents}
               revision={selectedRevision}
               enabled={practiceLaunch.enabled}
               message={practiceLaunch.message}

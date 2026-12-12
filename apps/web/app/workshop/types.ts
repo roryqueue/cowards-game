@@ -151,6 +151,7 @@ export interface WorkshopSourceResponse {
 
 export interface WorkshopLaunchTestRequest {
   practiceSeries?: boolean
+  rematchOpponent?: string
   revisionId: StrategyRevisionId
   opponentId: WorkshopOpponentSummary["id"]
   presetId: WorkshopPresetSummary["id"]
@@ -173,6 +174,7 @@ export interface WorkshopErrorResponse {
 }
 
 export interface SeriesRef {
+  rematchOpponent?: string
   matchSetId: string
   revisionId: string
 }
@@ -180,6 +182,7 @@ export interface SeriesRef {
 export interface PracticeReview {
   backstabs: number
   falls: number
+  chosenStone: number
   noAdvance: number
   violations: number
   firstSequence: number

@@ -1,3 +1,4 @@
+import { practiceOpponents } from "@cowards/spec"
 import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { WorkshopClient } from "./workshop-client.js"
 import { getWorkshopInitialData } from "./server.js"
@@ -11,6 +12,7 @@ export default async function WorkshopPage(): Promise<JSX.Element> {
     return (
       <WorkshopClient
         localPractice
+        practiceOpponents={practiceOpponents}
         initialData={{
           ...initialData,
           templates: initialData.templates.filter(

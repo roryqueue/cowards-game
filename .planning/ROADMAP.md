@@ -4,9 +4,7 @@ No milestone is active. The [v1.38 closeout](STATE.md) supersedes old continuati
 
 ## 1. Improve the local Strategy loop
 
-The [Workshop](../README.md#compare-strategy-revisions) now runs single Matches and 20-Match practice series on Smoke. Five opponents each play both sides and both initiative orders. Compare two complete series, inspect a changed position in public replay, edit and repeat. Local practice remains unranked. The production execution path still requires its [runtime proof](../docs/verification.md).
-
-The next useful improvement is a quick rematch of one opponent’s four positions. A full series can take several minutes. Keep partial trials separate from full comparisons. For replay analysis, distinguish the first adverse event from what ultimately decided the Match.
+The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, four-position rematches and 20-Match series on Smoke. Compare complete runs under matching conditions. In replay, examine the first change and final loss of ACTIVE Soldiers. Practice remains unranked. Hosted execution still requires its [runtime proof](../docs/verification.md).
 
 ## 2. Measure balance separately
 

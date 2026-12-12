@@ -3,7 +3,7 @@ import {
   SERVICE_API_VERSION,
   isPracticeSeriesId,
   practiceSeriesSlot,
-  PRACTICE_SERIES_SIZE,
+  practiceSeriesScope,
   parsePracticeSeriesMatchId,
   WorkshopTestSummarySchema,
   type MatchSetId,
@@ -195,7 +195,14 @@ export async function readPracticeSeriesHistory(
       !isLocalRevision(item.revisionId)
     )
       throw new Error("Invalid practice series reference.")
-    return { matchSetId: item.matchSetId, revisionId: item.revisionId }
+    const rematchOpponent = practiceSeriesScope(
+      item.matchSetId,
+    )?.rematchOpponent
+    return {
+      matchSetId: item.matchSetId,
+      revisionId: item.revisionId,
+      ...(rematchOpponent && { rematchOpponent }),
+    }
   })
 }
 
@@ -212,6 +219,7 @@ function readReview(input: unknown): PracticeReview {
     backstabs: count("backstabs"),
     falls: count("falls"),
     noAdvance: count("noAdvance"),
+    chosenStone: count("chosenStone"),
     violations: count("violations"),
     firstSequence: count("firstSequence"),
   }
@@ -222,8 +230,10 @@ function seriesSummary(
   body: object & { matches: unknown },
   matches: PracticeSeries["matches"],
 ): PracticeSeries {
+  const scope = practiceSeriesScope(matchSetId)
   if (
-    matches.length !== PRACTICE_SERIES_SIZE ||
+    !scope ||
+    matches.length !== scope.size ||
     !Array.isArray(body.matches) ||
     !("revisionId" in body) ||
     !isLocalRevision(body.revisionId) ||
@@ -236,7 +246,7 @@ function seriesSummary(
   const raw: unknown[] = body.matches
   const conditions = matches.map(
     (m, index): PracticeSeries["conditions"][number] => {
-      const slot = practiceSeriesSlot(index)
+      const slot = practiceSeriesSlot(scope.offset + index)
       const id = ids[index]
       const complete = m.status === "complete"
       if (
@@ -289,6 +299,7 @@ function seriesSummary(
   return {
     matchSetId,
     revisionId: body.revisionId,
+    ...(scope.rematchOpponent && { rematchOpponent: scope.rematchOpponent }),
     matchCount: matches.length,
     matchIds: matches.map((m) => m.matchId),
     matches,

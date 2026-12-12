@@ -1,13 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type {
   PracticeSeries,
   SeriesRef,
   WorkshopRevisionSummary,
 } from "./types.js"
 import {
+  canCompareRuns,
   comparePracticeSeries,
+  practiceEvents,
   seriesStats,
   seriesReviewTarget,
 } from "./practice-results.js"
@@ -54,7 +56,9 @@ function useSeries(id: string) {
 function Results({
   series,
   baseline,
+  onRematch,
 }: {
+  onRematch: (opponent: string) => void
   series: PracticeSeries
   baseline: PracticeSeries | null
 }) {
@@ -62,6 +66,15 @@ function Results({
   const comparison = baseline && comparePracticeSeries(series, baseline)
   const groups = Array.from(new Set(series.conditions.map((c) => c.opponent)))
   const completed = isTerminalTestStatus(series.status)
+  const totals =
+    series.status === "complete" && practiceEvents(series.conditions)
+  const metrics = [
+    ["backstabs", "Backstabs suffered"],
+    ["falls", "Falls"],
+    ["noAdvance", "STONE from no Advance"],
+    ["chosenStone", "Chose STONE"],
+    ["violations", "Runtime violations"],
+  ] as const
   const target = seriesReviewTarget(series, comparison?.changes)
   const focus = target?.index ?? -1
   const position = series.conditions[focus]
@@ -85,12 +98,18 @@ function Results({
       </div>
       {errors > 0 && (
         <p role="alert">
-          {errors} system {errors === 1 ? "error" : "errors"} excluded. A full
-          series is required to compare revisions.
+          {errors} system {errors === 1 ? "error" : "errors"} excluded. Every
+          Match must finish successfully to compare revisions.
         </p>
       )}
       {comparison && baseline ? (
         <p className="series-delta">
+          {series.rematchOpponent && (
+            <>
+              {groups[0]} · Comparing only these four positions
+              <br />
+            </>
+          )}
           <strong>
             {comparison.winDelta > 0 ? "+" : ""}
             {comparison.winDelta}{" "}
@@ -113,10 +132,39 @@ function Results({
       ) : baseline && !errors ? (
         <p className="workshop-muted">
           {completed && isTerminalTestStatus(baseline.status)
-            ? "Comparison unavailable. Both series need all 20 results against the same opponent revisions."
-            : "The comparison will appear when both series finish."}
+            ? "Comparison unavailable. Both runs need complete results against the same opponent revisions."
+            : "The comparison will appear when both runs finish."}
         </p>
       ) : null}
+      {totals && (
+        <details
+          className="series-events"
+          open={Boolean(series.rematchOpponent)}
+        >
+          <summary>Your events across {series.matchCount} Matches</summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Event</th>
+                {comparison?.events && <th scope="col">Before</th>}
+                <th scope="col">Now</th>
+              </tr>
+            </thead>
+            <tbody>
+              {metrics.map(([key, label]) => (
+                <tr key={key}>
+                  <th scope="row">{label}</th>
+                  {comparison?.events && <td>{comparison.events[key]}</td>}
+                  <td>{totals[key]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="workshop-muted">
+            A Soldier can appear in multiple events.
+          </p>
+        </details>
+      )}
       {target && position && replay && (
         <div className="series-focus">
           <strong>
@@ -146,8 +194,9 @@ function Results({
         </div>
       )}
       <p className="workshop-muted">
-        Expand an opponent for each starting position. Review jumps to your
-        first Backstab suffered, fall, missed Advance or runtime violation.
+        {!series.rematchOpponent &&
+          "Expand an opponent for each starting position. "}
+        Review jumps to your first STONE, fall or runtime violation.
       </p>
       <div className="series-groups">
         {groups.map((opponent) => {
@@ -155,7 +204,7 @@ function Results({
             c.opponent === opponent ? [index] : [],
           )
           return (
-            <details key={opponent}>
+            <details key={opponent} open={Boolean(series.rematchOpponent)}>
               <summary>
                 <span>{opponent}</span>
                 <span className="series-strip">
@@ -180,6 +229,15 @@ function Results({
                   })}
                 </span>
               </summary>
+              {!series.rematchOpponent && (
+                <button
+                  className="series-choose"
+                  type="button"
+                  onClick={() => onRematch(opponent)}
+                >
+                  Set up rematch with {opponent}
+                </button>
+              )}
               {indexes.map((index) => {
                 const c = series.conditions[index]!
                 const match = series.matches[index]!
@@ -192,6 +250,7 @@ function Results({
                         `${review.falls} fall${review.falls === 1 ? "" : "s"}`,
                       review.noAdvance &&
                         `${review.noAdvance} STONE from no Advance`,
+                      review.chosenStone && `${review.chosenStone} chose STONE`,
                       review.violations &&
                         `${review.violations} runtime violation${review.violations === 1 ? "" : "s"}`,
                     ]
@@ -199,7 +258,7 @@ function Results({
                       .join(" · ")
                   : ""
                 const href = getReplayHref(match.matchId)
-                const old = baseline?.matches[index]
+                const old = comparison?.matches[index]
                 return (
                   <div key={match.matchId} className="series-condition">
                     <div>
@@ -261,13 +320,17 @@ export function PracticeSeriesPanel({
   enabled,
   message,
   revisions,
+  opponents,
 }: {
+  opponents: { slug: string; label: string }[]
   revision: WorkshopRevisionSummary | undefined
   enabled: boolean
   message: string
   revisions: WorkshopRevisionSummary[]
 }) {
+  const format = useRef<HTMLSelectElement>(null)
   const [history, setHistory] = useState<SeriesRef[]>([])
+  const [rematch, setRematch] = useState("")
   const [selection, setSelection] = useState("")
   const [reference, setReference] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -275,11 +338,17 @@ export function PracticeSeriesPanel({
   const [error, setError] = useState("")
   const [refresh, setRefresh] = useState(0)
   const current = history.find((s) => s.matchSetId === selection) ?? history[0]
-  const candidates = history.filter((s) => s.matchSetId !== current?.matchSetId)
+  const candidates = history.filter(
+    (s) => current && canCompareRuns(current, s),
+  )
   const defaultBaseline = candidates.find(
     (s) => s.revisionId !== current?.revisionId,
   )
-  const compareId = reference ?? defaultBaseline?.matchSetId ?? ""
+  const compareId =
+    reference === null
+      ? (defaultBaseline?.matchSetId ?? "")
+      : (candidates.find((item) => item.matchSetId === reference)?.matchSetId ??
+        "")
   // Keep polling the queue when reviewing an older run.
   const newestId = history[0]?.matchSetId ?? ""
   const newest = useSeries(newestId)
@@ -293,11 +362,23 @@ export function PracticeSeriesPanel({
   const name = (item: SeriesRef) => {
     const label =
       revisions.find((rev) => rev.id === item.revisionId)?.label ?? "Revision"
-    const runs = history.filter((entry) => entry.revisionId === item.revisionId)
+    const scope =
+      opponents.find(({ slug }) => slug === item.rematchOpponent)?.label ??
+      "All five"
+    const runs = history.filter(
+      (entry) =>
+        entry.revisionId === item.revisionId &&
+        entry.rematchOpponent === item.rematchOpponent,
+    )
     const suffix =
       runs.length > 1 ? " · Run " + (runs.length - runs.indexOf(item)) : ""
     return (
-      label + " · " + item.revisionId.split(":").pop()?.slice(0, 8) + suffix
+      label +
+      " · " +
+      scope +
+      " · " +
+      item.revisionId.split(":").pop()?.slice(0, 8) +
+      suffix
     )
   }
   useEffect(() => {
@@ -318,13 +399,16 @@ export function PracticeSeriesPanel({
             const baseline = params.get("baseline")
             if (series && baseline) {
               const found = (id: string) =>
-                data.series.some((item) => item.matchSetId === id)
-              if (series !== baseline && found(series) && found(baseline)) {
+                data.series.find((item) => item.matchSetId === id)
+              const run = found(series),
+                prior = found(baseline)
+              if (run && prior && canCompareRuns(run, prior)) {
+                setRematch(run.rematchOpponent ?? "")
                 setSelection(series)
                 setReference(baseline)
               } else {
                 setError(
-                  "This comparison is outside recent history. Showing the latest series.",
+                  "This comparison is unavailable or outside recent history. Showing the latest run.",
                 )
               }
             }
@@ -351,6 +435,7 @@ export function PracticeSeriesPanel({
         body: JSON.stringify({
           revisionId: revision.id,
           practiceSeries: true,
+          rematchOpponent: rematch || undefined,
           presetId: "smoke-v1",
           opponentId: "opponent:cautious",
         }),
@@ -362,7 +447,11 @@ export function PracticeSeriesPanel({
       }
       setHistory((items) =>
         [
-          { matchSetId: data.matchSetId, revisionId: revision.id },
+          {
+            matchSetId: data.matchSetId,
+            revisionId: revision.id,
+            ...(rematch && { rematchOpponent: rematch }),
+          },
           ...items,
         ].slice(0, 12),
       )
@@ -382,13 +471,31 @@ export function PracticeSeriesPanel({
       className="workshop-panel workshop-stack series-panel"
       aria-label="Practice series"
     >
-      <div className="workshop-row">
-        <div>
-          <h2 className="workshop-heading">Practice series</h2>
-          <p className="workshop-muted">
-            Five opponents · Both sides · Both initiative orders
-          </p>
-        </div>
+      <div>
+        <h2 className="workshop-heading">Practice series</h2>
+        <p className="workshop-muted">
+          Unranked on Smoke · Both sides · Both initiative orders
+        </p>
+      </div>
+      <div className="series-launch">
+        <label>
+          <span className="workshop-label">Practice format</span>
+          <select
+            ref={format}
+            value={rematch}
+            onChange={(e) => setRematch(e.target.value)}
+            disabled={launching}
+          >
+            <option value="">Full series · All five opponents</option>
+            <optgroup label="Rematch · Four positions">
+              {opponents.map(({ slug, label }) => (
+                <option key={slug} value={slug}>
+                  Rematch · {label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
         <button
           type="button"
           className="primary"
@@ -405,11 +512,15 @@ export function PracticeSeriesPanel({
             ? "Queuing…"
             : running
               ? "Series running"
-              : "Run 20 Matches"}
+              : rematch
+                ? "Run 4 Matches"
+                : "Run 20 Matches"}
         </button>
       </div>
       <p className="workshop-muted">
-        Unranked on Smoke. Allow several minutes.{" "}
+        {rematch
+          ? "Same four positions as the full series."
+          : "Allow several minutes."}{" "}
         {running
           ? "You can leave the Workshop while the local services run."
           : message}
@@ -438,7 +549,7 @@ export function PracticeSeriesPanel({
               value={current.matchSetId}
               onChange={(e) => {
                 setSelection(e.target.value)
-                setReference("")
+                setReference(null)
               }}
             >
               {history.map((item) => (
@@ -473,6 +584,17 @@ export function PracticeSeriesPanel({
           key={latest.series.matchSetId}
           series={latest.series}
           baseline={previous.series}
+          onRematch={(label) => {
+            const option = opponents.find(
+              (opponent) => opponent.label === label,
+            )
+            if (!option) return
+            setRematch(option.slug)
+            format.current?.focus({ preventScroll: true })
+            format.current
+              ?.closest("section")
+              ?.scrollIntoView({ block: "start" })
+          }}
         />
       )}
     </section>

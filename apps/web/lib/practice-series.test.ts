@@ -12,6 +12,8 @@ import {
 } from "./local-workshop.js"
 import type { PracticeSeries } from "../app/workshop/types.js"
 import {
+  canCompareRuns,
+  practiceEvents,
   seriesStats,
   comparePracticeSeries,
   seriesReviewTarget,
@@ -49,6 +51,7 @@ const raw = () => {
         backstabs: 1,
         falls: 0,
         noAdvance: 0,
+        chosenStone: 2,
         violations: 0,
         firstSequence: 22,
         source: "secret",
@@ -57,8 +60,8 @@ const raw = () => {
     })),
   }
 }
-async function read(value: unknown) {
-  const result = await readPracticeTestSummary(matchSetId, env, async () =>
+async function read(value: unknown, id = matchSetId) {
+  const result = await readPracticeTestSummary(id, env, async () =>
     Response.json(value),
   )
   return result?.summary as PracticeSeries
@@ -86,6 +89,83 @@ describe("Local practice series", () => {
     expect(() => practiceSeriesSlot(20)).toThrow()
     expect(() => practiceSeriesSlot(0.5)).toThrow()
   })
+  it("maps every rematch to its four original positions, events and replay links", async () => {
+    const full = await read(raw())
+    const runs: PracticeSeries[] = []
+    for (let offset = 0; offset < 20; offset += 4) {
+      const { slug } = practiceSeriesSlot(offset)
+      const id = matchSetId.replace("series-v1", "rematch-v1:" + slug)
+      const input = raw()
+      input.matches = input.matches.slice(offset, offset + 4)
+      input.opponentRevisionIds = input.opponentRevisionIds.slice(
+        offset,
+        offset + 4,
+      )
+      input.matches.forEach((match, i) => {
+        match.matchId = `match:${id}:${i}`
+        expect(parsePracticeSeriesMatchId(match.matchId)).toBe(offset + i)
+      })
+      input.matches[0]!.outcome.winnerPlayerId = input.matches[0]!.topPlayerId
+      input.matches[0]!.review.backstabs = 3
+      const run = await read(input, id)
+      runs.push(run)
+      expect(run.rematchOpponent).toBe(slug)
+      expect(canCompareRuns(run, full)).toBe(true)
+      expect(canCompareRuns(full, run)).toBe(false)
+      expect(comparePracticeSeries(full, run)).toBeNull()
+      expect(comparePracticeSeries(run, full)).toMatchObject({
+        matches: full.matches.slice(offset, offset + 4),
+        worse: 1,
+        winDelta: -1,
+        events: { backstabs: 4 },
+      })
+      expect(practiceEvents(run.conditions)).toMatchObject({
+        backstabs: 6,
+        chosenStone: 8,
+      })
+      expect(
+        comparePracticeSeries(run, { ...run, matchSetId: id + "2" }),
+      ).toMatchObject({ winDelta: 0 })
+      expect(
+        comparePracticeSeries(run, { ...full, status: "degraded" }),
+      ).toBeNull()
+      expect(JSON.stringify(run)).not.toContain("secret")
+      expect(
+        await readPracticeSeriesHistory(env, async () =>
+          Response.json({
+            series: [
+              { revisionId, matchSetId: id, rematchOpponent: "untrusted" },
+            ],
+          }),
+        ),
+      ).toEqual([{ revisionId, matchSetId: id, rematchOpponent: slug }])
+      input.matches[0]!.matchId = "match:" + id + ":4"
+      await expect(read(input, id)).rejects.toThrow()
+      input.matches.pop()
+      await expect(read(input, id)).rejects.toThrow()
+    }
+    expect(canCompareRuns(runs[0]!, runs[1]!)).toBe(false)
+    expect(comparePracticeSeries(runs[0]!, runs[1]!)).toBeNull()
+    full.conditions[16]!.opponentRevisionId = "changed"
+    expect(comparePracticeSeries(runs[4]!, full)).toBeNull()
+  })
+
+  it("rejects malformed rematch IDs before calling the backend", async () => {
+    const fetcher = vi.fn()
+    for (const bad of [
+      "",
+      "Cautious",
+      "unknown",
+      "reckless:0",
+      "cautious/../reckless",
+    ]) {
+      const id = matchSetId.replace("series-v1", "rematch-v1:" + bad)
+      expect(isPracticeMatch("match:" + id + ":0", env)).toBe(false)
+      expect(await readPracticeTestSummary(id, env, fetcher)).toBeNull()
+    }
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it("rejects missing, reordered, foreign or inconsistent results", async () => {
     for (const change of [
       (data: ReturnType<typeof raw>) => data.matches.pop(),

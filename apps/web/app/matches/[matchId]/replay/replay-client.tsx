@@ -508,7 +508,13 @@ export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
             <p className="replay-label">Tactical Panels</p>
             {intelligence.panels.map((panel) => (
               <article className="replay-tactical-panel" key={panel.id}>
-                <strong>{panel.title}</strong>
+                <strong>
+                  {panel.title}
+                  {practiceReview &&
+                    (panel.id === "action-mix"
+                      ? " · Full Match"
+                      : " · Match end")}
+                </strong>
                 <p className="replay-muted">{panel.summary}</p>
                 <dl className="replay-details-grid">
                   {panel.metrics.map((metric) => (
@@ -532,7 +538,9 @@ export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
             className="replay-soldier-status-panel"
             aria-label="Soldier status intelligence"
           >
-            <p className="replay-label">Soldier Status</p>
+            <p className="replay-label">
+              Soldier Status{practiceReview && " · Match end"}
+            </p>
             <div className="replay-soldier-status-list">
               {intelligence.soldiers.map((soldier) => (
                 <button

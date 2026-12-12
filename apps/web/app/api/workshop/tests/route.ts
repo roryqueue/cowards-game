@@ -1,3 +1,4 @@
+import { practiceRematchOffset } from "@cowards/spec"
 import { allowLocalWorkshopWrite } from "../../../../lib/local-workshop.js"
 import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
 import { workshopServer } from "../../../workshop/server.js"
@@ -22,6 +23,14 @@ const readLaunchRequest = async (
     return { error: "Practice series require the local Workshop." }
   }
   if (
+    body.rematchOpponent !== undefined &&
+    (body.practiceSeries !== true ||
+      typeof body.rematchOpponent !== "string" ||
+      practiceRematchOffset(body.rematchOpponent) === null)
+  ) {
+    return { error: "Choose a practice opponent for the rematch." }
+  }
+  if (
     typeof body.revisionId !== "string" ||
     typeof body.opponentId !== "string" ||
     typeof body.presetId !== "string"
@@ -31,6 +40,7 @@ const readLaunchRequest = async (
 
   return {
     ...(body.practiceSeries === true ? { practiceSeries: true } : {}),
+    ...(body.rematchOpponent ? { rematchOpponent: body.rematchOpponent } : {}),
     revisionId: body.revisionId,
     opponentId: body.opponentId as WorkshopLaunchTestRequest["opponentId"],
     presetId: body.presetId as WorkshopLaunchTestRequest["presetId"],
