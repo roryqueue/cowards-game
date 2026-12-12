@@ -1,14 +1,33 @@
 import { readFileSync } from "node:fs"
-import { analyze, analyzeChallenge, analyzeRecovery } from "./analysis.js"
+import {
+  analyze,
+  analyzeChallenge,
+  analyzeCounter,
+  analyzeIsolation,
+  analyzeRecovery,
+} from "./analysis.js"
+import { analyzeField } from "./dominance.js"
 const rows = readFileSync(0, "utf8")
   .trim()
   .split(/\r?\n/)
   .map((line) => JSON.parse(line))
 const study = process.argv[2]
-const report =
-  study === "recovery"
-    ? analyzeRecovery(rows)
-    : study === "challenge"
-      ? analyzeChallenge(rows)
-      : analyze(rows, study)
-console.log(JSON.stringify(report, null, 2))
+function report() {
+  switch (study) {
+    case "field":
+    case "extended":
+      return analyzeField(rows, study)
+    case "isolation":
+      return analyzeIsolation(rows)
+    case "counter":
+    case "switch":
+      return analyzeCounter(rows, study)
+    case "recovery":
+      return analyzeRecovery(rows)
+    case "challenge":
+      return analyzeChallenge(rows)
+    default:
+      return analyze(rows, study)
+  }
+}
+console.log(JSON.stringify(report(), null, 2))

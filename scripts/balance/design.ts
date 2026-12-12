@@ -9,7 +9,16 @@ export const pursuers = ["aggro-chaser", "backstab-hunter"] as const
 export const probes = ["separate", "approach"] as const
 export const contactProbes = ["separate-contact", "approach-contact"] as const
 export const challengers = ["citadel", "flanker", "press"] as const
+export const field = [...challengers, "anchor", "scout", "pincer"] as const
+export const extended = [...field, "warden", "relay"] as const
+export type Entrant = (typeof extended)[number]
+export const styles = {
+  position: ["citadel", "anchor"],
+  pursuit: ["flanker", "scout"],
+  pressure: ["press", "pincer"],
+} as const satisfies Record<string, readonly [Entrant, Entrant]>
 export const sentinels = ["sentinel", "sentinel-v2"] as const
+export const isolated = ["priority-only", "movement-only"] as const
 export const references = [
   "sentinel",
   "center-turtle",
@@ -21,8 +30,11 @@ export type Policy =
   | Starter
   | (typeof probes)[number]
   | (typeof contactProbes)[number]
-  | (typeof challengers)[number]
+  | Entrant
+  | "switch"
+  | "switch-v3"
   | (typeof sentinels)[number]
+  | (typeof isolated)[number]
 
 const pairs = [
   ...defenders.flatMap((a) => pursuers.map((b) => ({ a, b }))),
@@ -77,12 +89,46 @@ export const challengeSchedule = makeSchedule([
 export const recoverySchedule = makeSchedule(
   challengers.flatMap((a) => sentinels.map((b) => ({ a, b }))),
 ).map((trial) => ({ ...trial, measureRecovery: true }))
+export const isolationSchedule = [
+  ...makeSchedule(isolated.map((b) => ({ a: "press", b }))).map((trial) => ({
+    ...trial,
+    measureRecovery: true,
+  })),
+  ...recoverySchedule.filter((t) => t.a === "press"),
+]
+// Each unordered pair occurs once. The original three head-to-head series
+// keep the same entrant order and condition IDs as the challenger study.
+export const fieldSchedule = makeSchedule(
+  field.flatMap((a, i) => field.slice(i + 1).map((b) => ({ a, b }))),
+)
+// Both additional opponents play everyone, including each other.
+export const extendedSchedule = [
+  ...fieldSchedule,
+  ...makeSchedule(field.map((a) => ({ a, b: "warden" }))),
+  ...makeSchedule(
+    extended.filter((a) => a !== "relay").map((a) => ({ a, b: "relay" })),
+  ),
+]
+// The two pure choices that avoided losses outside their own style in
+// the original field. Read this targeted subset from Relay's perspective.
+export const counterSchedule = extendedSchedule.filter(
+  (t) => t.b === "relay" && (t.a === "pincer" || t.a === "flanker"),
+)
+export const switchSchedule = makeSchedule([
+  { a: "pincer", b: "switch" },
+  { a: "relay", b: "switch-v3" },
+])
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
   if (study === "challenge") return challengeSchedule
   if (study === "recovery") return recoverySchedule
-  throw new Error("Expected pilot, contact, challenge or recovery")
+  if (study === "isolation") return isolationSchedule
+  if (study === "field") return fieldSchedule
+  if (study === "extended") return extendedSchedule
+  if (study === "counter") return counterSchedule
+  if (study === "switch") return switchSchedule
+  throw new Error("Unknown balance study")
 }
 export type Trial = (typeof schedule)[number] & { measureRecovery?: boolean }
 

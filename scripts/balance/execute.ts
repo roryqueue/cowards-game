@@ -18,7 +18,7 @@ import {
   type SoldierSnapshot,
 } from "@cowards/spec"
 import {
-  challengers,
+  extended,
   player,
   probeSource,
   type Policy,
@@ -30,9 +30,59 @@ import { recovery } from "./recovery.js"
 import { citadelSource } from "./citadel.js"
 import { flankerSource } from "./flanker.js"
 import { pressSource } from "./press.js"
+import { anchorSource } from "./anchor.js"
+import { scoutSource } from "./scout.js"
+import { pincerSource } from "./pincer.js"
+import { wardenSource } from "./warden.js"
+import { relaySource } from "./relay.js"
+
+// A single legal revision can choose between these two stateless policies.
+// Remember the opening terrain even after contraction removes stones.
+// Only Flanker supplies a goal. Press and Pincer supply different objectives.
+function switchSource(key: "switch" | "switch-v3") {
+  const usePincer = key === "switch-v3"
+  // Keep the original Press revision frozen. Pincer and Flanker both
+  // define depth, so Pincer needs its own lexical scope.
+  const partner = usePincer
+    ? "const pincer = (() => {" +
+      pincerSource.replace("export default", "return") +
+      "})()"
+    : pressSource.replace("export default", "const press =")
+  return `
+${partner}
+${flankerSource.replace("export default", "const flanker =")}
+export default {
+  selectActivations(input) {
+    const cross = input.strategyMemory?.cross ?? (input.board.terrainStones.length > 0)
+    const {activationOrders} = (cross ? ${usePincer ? "pincer : flanker" : "flanker : press"}).selectActivations(input)
+    return {activationOrders,strategyMemory:{cross}}
+  },
+  soldierBrain(input) {
+    return (input.objective.goal ? flanker : ${usePincer ? "pincer" : "press"}).soldierBrain(input)
+  }
+}`
+}
 
 function strategySource(key: Policy) {
   switch (key) {
+    case "switch":
+    case "switch-v3":
+      return switchSource(key)
+    case "relay":
+      return relaySource
+    case "warden":
+      return wardenSource
+    case "anchor":
+      return anchorSource
+    case "scout":
+      return scoutSource
+    case "pincer":
+      return pincerSource
+    // Disable one decision at a time while keeping observations and memory identical.
+    case "priority-only":
+      return sentinelV2Source.replace("if (recovering) {", "if (false) {")
+    case "movement-only":
+      return sentinelV2Source.replace("+rescue}", "}")
     case "citadel":
       return citadelSource
     case "flanker":
@@ -178,7 +228,7 @@ export function execute(
     const second = studyPlayer(rb, perPhase)
     try {
       const observations = { adjacent: 0, distant: 0, unseen: 0 }
-      const challenge = challengers.some((key) => key === a)
+      const challenge = extended.some((key) => key === a)
       const phaseTwo: { center: { a: number; b: number } | null } = {
         center: null,
       }

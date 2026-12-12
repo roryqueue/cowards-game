@@ -4,6 +4,7 @@ import {
   challengers,
   contactProbes,
   defenders,
+  isolated,
   player,
   probes,
   pursuers,
@@ -60,6 +61,13 @@ function metrics(input: unknown) {
 // Bind each result to the same roster, side, initiative and geometry.
 export function readMatrix(rows: unknown[], study = "pilot") {
   const schedule = studySchedule(study)
+  const cleanRun = [
+    "field",
+    "extended",
+    "counter",
+    "switch",
+    "isolation",
+  ].includes(study)
   const byId = new Map<string, Observation>()
   for (const raw of rows) {
     assert(raw && typeof raw === "object")
@@ -73,7 +81,9 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     assert(Number.isSafeInteger(row.violations) && row.violations >= 0)
     metrics(row.a)
     metrics(row.b)
-    if (study === "recovery") {
+    if (cleanRun)
+      assert.equal(row.violations, 0, "Runtime violation: " + row.id)
+    if (study === "recovery" || study === "isolation") {
       const stats = row.recovery
       assert(stats, "Missing displacement counts")
       const { outward, recovered, lost, pending } = stats
@@ -90,7 +100,7 @@ export function readMatrix(rows: unknown[], study = "pilot") {
       )
     }
     if (
-      (study === "challenge" || study === "recovery") &&
+      (cleanRun || study === "challenge" || study === "recovery") &&
       row.center !== null
     ) {
       const counts = row.center
@@ -280,24 +290,80 @@ export function analyzeChallenge(rows: unknown[]) {
   }
 }
 
+function summarizeSentinel(items: Entry[], key: Policy) {
+  const games = items.filter((e) => e.trial.b === key)
+  const recovery = { outward: 0, recovered: 0, lost: 0, pending: 0 }
+  for (const { row } of games) {
+    const counts = row.recovery!
+    recovery.outward += counts.outward
+    recovery.recovered += counts.recovered
+    recovery.lost += counts.lost
+    recovery.pending += counts.pending
+  }
+  return { ...tally(games, true), recovery }
+}
+
+export function analyzeIsolation(rows: unknown[]) {
+  const all = readMatrix(rows, "isolation")
+  const [original, combined] = sentinels
+  const [priority, movement] = isolated
+  function compare(items: Entry[]) {
+    const arm = (key: Policy) => ({
+      ...summarizeSentinel(items, key),
+      change: paired(items, [key, original], "b"),
+    })
+    const priorityOnly = arm(priority)
+    const movementOnly = arm(movement)
+    const both = arm(combined)
+    return {
+      original: summarizeSentinel(items, original),
+      priorityOnly,
+      movementOnly,
+      both,
+      interactionPoints:
+        both.change.pointDelta -
+        priorityOnly.change.pointDelta -
+        movementOnly.change.pointDelta,
+    }
+  }
+  return {
+    matches: all.length,
+    total: compare(all),
+    arena: by(all, (t) => t.arena.name, compare),
+    starts: by(
+      all,
+      (t) => [t.arena.name, t.condition.suffix].join("/"),
+      compare,
+    ),
+  }
+}
+
+export function analyzeCounter(
+  rows: unknown[],
+  study: "counter" | "switch" = "counter",
+) {
+  const all = readMatrix(rows, study)
+  const fromB = (games: Entry[]) => tally(games, true)
+  return {
+    matches: all.length,
+    opponent: by(
+      all,
+      (t) => t.a,
+      (games) => ({
+        strategy: games[0]!.trial.b,
+        total: fromB(games),
+        arena: by(games, (t) => t.arena.name, fromB),
+      }),
+    ),
+  }
+}
+
 export function analyzeRecovery(rows: unknown[]) {
   const all = readMatrix(rows, "recovery")
   const [original, revision] = sentinels
-  function summarize(items: Entry[], key: Policy) {
-    const games = items.filter((e) => e.trial.b === key)
-    const recovery = { outward: 0, recovered: 0, lost: 0, pending: 0 }
-    for (const { row } of games) {
-      const counts = row.recovery!
-      recovery.outward += counts.outward
-      recovery.recovered += counts.recovered
-      recovery.lost += counts.lost
-      recovery.pending += counts.pending
-    }
-    return { ...tally(games, true), recovery }
-  }
   const compare = (items: Entry[]) => ({
-    original: summarize(items, original),
-    v2: summarize(items, revision),
+    original: summarizeSentinel(items, original),
+    v2: summarizeSentinel(items, revision),
     change: paired(items, [revision, original], "b"),
   })
   return {

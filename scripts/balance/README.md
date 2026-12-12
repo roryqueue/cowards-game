@@ -1,6 +1,6 @@
 # Offline Strategy studies
 
-The first three studies each cover 96 deterministic Matches. The recovery comparison uses 48. All use the v1.19 kernel, repository Strategies and the practice Docker adapter without contacting the Workshop, a database or the closed league. They make no changes to game rules.
+These deterministic studies use the v1.19 kernel, repository Strategies and the practice Docker adapter without contacting the Workshop, a database or the closed league. They make no changes to game rules.
 
 ## Design
 
@@ -33,6 +33,28 @@ The [new revision](sentinel-v2.ts) remembers the distance to the center of idle 
 Play both revisions against Press, Flanker and Citadel from the same 24 positions as the challenger study. Keep the challengers in slot A to reproduce the original starts. The report shows scores from Sentinel's perspective. Compare paired outcomes against Press, then check both other opponents for regressions. The 24 repeated baseline Matches add diagnostics but no new independent evidence.
 
 The [event analysis](recovery.ts) starts an episode when an enemy Push increases a surviving Soldier's Manhattan distance to the center. Subsequent Pushes keep the original threshold. An Advance by that Soldier back to the threshold or closer counts as recovery. Otherwise the episode ends in loss of ACTIVE status or remains pending at Match end. Direct falls start no episode. Each revision encounters its own mix of Pushes, so compare counts alongside outcomes.
+
+### Isolating Sentinel's decisions
+
+Press faces four revisions at the same eight starts. The original and v2 supply the controls. Two variants each disable one decision in v2 while retaining its memory. Priority alone changes which Soldiers act after displacement. Movement alone changes how a selected Soldier tries to return. The interaction in points is the combined gain over the original minus the two individual gains.
+
+### Testing for dominance
+
+The field pairs six frozen Strategies once at each start (15 pairs, 120 Matches). Each style has two independent implementations.
+
+| Style    | First                                         | Second                                                    |
+| -------- | --------------------------------------------- | --------------------------------------------------------- |
+| Position | [Citadel](citadel.ts) assigns central posts   | [Anchor](anchor.ts) keeps protected Soldiers in place     |
+| Pursuit  | [Flanker](flanker.ts) routes around obstacles | [Scout](scout.ts) looks two steps ahead for exposed backs |
+| Pressure | [Press](press.ts) intercepts inward routes    | [Pincer](pincer.ts) coordinates approaches to one target  |
+
+Check each Strategy against all five opponents. A losing series is a counterexample to beating or tying everyone. Then pool the four pairings between each pair of styles, excluding games within a style. A pooled lead can hide a bad matchup.
+
+The [analysis](dominance.ts) also asks whether a single fixed mix of a style's members can score at least half against **each** outside Strategy. For every opponent, expected wins minus losses vary linearly with the probability of choosing the first member. The worst of these margins reaches its maximum at an endpoint or where two lines intersect. Checking those fractions exactly covers all proportions, including pure choices. This is an analysis of choosing a revision before play. The engine stays deterministic.
+
+The extended field adds [Warden](warden.ts), which previews the first Action and protects back-to-back pairs, and [Relay](relay.ts), designed after seeing Pincer's results to exploit pins and limit lateral Pushes. Both play everyone and count as outside opponents for all three styles. The pooled comparison retains the original pairs. The targeted Relay series against Pincer and Flanker count once each.
+
+Run the checks across the full schedule and separately per arena. Treat an unbeaten Strategy or style as a candidate for independent counterplay tests. Change rules if the advantage persists across diverse opposition and starts and can be traced to a rule. A one-sided pairing alone is fine.
 
 ### Scoring
 
@@ -104,14 +126,70 @@ Against Press, contraction losses fell from 11 to 7 but losses from being pushed
 
 All 24 original Match summaries exactly reproduced the previous study's corresponding fields. One original Match (index 38, Standard Cross against Press) required a retry after a system error. All 48 completed without runtime violations using the same Docker image and fresh containers per Phase. The sorted summary SHA-256 is `476c00ff6859317aaa261dbc339fa98ce23698b3f2bf8392c0287620fd4ced9a`.
 
+## Isolating recovery against Press on December 12, 2026
+
+| Sentinel revision | Wins in 8 | Recoveries | Lost to contraction | Pushed off |
+| ----------------- | --------: | ---------: | ------------------: | ---------: |
+| Original          |         1 |   13 of 33 |                  11 |          0 |
+| Priority only     |         1 |   20 of 36 |                   8 |          3 |
+| Movement only     |         3 |   18 of 34 |                  10 |          0 |
+| Both (v2)         |         3 |   29 of 42 |                   7 |          4 |
+
+Priority alone changed no outcomes. Movement alone added two wins, as did both changes together. They shared the extra win on Standard Cross. On Smoke, both won once when moving second, but movement alone won from the top and v2 from the bottom. The zero interaction in total points hides that swap. More recoveries did not consistently yield more wins.
+
+The 16 new Matches completed on the first attempt without violations. The 16 controls came from the recovery comparison. The sorted summary SHA-256 is `8428aecf59ecb01a80c43f89b9463ddec7557c14ffd0c1271d205712a0b40d17`.
+
+## Dominance results on December 12, 2026
+
+**Every deterministic choice of one of the eight Strategies for each arena has a losing matchup.** This uses the two arenas equally and all four starts on each. Each cell shows wins for the row Strategy in eight Matches. There were no draws.
+
+| Strategy | Citadel | Flanker | Press | Anchor | Scout | Pincer | Warden | Relay | Total |
+| -------- | ------: | ------: | ----: | -----: | ----: | -----: | -----: | ----: | ----: |
+| Citadel  |       — |       3 |     3 |      3 |     2 |      0 |      2 |     1 |    14 |
+| Flanker  |       5 |       — |     5 |      4 |     2 |      4 |      6 |     4 |    30 |
+| Press    |       5 |       3 |     — |      4 |     1 |      2 |      1 |     1 |    17 |
+| Anchor   |       5 |       4 |     4 |      — |     6 |      0 |      1 |     1 |    21 |
+| Scout    |       6 |       6 |     7 |      2 |     — |      2 |      5 |     2 |    30 |
+| Pincer   |       8 |       4 |     6 |      8 |     6 |      — |      5 |     2 |    39 |
+| Warden   |       6 |       2 |     7 |      7 |     3 |      3 |      — |     0 |    28 |
+| Relay    |       7 |       4 |     7 |      7 |     6 |      6 |      8 |     — |    45 |
+
+Pincer won 32 of 40 in the original field, then 5 of 8 against Warden. Relay beat it 6–2. Relay was the only Strategy with no losing series against a fixed rival. Its 4–4 tie with Flanker masks two sweeps. Flanker took all four on Smoke and Relay took all four on Standard Cross. On Smoke, Relay swept Pincer and Pincer beat Flanker 3–1.
+
+On Smoke each Strategy can be held to at most one win. On Standard Cross each can be held to at most two. Combine those two opponents to counter any of the 64 choices, including the eight that play the same way on both arenas. This gives the counter at least five wins. It does not require a mirror result. The counter can differ for each choice.
+
+Two [playable counters](execute.ts) remember the opening terrain. Switch uses Press on Smoke and Flanker on Standard Cross. It beat Pincer 5–3. Switch v3 uses Flanker on Smoke and Pincer on Standard Cross. It beat Relay 6–2. All 16 results, Soldier totals and Phase 2 center counts matched the component series after reversing entrant order. These checks confirm constructions selected after seeing the scores. They add no independent evidence about general strength.
+
+Switch v2 declared a helper twice. All eight attempts had runtime violations and the report rejected that revision. Switch v3 isolates Pincer's helpers and has a new source hash. The 16 accepted Switch checks had no violations. Their sorted summary SHA-256 is `5160d8838148fb0513eafc19f35d92d58b3051c0b1066f7cb64e8b2afc08d953`.
+
+### Styles
+
+With both members weighted equally, pursuit beat position 17–15 and pressure 18–14. Pressure beat position 25–7. Only Flanker individually avoided losing series outside its style in the extended field. No style could strictly beat all six outside opponents with any fixed mix.
+
+Let both sides choose by arena. A style can mix its two members with different weights on each board. A counter knows the weights and picks one outside opponent per arena before seeing the draw. For each arena the table shows the largest expected score the style can guarantee against that response. The two guarantees add because both players can choose independently on each arena.
+
+| Style    | Smoke out of 4 | Standard Cross out of 4 | Total out of 8 |
+| -------- | -------------: | ----------------------: | -------------: |
+| Position |              0 |                       0 |              0 |
+| Pursuit  |              1 |                       1 |              2 |
+| Pressure |              0 |                      1⅓ |             1⅓ |
+
+For example, Relay swept both pressure Strategies on Smoke. On Standard Cross, Press scores two against Flanker and zero against Scout. Pincer scores one and two respectively. A third Press and two thirds Pincer yield 1⅓ against both. Any change makes at least one matchup worse.
+
+As a separate [sensitivity check](study.test.ts), try all 28 pairs, letting the response use either member too. This requires assuming an even split in unplayed mirrors. Under that assumption even the best pair, Flanker and Relay, can guarantee only 3.6 expected points out of eight. The three original style results above require no such assumption.
+
+These are finite counterexamples. They do not cover every legal program, selection by side or initiative, larger mixtures or tactics shared by the entire roster. All eight can Push and Backstab. Relay scored 22–6 on Standard Cross with no losing series there. Test that arena separately before concluding that both boards offer similar counterplay.
+
+The 224 Matches include 24 verified challenger results. All 200 new field Matches finished on the first attempt without runtime violations. Sorted summary SHA-256 values are `7881fbcf3583d487e7398a62182c1c181d9ecffe0a4b098a0e6d2940e039fd2c` (field) and `0d84fab96b4239780d7ec8b202ac3f0e2846d643cf79c9f911e5860f2dcaabc1` (extended).
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `design=pilot`, `design=contact`, `design=challenge` or `design=recovery`. The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter) or `switch` (16). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
 export STUDY="$(mktemp -d)"
-export design=recovery
+export design=extended
 lanes=3
 seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
   node --import tsx scripts/balance/run.ts "$2" "$1" "$design" --per-phase > "$STUDY/$2.jsonl"
@@ -119,6 +197,6 @@ seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
 cat "$STUDY"/*.jsonl | node --import tsx scripts/balance/report.ts "$design" > "$STUDY/report.json"
 ```
 
-The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. Rerun only that zero-based schedule index with `run.ts INDEX LENGTH "$design" --per-phase` (length 48 for recovery, 96 otherwise) and replace the missing row before reporting. Record any retries. Inspect `matchesWithViolations` separately. Never replace a completed result.
+The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. Rerun only that zero-based schedule index with `run.ts INDEX LENGTH "$design" --per-phase` using the full design length above and replace the missing row before reporting. Record any retries. Isolation, field, extended, counter and switch reports reject runtime violations. For earlier designs inspect `matchesWithViolations` separately. Never replace a completed result.
 
 Run `pnpm exec vitest run scripts/balance` to check the schedule, event accounting and analysis without Docker. Use `BALANCE_DOCKER=1 pnpm exec vitest run scripts/balance` to include tactical checks in isolated containers.

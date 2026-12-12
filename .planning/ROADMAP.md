@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [recovery comparison](research/SUMMARY.md#defensive-play) found two extra wins against Press. Test selection priority and inward movement separately on the eight Press starts. Compare with both frozen revisions and track direct falls alongside contraction losses. Keep rules unchanged and the league closed.
+The [two-arena comparison](research/SUMMARY.md#counterplay) found counters for all 64 choices in the tested field. Next, challenge Relay on Standard Cross with independent opponents and test whether its advantage comes from leaving pinned Soldiers idle. Accept one-sided pairings. If a Strategy or style still dominates across diverse opposition and starts, identify the responsible rule, change it in a versioned experiment and repeat the same comparison. Keep the league closed.
 
 ## 3. Prepare a playable alpha
 

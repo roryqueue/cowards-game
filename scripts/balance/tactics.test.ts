@@ -10,13 +10,19 @@ import {
   openPracticeContainer,
 } from "@cowards/runtime-js/worker"
 import type { Direction } from "@cowards/spec"
-import { arenas, challengers, contactProbes, sentinels } from "./design.js"
+import {
+  arenas,
+  extended,
+  contactProbes,
+  isolated,
+  sentinels,
+} from "./design.js"
 import { revision } from "./execute.js"
 
 // Synthetic tactical positions only. Use the same input builders, runtime
 // and isolated adapter as the study rather than evaluating Strategy strings.
-function initialState() {
-  const { id, name, initialBounds, terrainStones } = arenas[0]!
+function initialState(arena = arenas[0]!) {
+  const { id, name, initialBounds, terrainStones } = arena
   return createInitialGameState({
     matchId: "match:tactics",
     seed: "seed:tactics",
@@ -57,7 +63,8 @@ function decide(
     createStrategyInputV119(state, self.ownerPlayerId),
   )
   if (!orders.ok) throw new Error(orders.violation.message)
-  const first = orders.value.activationOrders[0]!
+  const first = orders.value.activationOrders[0]
+  if (!first) return null
   expect(first.soldierId).toBe(self.id)
   const result = runtime.runSoldierBrain(
     createSoldierBrainInputV119(
@@ -72,7 +79,11 @@ function decide(
   return result.value.action
 }
 
-function checkRecovery(runtime: StrategyRuntime, revised: boolean) {
+function checkRecovery(
+  runtime: StrategyRuntime,
+  priority: boolean,
+  movement: boolean,
+) {
   const state = initialState()
   const [edge, inner] = [state.soldiers[0]!, state.soldiers[1]!]
   edge.position = { x: 0, y: 5 }
@@ -92,7 +103,7 @@ function checkRecovery(runtime: StrategyRuntime, revised: boolean) {
     ),
   ).toMatchObject({
     ok: true,
-    value: { activationOrders: [{ soldierId: revised ? inner.id : edge.id }] },
+    value: { activationOrders: [{ soldierId: priority ? inner.id : edge.id }] },
   })
 
   // An already advanced Soldier with rear cover would normally hold.
@@ -116,13 +127,20 @@ function checkRecovery(runtime: StrategyRuntime, revised: boolean) {
   expect(action(2)).toMatchObject({ ok: true, value: { action: hold } })
   expect(action(1)).toMatchObject({
     ok: true,
-    value: { action: revised ? { type: "MOVE", direction: "RIGHT" } : hold },
+    value: { action: movement ? { type: "MOVE", direction: "RIGHT" } : hold },
   })
 }
 
 it
   .runIf(process.env.BALANCE_DOCKER === "1")
-  .each([...contactProbes, ...challengers, ...sentinels])(
+  .each([
+    ...contactProbes,
+    ...extended,
+    ...sentinels,
+    ...isolated,
+    "switch" as const,
+    "switch-v3" as const,
+  ])(
   "checks %s against tactical positions in Docker",
   (key) => {
     const container = openPracticeContainer()
@@ -139,7 +157,10 @@ it
         key === "separate-contact" ? up : right,
       )
       const headOn = decide(runtime, 6, "LEFT", { advanced: true })
-      if (key === "separate-contact" || key === "approach-contact") {
+      if (key === "warden" || key === "relay") {
+        // Leave the pinned Soldier idle instead of risking a failed Advance.
+        expect(headOn).toBeNull()
+      } else if (key === "separate-contact" || key === "approach-contact") {
         expect(headOn).toEqual({ type: "TURN", direction: "UP" })
         expect(decide(runtime, 6, "UP", { blocked: true })).toEqual(up)
         expect(
@@ -148,14 +169,47 @@ it
       } else {
         expect(headOn).toEqual({ type: "TURN", direction: "RIGHT" })
       }
-      if (key === "sentinel" || key === "sentinel-v2") {
-        checkRecovery(runtime, key === "sentinel-v2")
+      if (
+        key === "sentinel" ||
+        key === "sentinel-v2" ||
+        key === "priority-only" ||
+        key === "movement-only"
+      ) {
+        checkRecovery(
+          runtime,
+          key === "sentinel-v2" || key === "priority-only",
+          key === "sentinel-v2" || key === "movement-only",
+        )
         expect(
           decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
         ).toEqual(right)
-      } else if (key === "press") {
+      } else if (key === "press" || key === "pincer" || key === "relay") {
         expect(decide(runtime, 11, "UP", { selfX: 10 })).toEqual(right)
-      } else if (key === "flanker") {
+      } else if (key === "switch" || key === "switch-v3") {
+        const cross = initialState(arenas[1]!)
+        const choose = () =>
+          runtime.selectActivations(
+            createStrategyInputV119(cross, "player:bottom"),
+          )
+        const first = choose()
+        if (!first.ok) throw new Error(first.violation.message)
+        expect(first.value.strategyMemory).toEqual({ cross: true })
+        cross.players[0].strategyMemory = first.value.strategyMemory
+        cross.terrainStones.length = 0
+        expect(choose()).toMatchObject({
+          ok: true,
+          value: {
+            activationOrders: [
+              {
+                objective:
+                  key === "switch"
+                    ? { goal: expect.any(Array) }
+                    : { post: expect.any(Object) },
+              },
+            ],
+          },
+        })
+      } else if (key === "flanker" || key === "scout") {
         expect(decide(runtime, 6, "UP", { blocked: true })).toEqual({
           type: "MOVE",
           direction: "DOWN",

@@ -1,0 +1,208 @@
+import assert from "node:assert/strict"
+import { readMatrix } from "./analysis.js"
+import { arenas, extended, field, styles, type Entrant } from "./design.js"
+
+type Series = { wins: number; draws: number; losses: number }
+type Match = ReturnType<typeof readMatrix>[number]
+
+function series(
+  games: Match[],
+  own: readonly Entrant[],
+  opponents: readonly Entrant[],
+): Series {
+  const score = { wins: 0, draws: 0, losses: 0 }
+  for (const { trial, row } of games) {
+    const fromA = own.some((k) => k === trial.a)
+    if (!fromA && !own.some((k) => k === trial.b)) continue
+    if (!opponents.some((k) => k === (fromA ? trial.b : trial.a))) continue
+    if (row.result === "D") score.draws++
+    else if ((row.result === "W") === fromA) score.wins++
+    else score.losses++
+  }
+  return score
+}
+
+function matrix(games: Match[], groups: Record<string, readonly Entrant[]>) {
+  const rows = Object.entries(groups)
+  return Object.fromEntries(
+    rows.map(([name, members]) => {
+      const others = rows.filter(([key]) => name !== key)
+      const against = Object.fromEntries(
+        others.map(
+          ([key, opponents]) =>
+            [key, series(games, members, opponents)] as const,
+        ),
+      )
+      const counters = Object.keys(against).filter(
+        (k) => against[k]!.losses > against[k]!.wins,
+      )
+      const ties = Object.keys(against).filter(
+        (k) => against[k]!.losses === against[k]!.wins,
+      )
+      return [
+        name,
+        {
+          total: series(
+            games,
+            members,
+            others.flatMap(([, members]) => members),
+          ),
+          against,
+          counters,
+          ties,
+          beatsAll: !counters.length && !ties.length,
+        },
+      ] as const
+    }),
+  )
+}
+
+// For a fixed probability p of choosing the first member, each opponent's
+// expected win margin is a line. Their minimum peaks at an endpoint or
+// an intersection. Compare small integer fractions exactly, including ties.
+export function bestMix(
+  lines: { opponent: string; first: number; second: number }[],
+) {
+  assert(lines.length > 0)
+  const candidates = [
+    [0, 1],
+    [1, 1],
+  ] as [number, number][]
+  const slope = (line: (typeof lines)[number]) => line.first - line.second
+  for (const [i, a] of lines.entries()) {
+    for (const b of lines.slice(i + 1)) {
+      const n = b.second - a.second
+      const d = slope(a) - slope(b)
+      if (n * d > 0 && Math.abs(n) < Math.abs(d))
+        candidates.push([Math.abs(n), Math.abs(d)])
+    }
+  }
+  const results = candidates.map(([n, d]) => {
+    const margins = lines.map((line) => line.second * d + slope(line) * n)
+    const worst = Math.min(...margins)
+    return {
+      firstWeight: n,
+      secondWeight: d - n,
+      denominator: d,
+      minimumNetWinsNumerator: worst,
+      worstOpponents: lines
+        .filter((_, i) => margins[i] === worst)
+        .map((l) => l.opponent),
+      avoidsLoss: worst >= 0,
+      beatsAll: worst > 0,
+    }
+  })
+  return results.reduce((best, next) =>
+    next.minimumNetWinsNumerator * best.denominator >
+    best.minimumNetWinsNumerator * next.denominator
+      ? next
+      : best,
+  )
+}
+
+function summarize(games: Match[], roster: readonly Entrant[]) {
+  const strategies = matrix(
+    games,
+    Object.fromEntries(roster.map((k) => [k, [k]])),
+  )
+  const net = (key: Entrant, opponent: Entrant) => {
+    const { wins, losses } = strategies[key]!.against[opponent]!
+    return wins - losses
+  }
+  const mixtures = Object.fromEntries(
+    Object.entries(styles).map(([name, [a, b]]) => {
+      const outside = roster.filter((k) => k !== a && k !== b)
+      const mix = bestMix(
+        outside.map((opponent) => ({
+          opponent,
+          first: net(a, opponent),
+          second: net(b, opponent),
+        })),
+      )
+      return [name, { first: a, second: b, ...mix }] as const
+    }),
+  )
+  return { strategies, styles: matrix(games, styles), mixtures }
+}
+
+// Both players may precommit to a different revision on each arena.
+// A counter can pick the worst distinct opponent independently on each
+// board. The best achievable floor is therefore the sum of the best
+// single-board floors. No unplayed mirror result is needed.
+function arenaChoices(
+  splits: Record<string, ReturnType<typeof summarize>>,
+  roster: readonly Entrant[],
+) {
+  let bestFloor = 0
+  const byArena = Object.fromEntries(
+    Object.entries(splits).map(([name, split]) => {
+      const choices = roster.map((key) => {
+        const pairs = Object.entries(split.strategies[key]!.against)
+        const floor = Math.min(...pairs.map(([, s]) => s.wins - s.losses))
+        const opponents = pairs
+          .filter(([, s]) => s.wins - s.losses === floor)
+          .map(([k]) => k)
+        return { key, floor, opponents }
+      })
+      const best = Math.max(...choices.map((c) => c.floor))
+      bestFloor += best
+      return [name, { choices, best }] as const
+    }),
+  )
+  // Even the mixing weights may depend on the arena. The opponent can
+  // respond to the weights, but cannot see which member is drawn.
+  const styleFloors = Object.fromEntries(
+    Object.keys(styles).map((name) => {
+      let numerator = 0,
+        denominator = 1
+      for (const split of Object.values(splits)) {
+        const mix = split.mixtures[name]!
+        numerator =
+          numerator * mix.denominator +
+          mix.minimumNetWinsNumerator * denominator
+        denominator *= mix.denominator
+      }
+      return [
+        name,
+        {
+          minimumNetWinsNumerator: numerator,
+          denominator,
+          everyMixHasCounter: numerator < 0,
+        },
+      ] as const
+    }),
+  )
+  return {
+    choices: roster.length ** Object.keys(splits).length,
+    byArena,
+    bestFloor,
+    styleFloors,
+    everyChoiceHasCounter: bestFloor < 0,
+  }
+}
+
+export function analyzeField(
+  rows: unknown[],
+  study: "field" | "extended" = "field",
+) {
+  const all = readMatrix(rows, study)
+  const roster = study === "field" ? field : extended
+  const arena = Object.fromEntries(
+    arenas.map(
+      (a) =>
+        [
+          a.name,
+          summarize(
+            all.filter(({ trial }) => trial.arena === a),
+            roster,
+          ),
+        ] as const,
+    ),
+  )
+  return {
+    matches: all.length,
+    total: summarize(all, roster),
+    arena,
+    arenaChoices: arenaChoices(arena, roster),
+  }
+}

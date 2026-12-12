@@ -6,6 +6,8 @@ import {
 import {
   analyze,
   analyzeChallenge,
+  analyzeCounter,
+  analyzeIsolation,
   analyzeRecovery,
   readMatrix,
 } from "./analysis.js"
@@ -15,7 +17,14 @@ import {
   challengeSchedule,
   contactProbes,
   contactSchedule,
+  counterSchedule,
   defenders,
+  extended,
+  extendedSchedule,
+  field,
+  fieldSchedule,
+  isolated,
+  isolationSchedule,
   player,
   probes,
   probeSource,
@@ -24,7 +33,9 @@ import {
   recoverySchedule,
   schedule,
   sentinels,
+  styles,
 } from "./design.js"
+import { analyzeField, bestMix } from "./dominance.js"
 import { causes, centerCount, revision } from "./execute.js"
 
 describe("two-arena balance study", () => {
@@ -161,7 +172,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(13)
+    expect(new Set(hashes.values()).size).toBe(22)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -224,7 +235,10 @@ const hashes = new Map(
     ...pursuers,
     ...probes,
     ...contactProbes,
-    ...challengers,
+    ...extended,
+    "switch" as const,
+    "switch-v3" as const,
+    ...isolated,
     ...sentinels,
   ].map((k) => [k, revision(k).sourceHash]),
 )
@@ -248,6 +262,265 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("keeps the targeted Relay test separate from the balanced field", () => {
+    const rows = fixture(counterSchedule).map((row) => ({
+      ...row,
+      center: null,
+      result: "L",
+      b: { ...stats, active: 1, backstab: 7 },
+    }))
+    expect(analyzeCounter(rows)).toMatchObject({
+      matches: 16,
+      opponent: {
+        pincer: { strategy: "relay", total: { wins: 8 } },
+        flanker: { arena: { Smoke: { wins: 4 } } },
+      },
+    })
+    expect(() => analyzeField(rows)).toThrow()
+  })
+  it("isolates both recovery decisions on the same eight Press starts", () => {
+    expect(isolationSchedule).toHaveLength(32)
+    expect(isolationSchedule.slice(16)).toEqual(
+      recoverySchedule.filter((t) => t.a === "press"),
+    )
+    const rows = fixture(isolationSchedule).map((row, i) => {
+      const t = isolationSchedule[i]!
+      expect(t.a).toBe("press")
+      expect(t.measureRecovery).toBe(true)
+      const win =
+        t.b === "sentinel-v2" ||
+        (t.b === "movement-only" && t.condition.ordinal === 2)
+      return {
+        ...row,
+        center: null,
+        recovery: { outward: 0, recovered: 0, lost: 0, pending: 0 },
+        result: win ? "L" : "D",
+        b: win ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    const result = analyzeIsolation(rows.reverse())
+    expect(Object.keys(result.starts)).toHaveLength(8)
+    expect(result.total).toMatchObject({
+      original: { points: 4 },
+      priorityOnly: { change: { same: 8 } },
+      movementOnly: { change: { better: 2 } },
+      both: { change: { better: 8 } },
+      interactionPoints: 3,
+    })
+    expect(() => analyzeIsolation(rows.slice(1))).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzeIsolation(rows)).toThrow("Runtime violation")
+  })
+  it("schedules every unordered pair across both arenas and all four starts once", () => {
+    expect(Object.values(styles).flat().sort()).toEqual([...field].sort())
+    expect(fieldSchedule).toHaveLength(120)
+    expect(
+      new Set(extendedSchedule.map((t) => t.condition.conditionId)).size,
+    ).toBe(224)
+    for (const [i, a] of extended.entries())
+      for (const b of extended.slice(i + 1))
+        for (const arena of arenas) {
+          expect(
+            extendedSchedule
+              .filter((t) => t.a === a && t.b === b && t.arena === arena)
+              .map((t) => t.condition.ordinal),
+          ).toEqual([0, 1, 2, 3])
+        }
+  })
+  it("reports counters from either slot and excludes teammates from style scores", () => {
+    const rows = fixture(fieldSchedule).map((row, i) => {
+      const trial = fieldSchedule[i]!
+      const win = trial.arena === arenas[0]
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : "D",
+        a: win ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    const { total, arena } = analyzeField(rows.reverse())
+    expect(total.strategies.citadel).toMatchObject({
+      beatsAll: true,
+      total: { wins: 20, draws: 20, losses: 0 },
+    })
+    expect(total.strategies.pincer).toMatchObject({
+      beatsAll: false,
+      total: { losses: 20, draws: 20 },
+      against: { citadel: { losses: 4 } },
+    })
+    expect(total.strategies.pincer!.counters).toHaveLength(5)
+    expect(total.styles.position).toMatchObject({
+      total: { wins: 24, draws: 32, losses: 8 },
+      against: { pursuit: { wins: 12, draws: 16, losses: 4 } },
+    })
+    expect(total.mixtures.position).toMatchObject({ beatsAll: true })
+    expect(arena["Standard Cross"]!.mixtures.position).toMatchObject({
+      beatsAll: false,
+      avoidsLoss: true,
+    })
+    expect(arena["Standard Cross"]!.strategies.citadel!.ties).toHaveLength(5)
+    expect(() => analyzeField(rows.slice(1))).toThrow()
+    expect(() => analyzeField([...rows, rows[0]])).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzeField(rows)).toThrow("Runtime violation")
+  })
+  it("tests every mix against the challengers without weighting them as third style members", () => {
+    expect(extendedSchedule).toHaveLength(224)
+    expect(extendedSchedule.slice(0, 120)).toEqual(fieldSchedule)
+    const rows = fixture(extendedSchedule).map((row, i) => {
+      const win = extendedSchedule[i]!.b === "relay"
+      return {
+        ...row,
+        center: null,
+        result: win ? "L" : "D",
+        b: win ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    const baseline = analyzeField(rows.slice(0, 120)).total
+    const { total } = analyzeField(rows, "extended")
+    expect(total.styles).toEqual(baseline.styles)
+    expect(total.strategies.relay).toMatchObject({
+      beatsAll: true,
+      total: { wins: 56 },
+    })
+    for (const mix of Object.values(total.mixtures)) {
+      expect(mix).toMatchObject({
+        avoidsLoss: false,
+        worstOpponents: ["relay"],
+      })
+    }
+    expect(() => analyzeField(rows.slice(0, 120), "extended")).toThrow()
+  })
+  it("finds a distinct counter for every arena choice even when all fixed series tie", () => {
+    // On Smoke A wins by two except that the first loses to the last.
+    // On Standard Cross all results reverse. Each arena has a cycle.
+    const rows = fixture(fieldSchedule).map((row, i) => {
+      const t = fieldSchedule[i]!
+      const reverse =
+        (t.a === "citadel" && t.b === "pincer") !== (t.arena === arenas[1])
+      const win = (t.condition.ordinal !== 0) !== reverse
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : "L",
+        a: win ? winner : stats,
+        b: win ? stats : winner,
+      }
+    })
+    const result = analyzeField(rows)
+    expect(result.total.strategies.citadel!.ties).toHaveLength(5)
+    expect(result.arenaChoices).toMatchObject({
+      choices: 36,
+      bestFloor: -4,
+      everyChoiceHasCounter: true,
+    })
+    expect(result.arenaChoices.byArena.Smoke!.choices[0]!.opponents).toEqual([
+      "pincer",
+    ])
+  })
+  it("finds the exact best fixed mix, including tied and incompatible constraints", () => {
+    const solve = (offset: number) =>
+      bestMix([
+        { opponent: "one", first: 2 + offset, second: -1 + offset },
+        { opponent: "two", first: -4 + offset, second: 2 + offset },
+        { opponent: "three", first: 3, second: 3 },
+      ])
+    const tie = solve(0)
+    expect(tie.firstWeight * 3).toBe(tie.denominator)
+    expect(tie).toMatchObject({
+      avoidsLoss: true,
+      beatsAll: false,
+      worstOpponents: ["one", "two"],
+    })
+    expect(solve(-1).avoidsLoss).toBe(false)
+    expect(solve(1).beatsAll).toBe(true)
+    expect(bestMix([{ opponent: "one", first: -3, second: -1 }])).toMatchObject(
+      { firstWeight: 0, avoidsLoss: false },
+    )
+  })
+  it("reproduces the eight-Strategy bounds from aggregate wins", () => {
+    // Rows and columns follow extended. No draws occurred. The artificial
+    // order of wins here is only for testing the series arithmetic.
+    const smoke = [
+      "-2211010",
+      "2-322134",
+      "21-11200",
+      "323-3000",
+      "3231-041",
+      "43244-20",
+      "314402-0",
+      "4044344-",
+    ]
+    const cross = [
+      "-1121011",
+      "3-220330",
+      "32-30011",
+      "221-3011",
+      "3441-211",
+      "41442-32",
+      "313331-0",
+      "3433324-",
+    ]
+    const rows = fixture(extendedSchedule).map((row, i) => {
+      const t = extendedSchedule[i]!
+      const scores = t.arena === arenas[0] ? smoke : cross
+      const a = extended.findIndex((k) => k === t.a)
+      const b = extended.findIndex((k) => k === t.b)
+      const wins = Number(scores[a]![b])
+      expect(wins + Number(scores[b]![a])).toBe(4)
+      const win = t.condition.ordinal < wins
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : "L",
+        a: win ? winner : stats,
+        b: win ? stats : winner,
+      }
+    })
+    const { arenaChoices, total, arena } = analyzeField(rows, "extended")
+    expect(total.strategies.relay).toMatchObject({
+      total: { wins: 45 },
+      counters: [],
+      ties: ["flanker"],
+    })
+    expect(arenaChoices).toMatchObject({
+      choices: 64,
+      everyChoiceHasCounter: true,
+      bestFloor: -2,
+    })
+    const margins = Object.fromEntries(
+      Object.entries(arenaChoices.styleFloors).map(([k, v]) => [
+        k,
+        v.minimumNetWinsNumerator / v.denominator,
+      ]),
+    )
+    expect(margins).toEqual({ position: -8, pursuit: -4, pressure: -16 / 3 })
+    // Additional sensitivity check only. Allow the counter to choose
+    // either member too, assigning equal points in an unplayed mirror.
+    const bounds = extended.flatMap((a, i) =>
+      extended.slice(i + 1).map((b) => {
+        return Object.values(arena).reduce((sum, split) => {
+          const net = (key: string, opponent: string) => {
+            if (key === opponent) return 0
+            const s = split.strategies[key]!.against[opponent]!
+            return s.wins - s.losses
+          }
+          const mix = bestMix(
+            extended.map((opponent) => ({
+              opponent,
+              first: net(a, opponent),
+              second: net(b, opponent),
+            })),
+          )
+          return sum + mix.minimumNetWinsNumerator / mix.denominator
+        }, 0)
+      }),
+    )
+    expect(bounds).toHaveLength(28)
+    expect(Math.max(...bounds)).toBeCloseTo(-0.8)
+  })
   it("repeats the exact challenge starts for both Sentinel revisions", () => {
     const original = challengeSchedule.filter((t) => t.b === "sentinel")
     expect(original).toHaveLength(24)

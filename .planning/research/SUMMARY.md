@@ -14,6 +14,14 @@ Against three independent challengers, the same Sentinel won 8, drew 1 and lost 
 
 Sentinel v2 recovered interior space after 29 of 42 outward displacements against Press, up from 13 of 33. Two losses became wins, one on each arena. The other 22 outcomes stayed the same. Against Press, four fewer losses to contraction coincided with four more Soldiers pushed off the board.
 
+Against Press, changing Activation priority alone reproduced all eight original outcomes. Changing recovery movement alone, including route choice and counter-Pushes, matched v2's three wins but won a different start on Smoke.
+
+## Counterplay
+
+In the [224-Match round robin](../../scripts/balance/README.md#dominance-results-on-december-12-2026), Relay led 45–11. Flanker swept Relay on Smoke, Relay swept Pincer there and Pincer beat Flanker 3–1. Relay swept Flanker on Standard Cross. Equal arena weighting matters.
+
+Each of the 64 ways to choose one of eight Strategies per arena has a counter worth at least five wins in eight starts. A single revision using Flanker on Smoke and Pincer on Standard Cross beat Relay 6–2. For each tested pair representing position, pursuit or pressure, an outside opponent can hold any mix below half in expectation even if both sides adapt by arena. This leaves larger mixtures, shared tactics and other legal programs open. No rules changed.
+
 ## What the recordings show
 
 On one board geometry, none of the first 12 recorded Matches had a Push or Backstab. All 13 later Matches had both. Those observations include training and repeated conditions. Only one of four direct comparisons between the trained response and Teacher finished. The sample cannot establish cause, relative strength or a need for rule changes.
