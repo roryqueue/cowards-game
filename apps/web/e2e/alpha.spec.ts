@@ -5,16 +5,14 @@ import { expectFullStart } from "./practice-replay.js"
 test.skip(process.env.RUN_SERVICE_E2E !== "1", "Run with pnpm e2e:service")
 test.use({ trace: "off" })
 
-async function register(page: Page) {
+async function register(page: Page, password = "Alpha1" + randomUUID()) {
   page.setDefaultTimeout(45000)
   const name = "guest" + randomUUID().slice(0, 8)
   await page.goto("/auth/sign-up")
   await page.getByLabel("Username", { exact: true }).fill(name)
   await page.getByLabel("Public handle").fill(name)
   await page.getByLabel("Display name").fill(name)
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Alpha1" + randomUUID())
+  await page.getByLabel("Password", { exact: true }).fill(password)
   await page.getByRole("button", { name: "Create account" }).click()
   await expect(page.getByRole("heading", { name: "@" + name })).toBeVisible({
     timeout: 60000,
@@ -97,7 +95,8 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
   })
   try {
     const host = await register(page)
-    const guest = await register(mobile)
+    const password = "Alpha1" + randomUUID()
+    const guest = await register(mobile, password)
     const a = await submit(page, "typescript")
     const b = await submit(mobile, "python")
     for (const [viewer, other] of [
@@ -221,6 +220,26 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     expect((await mobile.request.get(b.url)).status()).toBe(401)
     await mobile.goto(room)
     await expect(mobile.getByRole("table")).toBeVisible()
+    if (process.env.COWARDS_REQUIRE_ACCOUNT === "1") {
+      await mobile.goto("/workshop")
+      await mobile.waitForURL(/auth\/sign-in/)
+      expect(
+        (await mobile.request.get("/api/workshop/revisions")).status(),
+      ).toBe(401)
+    } else {
+      await mobile.goto("/auth/sign-in")
+    }
+    await mobile.getByLabel("Username", { exact: true }).fill(guest)
+    await mobile.getByLabel("Password", { exact: true }).fill(password)
+    await mobile.getByRole("button", { name: "Sign in", exact: true }).click()
+    await mobile.waitForURL(/\/account$/)
+    await mobile.goto("/workshop")
+    await mobile
+      .getByRole("button", { name: "Load source", exact: true })
+      .click()
+    const editor = mobile.getByLabel("Strategy source", { exact: true })
+    await expect(editor).toHaveAttribute("data-language", "python")
+    await expect(editor).toHaveValue(new RegExp(b.secret))
   } finally {
     await mobile.close()
   }
@@ -263,7 +282,9 @@ test("three owners play a Smoke round robin and a spectator can replay it", asyn
     await page
       .getByLabel("Competition name")
       .fill("Round robin " + randomUUID().slice(0, 8))
-    await page.getByLabel("Players", { exact: true }).selectOption("3")
+    await page
+      .getByRole("combobox", { name: "Players", exact: true })
+      .selectOption("3")
     await page.getByRole("button", { name: "Create and enter" }).click()
     await page.waitForURL(/competitions\?id=/)
     const room = page.url()
