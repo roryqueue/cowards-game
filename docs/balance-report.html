@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Strategy balance and counterplay · Coward’s Game</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#f8f9f5, #141d1d);
+        --ink: light-dark(#152724, #e6efec);
+        --muted: light-dark(#495f59, #b3c8c2);
+        --rule: light-dark(#c4d1cb, #435954);
+        --accent: light-dark(#16637a, #86d2e5);
+        --rust: light-dark(#a14324, #ffad88);
+        --quiet: color-mix(in srgb, var(--muted) 8%, transparent);
+        --good: color-mix(in srgb, var(--accent) 17%, transparent);
+        --bad: color-mix(in srgb, var(--rust) 15%, transparent);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font:
+          17px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        width: min(1020px, 92%);
+        margin: auto;
+        padding: 30px 0 74px;
+      }
+      section {
+        padding: 40px 0;
+        border-top: 2px solid var(--ink);
+      }
+      header,
+      nav,
+      .line,
+      .controls,
+      .legend {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 22px;
+      }
+      header,
+      .line,
+      .controls {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 20px;
+      }
+      nav {
+        font-size: 0.85rem;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 4px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+      }
+      .brand::before {
+        content: "";
+        width: 22px;
+        height: 22px;
+        background: linear-gradient(
+          135deg,
+          var(--accent) 45%,
+          transparent 45% 55%,
+          var(--rust) 55%
+        );
+      }
+      .line,
+      .tag {
+        color: var(--accent);
+        font:
+          600 0.8rem/1.4 ui-monospace,
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.095em;
+      }
+      .line span + span {
+        color: var(--muted);
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        text-wrap: balance;
+      }
+      h1,
+      h2 {
+        font:
+          normal clamp(2.05rem, 5vw, 3.55rem)/1.1 Georgia,
+          serif;
+        letter-spacing: -0.035em;
+        margin: 18px 0;
+      }
+      h3 {
+        font-size: 1.14rem;
+        line-height: 1.3;
+      }
+      p {
+        margin: 9px 0 18px;
+        max-width: 82ch;
+        text-wrap: pretty;
+      }
+      .lead {
+        font-size: 1.19rem;
+        max-width: 76ch;
+      }
+      .twocol {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(20px, 4vw, 54px);
+        margin: 24px 0 6px;
+      }
+      .twocol p:last-child,
+      section > :last-child {
+        margin-bottom: 0;
+      }
+      .focus {
+        border-left: 4px solid var(--accent);
+        padding: 4px 0 4px 18px;
+        font-size: 1.05em;
+        margin: 22px 0;
+      }
+      .muted,
+      .legend,
+      figcaption,
+      footer {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      figure {
+        margin: 23px 0;
+      }
+      figcaption {
+        margin: 10px 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      th,
+      td {
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--rule);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      thead {
+        color: var(--muted);
+        font-size: 0.88em;
+      }
+      th {
+        font-weight: 600;
+      }
+      .value {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .controls {
+        margin-bottom: 10px;
+      }
+      .switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      button,
+      select {
+        font: inherit;
+        font-size: 0.88rem;
+        background: transparent;
+        color: inherit;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      #matrix {
+        border-collapse: separate;
+        border-spacing: 3px;
+        table-layout: fixed;
+        font-size: 0.88rem;
+      }
+      #matrix th,
+      #matrix td {
+        text-align: center;
+        padding: 6px 0;
+        border: 0;
+      }
+      #matrix th:first-child {
+        width: 86px;
+        text-align: left;
+      }
+      #matrix td {
+        background: var(--quiet);
+        border-radius: 3px;
+      }
+      #matrix td.above,
+      .above {
+        background: var(--good);
+      }
+      #matrix td.below,
+      .below {
+        background: var(--bad);
+      }
+      #matrix td.self {
+        background: transparent;
+        color: var(--muted);
+      }
+      #matrix td:last-child {
+        background: transparent;
+        font-weight: 700;
+      }
+      #matrix tr:hover th[scope="row"] {
+        color: var(--accent);
+      }
+      .legend {
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .legend span {
+        padding: 2px 8px;
+        border-radius: 3px;
+      }
+      .compact {
+        display: none;
+      }
+      .threshold {
+        color: var(--rust);
+        font-weight: 600;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: minmax(165px, 26%) 1fr;
+        gap: 22px;
+        border-top: 1px solid var(--rule);
+        padding: 20px 0;
+      }
+      .step p {
+        margin: 0;
+      }
+      .step .tag {
+        margin-bottom: 6px;
+        display: block;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        padding-top: 14px;
+      }
+      footer p {
+        max-width: none;
+        margin-bottom: 10px;
+      }
+      code {
+        font-size: 0.92em;
+        overflow-wrap: anywhere;
+      }
+      @media screen and (max-width: 900px) {
+        #matrix,
+        .legend {
+          display: none;
+        }
+        .compact {
+          display: block;
+        }
+        .twocol {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media screen and (max-width: 620px) {
+        main {
+          padding-top: 16px;
+        }
+        section {
+          padding: 25px 0;
+        }
+        .line {
+          font-size: 0.7rem;
+          gap: 5px;
+        }
+        .lead {
+          font-size: 1.06rem;
+        }
+        .step {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        table {
+          font-size: 0.84rem;
+        }
+        th,
+        td {
+          padding: 9px 4px;
+        }
+        button,
+        select {
+          min-height: 44px;
+          padding: 6px 9px;
+        }
+        .switch {
+          font-size: 0.86rem;
+        }
+        .legend span {
+          padding: 0;
+        }
+        .wide-label {
+          display: none;
+        }
+        .step h3 {
+          font-size: 1.1rem;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 15mm 14mm;
+      }
+      @media print {
+        :root {
+          color-scheme: light;
+        }
+        body {
+          font:
+            10.5pt/1.42 Arial,
+            sans-serif;
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        main {
+          width: 100%;
+          padding: 0;
+        }
+        nav,
+        .switch,
+        .compact {
+          display: none;
+        }
+        section {
+          padding: 15pt 0 0;
+        }
+        section + section {
+          break-before: page;
+        }
+        h1,
+        h2 {
+          margin: 12pt 0;
+          font-size: 27pt;
+        }
+        h3 {
+          font-size: 12pt;
+        }
+        p {
+          margin: 6pt 0 10pt;
+          max-width: none;
+        }
+        .lead {
+          font-size: 12pt;
+        }
+        .muted,
+        .legend,
+        figcaption,
+        footer {
+          font-size: 9pt;
+        }
+        .tag,
+        .line {
+          font-size: 8pt;
+        }
+        .twocol {
+          gap: 20pt;
+          margin: 12pt 0;
+        }
+        figure {
+          margin: 13pt 0;
+        }
+        table {
+          font-size: 10pt;
+        }
+        th,
+        td {
+          padding: 6pt;
+        }
+        #matrix {
+          font-size: 8.2pt;
+          border-spacing: 2px;
+        }
+        #matrix th:first-child {
+          width: 55px;
+        }
+        #matrix th,
+        #matrix td {
+          padding: 4.4pt 0;
+        }
+        .step {
+          padding: 12pt 0;
+          gap: 14pt;
+        }
+        .focus {
+          margin: 12pt 0;
+        }
+        #groups {
+          line-height: 1.35;
+        }
+        #groups figure {
+          margin: 9pt 0;
+        }
+        #groups th,
+        #groups td {
+          padding: 4.5pt;
+        }
+        header {
+          padding-bottom: 9pt;
+        }
+        footer {
+          margin-top: 15pt;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand">Coward’s Game</span>
+        <nav aria-label="Report sections">
+          <a href="#field">Matchups</a>
+          <a href="#tactics">Tactics</a>
+          <a href="#groups">Mixtures</a>
+          <a href="#next">Next steps</a>
+        </nav>
+      </header>
+      <section id="field">
+        <div class="line">
+          <span>01 / Balance report</span
+          ><span>12–13 December 2026 · Offline studies</span>
+        </div>
+        <h1>Every Strategy had a counter</h1>
+        <p class="lead">
+          <strong>Keep the rules.</strong> Relay led the 11-Strategy field with
+          58 points out of 80, but Orbit beat it 6–2. When both players could
+          adapt to the arena and starting side, we found a way to hold each
+          tested pair and trio below half the available points.
+        </p>
+        <p>
+          We played each pairing eight times, once for every combination of
+          arena, starting side and initial initiative. A win earned one point
+          and a draw earned half. The 440 Matches below were unranked.
+        </p>
+        <figure>
+          <div class="controls">
+            <h3>Head-to-head points</h3>
+            <div class="switch" role="group" aria-label="Arena">
+              <button type="button" aria-pressed="true">Both arenas</button>
+              <button type="button" aria-pressed="false">Smoke</button>
+              <button type="button" aria-pressed="false">Standard Cross</button>
+            </div>
+            <label class="compact"
+              >Opponent
+              <select id="opponent"></select
+            ></label>
+          </div>
+          <noscript
+            >Enable JavaScript to explore the matchup table. The findings in the
+            text and the following tables remain available.</noscript
+          >
+          <table
+            id="matrix"
+            aria-describedby="guide"
+            aria-label="Points for the row Strategy against the column opponent"
+          ></table>
+          <div class="compact">
+            <table
+              id="small"
+              aria-label="Points and results against the selected opponent"
+            ></table>
+          </div>
+          <div class="legend">
+            <span class="above">Won series</span
+            ><span style="background: var(--quiet)">Split</span
+            ><span class="below">Lost series</span>
+          </div>
+          <figcaption id="guide" aria-live="polite"></figcaption>
+        </figure>
+        <div class="twocol">
+          <div>
+            <h3>Vice finished second</h3>
+            <p>
+              Vice won 50 of 80 Matches. Haven beat Vice 7–1. Warden swept Haven
+              8–0, yet Vice beat Warden 7–1. A single ranking hides that cycle.
+            </p>
+          </div>
+          <div>
+            <h3>Ten of 55 pairings flipped</h3>
+            <p>
+              In ten pairings, the side with more points changed between arenas.
+              Flanker won all four starts against Relay on Smoke and lost all
+              four on Standard Cross. Their 4–4 total hides two sweeps.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="tactics">
+        <div class="line">
+          <span>02 / Strategy development</span><span>Paired starts</span>
+        </div>
+        <h2>What actually improved a Strategy?</h2>
+        <p class="lead">
+          Changing which Soldiers were eligible for an Activation helped three
+          very different Strategies. Other apparent gains depended on a single
+          opponent or disappeared when the field got stronger.
+        </p>
+        <div class="twocol">
+          <div>
+            <h3>Distance depended on the opponent</h3>
+            <p>
+              The Strategy that approached enemies scored 21½ of 32 points. The
+              one that kept its distance scored 8. With identical close-range
+              tactics, they scored 22 and 15½. The first Strategy gained seven
+              points against Center Turtle but trailed by half a point across
+              the other three opponents.
+            </p>
+          </div>
+          <div>
+            <h3>Movement mattered more than priority</h3>
+            <p>
+              Sentinel won 29 of 32 against starters, then only 8 of 24 against
+              three challengers. Against Press, prioritizing displaced Soldiers
+              changed no outcomes. Changing how they moved after a Push lifted
+              wins from one to three in eight starts.
+            </p>
+          </div>
+        </div>
+        <h3>When should a pinned Soldier stay idle?</h3>
+        <p>
+          Relay skips an interior Soldier next to an ACTIVE enemy unless it sees
+          a side Push or a one-step route to an empty square behind an enemy.
+          That leaves room to activate another Soldier. We applied the same
+          selection test to three Strategies while keeping their ranking and
+          movement code fixed.
+        </p>
+        <figure>
+          <table
+            aria-label="Paired points with the selection filter switched off and on"
+          >
+            <thead>
+              <tr>
+                <th>Strategy</th>
+                <th>Filter off</th>
+                <th>Filter on</th>
+                <th>Gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Citadel</th>
+                <td>7</td>
+                <td>14½</td>
+                <td class="value">+7½</td>
+              </tr>
+              <tr>
+                <th>Flanker</th>
+                <td>16</td>
+                <td>23</td>
+                <td class="value">+7</td>
+              </tr>
+              <tr>
+                <th>Press</th>
+                <td>8</td>
+                <td>18½</td>
+                <td class="value">+10½</td>
+              </tr>
+              <tr>
+                <th>Three combined</th>
+                <td>31</td>
+                <td>56</td>
+                <td class="value">+25</td>
+              </tr>
+              <tr>
+                <th>Relay <span class="wide-label">(reference)</span></th>
+                <td>14</td>
+                <td>27</td>
+                <td class="value">+13</td>
+              </tr>
+            </tbody>
+          </table>
+          <figcaption>
+            Each Strategy faced Anchor, Scout, Pincer and Warden at 32 matched
+            starts per version. Relay prompted the study, so its results stay
+            separate from the three new tests.
+          </figcaption>
+        </figure>
+        <p>
+          All three improved on both arenas. Across their 96 paired starts, 37
+          outcomes improved, 48 stayed the same and 11 worsened. Their Soldiers
+          suffered fewer Backstabs (418 to 285) but more losses from failing to
+          Advance (165 to 174). Those totals describe different paths through
+          the Matches. They cannot explain any individual win.
+        </p>
+        <h3>Starting information can turn a series around</h3>
+        <p>
+          One revision used Flanker on Smoke and Pincer on Standard Cross. It
+          beat Relay 6–2. On Standard Cross alone, a revision that used Pincer
+          from the bottom and Harrier from the top beat Relay 4–0. We chose
+          these responses after seeing earlier results. They show what a player
+          can implement in one deterministic revision.
+        </p>
+        <p class="focus">
+          <strong>Implication for the Workshop.</strong> Give authors a way to
+          compare the same start before and after one edit. A total score can
+          hide a regression, and an event count can improve even when the
+          outcome does not.
+        </p>
+      </section>
+      <section id="groups">
+        <div class="line">
+          <span>03 / Counterplay</span><span>What the results establish</span>
+        </div>
+        <h2>Can a group cover its weaknesses?</h2>
+        <p class="lead">
+          A hidden mixture means choosing a Strategy before play, perhaps
+          Flanker one third of the time and Relay the rest. The rival knows the
+          probabilities but cannot see the choice. Each Match still runs
+          deterministically.
+        </p>
+        <p>
+          We calculated each group’s best guaranteed share of points against a
+          rival who knows its probabilities. Both players can keep one mix or
+          adapt it using the same starting information. Both initiative orders
+          count together. Random selection is a research assumption.
+        </p>
+        <h3>A promising tactic met stronger opponents</h3>
+        <p>
+          Against five opponents per board, the four Strategies using Relay’s
+          filter could guarantee <strong>51.36%</strong> with arena and side
+          available. Orbit sought exposed rears, Vice used lateral Pushes and
+          Haven protected formations. After both sides adjusted, the filtered
+          group guaranteed <strong>45.00%</strong> against those three alone and
+          <strong>35.42%</strong> against all eight opponents per board.
+        </p>
+        <h3>Every pair and trio in the round robin</h3>
+        <p>
+          We tested 55 pairs and 165 trios from the 11 original entrants. Each
+          group faced only opponents outside it. These four groups illustrate
+          how changing the selection rules affects the result.
+        </p>
+        <figure>
+          <table
+            aria-label="Guaranteed share of points for four groups before adding extra opponents"
+          >
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Fixed</th>
+                <th>Arena</th>
+                <th>Arena + side</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>
+                  Position
+                  <span class="wide-label">· Citadel, Anchor, Haven</span>
+                </th>
+                <td>17.31%</td>
+                <td>15.97%</td>
+                <td>8.33%</td>
+              </tr>
+              <tr>
+                <th>
+                  Pursuit
+                  <span class="wide-label">· Flanker, Scout, Orbit</span>
+                </th>
+                <td>50.00%</td>
+                <td>34.38%</td>
+                <td>37.08%</td>
+              </tr>
+              <tr>
+                <th>
+                  Pressure <span class="wide-label">· Press, Pincer, Vice</span>
+                </th>
+                <td>25.00%</td>
+                <td>22.50%</td>
+                <td>12.50%</td>
+              </tr>
+              <tr>
+                <th>
+                  Newcomers <span class="wide-label">· Orbit, Vice, Haven</span>
+                </th>
+                <td class="threshold">52.78%</td>
+                <td>43.75%</td>
+                <td>36.90%</td>
+              </tr>
+            </tbody>
+          </table>
+          <figcaption>
+            With fixed probabilities, one pair and 13 trios exceeded 50%. With
+            arena alone, four trios did. With arena and side, three trios did.
+            These percentages measure guarantees against the strongest reply.
+          </figcaption>
+        </figure>
+        <h3>The last three trios</h3>
+        <p>
+          We added filtered Citadel, Flanker and Press as possible rivals and
+          recomputed both players’ best choices by arena and side.
+        </p>
+        <table
+          aria-label="Guarantees by arena and side before and after the extra opponents"
+        >
+          <thead>
+            <tr>
+              <th>Trio</th>
+              <th>8 rivals</th>
+              <th>11 rivals</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Pincer, Relay, Orbit</th>
+              <td>55.56%</td>
+              <td class="value">44.54%</td>
+            </tr>
+            <tr>
+              <th>Pincer, Relay, Haven</th>
+              <td>52.50%</td>
+              <td class="value">43.06%</td>
+            </tr>
+            <tr>
+              <th>Relay, Orbit, Haven</th>
+              <td>50.71%</td>
+              <td class="value">40.00%</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="focus">
+          <strong>Scope.</strong> Each original pair and trio has a counter
+          under this model. The highest remaining upper bound is 49.17%. The
+          counter can differ by group. Larger mixtures and new programs remain
+          open.
+        </p>
+      </section>
+      <section id="next">
+        <div class="line">
+          <span>04 / Product priorities</span><span>Proposed sequence</span>
+        </div>
+        <h2>Make the next edit easier to choose</h2>
+        <p class="lead">
+          After a loss, a player should be able to see where their new revision
+          first played differently, test a change on both boards and challenge a
+          friend under the same conditions.
+        </p>
+        <article class="step">
+          <div>
+            <span class="tag">First · Workshop</span>
+            <h3>Compare two replays</h3>
+          </div>
+          <p>
+            The Workshop already compares completed runs and links to both
+            replays. Add <strong>Show first difference</strong> to a changed
+            result. Align public Actions by Phase, Round, Cycle and acting side.
+            Show the boards just before and after the first visible difference,
+            even if the event numbers differ. Let the player step onward to the
+            first loss of an ACTIVE Soldier. Mark a difference without claiming
+            it caused the loss.
+          </p>
+        </article>
+        <article class="step">
+          <div>
+            <span class="tag">Next · Authoring</span>
+            <h3>Retry an earlier idea</h3>
+          </div>
+          <p>
+            Let the owner copy a saved revision into a new draft, review a
+            private code diff and pin the older revision for comparison.
+            Preserve unsaved edits and keep submitted revisions immutable. A
+            player should be able to revisit a failed change after closing the
+            tab without losing their work or sharing source.
+          </p>
+        </article>
+        <article class="step">
+          <div>
+            <span class="tag">Then · Practice</span>
+            <h3>Play both arenas</h3>
+          </div>
+          <p>
+            Keep the existing four- and 20-Match Smoke formats. Add a separate
+            eight-Match test against one opponent, starting with a choice of
+            Vice or Haven. Show gains and regressions by board, side and
+            initiative. Compare revisions only when opponent revision, arena,
+            seed and start agree. A 4–4 split should make two opposite sweeps
+            obvious.
+          </p>
+        </article>
+        <article class="step">
+          <div>
+            <span class="tag">Pilot · Competition</span>
+            <h3>Invite a rival</h3>
+          </div>
+          <p>
+            Build on the existing exhibition and replay views. After verifying
+            hosted isolation and account ownership, let two players each lock
+            one private revision before the eight starts run. Give both an
+            unranked scorecard with replay links and a rematch option. Keep
+            system failures unscored. Try one invite-only set before considering
+            ratings or a season.
+          </p>
+        </article>
+        <footer>
+          <strong>Evidence and scope</strong>
+          <p>
+            Offline results through commit <code>3251181a</code> using the v1.19
+            kernel and isolated Docker execution. The final check covers 536
+            Matches, including the 440 in the standings and 96 additional
+            starts. Earlier studies share results and should not be summed. No
+            league standings or game rules changed.
+          </p>
+          <p>
+            For schedules, exact bounds and reproduction commands, see
+            <a href="../scripts/balance/README.md">the study log</a> and
+            <a href="../scripts/balance/dominance.ts">the analysis code</a>. The
+            <a href="../README.md#compare-strategy-revisions">Workshop guide</a>
+            covers the current local tools.
+          </p>
+        </footer>
+      </section>
+      <script>
+        // The wide report's upper triangle in combined standings order.
+        // Each entry gives the row's points on Smoke and Standard Cross.
+        const names = [
+          "Relay",
+          "Vice",
+          "Pincer",
+          "Orbit",
+          "Haven",
+          "Flanker",
+          "Warden",
+          "Scout",
+          "Anchor",
+          "Citadel",
+          "Press",
+        ]
+        // prettier-ignore
+        const pairs = [
+          [[2,4],[4,2],[1,1],[2,3],[0,4],[4,4],[3,3],[4,3],[4,3],[4,3]],
+          [[2,4],[1,3],[1,0],[1,3],[4,3],[3,4],[2,4],[4,2],[3,4]],
+          [[0,4],[3,0.5],[3,1],[2,3],[4,2],[4,4],[4,4],[2,4]],
+          [[0,2],[3,3],[2,0],[4,4],[1,3],[4,1],[4,3]],
+          [[1,0],[0,0],[1.5,1],[4,3],[4,2.5],[4,3]],
+          [[3,3],[2,0],[2,2],[2,3],[3,2]],
+          [[0,3],[4,3],[3,3],[4,3],[4,3]],
+          [[1,1],[3,3],[3,4]],
+          [[3,2],[3,1]],
+          [[2,1]],
+          []
+        ]
+        const buttons = [...document.querySelectorAll(".switch button")]
+        const opponent = document.getElementById("opponent")
+        const matrix = document.getElementById("matrix")
+        const small = document.getElementById("small")
+        const guide = document.getElementById("guide")
+        const narrow = matchMedia("screen and (max-width:900px)")
+        names.forEach((name, i) => opponent.add(new Option(name, i)))
+        opponent.value = "1"
+        let arena = 0
+        function score(row, col, board) {
+          if (row === col) return null
+          if (row > col) return (board ? 4 : 8) - score(col, row, board)
+          const series = pairs[row][col - row - 1]
+          return board ? series[board - 1] : series[0] + series[1]
+        }
+        function cell(value, maximum) {
+          if (value === null) return '<td class="self">—</td>'
+          const style =
+            value > maximum / 2
+              ? "above"
+              : value < maximum / 2
+                ? "below"
+                : "even"
+          return '<td class="' + style + '">' + value + "</td>"
+        }
+        function fill(table, columns, rows) {
+          table.innerHTML =
+            "<thead><tr>" +
+            columns.map((c) => '<th scope="col">' + c + "</th>").join("") +
+            "</tr></thead><tbody>" +
+            rows.join("") +
+            "</tbody>"
+        }
+        function draw(board) {
+          const maximum = board ? 4 : 8
+          const chosen = Number(opponent.value)
+          const totals = names.map((_, row) =>
+            names.reduce(
+              (sum, _, col) => sum + (score(row, col, board) ?? 0),
+              0,
+            ),
+          )
+          const rows = names.map(
+            (name, row) => '<tr><th scope="row">' + name + "</th>",
+          )
+          fill(
+            matrix,
+            ["Strategy", ...names, "Points"],
+            rows.map(
+              (start, row) =>
+                start +
+                names
+                  .map((_, col) => cell(score(row, col, board), maximum))
+                  .join("") +
+                "<td>" +
+                totals[row] +
+                "</td></tr>",
+            ),
+          )
+          fill(
+            small,
+            ["Strategy", "vs " + names[chosen], "Points"],
+            rows.map(
+              (start, row) =>
+                start +
+                cell(score(row, chosen, board), maximum) +
+                "<td>" +
+                totals[row] +
+                "</td></tr>",
+            ),
+          )
+          buttons.forEach((button, i) =>
+            button.setAttribute("aria-pressed", String(i === board)),
+          )
+          const view = narrow.matches
+            ? "against " + names[chosen]
+            : "against each column"
+          guide.textContent =
+            buttons[board].textContent +
+            " · Read across each row for points " +
+            view +
+            " out of " +
+            maximum +
+            ". Totals are out of " +
+            maximum * 10 +
+            ". Order follows the combined standings."
+        }
+        buttons.forEach((button, i) =>
+          button.addEventListener("click", () => {
+            arena = i
+            draw(arena)
+          }),
+        )
+        opponent.addEventListener("change", () => draw(arena))
+        narrow.addEventListener("change", () => draw(arena))
+        window.addEventListener("beforeprint", () => draw(0))
+        window.addEventListener("afterprint", () => draw(arena))
+        draw(arena)
+      </script>
+    </main>
+  </body>
+</html>

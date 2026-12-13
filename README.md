@@ -84,6 +84,8 @@ pnpm boundary:imports
 
 ## Rules and project history
 
+Open the [Strategy balance and counterplay report](docs/balance-report.html) in a browser to explore the two arenas, compare all 11 Strategies and read the proposed Workshop and competition improvements.
+
 Read the [Cycle-interleaved rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
 [v1.37](.planning/MILESTONES.md) is the latest release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
