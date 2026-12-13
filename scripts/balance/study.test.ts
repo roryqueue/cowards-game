@@ -29,6 +29,8 @@ import {
   fieldSchedule,
   isolated,
   isolationSchedule,
+  newRivals,
+  rivalSchedule,
   pinCounterSchedule,
   pinOpponents,
   pinPairs,
@@ -45,7 +47,12 @@ import {
   sideSchedule,
   styles,
 } from "./design.js"
-import { analyzeField, analyzePinCounters, bestMix } from "./dominance.js"
+import {
+  analyzeField,
+  analyzePinCounters,
+  bestMix,
+  solvePinMix,
+} from "./dominance.js"
 import { causes, centerCount, revision } from "./execute.js"
 
 describe("two-arena balance study", () => {
@@ -182,7 +189,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(30)
+    expect(new Set(hashes.values()).size).toBe(33)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -247,6 +254,7 @@ const hashes = new Map(
     ...contactProbes,
     ...extended,
     ...crossChallengers,
+    ...newRivals,
     ...pinPairs.map(([on]) => on),
     "relay-open" as const,
     "side-switch" as const,
@@ -276,6 +284,106 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("prices mixtures with draws, redundant rivals and all four filtered Strategies in use", () => {
+    const diagonal = [0.5, 1, 1.5, 2].map((score, i) =>
+      Object.fromEntries(
+        pinPairs.map(([key], j) => [key, i === j ? score : 0]),
+      ),
+    )
+    // Each rival pays only one column. Equalizing requires weights
+    // proportional to the reciprocal of that column's payoff.
+    const matrix = {
+      a: diagonal[0]!,
+      b: diagonal[1]!,
+      c: diagonal[2]!,
+      d: diagonal[3]!,
+      duplicate: diagonal[1]!,
+    }
+    const mix = solvePinMix(matrix)
+    expect(mix).toMatchObject({
+      filtered: {
+        "citadel-pin": 12,
+        "flanker-pin": 6,
+        "press-pin": 4,
+        relay: 3,
+      },
+      denominator: 25,
+      lowerNumerator: 6,
+      upperNumerator: 6,
+    })
+    const sweep = Object.fromEntries(pinPairs.map(([key]) => [key, 0]))
+    expect(solvePinMix({ ...matrix, sweep })).toMatchObject({
+      lowerNumerator: 0,
+      upperNumerator: 0,
+    })
+  })
+  it("retains the old field and scores each new rival from both entrant slots", () => {
+    expect(rivalSchedule.slice(0, 160)).toEqual(pinCounterSchedule)
+    expect(rivalSchedule).toHaveLength(256)
+    expect(
+      new Set(rivalSchedule.map((t) => t.condition.conditionId)).size,
+    ).toBe(256)
+    for (const key of newRivals)
+      for (const [on] of pinPairs)
+        for (const arena of arenas) {
+          const games = rivalSchedule.filter(
+            (t) =>
+              t.arena === arena &&
+              (on === "relay"
+                ? t.a === key && t.b === on
+                : t.a === on && t.b === key),
+          )
+          expect(games.map((t) => t.condition.ordinal)).toEqual([0, 1, 2, 3])
+        }
+    const rows = fixture(rivalSchedule).map((row, i) => {
+      const { a, b } = rivalSchedule[i]!
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: a === "orbit" ? "W" : b === "orbit" ? "L" : "D",
+        a: a === "orbit" ? winner : stats,
+        b: b === "orbit" ? winner : stats,
+      }
+    })
+    const report = analyzePinCounters(rows.reverse(), "pin-rivals")
+    expect(report.challengers).toMatchObject({
+      orbit: { "flanker-pin": { wins: 8 }, relay: { wins: 8 } },
+      haven: { "citadel-pin": { draws: 8 } },
+    })
+    for (const { optimal, mix } of report.starts) {
+      expect(mix.lowerNumerator).toBe(0)
+      expect(mix.upperNumerator).toBe(mix.denominator)
+      expect(optimal).toMatchObject({
+        lowerNumerator: 0,
+        upperNumerator: 0,
+        rivals: { orbit: 1 },
+      })
+    }
+    // A sweep by a prior rival belongs only in the expanded field.
+    const oldSweep = fixture(rivalSchedule).map((row, i) => {
+      const { a, b } = rivalSchedule[i]!
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: a === "anchor" ? "W" : b === "anchor" ? "L" : "D",
+        a: a === "anchor" ? winner : stats,
+        b: b === "anchor" ? winner : stats,
+      }
+    })
+    for (const group of analyzePinCounters(oldSweep, "pin-rivals").byArena)
+      expect(group).toMatchObject({
+        optimal: { lowerNumerator: 0, upperNumerator: 0 },
+        newRivalsOnly: { lowerNumerator: 2, upperNumerator: 2, denominator: 1 },
+      })
+    expect(() => analyzePinCounters(rows)).toThrow()
+    expect(() => analyzePinCounters(rows.slice(1), "pin-rivals")).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzePinCounters(rows, "pin-rivals")).toThrow(
+      "Runtime violation",
+    )
+  })
   it("scores both orders against the counter's starting side independently of entrant order", () => {
     const schedule = pinCounterSchedule
     expect(schedule).toHaveLength(160)

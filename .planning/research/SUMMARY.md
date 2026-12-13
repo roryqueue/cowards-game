@@ -26,6 +26,8 @@ On [Standard Cross](../../scripts/balance/README.md#relay-on-standard-cross-on-d
 
 [Leaving pinned Soldiers idle](../../scripts/balance/README.md#leaving-pinned-soldiers-idle-on-december-13-2026) improved Citadel, Flanker and Press on both arenas, raising their combined score from 31 to 56 points out of 96. Including Relay, every fixed mixture and every deterministic choice by arena and side still had a losing response. When both players could vary mixtures by arena and side without revealing the draw, the four filtered Strategies could guarantee 51.36% against the five rivals per board. The margin applies to this roster only. Keep the rules while testing new opposition.
 
+In [96 new Matches](../../scripts/balance/README.md#independent-opponents-on-december-13-2026), Vice earned 21 of 32 points, Orbit 16 and Haven 14½. When both players could choose new mixtures by arena and side, the filtered group's guarantee fell to 45% against these three alone and 35.42% against all eight rivals per arena. Counterplay exists within this field. The new opponents have yet to face each other. No rules changed.
+
 ## What the recordings show
 
 On one board geometry, none of the first 12 recorded Matches had a Push or Backstab. All 13 later Matches had both. Those observations include training and repeated conditions. Only one of four direct comparisons between the trained response and Teacher finished. The sample cannot establish cause, relative strength or a need for rule changes.

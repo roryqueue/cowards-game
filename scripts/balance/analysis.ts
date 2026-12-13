@@ -71,6 +71,7 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     "cross",
     "pins",
     "pin-counters",
+    "pin-rivals",
     "side",
     "switch",
     "isolation",

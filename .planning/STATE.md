@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-13"
 last_activity: 2026-12-13
-last_activity_desc: Tested Relay's selection filter across three other Strategies and measured counterplay on both arenas
+last_activity_desc: Tested Orbit, Vice and Haven against the four filtered Strategies and recomputed mixture bounds
 progress:
   total_phases: 9
   completed_phases: 3

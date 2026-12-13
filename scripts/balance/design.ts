@@ -21,6 +21,7 @@ export const pinPairs = [
   relayVariants,
 ] as const
 export const pinOpponents = ["anchor", "scout", "pincer", "warden"] as const
+export const newRivals = ["orbit", "vice", "haven"] as const
 export type Entrant = (typeof extended)[number]
 export const styles = {
   position: ["citadel", "anchor"],
@@ -43,6 +44,7 @@ export type Policy =
   | Entrant
   | (typeof crossChallengers)[number]
   | (typeof pinPairs)[number][number]
+  | (typeof newRivals)[number]
   | "side-switch"
   | "switch"
   | "switch-v3"
@@ -170,6 +172,12 @@ export const pinCounterSchedule = [
     return rival === (standardCross(t) ? "harrier" : "flanker")
   }),
 ]
+export const rivalSchedule = [
+  ...pinCounterSchedule,
+  ...makeSchedule(
+    newRivals.flatMap((rival) => pinPairs.map(([on]) => pinMatchup(on, rival))),
+  ),
+]
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
@@ -184,6 +192,7 @@ export function studySchedule(study = "pilot") {
   if (study === "side") return sideSchedule
   if (study === "pins") return pinSchedule
   if (study === "pin-counters") return pinCounterSchedule
+  if (study === "pin-rivals") return rivalSchedule
   throw new Error("Unknown balance study")
 }
 export type Trial = (typeof schedule)[number] & { measureRecovery?: boolean }

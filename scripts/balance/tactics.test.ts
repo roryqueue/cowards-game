@@ -16,6 +16,7 @@ import {
   extended,
   contactProbes,
   isolated,
+  newRivals,
   sentinels,
 } from "./design.js"
 import { revision } from "./execute.js"
@@ -39,7 +40,13 @@ function decide(
   runtime: StrategyRuntime,
   enemyX: number,
   facing: Direction,
-  { advanced = false, closing = false, blocked = false, selfX = 5 } = {},
+  {
+    advanced = false,
+    closing = false,
+    blocked = false,
+    selfX = 5,
+    allyY = 0,
+  } = {},
 ) {
   const state = initialState()
   // Isolate the actor except when checking edge priority against a
@@ -54,6 +61,13 @@ function decide(
     other.status = "ACTIVE"
     other.position = { x: 5, y: 5 }
   }
+  if (allyY) {
+    const other = state.soldiers[1]!
+    other.status = "ACTIVE"
+    other.position = { x: 7, y: allyY }
+    other.facing = "UP"
+    state.roundNumber = state.activationCount = 2
+  }
   self.position = { x: selfX, y: 5 }
   enemy.position = { x: enemyX, y: 5 }
   enemy.facing = facing
@@ -64,7 +78,9 @@ function decide(
     createStrategyInputV119(state, self.ownerPlayerId),
   )
   if (!orders.ok) throw new Error(orders.violation.message)
-  const first = orders.value.activationOrders[0]
+  const first = allyY
+    ? orders.value.activationOrders.find((o) => o.soldierId === self.id)
+    : orders.value.activationOrders[0]
   if (!first) return null
   expect(first.soldierId).toBe(self.id)
   const result = runtime.runSoldierBrain(
@@ -177,6 +193,7 @@ it
     "flanker-pin" as const,
     "press-pin" as const,
     ...crossChallengers,
+    ...newRivals,
     "relay-open" as const,
     "side-switch" as const,
     ...sentinels,
@@ -240,6 +257,32 @@ it
         key === "separate-contact" ? up : right,
       )
       const headOn = decide(runtime, 6, "LEFT", { advanced: true })
+      if (newRivals.some((k) => k === key)) {
+        expect(decide(runtime, 11, "UP", { selfX: 10 })).toEqual(right)
+        const hold =
+          key === "haven" ? null : { type: "TURN", direction: "RIGHT" }
+        expect(headOn).toEqual(hold)
+        expect(decide(runtime, 6, "UP", { blocked: true })).toEqual(hold)
+        if (key === "orbit") {
+          expect(decide(runtime, 7, "UP")).toEqual({
+            type: "MOVE",
+            direction: "DOWN",
+          })
+        } else if (key === "vice") {
+          // A Push can put the target's rear on an ally or expose that ally's rear.
+          expect(decide(runtime, 6, "UP", { allyY: 6 })).toEqual(right)
+          expect(decide(runtime, 6, "UP", { allyY: 4 })).toEqual(hold)
+        } else {
+          expect(
+            decide(runtime, 7, "UP", {
+              selfX: 0,
+              closing: true,
+              advanced: true,
+            }),
+          ).toEqual(right)
+        }
+        return
+      }
       const challenger = crossChallengers.some((k) => k === key)
       if (key === "relay" || key.endsWith("-pin")) checkPinExceptions(runtime)
       if (

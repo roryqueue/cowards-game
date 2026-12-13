@@ -4,6 +4,7 @@ import {
   arenas,
   extended,
   field,
+  newRivals,
   pinPairs,
   player,
   styles,
@@ -268,10 +269,86 @@ function pinBounds(
   }
 }
 
+function subsets(keys: string[], count: number): string[][] {
+  if (!count) return [[]]
+  return keys.flatMap((key, i) =>
+    subsets(keys.slice(i + 1), count - 1).map((rest) => [key, ...rest]),
+  )
+}
+
+function determinant(square: number[][]): number {
+  if (!square.length) return 1
+  return square[0]!.reduce(
+    (total, entry, j) =>
+      total +
+      (j % 2 ? -1 : 1) *
+        entry *
+        determinant(
+          square.slice(1).map((row) => row.filter((_, i) => i !== j)),
+        ),
+    0,
+  )
+}
+
+// Equalize the selected rows. The signed minors of their differences
+// give column weights without division. At most four columns and integer
+// half-points keep these small determinants exact, even with draws.
+function equalize(rows: number[][]) {
+  const differences = rows
+    .slice(1)
+    .map((row) => row.map((x, i) => x - rows[0]![i]!))
+  const weights = rows[0]!.map(
+    (_, j) =>
+      (j % 2 ? -1 : 1) *
+      determinant(differences.map((row) => row.filter((_, i) => i !== j))),
+  )
+  if (weights.some((w) => w < 0) && weights.some((w) => w > 0)) return
+  if (weights.some((w) => w !== 0)) return weights.map(Math.abs)
+}
+
+// Search square submatrices, allowing zero weights for degeneracy.
+// Only accept a solution whose bounds coincide on the FULL matrix.
+export function solvePinMix(scores: Scores) {
+  const all = pinPairs.map(([on]) => on)
+  for (let size = 1; size <= all.length; size++) {
+    for (const cols of subsets(all, size)) {
+      for (const rows of subsets(Object.keys(scores), size)) {
+        const matrix = rows.map((row) =>
+          cols.map((col) => 2 * scores[row]![col]!),
+        )
+        const x = equalize(matrix)
+        if (!x) continue
+        const y = equalize(cols.map((_, i) => matrix.map((row) => row[i]!)))
+        if (!y) continue
+        // The two weight sums are equal (cofactor sums of transposed matrices).
+        const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+        const divisor = [...x, ...y].reduce(gcd)
+        const weights = (keys: string[], nums: number[]) =>
+          Object.fromEntries(keys.map((key, i) => [key, nums[i]! / divisor]))
+        const candidate = pinBounds(scores, weights(cols, x), weights(rows, y))
+        if (candidate.lowerNumerator === candidate.upperNumerator)
+          return candidate
+      }
+    }
+  }
+  throw new Error("No matching bounds for the pin study")
+}
+
 // Each cell is the filtered Strategy's score across both initiative
 // orders. Label the side from the counter's perspective, even for Relay.
-export function analyzePinCounters(rows: unknown[]) {
-  const games = readMatrix(rows, "pin-counters")
+export function analyzePinCounters(
+  rows: unknown[],
+  study: "pin-counters" | "pin-rivals" = "pin-counters",
+) {
+  const games = readMatrix(rows, study)
+  function solutions(against: Scores) {
+    const optimal = solvePinMix(against)
+    if (study === "pin-counters") return { optimal }
+    const newcomers = Object.fromEntries(
+      newRivals.map((key) => [key, against[key]!]),
+    )
+    return { optimal, newRivalsOnly: solvePinMix(newcomers) }
+  }
   const starts = arenas.flatMap((arena) => {
     const here = games.filter(({ trial }) => trial.arena === arena)
     const rivals = new Set(
@@ -321,7 +398,14 @@ export function analyzePinCounters(rows: unknown[]) {
               { scout: 1, pincer: 1 },
             )
           : pinBounds(against, { "flanker-pin": 1, relay: 1 }, { scout: 2 })
-      return { arena: arena.name, side, against, bestFloor, mix }
+      return {
+        arena: arena.name,
+        side,
+        against,
+        bestFloor,
+        mix,
+        ...solutions(against),
+      }
     })
   })
   const byArena = arenas.map(({ name }) => {
@@ -347,10 +431,22 @@ export function analyzePinCounters(rows: unknown[]) {
             { "flanker-pin": 1, relay: 2 },
             { scout: 1, harrier: 2 },
           )
-    return { arena: name, against, mix }
+    return { arena: name, against, mix, ...solutions(against) }
   })
   return {
     matches: games.length,
+    ...(study === "pin-rivals"
+      ? {
+          challengers: Object.fromEntries(
+            newRivals.map((rival) => [
+              rival,
+              Object.fromEntries(
+                pinPairs.map(([on]) => [on, series(games, [rival], [on])]),
+              ),
+            ]),
+          ),
+        }
+      : {}),
     starts,
     byArena,
     deterministicChoices: pinPairs.length ** starts.length,

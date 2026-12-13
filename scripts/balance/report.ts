@@ -16,8 +16,9 @@ const rows = readFileSync(0, "utf8")
 const study = process.argv[2]
 function report() {
   switch (study) {
+    case "pin-rivals":
     case "pin-counters":
-      return analyzePinCounters(rows)
+      return analyzePinCounters(rows, study)
     case "pins":
       return analyzePins(rows)
     case "cross":

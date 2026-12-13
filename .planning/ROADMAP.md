@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [selection study](research/SUMMARY.md#counterplay) found a small advantage for mixtures of Strategies that leave pinned Soldiers idle. Next, challenge the published mixtures with independently written opponents, then recompute the bounds with those opponents included. Keep one-sided pairings. If a class dominates across diverse opposition and starts, isolate the responsible rule, change it in a versioned experiment and repeat the comparison. Keep the league closed.
+The [new opponents](research/SUMMARY.md#counterplay) removed the filtered group's advantage. Keep the rules and allow one-sided pairings. Next, test Vice and the other newcomers against each other and the wider field before drawing conclusions about their strength. If a class dominates across diverse opposition and starts, isolate the responsible rule, change it in a versioned experiment and repeat the comparison. Keep the league closed.
 
 ## 3. Prepare a playable alpha
 

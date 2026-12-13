@@ -20,6 +20,7 @@ import {
 import {
   extended,
   crossChallengers,
+  newRivals,
   player,
   probeSource,
   type Policy,
@@ -40,6 +41,9 @@ import { harrierSource } from "./harrier.js"
 import { bastionSource } from "./bastion.js"
 import { tempoSource } from "./tempo.js"
 import { pinSources } from "./pins.js"
+import { orbitSource } from "./orbit.js"
+import { viceSource } from "./vice.js"
+import { havenSource } from "./haven.js"
 
 // Both policies are stateless. Each sets a distinct objective shape.
 // Remember the opening side after the Soldiers leave their starting row.
@@ -87,6 +91,12 @@ export default {
 
 function strategySource(key: Policy) {
   switch (key) {
+    case "orbit":
+      return orbitSource
+    case "vice":
+      return viceSource
+    case "haven":
+      return havenSource
     case "citadel-pin":
     case "flanker-pin":
     case "press-pin":
@@ -266,6 +276,7 @@ export function execute(
       const observations = { adjacent: 0, distant: 0, unseen: 0 }
       const challenge =
         a.endsWith("-pin") ||
+        newRivals.some((key) => key === a) ||
         extended.some((key) => key === a) ||
         crossChallengers.some((key) => key === a) ||
         a === "relay-open"

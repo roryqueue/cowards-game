@@ -261,14 +261,52 @@ The advantage is specific to this roster. The opponents include Strategies with 
 
 The 160 Matches include 128 from `pins`, eight verified Relay results from `extended` and `cross` and 24 new Matches completed on the first attempt without violations. Sorted summary SHA-256 is `340546bfd6a9b1e8c6b83c18adc1d3b509eb9c38ac9e44c0a220662068793714`.
 
+## Independent opponents on December 13, 2026
+
+Three independently written opponents target the four filtered Strategies. All three revisions were fixed before the first new Match. They use normal Strategy inputs and never branch on opponent identity.
+
+- [Orbit](orbit.ts) searches for routes around contested squares and sends Soldiers toward distinct exposed rears.
+- [Vice](vice.ts) approaches from the side and favors Pushes that leave the enemy exposed to a waiting ally or the next contraction.
+- [Haven](haven.ts) values compact formations and allied rear protection. It can leave a Soldier idle when moving would weaken its position.
+
+Each opponent faces filtered Citadel, Flanker, Press and Relay on both arenas at all four starts. Keep all five prior rivals on each arena. The `pin-rivals` report scores the new opponents in `challengers`. The remaining tables score the filtered group, with side labels from the rival's perspective.
+
+| New opponent | vs Citadel | vs Flanker | vs Press | vs Relay | Points / 32 |
+| ------------ | ---------: | ---------: | -------: | -------: | ----------: |
+| Orbit        |          6 |          2 |        2 |        6 |          16 |
+| Vice         |          7 |          5 |        7 |        2 |          21 |
+| Haven        |         4½ |          4 |        3 |        3 |         14½ |
+
+Vice won 13 of 16 on Smoke. Orbit took three of four against Relay on each arena. Choosing Vice on Smoke and Orbit on Standard Cross gives the opponents 5, 5, 6 and 5 points out of eight against the four fixed Strategies in table order. This is an observation from the component Matches.
+
+**The filtered group's advantage disappeared even after it chose new weights.** These percentages are guaranteed shares of points in the measured matchups. A rival can respond to the weights and cannot see the draw.
+
+| Information available to both | Prior five rivals | Prior weights vs all eight | Best mix vs new three alone | Best mix vs all eight |
+| ----------------------------- | ----------------: | -------------------------: | --------------------------: | --------------------: |
+| Arena                         |            54.17% |                     27.08% |                      49.17% |                40.83% |
+| Arena and starting side       |            51.36% |                     18.64% |                      45.00% |                35.42% |
+
+For example, the following rival choices cap every filtered mixture at 17/6 points out of eight when both players may adapt by arena and side. The filtered group can attain that bound. The numbers in parentheses are relative weights. Flanker in the rival column is the original revision.
+
+| Arena          | Rival's side | Rival mix             | Filtered points / 2 |
+| -------------- | ------------ | --------------------- | ------------------: |
+| Smoke          | Bottom       | Flanker (1), Vice (1) |                 1/2 |
+| Smoke          | Top          | Orbit (1), Vice (2)   |                 2/3 |
+| Standard Cross | Bottom       | Pincer (1), Haven (2) |                 2/3 |
+| Standard Cross | Top          | Scout (1)             |                   1 |
+
+The report's `mix` lower bound tests the previously published weights against all eight rivals. Both players can choose new weights in `newRivalsOnly` and `optimal`, which use three and eight rivals respectively. The [solver](dominance.ts) searches small square subsets for weights that give the same score against each selected response. It checks the resulting lower and upper bounds against every option in the relevant matrix and accepts only matching bounds. Each calculation uses integer weights and half-points. Sum the scores for both arenas, or for all four arena and side combinations, and divide by eight.
+
+All 96 new Matches completed on the first attempt without violations. The other 160 results matched the prior study's digest, conditions and revisions. Sorted summary SHA-256 is `443afb6b0af7553610b9023392d57605779fa625137248f7711144806830692c`. This shows counterplay against these four filtered implementations. It leaves the new opponents' performance against each other and the wider field open.
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80), `side` (8), `pins` (256) or `pin-counters` (160). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80), `side` (8), `pins` (256), `pin-counters` (160) or `pin-rivals` (256). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
 export STUDY="$(mktemp -d)"
-export design=pins
+export design=pin-rivals
 lanes=3
 seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
   node --import tsx scripts/balance/run.ts "$2" "$1" "$design" --per-phase > "$STUDY/$2.jsonl"
