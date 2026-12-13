@@ -12,6 +12,10 @@ import {
 } from "@cowards/runtime-js"
 import { validatePythonStrategySource } from "@cowards/runtime-python/validation"
 import {
+  CANONICAL_ARENA_CATALOG_V1_37,
+  getSupportedStrategyLanguageBySourceFormat,
+  isWorkshopCheckerSourceFormat,
+  validateStrategyLanguageProviderRuntimeCompatibility,
   describeStrategyRuntimeProductSemantics,
   encodeCanonicalJson,
   getSupportedStrategyLanguageRecord,
@@ -41,6 +45,10 @@ import type {
   StrategyRuntimeProductSemantics,
 } from "@cowards/spec"
 import type { Pool } from "pg"
+import {
+  practiceRustSource,
+  practiceZigSource,
+} from "./workshop-practice-templates.js"
 import { localWorkshopEnabled } from "./local-workshop.js"
 import { withTransaction } from "./db.js"
 import {
@@ -101,6 +109,15 @@ export { CURRENT_WORKSHOP_CONTRACT_GENERATED }
 
 export const WORKSHOP_USER_ID = "user:local"
 export const WORKSHOP_STRATEGY_ID = "strategy:local-workshop" as StrategyId
+// The web server supplies the owner from a verified session. Keep older
+// single-user revisions in their original namespace.
+export const workshopStrategyId = (
+  owner: string = WORKSHOP_USER_ID,
+): StrategyId =>
+  owner === WORKSHOP_USER_ID
+    ? WORKSHOP_STRATEGY_ID
+    : (`strategy:workshop:${owner}` as StrategyId)
+
 export const WORKSHOP_PLAYER_ID = "player:workshop-local" as PlayerId
 export const WORKSHOP_MATCH_SET_PREFIX = "match-set:workshop:"
 
@@ -475,13 +492,15 @@ export const LIST_WORKSHOP_REVISIONS_SQL = `
   select
     sr.id,
     sr.strategy_id,
-    sr.source,
+    case when sr.metadata->'tags' ? 'local-practice' then '' else sr.source end as source,
     sr.source_hash,
     sr.source_bytes,
     sr.runtime,
     sr.engine_compatibility,
     sr.validation,
-    sr.metadata,
+    case when sr.metadata->'tags' ? 'local-practice' then
+      sr.metadata #- '{sourceArtifact,bytesBase64}' #- '{compiledArtifact,bytesBase64}'
+      else sr.metadata end as metadata,
     sr.created_at,
     (
       select count(*)::integer
@@ -490,7 +509,8 @@ export const LIST_WORKSHOP_REVISIONS_SQL = `
          or m.top_strategy_revision_id = sr.id
     ) as used_in_matches
   from strategy_revisions sr
-  where sr.strategy_id = $1
+  join strategies s on s.id = sr.strategy_id
+  where sr.strategy_id = $1 and s.owner_user_id = $2
   order by sr.created_at desc, sr.id desc
 `
 
@@ -499,6 +519,7 @@ export const GET_WORKSHOP_REVISION_SOURCE_SQL = `
   from strategy_revisions
   where id = $1
     and strategy_id = $2
+    and exists (select 1 from strategies where id = $2 and owner_user_id = $3)
 `
 
 export const listWorkshopPresets = (): WorkshopPresetSummary[] =>
@@ -574,6 +595,19 @@ export const listWorkshopTemplates = (): WorkshopTemplateSummary[] => [
     validation: validateWorkshopSource(zigWasiTacticalStarterSource, "zig"),
   },
 ]
+
+export const listPracticeTemplates = (): WorkshopTemplateSummary[] =>
+  listWorkshopTemplates().map((template) => {
+    const { sourceFormat } = template
+    if (sourceFormat !== "rust" && sourceFormat !== "zig") return template
+    const source =
+      sourceFormat === "rust" ? practiceRustSource : practiceZigSource
+    return {
+      ...template,
+      source,
+      validation: validateWorkshopSource(source, sourceFormat),
+    }
+  })
 
 const basicAdvanceTurnSampleSource = `
 export default {
@@ -1278,6 +1312,7 @@ const assertWorkshopDatabaseSemanticAuthority = async (
 
 export const listWorkshopRevisions = async (
   pool: Pool,
+  owner: string = WORKSHOP_USER_ID,
 ): Promise<WorkshopRevisionSummary[]> => {
   await ensureWorkshopSeed(pool)
   const result = await pool.query<{
@@ -1292,7 +1327,7 @@ export const listWorkshopRevisions = async (
     metadata: StrategyRevision["metadata"]
     created_at: Date
     used_in_matches: number
-  }>(LIST_WORKSHOP_REVISIONS_SQL, [WORKSHOP_STRATEGY_ID])
+  }>(LIST_WORKSHOP_REVISIONS_SQL, [workshopStrategyId(owner), owner])
 
   return result.rows.map((row) => ({
     id: row.id,
@@ -1400,26 +1435,47 @@ export const workshopRuntimeSemantics = (
 export const insertWorkshopRevision = async (
   pool: Pool,
   revision: StrategyRevision,
+  owner: string = WORKSHOP_USER_ID,
 ): Promise<StrategyRevision> => {
-  if (revision.strategyId !== WORKSHOP_STRATEGY_ID) {
+  if (revision.strategyId !== workshopStrategyId(owner)) {
     throw new Error("Workshop revisions must use the Workshop strategy id")
   }
   await assertWorkshopDatabaseSemanticAuthority(pool)
   await ensureWorkshopSeed(pool)
-  await createRepositories(pool).insertStrategyRevision(
-    revision,
-    buildSourceIdentityV2PersistenceRecord(revision.source),
-  )
+  const identity = buildSourceIdentityV2PersistenceRecord(revision.source)
+  if (localWorkshopEnabled()) {
+    await withTransaction(pool, async (client) => {
+      const repositories = createRepositories(client)
+      if (owner !== WORKSHOP_USER_ID) {
+        await repositories.upsertStrategy({
+          id: workshopStrategyId(owner),
+          ownerUserId: owner,
+          name: "Workshop Strategy",
+        })
+        const owned = await client.query(
+          "select id from strategies where id = $1 and owner_user_id = $2 for update",
+          [workshopStrategyId(owner), owner],
+        )
+        if (!owned.rowCount)
+          throw new WorkshopInputError("Unknown Workshop owner.")
+      }
+      await repositories.insertStrategyRevision(revision, identity)
+      await repositories.lockStrategyRevision(revision.id)
+    })
+  } else {
+    await createRepositories(pool).insertStrategyRevision(revision, identity)
+  }
   return revision
 }
 
 export const getWorkshopRevisionSource = async (
   pool: Pool,
   revisionId: StrategyRevisionId,
+  owner: string = WORKSHOP_USER_ID,
 ): Promise<string | null> => {
   const result = await pool.query<{ source: string }>(
     GET_WORKSHOP_REVISION_SOURCE_SQL,
-    [revisionId, WORKSHOP_STRATEGY_ID],
+    [revisionId, workshopStrategyId(owner), owner],
   )
   return result.rows[0]?.source ?? null
 }
@@ -1535,7 +1591,7 @@ const buildCurrentRuntimeServiceWorkshopRevision = (
   return admitted.success ? admitted.data : null
 }
 
-export const buildWorkshopRevision = (input: {
+interface WorkshopRevisionInput {
   source: string
   sourceFormat?: StrategyArtifactSourceFormat | undefined
   runtime?: StrategyRevision["runtime"] | undefined
@@ -1545,11 +1601,108 @@ export const buildWorkshopRevision = (input: {
   runtimeServiceValidated?: boolean | undefined
   label?: string | undefined
   notes?: string | undefined
-}): StrategyRevision => {
-  const practice = localWorkshopEnabled()
-  if (practice && input.sourceFormat !== "typescript") {
-    throw new WorkshopInputError("Local practice requires TypeScript.")
-  }
+}
+
+// The loopback service attests content, never counted eligibility.
+function buildPracticeRevision(
+  input: WorkshopRevisionInput,
+  owner: string,
+): StrategyRevision {
+  const { source, sourceFormat, runtime, validation, engineCompatibility } =
+    input
+  const invalid = new WorkshopInputError(
+    "Workshop revisions require runtime-service provider validation.",
+  )
+  if (
+    !input.runtimeServiceValidated ||
+    !isWorkshopCheckerSourceFormat(sourceFormat)
+  )
+    throw invalid
+  const language = getSupportedStrategyLanguageBySourceFormat(sourceFormat)
+  const compiled = sourceFormat === "rust" || sourceFormat === "zig"
+  const sourceHash = createHash("sha256").update(source).digest("hex")
+  const sourceBytes = Buffer.byteLength(source)
+  // Keep equal submissions independent without publishing the source digest
+  // via a replay ID. Content checks use the separately persisted hashes.
+  const nonce = createHash("sha256").update(randomUUID()).digest("hex")
+  const parsed = StrategyRevisionSchema.safeParse({
+    id: `strategy-revision:workshop:${sourceFormat}:${nonce}`,
+    strategyId: workshopStrategyId(owner),
+    source,
+    sourceHash,
+    sourceBytes,
+    runtime,
+    validation,
+    engineCompatibility,
+    metadata: {
+      ...input.metadata,
+      createdBy: owner,
+      label: input.label,
+      notes: input.notes,
+      tags: [
+        sourceFormat,
+        compiled ? "wasm-wasi" : "artifact-proven",
+        "local-practice",
+        "provider",
+      ],
+    },
+  })
+  if (!parsed.success) throw invalid
+  const revision = parsed.data
+  const {
+    sourceArtifact,
+    compiledArtifact,
+    providerValidation: proof,
+  } = revision.metadata
+  const artifact = compiled ? compiledArtifact : sourceArtifact
+  const format = compiled
+    ? "wasm"
+    : sourceFormat === "python"
+      ? "python-source-bundle"
+      : "transpiled-javascript"
+  if (
+    !language ||
+    revision.runtime.language.id !== sourceFormat ||
+    revision.runtime.abiVersion !== STRATEGY_RUNTIME_ABI_VERSION ||
+    validateStrategyLanguageProviderRuntimeCompatibility(revision.runtime)
+      .length > 0 ||
+    !revision.validation.valid ||
+    revision.validation.sourceHash !== sourceHash ||
+    revision.validation.sourceBytes !== sourceBytes ||
+    !artifact?.bytesBase64 ||
+    (compiled ? sourceArtifact : compiledArtifact) ||
+    artifact.format !== format ||
+    artifact.validationStatus !== "valid" ||
+    artifact.abiVersion !== STRATEGY_RUNTIME_ABI_VERSION ||
+    !artifactBytesMatch({ ...artifact, bytesBase64: artifact.bytesBase64 }) ||
+    !proof ||
+    proof.providerId !== language.providerId ||
+    proof.contractVersion !== STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17 ||
+    proof.sourceHash !== sourceHash ||
+    proof.sourceBytes !== sourceBytes ||
+    proof.artifactHash !== artifact.hash ||
+    proof.artifactBytes !== artifact.bytes ||
+    !safeEqual(
+      proof.proof,
+      hashStrategyProviderValidationV117({
+        providerId: proof.providerId,
+        contractVersion: STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
+        sourceHash,
+        sourceBytes,
+        artifactHash: artifact.hash,
+        artifactBytes: artifact.bytes,
+      }),
+    )
+  )
+    throw invalid
+  return revision
+}
+
+export const buildWorkshopRevision = (
+  input: WorkshopRevisionInput,
+  owner: string = WORKSHOP_USER_ID,
+): StrategyRevision => {
+  if (localWorkshopEnabled()) return buildPracticeRevision(input, owner)
   const metadata = {
     createdBy: WORKSHOP_USER_ID,
     ...(input.metadata ?? {}),
@@ -1557,12 +1710,7 @@ export const buildWorkshopRevision = (input: {
     ...(input.notes ? { notes: input.notes } : {}),
     ...(input.sourceFormat === "typescript"
       ? {
-          tags: [
-            "typescript",
-            "artifact-proven",
-            practice ? "local-practice" : "counted",
-            "provider",
-          ],
+          tags: ["typescript", "artifact-proven", "counted", "provider"],
         }
       : input.sourceFormat === "python"
         ? { tags: ["python", "counted", "provider"] }
@@ -1608,7 +1756,6 @@ export const buildWorkshopRevision = (input: {
         artifactHash: artifact.hash,
         artifactBytes: artifact.bytes,
         language: "typescript",
-        practice,
       })
     ) {
       throw new WorkshopInputError(
@@ -1625,11 +1772,6 @@ export const buildWorkshopRevision = (input: {
       engineCompatibility: input.engineCompatibility,
       validation: input.validation,
       metadata,
-    }
-    if (practice && !StrategyRevisionSchema.safeParse(revision).success) {
-      throw new WorkshopInputError(
-        "Invalid local TypeScript Strategy Revision.",
-      )
     }
     return revision
   }
@@ -1818,7 +1960,6 @@ const sourceArtifactProviderValidationMatches = (
     artifactHash?: string | undefined
     artifactBytes?: number | undefined
     language: "typescript" | "python"
-    practice?: boolean
   },
 ): boolean => {
   const validation = metadata?.providerValidation
@@ -1847,25 +1988,6 @@ const sourceArtifactProviderValidationMatches = (
     })
   ) {
     return false
-  }
-  if (source.practice) {
-    // Local practice uses the runtime-service content proof. Counted submissions
-    // still require the signed provider contract below.
-    return (
-      validation.contractVersion ===
-        STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17 &&
-      safeEqual(
-        validation.proof,
-        hashStrategyProviderValidationV117({
-          providerId: validation.providerId,
-          contractVersion: STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
-          sourceHash: source.sourceHash,
-          sourceBytes: source.sourceBytes,
-          artifactHash: artifact.hash,
-          artifactBytes: artifact.bytes,
-        }),
-      )
-    )
   }
   if (
     validation.contractVersion !== "strategy-language-provider-contract-v1.33"
@@ -1995,11 +2117,12 @@ const findWorkshopOpponent = (
 export const assertWorkshopRevisionCanBeTested = (
   revision: StrategyRevision | null,
   revisionId: StrategyRevisionId,
+  owner: string = WORKSHOP_USER_ID,
 ): StrategyRevision => {
   if (!revision) {
     throw new WorkshopInputError(`Workshop revision not found: ${revisionId}`)
   }
-  if (revision.strategyId !== WORKSHOP_STRATEGY_ID) {
+  if (revision.strategyId !== workshopStrategyId(owner)) {
     throw new WorkshopInputError(
       "Workshop tests require a local Workshop revision",
     )
@@ -2012,23 +2135,30 @@ export const assertWorkshopRevisionCanBeTested = (
   return revision
 }
 
-export const localWorkshopScenario = () => {
+export const localWorkshopScenario = (
+  presetId: MatchSetPresetId = "smoke-v1",
+) => {
+  if (presetId !== "smoke-v1" && presetId !== "standard-v1")
+    throw new WorkshopInputError("Choose Smoke or Standard Cross.")
   const preset = resolveVersionedMatchSetPreset({
     semanticAuthorityKey: CURRENT_SEMANTIC_AUTHORITY_KEY,
-    presetId: "smoke-v1",
+    presetId,
   })
   if (!preset || !("baseSeeds" in preset))
     throw new WorkshopInputError("Local practice requires v1.19.")
-  // The first v1.19 condition starts bottom. Use a dedicated seed that
-  // gives the same initiative under the public Chronicle reader's seed rule.
-  const baseSeed = preset.baseSeeds[0]
-  const arena = createDevelopmentSeedData().arenas.find(
-    ({ id }) => id === preset.arenaVariantIds[0],
+  const arenaId =
+    presetId === "smoke-v1" ? "arena:smoke:v1" : "arena:standard-cross:v1"
+  const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+    (a) => a.id === arenaId && a.status === "active" && a.schedulable,
   )
-  if (!baseSeed || !arena)
-    throw new WorkshopInputError("Smoke arena is unavailable.")
-  const seed = `${baseSeed}:practice`
-  return { arena, seed }
+  if (!arena || !preset.arenaVariantIds.includes(arenaId))
+    throw new WorkshopInputError("Arena is unavailable.")
+  const { id, name, initialBounds, terrainStones } = arena
+  // The seed preserves historical reader initiative on either arena.
+  return {
+    arena: { id, name, initialBounds, terrainStones },
+    seed: practiceSeriesSlot(0).seed,
+  }
 }
 
 const preparePracticeOpponent = async (
@@ -2069,9 +2199,10 @@ export const createLocalWorkshopPractice = async (
     practiceSeries?: boolean | undefined
     rematchOpponent?: string | undefined
   },
+  owner: string = WORKSHOP_USER_ID,
 ): Promise<WorkshopTestSummary & { matchIds: MatchId[] }> => {
-  if (!localWorkshopEnabled() || input.presetId !== "smoke-v1") {
-    throw new WorkshopInputError("Local practice requires the smoke-v1 preset.")
+  if (!localWorkshopEnabled()) {
+    throw new WorkshopInputError("Local practice is unavailable.")
   }
   const opponent = findWorkshopOpponent(input.opponentId)
   const series = input.practiceSeries === true
@@ -2082,7 +2213,7 @@ export const createLocalWorkshopPractice = async (
       "A rematch requires a known practice series opponent.",
     )
   }
-  const { arena, seed } = localWorkshopScenario()
+  const { arena, seed } = localWorkshopScenario(input.presetId)
   await assertWorkshopDatabaseSemanticAuthority(pool)
   await ensureWorkshopSeed(pool)
   const scope =
@@ -2113,30 +2244,47 @@ export const createLocalWorkshopPractice = async (
     if (series) {
       // Serialize admission even when the queue is empty and has no row to lock.
       await client.query(
-        "select pg_advisory_xact_lock(hashtext('cowards-game:local-practice-series'))",
+        "select pg_advisory_xact_lock(hashtext('cowards-game:local-practice-series:' || $1))",
+        [owner],
       )
       const active = await client.query(
         `select 1 from local_workshop_matches
-         where (match_set_id like 'match-set:workshop:practice:series-v1:%'
+         join strategy_revisions sr on sr.id = case when bottom_player_id = 'player:workshop-local'
+           then bottom_strategy_revision_id else top_strategy_revision_id end
+         where sr.strategy_id = $1
+           and (match_set_id like 'match-set:workshop:practice:series-v1:%'
              or match_set_id like 'match-set:workshop:practice:rematch-v1:%')
            and status in ('pending', 'running') limit 1`,
+        [workshopStrategyId(owner)],
       )
       if (active.rowCount)
         throw new WorkshopInputError(
           "A practice series is already in progress.",
         )
     }
+    // Check ownership before loading any source or private artifact. Treat
+    // foreign and unknown revisions alike, even for a direct API call.
+    const owned = await client.query(
+      `select sr.id from strategy_revisions sr
+       join strategies s on s.id = sr.strategy_id
+       where sr.id = $1 and s.id = $2 and s.owner_user_id = $3
+       for share of s`,
+      [input.revisionId, workshopStrategyId(owner), owner],
+    )
+    if (!owned.rows.length)
+      throw new WorkshopInputError("Workshop revision not found.")
     const repositories = createRepositories(client)
     const revision = assertWorkshopRevisionCanBeTested(
       await repositories.getStrategyRevision(input.revisionId),
       input.revisionId,
+      owner,
     )
     if (
-      revision.runtime.language.id !== "typescript" ||
+      !isWorkshopCheckerSourceFormat(revision.runtime.language.id) ||
       !revision.metadata.tags?.includes("local-practice")
     ) {
       throw new WorkshopInputError(
-        "Submit a TypeScript revision for local practice first.",
+        "Submit a revision for local practice first.",
       )
     }
     await repositories.lockStrategyRevision(revision.id)
@@ -2289,15 +2437,18 @@ const currentWorkshopTemplate = (): WorkshopContractExampleSummary => {
 
 export const getWorkshopSnapshot = async (
   pool: Pool,
+  owner: string = WORKSHOP_USER_ID,
 ): Promise<WorkshopSnapshot> => {
   const template = currentWorkshopTemplate()
   return {
     templateSource: template.source,
     templateValidation: template.validation,
-    revisions: await listWorkshopRevisions(pool),
+    revisions: await listWorkshopRevisions(pool, owner),
     presets: listWorkshopPresets(),
     opponents: listWorkshopOpponents(),
-    templates: listWorkshopTemplates(),
+    templates: localWorkshopEnabled()
+      ? listPracticeTemplates()
+      : listWorkshopTemplates(),
     starters: listStarterStrategies(),
     advancedStrategies: listAdvancedStrategies(),
     samples: listWorkshopSamples(),
@@ -2312,7 +2463,9 @@ export const getWorkshopStaticSnapshot = (): WorkshopSnapshot => {
     revisions: [],
     presets: listWorkshopPresets(),
     opponents: listWorkshopOpponents(),
-    templates: listWorkshopTemplates(),
+    templates: localWorkshopEnabled()
+      ? listPracticeTemplates()
+      : listWorkshopTemplates(),
     starters: listStarterStrategies(),
     advancedStrategies: listAdvancedStrategies(),
     samples: listWorkshopSamples(),

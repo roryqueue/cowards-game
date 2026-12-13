@@ -1045,29 +1045,36 @@ describe("Workshop service contracts", () => {
     ).toThrow("valid Strategy revision")
   })
 
-  it("starts bottom in both the first practice condition and the seed-based public replay", () => {
-    const { arena, seed } = localWorkshopScenario()
-    expect(seed).toBe("seed:smoke:001:practice")
-    expect(getInitialInitiativePlayerId(seed, "bottom", "top")).toBe("bottom")
-    const smoke = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
-      ({ id }) => id === "arena:smoke:v1",
-    )!
-    expect(arena).toMatchObject({
-      id: smoke.id,
-      initialBounds: smoke.initialBounds,
-      terrainStones: smoke.terrainStones,
-    })
-    for (const { x, y } of [
-      ...BOTTOM_STARTING_POSITIONS,
-      ...TOP_STARTING_POSITIONS,
-      ...arena.terrainStones,
-    ]) {
-      expect(x).toBeGreaterThanOrEqual(arena.initialBounds.minX)
-      expect(x).toBeLessThanOrEqual(arena.initialBounds.maxX)
-      expect(y).toBeGreaterThanOrEqual(arena.initialBounds.minY)
-      expect(y).toBeLessThanOrEqual(arena.initialBounds.maxY)
-    }
-  })
+  it.each(["smoke-v1", "standard-v1"] as const)(
+    "starts bottom with canonical geometry and replay initiative on %s",
+    (preset) => {
+      const { arena, seed } = localWorkshopScenario(preset)
+      expect(seed).toBe("seed:smoke:001:practice")
+      expect(getInitialInitiativePlayerId(seed, "bottom", "top")).toBe("bottom")
+      const canonical = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+        ({ id }) =>
+          id ===
+          (preset === "smoke-v1"
+            ? "arena:smoke:v1"
+            : "arena:standard-cross:v1"),
+      )!
+      expect(arena).toMatchObject({
+        id: canonical.id,
+        initialBounds: canonical.initialBounds,
+        terrainStones: canonical.terrainStones,
+      })
+      for (const { x, y } of [
+        ...BOTTOM_STARTING_POSITIONS,
+        ...TOP_STARTING_POSITIONS,
+        ...arena.terrainStones,
+      ]) {
+        expect(x).toBeGreaterThanOrEqual(arena.initialBounds.minX)
+        expect(x).toBeLessThanOrEqual(arena.initialBounds.maxX)
+        expect(y).toBeGreaterThanOrEqual(arena.initialBounds.minY)
+        expect(y).toBeLessThanOrEqual(arena.initialBounds.maxY)
+      }
+    },
+  )
 
   it("rejects unknown or out-of-scope rematches before touching storage", async () => {
     const { pool, calls } = semanticHeadPool("absent")
@@ -1088,7 +1095,7 @@ describe("Workshop service contracts", () => {
         { rematchOpponent: "opponent:reckless" },
         { rematchOpponent: "ring-runner" },
         { rematchOpponent: "cautious:other" },
-        { presetId: "standard-v1" as const },
+        { presetId: "stress-v1" as const },
       ]) {
         await expect(
           createLocalWorkshopPractice(pool, { ...input, ...change }),
@@ -1289,6 +1296,18 @@ describe("Workshop service contracts", () => {
       vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
       vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
       const practice = buildWorkshopRevision(input)
+      const first = buildWorkshopRevision(input, "user:one")
+      const second = buildWorkshopRevision(input, "user:two")
+      expect(first.id).not.toEqual(second.id)
+      expect(first.id).not.toContain(first.sourceHash)
+      expect(first.strategyId).toBe("strategy:workshop:user:one")
+      expect(first.metadata.createdBy).toBe("user:one")
+      expect(() =>
+        assertWorkshopRevisionCanBeTested(first, first.id, "user:two"),
+      ).toThrow()
+      expect(
+        assertWorkshopRevisionCanBeTested(first, first.id, "user:one"),
+      ).toBe(first)
       expect(workshopRuntimeSemantics(practice).countedPlayEligible).toBe(false)
       expect(practice.metadata.tags).not.toContain("counted")
       for (const mismatch of [
