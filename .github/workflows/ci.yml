@@ -65,7 +65,7 @@ jobs:
   service-e2e:
     name: Service-backed E2E
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,15 +79,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm workshop:up
-      - run: go test -tags localworkshop -run '^TestLocalWorkshop' .
+      - run: go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .
         working-directory: apps/go-backend
         env:
           COWARDS_GO_BACKEND_TEST_DATABASE_URL: postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop
-      - run: docker pull node:24-alpine
+      - run: bash scripts/build-practice-images.sh
       - run: COWARDS_RUN_CONTAINER_SANDBOX=1 pnpm exec vitest run --maxWorkers=1 apps/runtime-service/src/local.test.ts scripts/local-workshop-db.test.ts scripts/preflight-v1-17.test.ts
       - run: pnpm e2e:service
       - if: always()
         run: pnpm workshop:down
+
+  practice-matrix:
+    name: Docker language pairings and replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/build-practice-images.sh
+      - run: COWARDS_RUN_PRACTICE_MATRIX=1 pnpm exec vitest run --maxWorkers=1 scripts/local-matrix.test.ts
 
   visual-e2e:
     name: Replay visual regression

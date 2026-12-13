@@ -1,62 +1,14 @@
 import { createDatabasePool } from "@cowards/persistence/db"
 import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
 import { randomUUID } from "node:crypto"
-import { expect, test, type Page } from "@playwright/test"
-import {
-  BOTTOM_STARTING_POSITIONS,
-  TOP_STARTING_POSITIONS,
-  CANONICAL_ARENA_CATALOG_V1_37,
-} from "@cowards/spec"
+import { expect, test } from "@playwright/test"
+import { expectFullStart } from "./practice-replay.js"
 
 test.skip(
   process.env.RUN_SERVICE_E2E !== "1",
   "Use pnpm e2e:service with the local Workshop stack.",
 )
 test.use({ trace: "off" })
-
-async function expectFullStart(page: Page) {
-  const canvas = page.getByLabel("Replay board canvas")
-  await expect(canvas).toBeVisible()
-  await expect(page.getByText("Match start").first()).toBeVisible()
-  const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
-    (a) => a.id === "arena:smoke:v1",
-  )!
-  const points = page.locator(".replay-board-proof-point")
-  const positions = [
-    ...BOTTOM_STARTING_POSITIONS,
-    ...TOP_STARTING_POSITIONS,
-    ...arena.terrainStones,
-  ]
-  await expect(points).toHaveCount(positions.length)
-  const { minX, minY, maxX, maxY } = arena.initialBounds
-  const observed = await points.evaluateAll((items) =>
-    items.map((item) => {
-      const node = item as HTMLElement
-      return [parseFloat(node.style.left), parseFloat(node.style.top)]
-    }),
-  )
-  for (const { x, y } of positions) {
-    expect(x).toBeGreaterThanOrEqual(minX)
-    expect(x).toBeLessThanOrEqual(maxX)
-    expect(y).toBeGreaterThanOrEqual(minY)
-    expect(y).toBeLessThanOrEqual(maxY)
-    expect(observed).toContainEqual([
-      expect.closeTo((100 * (x - minX + 0.5)) / (maxX - minX + 1), 2),
-      expect.closeTo((100 * (y - minY + 0.5)) / (maxY - minY + 1), 2),
-    ])
-  }
-  const bounds = await canvas.boundingBox()
-  expect(bounds!.width).toBeGreaterThan(240)
-  expect(bounds!.x).toBeGreaterThanOrEqual(0)
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
-    page.viewportSize()!.width,
-  )
-  await expect
-    .poll(async () => (await canvas.screenshot({ timeout: 12000 })).length, {
-      timeout: 30000,
-    })
-    .toBeGreaterThan(10000)
-}
 
 for (const scenario of ["edit", "exception", "contact"]) {
   const failure = scenario === "exception"

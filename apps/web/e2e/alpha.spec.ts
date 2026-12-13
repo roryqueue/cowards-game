@@ -1,0 +1,333 @@
+import { randomUUID } from "node:crypto"
+import { test, expect, type Page } from "@playwright/test"
+import { expectFullStart } from "./practice-replay.js"
+
+test.skip(process.env.RUN_SERVICE_E2E !== "1", "Run with pnpm e2e:service")
+test.use({ trace: "off" })
+
+async function register(page: Page) {
+  page.setDefaultTimeout(45000)
+  const name = "guest" + randomUUID().slice(0, 8)
+  await page.goto("/auth/sign-up")
+  await page.getByLabel("Username", { exact: true }).fill(name)
+  await page.getByLabel("Public handle").fill(name)
+  await page.getByLabel("Display name").fill(name)
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("Alpha1" + randomUUID())
+  await page.getByRole("button", { name: "Create account" }).click()
+  await expect(page.getByRole("heading", { name: "@" + name })).toBeVisible({
+    timeout: 60000,
+  })
+  return name
+}
+
+async function submit(page: Page, language: string) {
+  await page.goto("/workshop")
+  await page
+    .getByRole("combobox", { name: "Strategy language", exact: true })
+    .selectOption(language)
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await expect(editor).toHaveAttribute("data-language", language)
+  const secret = randomUUID()
+  const source =
+    (await editor.inputValue()) +
+    "\n" +
+    (language === "python" ? "#" : "//") +
+    " " +
+    secret
+  await editor.fill(source)
+  await page.getByLabel("Revision label").fill("Private " + language)
+  await page.getByRole("button", { name: "Validate source" }).click()
+  await expect(
+    page.getByText("Ready to submit", { exact: true }).first(),
+  ).toBeVisible({ timeout: 60000 })
+  const post = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/revisions") &&
+      r.request().method() === "POST",
+  )
+  await page.getByRole("button", { name: "Submit revision" }).click()
+  const result = await post
+  expect(result.status()).toBe(201)
+  const { revision } = await result.json()
+  expect(revision.sourceFormat).toBe(language)
+  await expect(page.getByText("Revision submitted")).toBeVisible()
+  const url =
+    "/api/account/revisions/" + encodeURIComponent(revision.id) + "/source"
+  const saved = await page.request.get(url)
+  expect(saved.status()).toBe(200)
+  expect(await saved.text()).toBe(source)
+  return { id: revision.id as string, secret, url }
+}
+
+async function practice(page: Page, standard: boolean) {
+  await page
+    .getByRole("combobox", { name: "Arena", exact: true })
+    .selectOption(standard ? "standard-v1" : "smoke-v1")
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await page.getByRole("button", { name: "Launch test" }).click()
+  const launched = await response
+  expect(launched.status()).toBe(201)
+  const status = page.locator(".workshop-test-status")
+  await expect(status).toHaveText(/Test complete|Test failed/, {
+    timeout: 260000,
+  })
+  await expect(status).toHaveText("Test complete")
+  await page.getByRole("link", { name: "Open replay" }).first().click()
+  await expectFullStart(
+    page,
+    standard ? "arena:standard-cross:v1" : "arena:smoke:v1",
+  )
+}
+
+test("independent accounts practice, enter, score and replay a complete exhibition", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(900000)
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const host = await register(page)
+    const guest = await register(mobile)
+    const a = await submit(page, "typescript")
+    const b = await submit(mobile, "python")
+    for (const [viewer, other] of [
+      [page, b],
+      [mobile, a],
+    ] as const) {
+      expect((await viewer.request.get(other.url)).status()).toBe(404)
+      const revisions = await viewer.request.get("/api/workshop/revisions")
+      expect(revisions.ok()).toBe(true)
+      expect(await revisions.text()).not.toContain(other.id)
+      expect(
+        (
+          await viewer.request.post("/api/workshop/tests", {
+            data: {
+              revisionId: other.id,
+              opponentId: "opponent:cautious",
+              presetId: "smoke-v1",
+            },
+          })
+        ).status(),
+      ).toBe(400)
+    }
+    await practice(page, false)
+    await practice(mobile, true)
+    await page.goto("/competitions")
+    const name = "Cup " + randomUUID().slice(0, 8)
+    await page.getByLabel("Competition name").fill(name)
+    await page
+      .getByRole("combobox", { name: "Arena", exact: true })
+      .selectOption("arena:standard-cross:v1")
+    await page.getByRole("button", { name: "Create and enter" }).click()
+    await page.waitForURL(/competitions\?id=/)
+    const room = page.url()
+    await expect(page.getByText(/Waiting for 1 more/)).toBeVisible()
+    const id = new URL(room).searchParams.get("id")
+    const forged = await mobile.request.post("/api/local-competitions", {
+      data: { action: "join", id, revision: a.id },
+    })
+    expect(forged.status()).toBe(409)
+    await mobile.goto("/competitions")
+    await mobile.getByRole("link", { name, exact: true }).click()
+    await mobile.getByRole("button", { name: "Join competition" }).click()
+    await expect(mobile.getByText(/4 Matches complete/)).toBeVisible({
+      timeout: 30000,
+    })
+    await expect(
+      page.getByRole("heading", { name: "Final standings" }),
+    ).toBeVisible({ timeout: 480000 })
+    await expect(mobile.getByRole("table")).toBeVisible({ timeout: 15000 })
+    expect(await mobile.getByRole("table").textContent()).toBe(
+      await page.getByRole("table").textContent(),
+    )
+    const response = await page.request.get("/api/local-competitions?id=" + id)
+    const [event] = await response.json()
+    expect(event.matches).toHaveLength(4)
+    expect(
+      new Set(
+        event.matches.map(
+          (m: { bottom: string; first: string }) => m.bottom + "/" + m.first,
+        ),
+      ).size,
+    ).toBe(4)
+    for (const handle of [host, guest]) {
+      const wins = event.matches.filter(
+        (m: { winner: string }) => m.winner === handle,
+      ).length
+      const draws = event.matches.filter(
+        (m: { winner: string }) => !m.winner,
+      ).length
+      expect(event.standings).toContainEqual({
+        handle,
+        wins,
+        draws,
+        losses: 4 - wins - draws,
+        points: 3 * wins + draws,
+      })
+    }
+    for (const viewer of [page, mobile]) {
+      expect(
+        await viewer.evaluate(
+          () =>
+            window.document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true)
+      await expect(
+        viewer.getByRole("link", { name: "Replay", exact: true }),
+      ).toHaveCount(4)
+    }
+    for (const [i, match] of event.matches.entries()) {
+      const viewer = i % 2 ? mobile : page
+      const result = await viewer.goto(
+        "/matches/" + encodeURIComponent(match.id) + "/replay",
+      )
+      expect(result?.status()).toBe(200)
+      await expectFullStart(viewer, "arena:standard-cross:v1")
+      await expect(
+        viewer.getByRole("link", { name: "Back to competition" }),
+      ).toHaveAttribute("href", "/competitions?id=" + id)
+      await expect(
+        viewer.getByText("Blue · @", { exact: false }),
+      ).toContainText(
+        "@" + match.bottom + " (bottom) / Orange · @" + match.top + " (top)",
+      )
+      const html = await result!.text()
+      for (const key of [
+        a.secret,
+        b.secret,
+        "strategyMemory",
+        "soldierMemory",
+        "objectivePayload",
+        "bytesBase64",
+        "strategySource",
+      ])
+        expect(html).not.toContain(key)
+    }
+    await mobile.goto("/account")
+    await mobile.getByRole("button", { name: "Sign out" }).click()
+    await expect(
+      mobile.getByRole("link", { name: "Sign in", exact: true }),
+    ).toBeVisible()
+    expect((await mobile.request.get(b.url)).status()).toBe(401)
+    await mobile.goto(room)
+    await expect(mobile.getByRole("table")).toBeVisible()
+  } finally {
+    await mobile.close()
+  }
+})
+
+test("Rust and Zig owners compile, reload and play saved revisions", async ({
+  page,
+}) => {
+  test.setTimeout(720000)
+  await register(page)
+  for (const language of ["rust", "zig"]) {
+    const revision = await submit(page, language)
+    await page.reload()
+    await page
+      .locator(".workshop-test-panel")
+      .getByRole("combobox", { name: "Revision", exact: true })
+      .selectOption(revision.id)
+    await practice(page, language === "rust")
+  }
+})
+
+test("three owners play a Smoke round robin and a spectator can replay it", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(900000)
+  const second = await browser.newPage()
+  const third = await browser.newPage()
+  try {
+    const handles = []
+    for (const [player, language] of [
+      [page, "rust"],
+      [second, "zig"],
+      [third, "python"],
+    ] as const) {
+      handles.push(await register(player))
+      await submit(player, language)
+    }
+    await page.goto("/competitions")
+    await page
+      .getByLabel("Competition name")
+      .fill("Round robin " + randomUUID().slice(0, 8))
+    await page.getByLabel("Players", { exact: true }).selectOption("3")
+    await page.getByRole("button", { name: "Create and enter" }).click()
+    await page.waitForURL(/competitions\?id=/)
+    const room = page.url()
+    const endpoint = "/api/local-competitions" + new URL(room).search
+    await second.goto(room)
+    await second.getByRole("button", { name: "Join competition" }).click()
+    await expect(page.getByText(/Waiting for 1 more/)).toBeVisible({
+      timeout: 30000,
+    })
+    const [waiting] = await (await page.request.get(endpoint)).json()
+    expect(waiting.matches).toBeNull()
+    expect(waiting.standings).toBeNull()
+    await third.goto(room)
+    await third.getByRole("button", { name: "Join competition" }).click()
+    await expect(
+      page.getByRole("heading", { name: "Final standings" }),
+    ).toBeVisible({ timeout: 720000 })
+    const [event] = await (await page.request.get(endpoint)).json()
+    expect(event.matches).toHaveLength(12)
+    expect(event.standings).toHaveLength(3)
+    for (const handle of handles) {
+      for (const other of handles.filter((other) => other !== handle)) {
+        for (const first of [handle, other]) {
+          expect(event.matches).toContainEqual(
+            expect.objectContaining({
+              bottom: handle,
+              top: other,
+              first,
+              status: "complete",
+            }),
+          )
+        }
+      }
+      const played = event.matches.filter(
+        (m: { bottom: string; top: string }) =>
+          m.bottom === handle || m.top === handle,
+      )
+      const wins = played.filter(
+        (m: { winner: string }) => m.winner === handle,
+      ).length
+      const draws = played.filter((m: { winner: string }) => !m.winner).length
+      expect(event.standings).toContainEqual({
+        handle,
+        wins,
+        draws,
+        losses: 8 - wins - draws,
+        points: 3 * wins + draws,
+      })
+    }
+    await third.goto("/account")
+    await third.getByRole("button", { name: "Sign out" }).click()
+    await expect(
+      third.getByRole("link", { name: "Sign in", exact: true }),
+    ).toBeVisible()
+    await third.goto(room)
+    await expect(
+      third.getByRole("link", { name: "Replay", exact: true }),
+    ).toHaveCount(12)
+    await third
+      .getByRole("link", { name: "Replay", exact: true })
+      .first()
+      .click()
+    await expectFullStart(third)
+  } finally {
+    await Promise.all([second.close(), third.close()])
+  }
+})

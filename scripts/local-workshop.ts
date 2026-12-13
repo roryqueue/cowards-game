@@ -5,24 +5,34 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
+import { createDatabasePool } from "@cowards/persistence/db"
+import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
 import { setupWorkshopDatabase } from "./local-workshop-db.js"
 import { runPreflight } from "./preflight.js"
 
 if (process.env.NODE_ENV === "production")
   throw new Error("Local practice only")
 const testing = process.argv.includes("--test")
-const runtimeOrigin = "http://127.0.0.1:3107"
-const goOrigin = "http://127.0.0.1:8087"
+const runtimeOrigin = testing
+  ? "http://127.0.0.1:3108"
+  : "http://127.0.0.1:3107"
+const goOrigin = testing ? "http://127.0.0.1:8088" : "http://127.0.0.1:8087"
+const composeDatabase =
+  "postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop"
+const database = checkWorkshopDatabase(
+  process.env.DATABASE_URL ?? composeDatabase,
+)
+if (testing) database.pathname = "/cowards_workshop_test"
 const secret = () => randomBytes(32).toString("hex")
 const env = {
   ...process.env,
-  DATABASE_URL:
-    process.env.DATABASE_URL ??
-    "postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop",
+  DATABASE_URL: database.href,
   COWARDS_GO_BACKEND_DATA_MODE: "local-workshop",
   COWARDS_GO_BACKEND_ADDR: new URL(goOrigin).host,
   COWARDS_GO_BACKEND_URL: goOrigin,
   COWARDS_GO_ORCHESTRATION: "1",
+  COWARDS_GO_AUTH_SESSION: "1",
+  COWARDS_GO_ACCOUNT_REVISIONS: "1",
   COWARDS_GO_BACKEND_INTERNAL_TOKEN: secret(),
   COWARDS_LOCAL_WORKSHOP: "1",
   COWARDS_RUNTIME_SERVICE_URL: runtimeOrigin,
@@ -82,13 +92,23 @@ async function ready(origin: string) {
 }
 
 async function run() {
-  try {
-    execFileSync("docker", ["image", "inspect", "node:24-alpine"], {
-      stdio: "ignore",
-    })
-  } catch {
-    execFileSync("docker", ["pull", "node:24-alpine"], { stdio: "inherit" })
+  if (testing && !process.env.DATABASE_URL) {
+    // Service tests submit real revisions and queue work. Keep them separate
+    // from the operator's Workshop even when both stacks run concurrently.
+    const admin = createDatabasePool({ connectionString: composeDatabase })
+    try {
+      const exists = await admin.query(
+        "select 1 from pg_database where datname='cowards_workshop_test'",
+      )
+      if (!exists.rowCount)
+        await admin.query("create database cowards_workshop_test")
+    } finally {
+      await admin.end()
+    }
   }
+  execFileSync("bash", ["scripts/build-practice-images.sh"], {
+    stdio: "inherit",
+  })
   const binary = join(temp, "workshop-go")
   execFileSync("go", ["build", "-tags", "localworkshop", "-o", binary, "."], {
     cwd: "apps/go-backend",
@@ -127,7 +147,9 @@ async function run() {
         "test",
         "--project=desktop",
         "--workers=1",
-        "workshop-to-replay.spec.ts",
+        ...(process.argv.includes("--alpha-only")
+          ? ["alpha.spec.ts"]
+          : ["alpha.spec.ts", "workshop-to-replay.spec.ts"]),
       ],
       ".",
       {

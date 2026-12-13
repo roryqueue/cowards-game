@@ -11,6 +11,7 @@
     "v1.38:phase262:review-fix-correction:v9": "pnpm exec tsx scripts/check-v1-38-phase-262-review-fix-correction-v9.ts --check",
     "v1.38:phase262:review-fix-correction:v10": "pnpm exec tsx scripts/check-v1-38-phase-262-review-fix-correction-v10.ts --check",
     "dev": "pnpm dev:full",
+    "dev:friends": "pnpm workshop:up && COWARDS_REQUIRE_ACCOUNT=1 node --import tsx scripts/local-workshop.ts",
     "dev:full": "pnpm workshop:up && node --import tsx scripts/local-workshop.ts",
     "workshop:up": "docker compose -f compose.workshop.yaml up -d --wait",
     "workshop:down": "docker compose -f compose.workshop.yaml down",
