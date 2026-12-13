@@ -70,11 +70,15 @@ export default async function ReplayPage({
     return <ReplayUnavailable data={data} />
   }
 
-  const practiceReview = isPracticeMatch(data.metadata.matchId, process.env)
-    ? buildPracticeReview(data)
-    : null
+  const localMatch = isPracticeMatch(data.metadata.matchId, process.env)
+  const practiceReview = localMatch ? buildPracticeReview(data) : null
   const seats = await readDuelSeats(data.metadata.matchId).catch(() => null)
   return (
-    <ReplayClient data={data} practiceReview={practiceReview} seats={seats} />
+    <ReplayClient
+      data={data}
+      localMatch={localMatch}
+      practiceReview={practiceReview}
+      seats={seats}
+    />
   )
 }

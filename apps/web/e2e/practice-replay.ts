@@ -9,6 +9,12 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
   const canvas = page.getByLabel("Replay board canvas")
   await expect(canvas).toBeVisible({ timeout: 45000 })
   await expect(page.getByText("Match start").first()).toBeVisible()
+  const evidence = page.getByTestId("replay-evidence-panel")
+  await expect(evidence).toContainText("Local · Unranked")
+  await expect(evidence).not.toContainText("counted play")
+  await expect(page.getByTestId("replay-tactical-panels")).toContainText(
+    "Board Control · Match end",
+  )
   const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === arenaId && a.schedulable,
   )!

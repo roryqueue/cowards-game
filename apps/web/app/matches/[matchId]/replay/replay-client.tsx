@@ -35,6 +35,7 @@ import {
 
 export interface ReplayClientProps {
   data: ReplayReadyDto
+  localMatch?: boolean
   practiceReview?: PracticeReview | null
   seats?: { id: string; bottom: string; top: string } | null
 }
@@ -49,6 +50,7 @@ type AnnotationFilter = "all" | string
 
 export function ReplayClient({
   data,
+  localMatch = false,
   practiceReview,
   seats,
 }: ReplayClientProps) {
@@ -126,7 +128,30 @@ export function ReplayClient({
   const ownerDebugAvailable = canShowOwnerDebug(data)
   const statusLabel = data.mode === "owner" ? "Owner debug" : "Public view"
   const countedState = data.competition?.countedState
-  const evidenceRows = replayEvidenceRows(data)
+  const evidenceRows = localMatch
+    ? [
+        { label: "status", value: "Local · Unranked" },
+        {
+          label: "arena",
+          value:
+            data.metadata.arenaVariantId === "arena:standard-cross:v1"
+              ? "Standard Cross"
+              : "Smoke",
+        },
+        {
+          label: "recording",
+          value:
+            "Playback reconstructs the public Chronicle. Private source, memory and objectives stay hidden.",
+        },
+        { label: "Chronicle hash", value: data.metadata.hash },
+      ]
+    : replayEvidenceRows(data)
+  const displaySeats = (text: string) =>
+    seats
+      ? text
+          .replaceAll(data.metadata.bottomPlayerId, "@" + seats.bottom)
+          .replaceAll(data.metadata.topPlayerId, "@" + seats.top)
+      : text
   const annotationCategories = useMemo(
     () => [
       "all",
@@ -238,7 +263,7 @@ export function ReplayClient({
             </dl>
           </section>
           <p className="replay-label">Outcome</p>
-          <p>{summary.outcome}</p>
+          <p>{displaySeats(summary.outcome)}</p>
           <p className="replay-label">Events</p>
           <p>{data.metadata.eventCount}</p>
         </aside>
@@ -524,7 +549,7 @@ export function ReplayClient({
               <article className="replay-tactical-panel" key={panel.id}>
                 <strong>
                   {panel.title}
-                  {practiceReview &&
+                  {localMatch &&
                     (panel.id === "action-mix"
                       ? " · Full Match"
                       : " · Match end")}
@@ -539,7 +564,9 @@ export function ReplayClient({
                           metric.tone ? `result-tone-${metric.tone}` : undefined
                         }
                       >
-                        {metric.value}
+                        {typeof metric.value === "string"
+                          ? displaySeats(metric.value)
+                          : metric.value}
                       </dd>
                     </Fragment>
                   ))}
@@ -553,7 +580,7 @@ export function ReplayClient({
             aria-label="Soldier status intelligence"
           >
             <p className="replay-label">
-              Soldier Status{practiceReview && " · Match end"}
+              Soldier Status{localMatch && " · Match end"}
             </p>
             <div className="replay-soldier-status-list">
               {intelligence.soldiers.map((soldier) => (
