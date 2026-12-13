@@ -20,6 +20,12 @@ The last attempt ended with SIGKILL of unknown cause after 25 successful termina
 
 The [offline retest](v1.38-RETEST.md) and [local walkthrough](../README.md) are available. See the [research summary](research/SUMMARY.md) for interpretation and the [roadmap](ROADMAP.md) for recommendations.
 
+## Local performance and recovery
+
+The [measurements and verification record](local-alpha-performance.md) cover the pass after `c73b5610`. Launch with one slot by default or use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm dev:friends` for rooms on a host with spare capacity. See [capacity and recovery](../docs/local-alpha.md#choose-queue-capacity). The original friends server stayed up during testing. A normal launcher restart picks up the changes.
+
+Across three warm Chromium samples, two slots cut median exhibition standings time from 24.50 to 16.48 seconds and round-robin time from 56.76 to 38.67 seconds. Solo improvement is uncertain. The runtime now checks each revision against the bounded submission cache and reaps Docker clients. Each Match gets new guest containers. A live Go kill and restart preserved two pending jobs, withheld standings and recovered only the two abandoned conditions by entrant retry. No rule, scoring, database schema or counted change. The next useful measurement is the delay between terminal persistence and the practice replay link.
+
 ## Earlier verification
 
 The v1.37 creation inventory still flags six paths present at `ef3cdc6a`. The local unranked runtime calls `MATCH_KERNEL.runMatchV119` directly. The public versioned function requires authenticated runtime results that this mode cannot supply. Five private research tools step the kernel directly. The aggregate boundary monitor reports the same inventory. Keep these findings visible when evaluating any future counted path.
