@@ -7,7 +7,6 @@ describe("/api/workshop/revisions/:revisionId/source", () => {
       new Request(
         "http://test.local/api/workshop/revisions/strategy-revision%3Ademo/source",
       ),
-      { params: { revisionId: "strategy-revision:demo" } },
     )
     const body = await response.json()
 

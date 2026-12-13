@@ -1,7 +1,7 @@
 import type { WorkshopErrorResponse } from "../../../../../workshop/types.js"
 
-const deprecatedWorkshopSourceAliasResponse = (): Response =>
-  Response.json(
+export async function GET(_request: Request): Promise<Response> {
+  return Response.json(
     {
       error:
         "Workshop revision source aliases are deprecated. Use account-owned Strategy source routes with a server-authorized account session.",
@@ -13,11 +13,4 @@ const deprecatedWorkshopSourceAliasResponse = (): Response =>
       },
     },
   )
-
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ revisionId: string }> | { revisionId: string } },
-): Promise<Response> {
-  await context.params
-  return deprecatedWorkshopSourceAliasResponse()
 }
