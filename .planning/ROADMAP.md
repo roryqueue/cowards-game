@@ -1,6 +1,6 @@
 # Product status and next steps
 
-The [v1.39 alpha](v1.39.md) is in progress. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
+The [v1.39 alpha](v1.39.md) is complete for local, unranked play. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
 ## 1. Play the local alpha
 

@@ -2,11 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.39
 milestone_name: Playable competitive alpha
-status: in_progress
+status: complete
 last_updated: "2026-12-13"
 ---
 
 # Project state
+
+**v1.39 is complete for local, unranked play.** Browser tests completed a two-player exhibition and a three-player round robin. The Docker matrix passed all 80 cases. No release tag was created.
 
 Run `pnpm dev:friends` for the [local alpha](../docs/local-alpha.md). Each account can practice on either arena and join an unranked exhibition or round robin. See the [implementation and verification record](v1.39.md) and [remaining counted requirements](../docs/alpha-counted.md). No hosted deployment authority is installed.
 
