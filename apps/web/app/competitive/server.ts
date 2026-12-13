@@ -77,11 +77,6 @@ export interface CompetitiveSessionSnapshot {
   user: CompetitiveUser | null
 }
 
-export interface ExhibitionCreateRequest {
-  presetId: CompetitionPresetId
-  revisionIds: StrategyRevisionId[]
-}
-
 export interface ExhibitionCreateResult {
   matchSetId: MatchSetId
   status: "queued"

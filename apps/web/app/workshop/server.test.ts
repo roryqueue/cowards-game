@@ -236,10 +236,9 @@ describe("Workshop server facade", () => {
     }
   })
 
-  it("delegates source, launch, and status lookups through injected services", async () => {
+  it("delegates launch and status lookups through injected services", async () => {
     const server = createWorkshopServer({
       withPool: async (fn) => fn({} as never),
-      getSource: async (_pool, revisionId) => `source:${revisionId}`,
       createTestMatchSet: async (_pool, input) => ({
         matchSetId: `match-set:${input.revisionId}`,
         status: "pending",
@@ -273,9 +272,6 @@ describe("Workshop server facade", () => {
       }),
     })
 
-    await expect(server.getRevisionSource("strategy-revision:1")).resolves.toBe(
-      "source:strategy-revision:1",
-    )
     await expect(
       server.launchTest({
         revisionId: "strategy-revision:1",
@@ -331,11 +327,9 @@ describe("Workshop server facade", () => {
 
   it("never queries private revision data to export analytics", async () => {
     const getSnapshot = vi.fn()
-    const getSource = vi.fn()
     const server = createWorkshopServer({
       withPool: async (fn) => fn({} as never),
       getSnapshot,
-      getSource,
       getAnalyticsSnapshot: async () => {
         throw Object.assign(new Error("database offline"), {
           code: "ECONNREFUSED",
@@ -345,7 +339,7 @@ describe("Workshop server facade", () => {
     const output = await server.exportAnalytics("json")
     expect(output).toHaveProperty("runs")
     expect(getSnapshot).not.toHaveBeenCalled()
-    expect(getSource).not.toHaveBeenCalled()
+    expect(server).not.toHaveProperty("getRevisionSource")
   })
 
   it("passes only the verified owner to storage and normalizes empty labels and notes", async () => {
@@ -364,8 +358,6 @@ describe("Workshop server facade", () => {
         expect(saved.strategyId).toBe("strategy:workshop:user:verified")
         return saved
       },
-      getSource: async (_, id, ownerId) =>
-        id === revision.id && ownerId === owner ? revision.source : null,
     })
     expect(
       (
@@ -375,8 +367,6 @@ describe("Workshop server facade", () => {
         )
       ).ok,
     ).toBe(true)
-    expect(await server.getRevisionSource(revision.id, owner)).toBe(validSource)
-    expect(await server.getRevisionSource(revision.id, "user:other")).toBeNull()
   })
 
   it("recognizes storage errors through nested causes", () => {

@@ -45,7 +45,6 @@ import {
   buildWorkshopRevision,
   createLocalWorkshopPractice,
   createWorkshopTestMatchSet,
-  GET_WORKSHOP_REVISION_SOURCE_SQL,
   getWorkshopTestSummary,
   insertWorkshopRevision,
   LIST_WORKSHOP_REVISIONS_SQL,
@@ -945,7 +944,7 @@ describe("Workshop service contracts", () => {
     expect(LIST_WORKSHOP_REVISIONS_SQL).toContain(
       "top_strategy_revision_id = sr.id",
     )
-    expect(GET_WORKSHOP_REVISION_SOURCE_SQL).toContain("strategy_id = $2")
+    expect(LIST_WORKSHOP_REVISIONS_SQL).toContain("s.owner_user_id = $2")
   })
 
   it("defines safe Workshop test summary vocabulary", () => {

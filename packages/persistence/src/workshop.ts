@@ -514,14 +514,6 @@ export const LIST_WORKSHOP_REVISIONS_SQL = `
   order by sr.created_at desc, sr.id desc
 `
 
-export const GET_WORKSHOP_REVISION_SOURCE_SQL = `
-  select source
-  from strategy_revisions
-  where id = $1
-    and strategy_id = $2
-    and exists (select 1 from strategies where id = $2 and owner_user_id = $3)
-`
-
 export const listWorkshopPresets = (): WorkshopPresetSummary[] =>
   (["smoke-v1", "standard-v1", "stress-v1"] as const).map((presetId) => {
     const preset = getMatchSetPresetV117(presetId)
@@ -1466,18 +1458,6 @@ export const insertWorkshopRevision = async (
     await createRepositories(pool).insertStrategyRevision(revision, identity)
   }
   return revision
-}
-
-export const getWorkshopRevisionSource = async (
-  pool: Pool,
-  revisionId: StrategyRevisionId,
-  owner: string = WORKSHOP_USER_ID,
-): Promise<string | null> => {
-  const result = await pool.query<{ source: string }>(
-    GET_WORKSHOP_REVISION_SOURCE_SQL,
-    [revisionId, workshopStrategyId(owner), owner],
-  )
-  return result.rows[0]?.source ?? null
 }
 
 type CurrentRuntimeServiceWorkshopFormat =

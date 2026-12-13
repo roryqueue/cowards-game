@@ -30,7 +30,6 @@ export type ReplayUnavailableReason =
   | "missing-public-evidence"
   | "stale-evidence"
   | "no-result"
-export type ReplayStatus = "ready" | "unavailable"
 
 export interface ReplayTimelineEntryDto {
   sequence: number

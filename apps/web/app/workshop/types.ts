@@ -144,11 +144,6 @@ export type WorkshopSubmitResponse =
       validation: StrategyRevisionValidationReport
     }
 
-export interface WorkshopSourceResponse {
-  revisionId: StrategyRevisionId
-  source: string
-}
-
 export interface WorkshopLaunchTestRequest {
   practiceSeries?: boolean
   rematchOpponent?: string
@@ -156,9 +151,6 @@ export interface WorkshopLaunchTestRequest {
   opponentId: WorkshopOpponentSummary["id"]
   presetId: WorkshopPresetSummary["id"]
 }
-
-export type WorkshopMatchHasReplay =
-  WorkshopTestSummary["matches"][number]["hasReplay"]
 
 export interface WorkshopLaunchTestResponse {
   matchSetId: MatchSetId

@@ -557,5 +557,3 @@ export const getMatchReplay = (
   matchId: MatchId,
   options?: GetMatchReplayOptions,
 ) => matchReplayServer.getMatchReplay(matchId, options)
-
-export type MatchReplayServer = ReturnType<typeof createMatchReplayServer>

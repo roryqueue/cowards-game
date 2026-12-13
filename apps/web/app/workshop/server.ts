@@ -5,7 +5,6 @@ import {
   createWorkshopTestMatchSet,
   createLocalWorkshopPractice,
   workshopRuntimeSemantics,
-  getWorkshopRevisionSource,
   getWorkshopSnapshot,
   getWorkshopStaticSnapshot,
   getWorkshopTestSummary,
@@ -24,11 +23,7 @@ import {
   getWorkshopAnalyticsSnapshot,
   seedWorkshopAnalyticsDemo,
 } from "@cowards/persistence/workshop-analytics"
-import type {
-  MatchSetId,
-  StrategyRevision,
-  StrategyRevisionId,
-} from "@cowards/spec"
+import type { MatchSetId, StrategyRevision } from "@cowards/spec"
 import {
   getSupportedStrategyLanguageBySourceFormat,
   getSupportedStrategyLanguageRecord,
@@ -36,6 +31,7 @@ import {
 } from "@cowards/spec"
 import type {
   WorkshopLaunchTestRequest,
+  WorkshopLaunchTestResponse,
   WorkshopInitialData,
   WorkshopSubmitRequest,
   WorkshopSubmitResponse,
@@ -48,7 +44,6 @@ type WithPool = <T>(fn: (pool: WorkshopPool) => Promise<T>) => Promise<T>
 export interface WorkshopServerDeps {
   withPool?: WithPool | undefined
   getSnapshot?: typeof getWorkshopSnapshot | undefined
-  getSource?: typeof getWorkshopRevisionSource | undefined
   insertRevision?: typeof insertWorkshopRevision | undefined
   buildRevision?: typeof buildWorkshopRevision | undefined
   createTestMatchSet?: typeof createWorkshopTestMatchSet | undefined
@@ -102,7 +97,6 @@ export { isStorageUnavailableError }
 export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
   const withPool = deps.withPool ?? withDatabasePool
   const snapshot = deps.getSnapshot ?? getWorkshopSnapshot
-  const source = deps.getSource ?? getWorkshopRevisionSource
   const insertRevision = deps.insertRevision ?? insertWorkshopRevision
   const revisionBuilder = deps.buildRevision ?? buildWorkshopRevision
   const createTest = deps.createTestMatchSet ?? createWorkshopTestMatchSet
@@ -185,24 +179,10 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
       return revisionToSummary(revision)
     },
 
-    async getRevisionSource(
-      revisionId: StrategyRevisionId,
-      owner?: string,
-    ): Promise<string | null> {
-      return withPool((pool) => source(pool, revisionId, owner))
-    },
-
     async launchTest(
       request: WorkshopLaunchTestRequest,
       owner?: string,
-    ): Promise<{
-      matchSetId: MatchSetId
-      matchIds: string[]
-      status: WorkshopTestSummary["status"]
-      matchCount: number
-      matches: WorkshopTestSummary["matches"]
-      scoring: WorkshopTestSummary["scoring"]
-    }> {
+    ): Promise<WorkshopLaunchTestResponse> {
       return withPool((pool) =>
         localWorkshopEnabled() && !deps.createTestMatchSet
           ? createLocalWorkshopPractice(pool, request, owner)
@@ -250,5 +230,3 @@ export const workshopServer = createWorkshopServer()
 
 export const getWorkshopInitialData = (owner?: string) =>
   workshopServer.getInitialData(owner)
-
-export type WorkshopServer = ReturnType<typeof createWorkshopServer>

@@ -110,10 +110,6 @@ export interface CreatePublicReadServiceOptions {
   fetchImpl?: typeof fetch | undefined
 }
 
-export const publicReadRouteOwnership = resolvePublicReadRouteOwnership(
-  process.env,
-)
-
 const requireGoClient = (
   routeId: PublicReadRouteId,
   goClient: PublicGoReadClient | null,
