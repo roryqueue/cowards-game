@@ -58,6 +58,16 @@ var errLocalEntry = errors.New("invalid or closed competition entry")
 
 func (w *localWorkshop) registerCompetitions(mux *http.ServeMux) {
 	auth := &LiveServer{pool: w.pool, now: time.Now}
+	mux.HandleFunc("GET /internal/workshop/matches/{matchId}/seats", func(rw http.ResponseWriter, r *http.Request) {
+		var eventID, bottom, top string
+		err := w.pool.QueryRow(r.Context(), `select d.event_id::text,ub.handle,ut.handle
+  from local_workshop_matches m join local_duels d on m.match_set_id=d.set_id
+  join local_entries b on b.event_id=d.event_id and b.revision_id=m.bottom_strategy_revision_id
+  join local_entries t on t.event_id=d.event_id and t.revision_id=m.top_strategy_revision_id
+  join users ub on b.user_id=ub.id join users ut on t.user_id=ut.id
+  where m.id=$1 and m.status='complete'`, r.PathValue("matchId")).Scan(&eventID, &bottom, &top)
+		localReply(rw, err, map[string]string{"id": eventID, "bottom": bottom, "top": top})
+	})
 	mux.HandleFunc("GET /internal/workshop/competitions", func(rw http.ResponseWriter, r *http.Request) {
 		list, err := w.competitions(r.Context(), r.URL.Query().Get("id"))
 		localReply(rw, err, list)

@@ -36,6 +36,7 @@ import {
 export interface ReplayClientProps {
   data: ReplayReadyDto
   practiceReview?: PracticeReview | null
+  seats?: { id: string; bottom: string; top: string } | null
 }
 
 const shortId = (id: string): string =>
@@ -46,7 +47,11 @@ const firstSoldierId = (data: ReplayReadyDto): string | null =>
 
 type AnnotationFilter = "all" | string
 
-export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
+export function ReplayClient({
+  data,
+  practiceReview,
+  seats,
+}: ReplayClientProps) {
   const boardRef = useRef<HTMLDivElement>(null)
   const changeAt = (index: number) =>
     practiceReview?.changes.find(
@@ -183,6 +188,11 @@ export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
         <div>
           <p className="replay-product-label">Coward&apos;s Game</p>
           <h1>Replay</h1>
+          {seats && (
+            <p>
+              Blue · @{seats.bottom} (bottom) / Orange · @{seats.top} (top)
+            </p>
+          )}
           <p className="replay-mono" title={data.metadata.matchId}>
             {shortId(data.metadata.matchId)}
           </p>
@@ -196,7 +206,11 @@ export function ReplayClient({ data, practiceReview }: ReplayClientProps) {
           ) : null}
           <span className="replay-muted">Public-safe projection</span>
           <div className="app-actions">
-            <a href="/watch">Watch</a>
+            {seats ? (
+              <a href={"/competitions?id=" + seats.id}>Back to competition</a>
+            ) : (
+              <a href="/watch">Watch</a>
+            )}
             <a href="/learn#trust">Trust</a>
           </div>
         </div>

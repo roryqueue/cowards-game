@@ -2608,6 +2608,9 @@ func (server *LiveServer) accountRevisionSummaries(ctx context.Context, userID s
 			SourceBytes:         row.SourceBytes,
 		})
 		readinessCategory := publicCountedEntryEligibilityCategory(readiness, row.LockedAt != nil)
+		if localPracticeMetadata(row.Metadata) {
+			readinessCategory = "runtime_lane_exhibition_only"
+		}
 		summary := map[string]any{
 			"apiVersion":                      serviceAPIVersion,
 			"kind":                            "strategyRevisionSummary",
@@ -3744,8 +3747,23 @@ func publicRuntimeMetadata(runtime map[string]any) map[string]any {
 	return publicRuntime
 }
 
+func localPracticeMetadata(metadata map[string]any) bool {
+	for _, tag := range sliceValue(metadata, "tags") {
+		if tag == "local-practice" {
+			return true
+		}
+	}
+	return false
+}
+
 func runtimeSemanticsForRevision(runtime map[string]any, metadata map[string]any, sourceHash string, sourceBytes int) map[string]any {
 	semantics := runtimeSemantics(runtime)
+	if localPracticeMetadata(metadata) {
+		semantics["countedPlayEligible"] = false
+		semantics["countedPlayLabel"] = "Not counted"
+		semantics["countedPlayReason"] = "Local practice and unranked exhibitions only."
+		return semantics
+	}
 	languageID := stringValue(mapValue(runtime, "language"), "id")
 	runtimeABI := stringValue(runtime, "abiVersion")
 	if stringValue(mapValue(runtime, "package"), "mode") != "none" {
@@ -3789,7 +3807,7 @@ func validationStatus(validation map[string]any) string {
 
 func runtimeAllowsCountedPlay(runtime map[string]any, metadata map[string]any, sourceHash string, sourceBytes int) bool {
 	runtimeABI := stringValue(runtime, "abiVersion")
-	if runtimeABI != selectedStrategyRuntimeABIVersion() {
+	if localPracticeMetadata(metadata) || runtimeABI != selectedStrategyRuntimeABIVersion() {
 		return false
 	}
 	language := mapValue(runtime, "language")
@@ -4047,7 +4065,7 @@ func providerValidationProof(providerID string, sourceHash string, sourceBytes i
 
 func runtimeAllowsNonCountedExhibition(runtime map[string]any, metadata map[string]any, sourceHash string, sourceBytes int) bool {
 	runtimeABI := stringValue(runtime, "abiVersion")
-	if runtimeABI != selectedStrategyRuntimeABIVersion() {
+	if localPracticeMetadata(metadata) || runtimeABI != selectedStrategyRuntimeABIVersion() {
 		return false
 	}
 	language := mapValue(runtime, "language")

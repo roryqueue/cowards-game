@@ -116,3 +116,14 @@ func TestLocalWorkshopTerrain(t *testing.T) {
 		t.Fatal("missing terrain accepted")
 	}
 }
+
+func TestLocalWorkshopAccountEligibility(t *testing.T) {
+	for _, lang := range []string{"typescript", "python", "rust", "zig"} {
+		runtime := map[string]any{"abiVersion": selectedStrategyRuntimeABIVersion(), "language": map[string]any{"id": lang}}
+		meta := map[string]any{"tags": []any{"local-practice"}}
+		info := runtimeSemanticsForRevision(runtime, meta, "", 0)
+		if info["countedPlayEligible"] != false || info["countedPlayLabel"] != "Not counted" || runtimeAllowsCountedPlay(runtime, meta, "", 0) || runtimeAllowsNonCountedExhibition(runtime, meta, "", 0) {
+			t.Fatal(lang, "local revision escaped local execution")
+		}
+	}
+}

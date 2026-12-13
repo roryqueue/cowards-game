@@ -357,3 +357,32 @@ function seriesSummary(
     },
   }
 }
+
+// Player handles are presentation data, separate from the hashed Chronicle.
+export async function readDuelSeats(
+  matchId: string,
+  env: Environment = process.env,
+) {
+  if (!isDuelMatchId(matchId) || !localWorkshopEnabled(env)) return null
+  const body = await readPractice(
+    "matches/" + encodeURIComponent(matchId) + "/seats",
+    env,
+    fetch,
+  )
+  const handle = (s: unknown): s is string =>
+    typeof s === "string" && /^[a-z0-9][a-z0-9_-]{2,31}$/.test(s)
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("id" in body) ||
+    typeof body.id !== "string" ||
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.id) ||
+    !("top" in body) ||
+    !("bottom" in body) ||
+    !handle(body.top) ||
+    !handle(body.bottom) ||
+    body.top === body.bottom
+  )
+    return null
+  return { id: body.id, bottom: body.bottom, top: body.top }
+}

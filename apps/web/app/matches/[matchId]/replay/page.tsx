@@ -1,4 +1,7 @@
-import { isPracticeMatch } from "../../../../lib/local-workshop.js"
+import {
+  isPracticeMatch,
+  readDuelSeats,
+} from "../../../../lib/local-workshop.js"
 import { buildPracticeReview } from "./practice-review.js"
 import { getMatchReplay } from "../../server.js"
 import { resolveOwnerDebugReplayOptions } from "./owner-debug.js"
@@ -70,5 +73,8 @@ export default async function ReplayPage({
   const practiceReview = isPracticeMatch(data.metadata.matchId, process.env)
     ? buildPracticeReview(data)
     : null
-  return <ReplayClient data={data} practiceReview={practiceReview} />
+  const seats = await readDuelSeats(data.metadata.matchId).catch(() => null)
+  return (
+    <ReplayClient data={data} practiceReview={practiceReview} seats={seats} />
+  )
 }

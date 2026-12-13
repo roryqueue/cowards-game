@@ -1,4 +1,4 @@
-import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
+import { localWorkshopEnabled } from "../../../lib/workshop-read-service-adapter.js"
 import { getAccountSessionId } from "../../../lib/account-service-adapter.js"
 import { allowLocalWorkshopWrite } from "../../../lib/local-workshop.js"
 import { SESSION_COOKIE_NAME } from "../../../lib/competitive-session.js"

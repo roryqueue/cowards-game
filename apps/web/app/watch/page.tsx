@@ -1,4 +1,4 @@
-import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
+import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { redirect } from "next/navigation.js"
 import {
   BoundaryNotice,
