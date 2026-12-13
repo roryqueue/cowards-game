@@ -244,25 +244,38 @@ function practiceRuntime(
   }
 }
 
-function runPractice(admitted: Practice) {
-  const request = timePractice("providers", () => ({
-    ...admitted,
-    bottom: verifyPracticeRevision(admitted.bottom),
-    top: verifyPracticeRevision(admitted.top),
+// Verify on the service side of the worker boundary. Submission and Match
+// admission share the same bounded compiler cache. Only checked copies cross
+// into the runner, never the caller's artifacts or a live guest.
+export function verifyPractice(admitted: Practice) {
+  return timePractice("providers", () => ({
+    requestId: admitted.requestId,
+    match: admitted.match,
+    checked: {
+      bottom: verifyPracticeRevision(admitted.bottom),
+      top: verifyPracticeRevision(admitted.top),
+    },
   }))
+}
+
+type VerifiedPractice = ReturnType<typeof verifyPractice>
+
+function runPractice(request: VerifiedPractice) {
   const bottom = timePractice("open", () =>
-    openPracticeContainer(request.bottom),
+    openPracticeContainer(request.checked.bottom),
   )
   try {
-    const top = timePractice("open", () => openPracticeContainer(request.top))
+    const top = timePractice("open", () =>
+      openPracticeContainer(request.checked.top),
+    )
     try {
       const runtimeFor = (playerId: string | undefined): StrategyRuntime => {
         if (playerId === request.match.bottomPlayerId) return bottomRuntime
         if (playerId === request.match.topPlayerId) return topRuntime
         throw new Error("Unknown entrant")
       }
-      const bottomRuntime = practiceRuntime(request.bottom, bottom)
-      const topRuntime = practiceRuntime(request.top, top)
+      const bottomRuntime = practiceRuntime(request.checked.bottom, bottom)
+      const topRuntime = practiceRuntime(request.checked.top, top)
       return timePractice("match", () =>
         MATCH_KERNEL.runMatchV119({
           ...request.match,
@@ -285,13 +298,13 @@ function runPractice(admitted: Practice) {
   }
 }
 
-export function executePractice(request: Practice) {
+export function executePractice(request: VerifiedPractice) {
   const execution = runPractice(request)
   return timePractice("chronicle", () => verifyRecording(request, execution))
 }
 
 function verifyRecording(
-  request: Practice,
+  request: VerifiedPractice,
   execution: ReturnType<typeof runPractice>,
 ) {
   if (execution.kind !== "completed") throw new Error(execution.failure.code)
@@ -365,7 +378,7 @@ export function createPracticeServer() {
   // parallel, including when a manual run-once overlaps the poller.
   let runner: Worker | undefined
   let busy = false
-  const run = (request: Practice) => {
+  const run = (request: VerifiedPractice) => {
     if (!runner) {
       const worker = new Worker(
         new URL("./local-runner.mjs", import.meta.url),
@@ -449,7 +462,7 @@ export function createPracticeServer() {
       const request = admitPractice(data)
       busy = true
       try {
-        return send(res, 200, await run(request))
+        return send(res, 200, await run(verifyPractice(request)))
       } catch {
         return send(res, 500, { ok: false, error: "practice_execution_failed" })
       } finally {

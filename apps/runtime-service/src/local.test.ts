@@ -19,6 +19,7 @@ import {
   admitPractice,
   createPracticeServer,
   executePractice,
+  verifyPractice,
 } from "./local.js"
 
 const source = `
@@ -242,7 +243,9 @@ describe("loopback practice runtime", () => {
 
   it("treats missing Docker as infrastructure failure without switching to a host adapter", () => {
     vi.stubEnv("PATH", "/no-such-directory")
-    expect(() => executePractice(admitPractice(request))).toThrow(/Practice/)
+    expect(() =>
+      executePractice(verifyPractice(admitPractice(request))),
+    ).toThrow(/Practice/)
   }, 20000)
 
   it("binds all 20 series positions to the scheduled opponent, side and initiative", () => {
@@ -341,8 +344,18 @@ describe("loopback practice runtime", () => {
   )
 
   it.runIf(docker)(
-    "recompiles before accepting an artifact, even when its own digest matches",
+    "rejects self-consistent substituted bytes even on a warm provider hit",
     () => {
+      const admitted = admitPractice(request)
+      const first = verifyPractice(admitted)
+      // Same source, different entrants. A cache hit must not need Docker,
+      // trust client artifacts or hand out mutable cached objects.
+      vi.stubEnv("PATH", "/no-such-directory")
+      first.checked.bottom.metadata.tags = []
+      const next = verifyPractice(admitted)
+      expect(next.checked.bottom.metadata.tags).toContain("local-practice")
+      expect(next.checked.bottom.id).toBe(bottom.id)
+      expect(next.checked.top.id).toBe(top.id)
       const bytes = Buffer.from("this is not compiled Strategy code")
       const altered = {
         ...bottom,
@@ -384,7 +397,9 @@ def soldier_brain(data):
           bottom: { ...result, id: bottom.id, source: python },
         },
       }
-      const { chronicle } = executePractice(admitPractice(pythonRequest))
+      const { chronicle } = executePractice(
+        verifyPractice(admitPractice(pythonRequest)),
+      )
       const projection = projectPublicChronicle(chronicle)
       expect(projection.events).toContainEqual(
         expect.objectContaining({
@@ -474,7 +489,7 @@ def soldier_brain(data):
     .each([request, ...[0, 1, 2, 3].map(seriesRequest), rematchRequest(18)])(
     "reconstructs a Docker Match with a complete canonical start for $match.matchId",
     (input) => {
-      const result = executePractice(admitPractice(input))
+      const result = executePractice(verifyPractice(admitPractice(input)))
       const chronicle: Chronicle = JSON.parse(JSON.stringify(result.chronicle))
       expect(createReplay(chronicle).ok).toBe(true)
       const visible = projectPublicChronicle(chronicle)
