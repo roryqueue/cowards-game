@@ -28,6 +28,7 @@ const env = {
 }
 const matchSetId =
   "match-set:workshop:practice:series-v1:41875f1e-d2c9-44e8-a868-00a598b9abd6"
+const arenaVariantId = "arena:smoke:v1"
 const revisionId = "strategy-revision:workshop:typescript:" + "f".repeat(64)
 const local = "player:workshop-local"
 const raw = () => {
@@ -36,6 +37,7 @@ const raw = () => {
   )
   return {
     revisionId,
+    arenaVariantId,
     opponentRevisionIds: rows.map(
       ({ index }) =>
         "strategy-revision:" + String(Math.floor(index / 4)).repeat(64),
@@ -134,11 +136,18 @@ describe("Local practice series", () => {
         await readPracticeSeriesHistory(env, async () =>
           Response.json({
             series: [
-              { revisionId, matchSetId: id, rematchOpponent: "untrusted" },
+              {
+                revisionId,
+                arenaVariantId,
+                matchSetId: id,
+                rematchOpponent: "untrusted",
+              },
             ],
           }),
         ),
-      ).toEqual([{ revisionId, matchSetId: id, rematchOpponent: slug }])
+      ).toEqual([
+        { revisionId, arenaVariantId, matchSetId: id, rematchOpponent: slug },
+      ])
       input.matches[0]!.matchId = "match:" + id + ":4"
       await expect(read(input, id)).rejects.toThrow()
       input.matches.pop()
@@ -148,6 +157,27 @@ describe("Local practice series", () => {
     expect(comparePracticeSeries(runs[0]!, runs[1]!)).toBeNull()
     full.conditions[16]!.opponentRevisionId = "changed"
     expect(comparePracticeSeries(runs[4]!, full)).toBeNull()
+  })
+
+  it("accepts four language IDs and prevents cross-arena comparisons", async () => {
+    const smoke = await read(raw())
+    for (const language of ["typescript", "python", "rust", "zig"]) {
+      const standard = await read({
+        ...raw(),
+        revisionId: revisionId.replace("typescript", language),
+        arenaVariantId: "arena:standard-cross:v1",
+      })
+      expect(
+        canCompareRuns(standard, { ...smoke, matchSetId: "another" }),
+      ).toBe(false)
+      expect(comparePracticeSeries(standard, smoke)).toBeNull()
+    }
+    await expect(
+      read({ ...raw(), arenaVariantId: "arena:open-field:v1" }),
+    ).rejects.toThrow("arena")
+    await expect(read({ ...raw(), arenaVariantId: undefined })).rejects.toThrow(
+      "arena",
+    )
   })
 
   it("rejects malformed rematch IDs before calling the backend", async () => {
@@ -235,17 +265,19 @@ describe("Local practice series", () => {
   it("exposes only local series references, and only in local mode", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({
-        series: [{ revisionId, matchSetId, source: "private" }],
+        series: [{ revisionId, arenaVariantId, matchSetId, source: "private" }],
       }),
     )
     expect(await readPracticeSeriesHistory({}, fetchImpl)).toBeNull()
     expect(fetchImpl).not.toHaveBeenCalled()
     expect(await readPracticeSeriesHistory(env, fetchImpl)).toEqual([
-      { revisionId, matchSetId },
+      { revisionId, arenaVariantId, matchSetId },
     ])
     await expect(
       readPracticeSeriesHistory(env, async () =>
-        Response.json({ series: [{ revisionId, matchSetId: "invalid" }] }),
+        Response.json({
+          series: [{ revisionId, arenaVariantId, matchSetId: "invalid" }],
+        }),
       ),
     ).rejects.toThrow()
   })

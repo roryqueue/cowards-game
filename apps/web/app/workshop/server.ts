@@ -14,6 +14,7 @@ import {
   type WorkshopTestSummary,
   validateWorkshopSource,
   WORKSHOP_STRATEGY_ID,
+  workshopStrategyId,
 } from "@cowards/persistence/workshop"
 import {
   comparePersistedWorkshopAnalyticsRuns,
@@ -72,7 +73,7 @@ const revisionToSummary = (
   validation: revision.validation,
   revision: {
     id: revision.id,
-    strategyId: WORKSHOP_STRATEGY_ID,
+    strategyId: revision.strategyId ?? WORKSHOP_STRATEGY_ID,
     label: revision.metadata.label,
     notes: revision.metadata.notes,
     createdBy: revision.metadata.createdBy,
@@ -104,18 +105,16 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
   const source = deps.getSource ?? getWorkshopRevisionSource
   const insertRevision = deps.insertRevision ?? insertWorkshopRevision
   const revisionBuilder = deps.buildRevision ?? buildWorkshopRevision
-  const createTest =
-    deps.createTestMatchSet ??
-    (localWorkshopEnabled()
-      ? createLocalWorkshopPractice
-      : createWorkshopTestMatchSet)
+  const createTest = deps.createTestMatchSet ?? createWorkshopTestMatchSet
   const testSummary = deps.getTestSummary ?? getWorkshopTestSummary
   const analyticsSnapshot =
     deps.getAnalyticsSnapshot ?? getWorkshopAnalyticsSnapshot
-  const loadInitialData = async (): Promise<WorkshopInitialData> => {
+  const loadInitialData = async (
+    owner?: string,
+  ): Promise<WorkshopInitialData> => {
     try {
       return await withPool(async (pool) => ({
-        ...(await snapshot(pool)),
+        ...(await snapshot(pool, owner)),
         analytics: await analyticsSnapshot(pool),
       }))
     } catch (error) {
@@ -139,6 +138,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
 
     async submitSource(
       request: WorkshopSubmitRequest,
+      owner?: string,
     ): Promise<WorkshopSubmitResponse> {
       const sourceFormat = request.sourceFormat ?? "typescript"
       const validation =
@@ -162,33 +162,40 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
         )
       }
 
-      const revision = revisionBuilder({
-        source: request.source,
-        sourceFormat,
-        runtime: request.runtime,
-        validation,
-        engineCompatibility: request.engineCompatibility,
-        metadata: request.metadata,
-        runtimeServiceValidated: request.runtimeServiceValidated,
-        label: normalizeOptionalText(request.label) ?? "Workshop revision",
-        notes: normalizeOptionalText(request.notes),
-      })
+      const revision = revisionBuilder(
+        {
+          source: request.source,
+          sourceFormat,
+          runtime: request.runtime,
+          validation,
+          engineCompatibility: request.engineCompatibility,
+          metadata: request.metadata,
+          runtimeServiceValidated: request.runtimeServiceValidated,
+          label: normalizeOptionalText(request.label) ?? "Workshop revision",
+          notes: normalizeOptionalText(request.notes),
+        },
+        owner,
+      )
 
-      if (revision.strategyId !== WORKSHOP_STRATEGY_ID) {
+      if (revision.strategyId !== workshopStrategyId(owner)) {
         throw new Error("Invalid Workshop revision strategy id")
       }
 
-      await withPool((pool) => insertRevision(pool, revision))
+      await withPool((pool) => insertRevision(pool, revision, owner))
       return revisionToSummary(revision)
     },
 
     async getRevisionSource(
       revisionId: StrategyRevisionId,
+      owner?: string,
     ): Promise<string | null> {
-      return withPool((pool) => source(pool, revisionId))
+      return withPool((pool) => source(pool, revisionId, owner))
     },
 
-    async launchTest(request: WorkshopLaunchTestRequest): Promise<{
+    async launchTest(
+      request: WorkshopLaunchTestRequest,
+      owner?: string,
+    ): Promise<{
       matchSetId: MatchSetId
       matchIds: string[]
       status: WorkshopTestSummary["status"]
@@ -196,7 +203,11 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
       matches: WorkshopTestSummary["matches"]
       scoring: WorkshopTestSummary["scoring"]
     }> {
-      return withPool((pool) => createTest(pool, request))
+      return withPool((pool) =>
+        localWorkshopEnabled() && !deps.createTestMatchSet
+          ? createLocalWorkshopPractice(pool, request, owner)
+          : createTest(pool, request),
+      )
     },
 
     async getTestSummary(
@@ -206,7 +217,11 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
     },
 
     async exportAnalytics(format: "json" | "csv") {
-      const analytics = await loadInitialData().then((data) => data.analytics)
+      // Analytics uses demonstration profiles. It never needs private revisions.
+      const analytics = await withPool(analyticsSnapshot).catch((error) => {
+        if (!isStorageUnavailableError(error)) throw error
+        return createWorkshopAnalyticsDemoSnapshot()
+      })
       return createWorkshopAnalyticsExport(analytics, format)
     },
 
@@ -233,6 +248,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
 
 export const workshopServer = createWorkshopServer()
 
-export const getWorkshopInitialData = () => workshopServer.getInitialData()
+export const getWorkshopInitialData = (owner?: string) =>
+  workshopServer.getInitialData(owner)
 
 export type WorkshopServer = ReturnType<typeof createWorkshopServer>

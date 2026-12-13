@@ -1,8 +1,15 @@
+import { Buffer } from "node:buffer"
 import {
   allowLocalWorkshopWrite,
+  workshopOwner,
+  workshopSignInRequired,
   workshopRuntimeEndpoint,
 } from "../../../../lib/local-workshop.js"
-import { getSupportedStrategyLanguageBySourceFormat } from "@cowards/spec"
+import {
+  STRATEGY_SOURCE_BYTES,
+  StrategyRevisionValidationReportSchema,
+  getSupportedStrategyLanguageBySourceFormat,
+} from "@cowards/spec"
 import { workshopServer } from "../../../workshop/server.js"
 import { isStorageUnavailableError } from "../../../workshop/server.js"
 import type {
@@ -44,6 +51,7 @@ const runtimeServiceValidateStrategy = async (
     response = await fetch(`${endpoint}/validate-strategy`, {
       method: "POST",
       redirect: "error",
+      signal: AbortSignal.timeout(45_000),
       headers: {
         "content-type": "application/json",
         "x-cowards-private-artifact-token": privateArtifactToken,
@@ -73,14 +81,22 @@ const runtimeServiceValidateStrategy = async (
         "Strategy submission could not complete because runtime-service returned an unsupported response.",
     }
   }
-  if (!response.ok || result.ok !== true) {
-    return {
-      validation: result.validation as WorkshopSubmitRequest["validation"],
-    }
-  }
+  const report = StrategyRevisionValidationReportSchema.safeParse(
+    result.validation,
+  )
+  if (
+    result.kind !== "strategyValidation" ||
+    result.sourceFormat !== sourceFormat ||
+    !report.success ||
+    result.ok !== report.data.valid ||
+    (!response.ok && report.data.valid) ||
+    response.status >= 500
+  )
+    return { error: runtimeServiceSubmitError(sourceFormat) }
+  if (!report.data.valid) return { validation: report.data }
   return {
     runtime: result.runtime as WorkshopSubmitRequest["runtime"],
-    validation: result.validation as WorkshopSubmitRequest["validation"],
+    validation: report.data,
     engineCompatibility:
       result.engineCompatibility as WorkshopSubmitRequest["engineCompatibility"],
     metadata: result.metadata as WorkshopSubmitRequest["metadata"],
@@ -89,8 +105,13 @@ const runtimeServiceValidateStrategy = async (
 }
 
 export async function GET(): Promise<Response> {
-  const data = await workshopServer.getInitialData()
-  return Response.json({ revisions: data.revisions })
+  const owner = await workshopOwner()
+  if (!owner) return workshopSignInRequired()
+  const data = await workshopServer.getInitialData(owner.id)
+  return Response.json(
+    { revisions: data.revisions },
+    { headers: { "cache-control": "private, no-store" } },
+  )
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -99,8 +120,14 @@ export async function POST(request: Request): Promise<Response> {
       { error: "Expected a local Workshop JSON request." },
       { status: 403 },
     )
-  const body = (await request.json()) as Record<string, unknown>
-  if (typeof body.source !== "string" || body.source.length === 0) {
+  const owner = await workshopOwner()
+  if (!owner) return workshopSignInRequired()
+  const body: unknown = await request.json().catch(() => null)
+  if (
+    !isRecord(body) ||
+    typeof body.source !== "string" ||
+    body.source.length === 0
+  ) {
     return Response.json(
       { error: "source is required" } satisfies WorkshopErrorResponse,
       { status: 400 },
@@ -121,22 +148,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const sourceFormat = body.sourceFormat ?? "typescript"
-  if (
-    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
-    sourceFormat !== "typescript"
-  ) {
+  if (Buffer.byteLength(body.source) > STRATEGY_SOURCE_BYTES)
     return Response.json(
-      { error: "Local practice requires TypeScript." },
-      { status: 400 },
+      { error: "Strategy source exceeds 64 KiB." },
+      { status: 413 },
     )
-  }
-  const runtimeValidation =
-    sourceFormat === "typescript" ||
-    sourceFormat === "python" ||
-    sourceFormat === "rust" ||
-    sourceFormat === "zig"
-      ? await runtimeServiceValidateStrategy(sourceFormat, body.source)
-      : {}
+  const runtimeValidation = await runtimeServiceValidateStrategy(
+    sourceFormat,
+    body.source,
+  )
   if ("error" in runtimeValidation) {
     return Response.json(
       { error: runtimeValidation.error } satisfies WorkshopErrorResponse,
@@ -146,13 +166,16 @@ export async function POST(request: Request): Promise<Response> {
 
   let response: Awaited<ReturnType<typeof workshopServer.submitSource>>
   try {
-    response = await workshopServer.submitSource({
-      source: body.source,
-      sourceFormat,
-      ...runtimeValidation,
-      ...(typeof body.label === "string" ? { label: body.label } : {}),
-      ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
-    } satisfies WorkshopSubmitRequest)
+    response = await workshopServer.submitSource(
+      {
+        source: body.source,
+        sourceFormat,
+        ...runtimeValidation,
+        ...(typeof body.label === "string" ? { label: body.label } : {}),
+        ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
+      } satisfies WorkshopSubmitRequest,
+      owner.id,
+    )
   } catch (error) {
     if (!isStorageUnavailableError(error)) {
       return Response.json(

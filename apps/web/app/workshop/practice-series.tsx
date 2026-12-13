@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import type {
+  MatchSetPresetId,
   PracticeSeries,
   SeriesRef,
   WorkshopRevisionSummary,
@@ -315,19 +316,28 @@ function Results({
   )
 }
 
+const arenaLabel = (id: SeriesRef["arenaVariantId"]) =>
+  id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
+
 export function PracticeSeriesPanel({
+  presetId,
+  onPresetChange,
   revision,
   enabled,
   message,
   revisions,
   opponents,
 }: {
+  presetId: MatchSetPresetId
+  onPresetChange: (presetId: MatchSetPresetId) => void
   opponents: { slug: string; label: string }[]
   revision: WorkshopRevisionSummary | undefined
   enabled: boolean
   message: string
   revisions: WorkshopRevisionSummary[]
 }) {
+  const arenaVariantId: SeriesRef["arenaVariantId"] =
+    presetId === "standard-v1" ? "arena:standard-cross:v1" : "arena:smoke:v1"
   const format = useRef<HTMLSelectElement>(null)
   const [history, setHistory] = useState<SeriesRef[]>([])
   const [rematch, setRematch] = useState("")
@@ -367,6 +377,7 @@ export function PracticeSeriesPanel({
       "All five"
     const runs = history.filter(
       (entry) =>
+        entry.arenaVariantId === item.arenaVariantId &&
         entry.revisionId === item.revisionId &&
         entry.rematchOpponent === item.rematchOpponent,
     )
@@ -374,6 +385,8 @@ export function PracticeSeriesPanel({
       runs.length > 1 ? " · Run " + (runs.length - runs.indexOf(item)) : ""
     return (
       label +
+      " · " +
+      arenaLabel(item.arenaVariantId) +
       " · " +
       scope +
       " · " +
@@ -436,7 +449,7 @@ export function PracticeSeriesPanel({
           revisionId: revision.id,
           practiceSeries: true,
           rematchOpponent: rematch || undefined,
-          presetId: "smoke-v1",
+          presetId,
           opponentId: "opponent:cautious",
         }),
       })
@@ -448,6 +461,7 @@ export function PracticeSeriesPanel({
       setHistory((items) =>
         [
           {
+            arenaVariantId,
             matchSetId: data.matchSetId,
             revisionId: revision.id,
             ...(rematch && { rematchOpponent: rematch }),
@@ -474,7 +488,8 @@ export function PracticeSeriesPanel({
       <div>
         <h2 className="workshop-heading">Practice series</h2>
         <p className="workshop-muted">
-          Unranked on Smoke · Both sides · Both initiative orders
+          Unranked on {arenaLabel(arenaVariantId)} · Both sides · Both
+          initiative orders
         </p>
       </div>
       <div className="series-launch">
@@ -589,6 +604,11 @@ export function PracticeSeriesPanel({
               (opponent) => opponent.label === label,
             )
             if (!option) return
+            onPresetChange(
+              latest.series?.arenaVariantId === "arena:standard-cross:v1"
+                ? "standard-v1"
+                : "smoke-v1",
+            )
             setRematch(option.slug)
             format.current?.focus({ preventScroll: true })
             format.current

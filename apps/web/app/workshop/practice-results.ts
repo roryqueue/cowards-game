@@ -35,6 +35,7 @@ export function seriesStats(series: Pick<PracticeSeries, "matches">) {
 export function canCompareRuns(current: SeriesRef, previous: SeriesRef) {
   return (
     current.matchSetId !== previous.matchSetId &&
+    current.arenaVariantId === previous.arenaVariantId &&
     (!previous.rematchOpponent ||
       current.rematchOpponent === previous.rematchOpponent)
   )
@@ -64,6 +65,7 @@ export function comparePracticeSeries(
   previous: PracticeSeries,
 ) {
   if (
+    current.arenaVariantId !== previous.arenaVariantId ||
     current.status !== "complete" ||
     previous.status !== "complete" ||
     seriesStats(previous).decided !== previous.matchCount ||

@@ -43,10 +43,35 @@ it("admits a roster opponent only for a local series request", async () => {
   }
   expect(workshopServer.launchTest).not.toHaveBeenCalled()
   expect((await launch({ ...input, seed: "ignored" })).status).toBe(201)
-  expect(workshopServer.launchTest).toHaveBeenCalledWith({
-    ...input,
-    revisionId: "saved",
-    presetId: "smoke-v1",
-    opponentId: "opponent:cautious",
-  })
+  expect(workshopServer.launchTest).toHaveBeenCalledWith(
+    {
+      ...input,
+      revisionId: "saved",
+      presetId: "smoke-v1",
+      opponentId: "opponent:cautious",
+    },
+    "user:local",
+  )
+})
+
+it("ignores owner claims and blocks guest launches when the host requires an account", async () => {
+  vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+  vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+  vi.stubEnv("COWARDS_REQUIRE_ACCOUNT", "1")
+  expect(
+    (await launch({ owner: "user:other", ownerUserId: "user:other" })).status,
+  ).toBe(401)
+  expect(workshopServer.launchTest).not.toHaveBeenCalled()
+  vi.stubEnv("COWARDS_REQUIRE_ACCOUNT", "0")
+  expect(
+    (await launch({ owner: "user:other", ownerUserId: "user:other" })).status,
+  ).toBe(201)
+  expect(workshopServer.launchTest).toHaveBeenCalledWith(
+    {
+      revisionId: "saved",
+      presetId: "smoke-v1",
+      opponentId: "opponent:cautious",
+    },
+    "user:local",
+  )
 })

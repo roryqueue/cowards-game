@@ -1,7 +1,10 @@
+import { getCurrentAccountReadUser } from "./account-service-boundary.js"
+import { getAccountSessionId } from "./account-service-adapter.js"
 import { localWorkshopEnabled } from "./workshop-read-service-adapter.js"
 import {
   SERVICE_API_VERSION,
   isPracticeSeriesId,
+  isDuelMatchId,
   practiceSeriesSlot,
   practiceSeriesScope,
   parsePracticeSeriesMatchId,
@@ -17,6 +20,24 @@ import type {
 } from "../app/workshop/types.js"
 
 type Environment = Record<string, string | undefined>
+
+// Resolve ownership from the HttpOnly session, never JSON, URL or forwarded
+// browser headers. A stale session must not write to the shared guest account.
+export async function workshopOwner(env: Environment = process.env) {
+  const guest = { id: "user:local", handle: null }
+  if (!localWorkshopEnabled(env)) return guest
+  if (env.COWARDS_GO_AUTH_SESSION === "1" && (await getAccountSessionId())) {
+    const user = await getCurrentAccountReadUser()
+    return user ? { id: user.id, handle: user.handle } : null
+  }
+  return env.COWARDS_REQUIRE_ACCOUNT === "1" ? null : guest
+}
+
+export const workshopSignInRequired = () =>
+  Response.json(
+    { error: "Sign in to use this Workshop." },
+    { status: 401, headers: { "cache-control": "private, no-store" } },
+  )
 
 const loopbackOrigin = (value: string | undefined): string => {
   const url = new URL(value ?? "")
@@ -66,7 +87,8 @@ const practiceSet =
 
 export const isPracticeMatch = (matchId: string, env: Environment) =>
   localWorkshopEnabled(env) &&
-  (parsePracticeSeriesMatchId(matchId) !== null ||
+  (isDuelMatchId(matchId) ||
+    parsePracticeSeriesMatchId(matchId) !== null ||
     (matchId.startsWith("match:") &&
       matchId.endsWith(":0") &&
       practiceSet.test(matchId.slice(6, -2))))
@@ -79,8 +101,16 @@ const readPractice = async (
   const origin = loopbackOrigin(env.COWARDS_GO_BACKEND_URL)
   const token = env.COWARDS_GO_BACKEND_INTERNAL_TOKEN?.trim()
   if (!token) throw new Error("Missing local Workshop service token.")
+  // Match replays are public. Queue status and history are private.
+  const headers: Record<string, string> = { "x-cowards-internal-token": token }
+  if (!path.startsWith("matches/")) {
+    const owner = await workshopOwner(env)
+    if (!owner) return null
+    if (owner.id !== "user:local")
+      headers["x-cowards-workshop-owner"] = owner.id
+  }
   const response = await fetchImpl(`${origin}/internal/workshop/${path}`, {
-    headers: { "x-cowards-internal-token": token },
+    headers,
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(10000),
@@ -168,7 +198,19 @@ export const readPracticeTestSummary = async (
 
 const isLocalRevision = (id: unknown): id is string =>
   typeof id === "string" &&
-  /^strategy-revision:workshop:typescript:[0-9a-f]{64}$/.test(id)
+  /^strategy-revision:workshop:(typescript|python|rust|zig):[0-9a-f]{64}$/.test(
+    id,
+  )
+
+function readArena(value: object): SeriesRef["arenaVariantId"] {
+  if (
+    "arenaVariantId" in value &&
+    (value.arenaVariantId === "arena:smoke:v1" ||
+      value.arenaVariantId === "arena:standard-cross:v1")
+  )
+    return value.arenaVariantId
+  throw new Error("Invalid practice arena.")
+}
 
 export async function readPracticeSeriesHistory(
   env: Environment = process.env,
@@ -176,6 +218,7 @@ export async function readPracticeSeriesHistory(
 ): Promise<SeriesRef[] | null> {
   if (!localWorkshopEnabled(env)) return null
   const data = await readPractice("series", env, fetchImpl)
+  if (data === null) return null
   if (
     !data ||
     typeof data !== "object" ||
@@ -201,6 +244,7 @@ export async function readPracticeSeriesHistory(
     return {
       matchSetId: item.matchSetId,
       revisionId: item.revisionId,
+      arenaVariantId: readArena(item),
       ...(rematchOpponent && { rematchOpponent }),
     }
   })
@@ -299,6 +343,7 @@ function seriesSummary(
   return {
     matchSetId,
     revisionId: body.revisionId,
+    arenaVariantId: readArena(body),
     ...(scope.rematchOpponent && { rematchOpponent: scope.rematchOpponent }),
     matchCount: matches.length,
     matchIds: matches.map((m) => m.matchId),

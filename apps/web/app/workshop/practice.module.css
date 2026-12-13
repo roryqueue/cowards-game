@@ -1,0 +1,43 @@
+.practice :global(.workshop-grid) > *,
+.practice :global(.workshop-panel) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+@media (max-width: 1179px) {
+  .practice :global(.workshop-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 759px) {
+  .practice :global(.workshop-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .practice :global(.workshop-template-panel) {
+    order: 9;
+  }
+
+  .practice :global(.workshop-revision-panel) {
+    order: 8;
+  }
+
+  .practice :global(.series-panel) {
+    order: 7;
+  }
+
+  .practice :global(.workshop-test-panel) {
+    order: 6;
+  }
+
+  .practice textarea {
+    font-size: 16px;
+  }
+}

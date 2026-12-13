@@ -174,6 +174,7 @@ export interface WorkshopErrorResponse {
 }
 
 export interface SeriesRef {
+  arenaVariantId: "arena:smoke:v1" | "arena:standard-cross:v1"
   rematchOpponent?: string
   matchSetId: string
   revisionId: string

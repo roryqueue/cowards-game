@@ -6,6 +6,7 @@ import type {
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
 } from "@cowards/spec"
+import styles from "./practice.module.css"
 import { StrategySourceEditor } from "./monaco-editor.js"
 import type {
   WorkshopSampleSummary,
@@ -55,6 +56,7 @@ import {
 export interface WorkshopClientProps {
   initialData: WorkshopInitialData
   localPractice?: boolean
+  accountHandle?: string | null
   practiceOpponents?: { slug: string; label: string }[]
 }
 
@@ -87,6 +89,7 @@ const normalizeEditorSourceFormat = (
 export function WorkshopClient({
   initialData,
   localPractice = false,
+  accountHandle,
   practiceOpponents = [],
 }: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
@@ -282,6 +285,7 @@ export function WorkshopClient({
     window.clearTimeout(scheduledCheck.current)
     const request = ++validationRequest.current
     setChecking(true)
+    setSubmitError("")
     try {
       const response = await fetch("/api/workshop/validate", {
         method: "POST",
@@ -293,7 +297,16 @@ export function WorkshopClient({
         validation: StrategyRevisionValidationReport
       }
       if (request !== validationRequest.current) return
-      if (!body.validation) throw new Error("Missing validation")
+      if (!body.validation) {
+        setValidation(null)
+        setChecker(null)
+        setSubmitError(
+          response.status === 413
+            ? "Strategy source exceeds 64 KiB."
+            : "Validation unavailable. Check your session and try again.",
+        )
+        return
+      }
       setValidation(body.validation)
       setChecker(body.checker ?? null)
       setValidationSource(nextSource)
@@ -309,14 +322,15 @@ export function WorkshopClient({
   }
 
   useEffect(() => {
-    if (!isDirty) {
+    // Never spawn a local compiler in response to every typing pause.
+    if (!isDirty || localPractice) {
       return
     }
     scheduledCheck.current = window.setTimeout(() => {
       void validateSource(source)
     }, 500)
     return () => window.clearTimeout(scheduledCheck.current)
-  }, [source, sourceFormat, isDirty])
+  }, [source, sourceFormat, isDirty, localPractice])
 
   const applyTemplate = (template: WorkshopTemplateSummary) => {
     if (isDirty && !window.confirm(replaceDraftCopy)) {
@@ -329,7 +343,11 @@ export function WorkshopClient({
     setSelectedSampleId("")
     setSourceFormat(normalizeEditorSourceFormat(template.sourceFormat))
     setSource(template.source)
-    setValidation(template.validation)
+    setValidation(localPractice ? null : template.validation)
+    if (localPractice) {
+      setLabel(template.label)
+      setNotes("")
+    }
     setChecker(null)
     setValidationSource(template.source)
     setValidationSourceFormat(
@@ -544,8 +562,17 @@ export function WorkshopClient({
   }
 
   const loadRevisionSource = async (revisionId: string) => {
-    const response = await fetch(getAccountRevisionSourceHref(revisionId))
+    if (isDirty && !window.confirm(replaceDraftCopy)) return
+    const version = ++draftVersion.current
+    const response = await fetch(getAccountRevisionSourceHref(revisionId), {
+      cache: "no-store",
+    }).catch(() => null)
+    if (!response) {
+      setSubmitError("Could not load this revision. Retry when connected.")
+      return
+    }
     const body = await response.text()
+    if (draftVersion.current !== version) return
     if (!response.ok) {
       let error = "Revision source could not be loaded."
       try {
@@ -561,21 +588,24 @@ export function WorkshopClient({
       setSubmitError(error)
       return
     }
+    const saved = revisions.find((revision) => revision.id === revisionId)
+    if (!saved) return
+    replacePracticeDraft()
+    setSelectedTemplateId("")
+    setSelectedStarterId("")
+    setSelectedAdvancedId("")
+    setSelectedSampleId("")
     setSource(body)
-    setSourceFormat(
-      normalizeEditorSourceFormat(
-        revisions.find((revision) => revision.id === revisionId)?.sourceFormat,
-      ),
-    )
+    const language = normalizeEditorSourceFormat(saved.sourceFormat)
+    setSourceFormat(language)
+    setValidationSourceFormat(language)
     setValidation(null)
     setChecker(null)
     setValidationSource("")
-    setValidationSourceFormat(
-      normalizeEditorSourceFormat(
-        revisions.find((revision) => revision.id === revisionId)?.sourceFormat,
-      ),
-    )
-    setIsDirty(true)
+    setLabel(saved.label ?? "Workshop revision")
+    setNotes(saved.notes ?? "")
+    setSelectedRevisionId(revisionId)
+    setIsDirty(!localPractice)
   }
 
   const refreshTestStatus = async (matchSetId = testResult?.matchSetId) => {
@@ -626,6 +656,10 @@ export function WorkshopClient({
         return
       }
       setTestResult(body)
+    } catch {
+      setTestError(
+        "Could not confirm the launch. Check your connection and retry.",
+      )
     } finally {
       setLaunchingTest(false)
     }
@@ -642,7 +676,11 @@ export function WorkshopClient({
   }, [testResult])
 
   return (
-    <main className="workshop-shell">
+    <main
+      className={
+        localPractice ? `workshop-shell ${styles.practice}` : "workshop-shell"
+      }
+    >
       <div className="workshop-grid">
         <aside className="workshop-left workshop-stack">
           <section className="workshop-panel workshop-header-panel">
@@ -669,9 +707,17 @@ export function WorkshopClient({
             </div>
             <p className="workshop-muted">
               {localPractice
-                ? "Local practice · Unranked TypeScript Matches"
+                ? accountHandle
+                  ? `@${accountHandle} · Unranked practice`
+                  : "Single-user practice · Sign in to save privately"
                 : "Local Player"}
             </p>
+            {localPractice && !accountHandle && (
+              <nav className={styles.links} aria-label="Player">
+                <a href="/auth/sign-in">Sign in</a>
+                <a href="/auth/sign-up">Create account</a>
+              </nav>
+            )}
           </section>
 
           <section className="workshop-panel workshop-template-panel">
@@ -918,12 +964,15 @@ export function WorkshopClient({
                       {revision.sourceHash.slice(0, 10)} ·{" "}
                       {revision.sourceBytes} bytes ·{" "}
                       {revision.valid ? "valid" : "invalid"} ·{" "}
-                      {runtimeDisplayLabel(revision) ??
-                        formatUsedInMatches(revision)}
+                      {localPractice
+                        ? sourceFormatLanguageLabel(revision.sourceFormat)
+                        : (runtimeDisplayLabel(revision) ??
+                          formatUsedInMatches(revision))}
                     </p>
-                    {!localPractice && (
+                    {(!localPractice || accountHandle) && (
                       <button
                         type="button"
+                        disabled={submitting}
                         onClick={() => void loadRevisionSource(revision.id)}
                       >
                         Load source
@@ -981,19 +1030,51 @@ export function WorkshopClient({
                 Validate source
               </button>
             </div>
-            {localPractice && contactExample && (
-              <div className="workshop-row">
+            {localPractice && (
+              <>
+                <label>
+                  <span className="workshop-label">Strategy language</span>
+                  <select
+                    value={sourceFormat}
+                    disabled={!editorReady || submitting}
+                    onChange={(event) => {
+                      const starter = initialData.templates.find(
+                        (item) => item.sourceFormat === event.target.value,
+                      )
+                      if (starter) applyTemplate(starter)
+                    }}
+                  >
+                    {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
+                      <option key={format} value={format}>
+                        {sourceFormatLanguageLabel(format)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <p className="workshop-muted">
-                  Try a Strategy that moves into contact early.
+                  {sourceFormat === "typescript"
+                    ? "Export selectActivations and soldierBrain on the default object."
+                    : sourceFormat === "python"
+                      ? "Define select_activations and soldier_brain. Use four spaces for indentation."
+                      : `${sourceFormatLanguageLabel(sourceFormat)} compiles to WASI. Read one JSON request from stdin and write one response to stdout. Allow up to 45 seconds for validation.`}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => applyAdvanced(contactExample)}
-                >
-                  Load {contactExample.name}
-                </button>
-              </div>
+              </>
             )}
+            {localPractice &&
+              sourceFormat === "typescript" &&
+              contactExample && (
+                <div className="workshop-row">
+                  <p className="workshop-muted">
+                    Try a Strategy that moves into contact early.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => applyAdvanced(contactExample)}
+                  >
+                    Load {contactExample.name}
+                  </button>
+                </div>
+              )}
             {!localPractice && (
               <div className="segmented-control" aria-label="Strategy language">
                 {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
@@ -1019,6 +1100,38 @@ export function WorkshopClient({
                 aria-label="Strategy source"
                 readOnly={!editorReady}
                 autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+                data-language={sourceFormat}
+                style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key !== "Enter" ||
+                    event.nativeEvent.isComposing ||
+                    !editorReady
+                  )
+                    return
+                  const editor = event.currentTarget
+                  const line =
+                    source.slice(0, editor.selectionStart).split("\n").pop() ??
+                    ""
+                  const indent = line.match(/^\s*/)?.[0] ?? ""
+                  const block = line
+                    .trimEnd()
+                    .endsWith(sourceFormat === "python" ? ":" : "{")
+                  if (!indent && !block) return
+                  const pad = block
+                    ? " ".repeat(sourceFormat === "typescript" ? 2 : 4)
+                    : ""
+                  event.preventDefault()
+                  editor.setRangeText(
+                    "\n" + indent + pad,
+                    editor.selectionStart,
+                    editor.selectionEnd,
+                    "end",
+                  )
+                  onSourceChange(editor.value)
+                }}
                 spellCheck={false}
                 wrap="off"
                 value={source}
@@ -1035,6 +1148,8 @@ export function WorkshopClient({
 
           {localPractice && (
             <PracticeSeriesPanel
+              presetId={selectedPresetId}
+              onPresetChange={setSelectedPresetId}
               opponents={practiceOpponents}
               revision={selectedRevision}
               enabled={practiceLaunch.enabled}
@@ -1264,11 +1379,13 @@ export function WorkshopClient({
                 </h2>
                 <p className="workshop-muted">
                   {localPractice
-                    ? "Run one Match on the Smoke arena. Results do not affect rankings."
+                    ? "The selected arena applies to single Matches and series. Practice is unranked."
                     : "Test matrices use immutable revisions and profile-scoped summaries."}
                 </p>
               </div>
-              <span className="workshop-chip">Smoke first</span>
+              <span className="workshop-chip">
+                {localPractice ? "Single Match" : "Smoke first"}
+              </span>
             </div>
             <label>
               <span className="workshop-label">Revision</span>
@@ -1284,7 +1401,7 @@ export function WorkshopClient({
                     <option key={revision.id} value={revision.id}>
                       {revision.label ?? revision.sourceHash.slice(0, 10)}
                       {localPractice && revision.label
-                        ? ` · ${revision.sourceHash.slice(0, 10)}`
+                        ? ` · ${sourceFormatLanguageLabel(revision.sourceFormat)} · ${revision.sourceHash.slice(0, 10)}`
                         : ""}
                     </option>
                   ))}
@@ -1304,7 +1421,9 @@ export function WorkshopClient({
               </select>
             </label>
             <label>
-              <span className="workshop-label">Preset</span>
+              <span className="workshop-label">
+                {localPractice ? "Arena" : "Preset"}
+              </span>
               <select
                 value={selectedPresetId}
                 onChange={(event) =>
@@ -1315,7 +1434,11 @@ export function WorkshopClient({
               >
                 {initialData.presets.map((preset) => (
                   <option key={preset.id} value={preset.id}>
-                    {preset.id}
+                    {localPractice
+                      ? preset.id === "smoke-v1"
+                        ? "Smoke"
+                        : "Standard Cross"
+                      : preset.id}
                   </option>
                 ))}
               </select>

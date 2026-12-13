@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createHash } from "node:crypto"
 import { createWorkshopServer, isStorageUnavailableError } from "./server.js"
 import {
@@ -327,6 +327,56 @@ describe("Workshop server facade", () => {
     })
 
     await expect(unexpected.getInitialData()).rejects.toThrow("schema drift")
+  })
+
+  it("never queries private revision data to export analytics", async () => {
+    const getSnapshot = vi.fn()
+    const getSource = vi.fn()
+    const server = createWorkshopServer({
+      withPool: async (fn) => fn({} as never),
+      getSnapshot,
+      getSource,
+      getAnalyticsSnapshot: async () => {
+        throw Object.assign(new Error("database offline"), {
+          code: "ECONNREFUSED",
+        })
+      },
+    })
+    const output = await server.exportAnalytics("json")
+    expect(output).toHaveProperty("runs")
+    expect(getSnapshot).not.toHaveBeenCalled()
+    expect(getSource).not.toHaveBeenCalled()
+  })
+
+  it("passes only the verified owner to storage and normalizes empty labels and notes", async () => {
+    const revision = stubProviderRevision(validSource)
+    const owner = "user:verified"
+    const server = createWorkshopServer({
+      withPool: async (fn) => fn({} as never),
+      buildRevision: (input, ownerId) => {
+        expect(ownerId).toBe(owner)
+        expect(input.notes).toBeUndefined()
+        expect(input.label).toBe("Workshop revision")
+        return { ...revision, strategyId: "strategy:workshop:user:verified" }
+      },
+      insertRevision: async (_, saved, ownerId) => {
+        expect(ownerId).toBe(owner)
+        expect(saved.strategyId).toBe("strategy:workshop:user:verified")
+        return saved
+      },
+      getSource: async (_, id, ownerId) =>
+        id === revision.id && ownerId === owner ? revision.source : null,
+    })
+    expect(
+      (
+        await server.submitSource(
+          { ...revision, label: " ", notes: "", runtimeServiceValidated: true },
+          owner,
+        )
+      ).ok,
+    ).toBe(true)
+    expect(await server.getRevisionSource(revision.id, owner)).toBe(validSource)
+    expect(await server.getRevisionSource(revision.id, "user:other")).toBeNull()
   })
 
   it("recognizes storage errors through nested causes", () => {

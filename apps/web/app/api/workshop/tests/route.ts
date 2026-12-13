@@ -1,5 +1,9 @@
 import { practiceRematchOffset } from "@cowards/spec"
-import { allowLocalWorkshopWrite } from "../../../../lib/local-workshop.js"
+import {
+  allowLocalWorkshopWrite,
+  workshopOwner,
+  workshopSignInRequired,
+} from "../../../../lib/local-workshop.js"
 import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
 import { workshopServer } from "../../../workshop/server.js"
 import type {
@@ -53,13 +57,17 @@ export async function POST(request: Request): Promise<Response> {
       { error: "Expected a local Workshop JSON request." },
       { status: 403 },
     )
+  const owner = await workshopOwner()
+  if (!owner) return workshopSignInRequired()
   const body = await readLaunchRequest(request)
   if ("error" in body) {
     return Response.json(body, { status: 400 })
   }
 
   try {
-    return Response.json(await workshopServer.launchTest(body), { status: 201 })
+    return Response.json(await workshopServer.launchTest(body, owner.id), {
+      status: 201,
+    })
   } catch (error) {
     if (isWorkshopInputError(error)) {
       return Response.json(

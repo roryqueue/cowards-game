@@ -1,8 +1,15 @@
-import { workshopRuntimeEndpoint } from "../../../../lib/local-workshop.js"
+import {
+  allowLocalWorkshopWrite,
+  workshopOwner,
+  workshopSignInRequired,
+  workshopRuntimeEndpoint,
+} from "../../../../lib/local-workshop.js"
 import { Buffer } from "node:buffer"
 import { createHash } from "node:crypto"
 import {
   WORKSHOP_CHECKER_VALIDATION_POLICY,
+  StrategyRevisionValidationReportSchema,
+  STRATEGY_SOURCE_BYTES,
   createWorkshopCheckerResponse,
   createWorkshopCheckerUnavailableResponse,
   getSupportedStrategyLanguageBySourceFormat,
@@ -61,25 +68,6 @@ const checkerCacheKey = (
     language?.providerId ?? sourceFormat,
     WORKSHOP_CHECKER_VALIDATION_POLICY,
   ].join(":")
-}
-
-const isValidationReport = (
-  value: unknown,
-): value is StrategyRevisionValidationReport => {
-  if (value === null || typeof value !== "object") {
-    return false
-  }
-  const candidate = value as Partial<StrategyRevisionValidationReport>
-  return (
-    typeof candidate.valid === "boolean" &&
-    Array.isArray(candidate.errors) &&
-    Array.isArray(candidate.warnings) &&
-    typeof candidate.sourceBytes === "number" &&
-    Array.isArray(candidate.forbiddenPatterns) &&
-    typeof candidate.sourceHash === "string" &&
-    typeof candidate.runtimeVersion === "string" &&
-    candidate.engineCompatibility !== undefined
-  )
 }
 
 const publicReasonFor = (
@@ -147,18 +135,21 @@ const normalizeRuntimeServiceResponse = (
   ) {
     return unavailableResponse(sourceFormat, source, "system_unavailable")
   }
-  if (!isValidationReport(result.validation)) {
+  const report = StrategyRevisionValidationReportSchema.safeParse(
+    result.validation,
+  )
+  if (!report.success || result.ok !== report.data.valid) {
     return unavailableResponse(sourceFormat, source, "system_unavailable")
   }
   if (
-    result.validation.sourceHash !== hashSource(source) ||
-    result.validation.sourceBytes !== sourceBytes(source)
+    report.data.sourceHash !== hashSource(source) ||
+    report.data.sourceBytes !== sourceBytes(source)
   ) {
     return unavailableResponse(sourceFormat, source, "system_unavailable")
   }
   const checker = createWorkshopCheckerResponse({
     sourceFormat,
-    validation: result.validation,
+    validation: report.data,
     metadata:
       result.metadata && typeof result.metadata === "object"
         ? (result.metadata as StrategyRevisionMetadata)
@@ -168,7 +159,7 @@ const normalizeRuntimeServiceResponse = (
   })
   return {
     checker,
-    validation: result.validation,
+    validation: report.data,
   }
 }
 
@@ -189,6 +180,7 @@ const runtimeServiceValidateStrategy = async (
     response = await fetch(`${endpoint}/validate-strategy`, {
       method: "POST",
       redirect: "error",
+      signal: AbortSignal.timeout(45_000),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sourceFormat, source }),
     })
@@ -205,6 +197,8 @@ const runtimeServiceValidateStrategy = async (
   } catch {
     return unavailableResponse(sourceFormat, source, "system_unavailable")
   }
+  if (!result || response.status >= 500 || (!response.ok && result.ok === true))
+    return unavailableResponse(sourceFormat, source, "system_unavailable")
   return normalizeRuntimeServiceResponse(sourceFormat, source, result)
 }
 
@@ -224,6 +218,13 @@ const validateWithCache = (
   }
   const promise = runtimeServiceValidateStrategy(sourceFormat, source)
     .then((response) => {
+      if (
+        response.checker.status !== "ready" &&
+        response.checker.status !== "invalid"
+      )
+        return response
+      if (checkerCache.size >= 64)
+        checkerCache.delete(checkerCache.keys().next().value!)
       checkerCache.set(key, {
         expiresAt: Date.now() + CHECKER_CACHE_TTL_MS,
         response,
@@ -238,8 +239,17 @@ const validateWithCache = (
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const body = (await request.json()) as Record<string, unknown>
-  if (typeof body.source !== "string") {
+  if (!allowLocalWorkshopWrite(request))
+    return Response.json(
+      { error: "Expected a local Workshop JSON request." },
+      { status: 403 },
+    )
+  if (!(await workshopOwner())) return workshopSignInRequired()
+  const body = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null
+  if (!body || typeof body.source !== "string") {
     return Response.json(
       { error: "source is required" } satisfies WorkshopErrorResponse,
       { status: 400 },
@@ -257,15 +267,11 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const sourceFormat = body.sourceFormat ?? "typescript"
-  if (
-    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
-    sourceFormat !== "typescript"
-  ) {
+  if (sourceBytes(body.source) > STRATEGY_SOURCE_BYTES)
     return Response.json(
-      { error: "Local practice requires TypeScript." },
-      { status: 400 },
+      { error: "Strategy source exceeds 64 KiB." },
+      { status: 413 },
     )
-  }
   const response = await validateWithCache(sourceFormat, body.source)
   return Response.json(response)
 }
