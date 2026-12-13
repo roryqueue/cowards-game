@@ -91,6 +91,8 @@ const auditedCore = new Set([
   "packages/spec/src/index.ts",
   "packages/spec/src/integrity-authority.ts",
   "packages/spec/src/match-execution-contract.ts",
+  // Fixed practice and duel slots, opaque seat IDs and replay seeds.
+  "packages/spec/src/practice-series.ts",
   "packages/spec/src/public-discovery.ts",
   "packages/spec/src/public-output-privacy.ts",
   "packages/spec/src/runtime-abi-v1-17.ts",

@@ -97,7 +97,7 @@
       "name": "replay-board",
       "relativePath": "apps/web/app/matches/[matchId]/replay/replay-board-model.ts",
       "disposition": "board-consumer-or-no-callout",
-      "sourceSha256": "da9467fe2727fa979ae728c86d1a0ce489119ab2984d717f104384d92ec2376f"
+      "sourceSha256": "685f6ea03fb0616dfb8c85e2c8cedc981fae54ba04d824d54316ae966e46aef7"
     }
   ],
   "coverage": [
