@@ -2,8 +2,8 @@
 
 package main
 
-// A separate binary for unranked practice. No production routes, job queue,
-// receipts, competition tables, or installed authority are available here.
+// Local practice and unranked competitions share this queue. No production
+// routes, receipts or installed authority are available here.
 import (
 	"bytes"
 	"context"
@@ -237,8 +237,10 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 	// Even a disconnected manual caller must not leave a claimed job running.
 	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
+	start := time.Now()
 	tag, err := w.pool.Exec(commitCtx, `update local_workshop_matches set status=$2,chronicle=$3,review=$4,finished_at=now()
   where id=$1 and status='running'`, m.MatchID, result.Status, chronicle, review)
+	logPracticeTime("persist", start)
 	if err != nil || tag.RowsAffected() != 1 {
 		return result, errors.New("local practice completion unavailable")
 	}
@@ -411,5 +413,12 @@ func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest)
 	if err != nil || len(raw) > limit {
 		return nil, errors.New("invalid runtime response size")
 	}
+	defer logPracticeTime("go-verify", time.Now())
 	return practiceChronicle(input, raw)
+}
+
+func logPracticeTime(stage string, start time.Time) {
+	if os.Getenv("COWARDS_LOCAL_TIMING") == "1" {
+		log.Printf("practice-ms %s %.1f", stage, time.Since(start).Seconds()*1000)
+	}
 }

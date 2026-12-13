@@ -35,6 +35,8 @@ import {
   validatePracticeSource,
 } from "./local-provider.js"
 
+import { timePractice } from "./local-timing.js"
+
 const protocol = "local-workshop-v1"
 const object = (input: unknown): Record<string, unknown> => {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -243,14 +245,16 @@ function practiceRuntime(
 }
 
 function runPractice(admitted: Practice) {
-  const request = {
+  const request = timePractice("providers", () => ({
     ...admitted,
     bottom: verifyPracticeRevision(admitted.bottom),
     top: verifyPracticeRevision(admitted.top),
-  }
-  const bottom = openPracticeContainer(request.bottom)
+  }))
+  const bottom = timePractice("open", () =>
+    openPracticeContainer(request.bottom),
+  )
   try {
-    const top = openPracticeContainer(request.top)
+    const top = timePractice("open", () => openPracticeContainer(request.top))
     try {
       const runtimeFor = (playerId: string | undefined): StrategyRuntime => {
         if (playerId === request.match.bottomPlayerId) return bottomRuntime
@@ -259,28 +263,37 @@ function runPractice(admitted: Practice) {
       }
       const bottomRuntime = practiceRuntime(request.bottom, bottom)
       const topRuntime = practiceRuntime(request.top, top)
-      return MATCH_KERNEL.runMatchV119({
-        ...request.match,
-        initialInitiativePlayerId: request.match.initialInitiativePlayerId!,
-        runtime: {
-          selectActivations: (input) =>
-            runtimeFor(input.mySoldiers[0]?.ownerPlayerId).selectActivations(
-              input,
-            ),
-          runSoldierBrain: (input) =>
-            runtimeFor(input.self.ownerPlayerId).runSoldierBrain(input),
-        },
-      })
+      return timePractice("match", () =>
+        MATCH_KERNEL.runMatchV119({
+          ...request.match,
+          initialInitiativePlayerId: request.match.initialInitiativePlayerId!,
+          runtime: {
+            selectActivations: (input) =>
+              runtimeFor(input.mySoldiers[0]?.ownerPlayerId).selectActivations(
+                input,
+              ),
+            runSoldierBrain: (input) =>
+              runtimeFor(input.self.ownerPlayerId).runSoldierBrain(input),
+          },
+        }),
+      )
     } finally {
-      top.close()
+      timePractice("close", top.close)
     }
   } finally {
-    bottom.close()
+    timePractice("close", bottom.close)
   }
 }
 
 export function executePractice(request: Practice) {
   const execution = runPractice(request)
+  return timePractice("chronicle", () => verifyRecording(request, execution))
+}
+
+function verifyRecording(
+  request: Practice,
+  execution: ReturnType<typeof runPractice>,
+) {
   if (execution.kind !== "completed") throw new Error(execution.failure.code)
   const candidateMatch = request.match.candidateMatch!
   const authority = CANDIDATE_RUNTIME_V119_SEMANTIC_TUPLE_RECORD
@@ -362,6 +375,7 @@ export function createPracticeServer() {
           env: {
             PATH: process.env.PATH,
             HOME: process.env.HOME,
+            COWARDS_LOCAL_TIMING: process.env.COWARDS_LOCAL_TIMING,
             COWARDS_LOCAL_WORKSHOP: "1",
           },
         },
@@ -420,7 +434,9 @@ export function createPracticeServer() {
         if (data.includePrivateArtifact === true && !authorized)
           return send(res, 403, { ok: false })
         try {
-          const result = validatePracticeSource(data)
+          const result = timePractice("validate", () =>
+            validatePracticeSource(data),
+          )
           return send(res, result.ok ? 200 : 422, result)
         } catch {
           return send(res, 503, {

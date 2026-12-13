@@ -13,6 +13,7 @@ import { runPreflight } from "./preflight.js"
 if (process.env.NODE_ENV === "production")
   throw new Error("Local practice only")
 const testing = process.argv.includes("--test")
+const benchmark = testing && process.argv.includes("--benchmark")
 const runtimeOrigin = testing
   ? "http://127.0.0.1:3108"
   : "http://127.0.0.1:3107"
@@ -26,6 +27,9 @@ if (testing) database.pathname = "/cowards_workshop_test"
 const secret = () => randomBytes(32).toString("hex")
 const env = {
   ...process.env,
+  ...(benchmark
+    ? { COWARDS_LOCAL_TIMING: "1", COWARDS_LOCAL_BENCHMARK: "1" }
+    : {}),
   DATABASE_URL: database.href,
   COWARDS_GO_BACKEND_DATA_MODE: "local-workshop",
   COWARDS_GO_BACKEND_ADDR: new URL(goOrigin).host,
@@ -92,6 +96,7 @@ async function ready(origin: string) {
 }
 
 async function run() {
+  const startTime = globalThis.performance.now()
   if (testing && !process.env.DATABASE_URL) {
     // Service tests submit real revisions and queue work. Keep them separate
     // from the operator's Workshop even when both stacks run concurrently.
@@ -138,6 +143,11 @@ async function run() {
   })
   if (status) throw new Error("Local preflight failed")
   if (stopping) return
+  if (benchmark)
+    console.log(
+      "practice-ms startup",
+      Math.round(globalThis.performance.now() - startTime),
+    )
   if (testing) {
     start(
       "pnpm",
@@ -147,11 +157,13 @@ async function run() {
         "test",
         "--project=desktop",
         "--workers=1",
-        ...(process.argv.includes("--alpha-only")
-          ? ["alpha.spec.ts"]
-          : process.argv.includes("--practice-only")
-            ? ["workshop-to-replay.spec.ts"]
-            : ["alpha.spec.ts", "workshop-to-replay.spec.ts"]),
+        ...(benchmark
+          ? ["local-benchmark.spec.ts"]
+          : process.argv.includes("--alpha-only")
+            ? ["alpha.spec.ts"]
+            : process.argv.includes("--practice-only")
+              ? ["workshop-to-replay.spec.ts"]
+              : ["alpha.spec.ts", "workshop-to-replay.spec.ts"]),
       ],
       ".",
       {

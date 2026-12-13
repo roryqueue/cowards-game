@@ -18,6 +18,8 @@ import {
   wasmWasiRuntimeMetadata,
 } from "@cowards/runtime-wasm-wasi"
 
+import { timePractice } from "./local-timing.js"
+
 type Language = "typescript" | "python" | "rust" | "zig"
 const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex")
@@ -150,7 +152,9 @@ function checkPracticeProvider(sourceFormat: Language, source: string) {
   if (cached?.source === source)
     return { ok: true as const, revision: globalThis.structuredClone(cached) }
 
-  const result = compile(sourceFormat, source)
+  const result = timePractice("compile-" + sourceFormat, () =>
+    compile(sourceFormat, source),
+  )
   const validation = StrategyRevisionValidationReportSchema.parse(
     result.validation,
   )
