@@ -21,6 +21,7 @@
     "@cowards/spec": "workspace:*"
   },
   "devDependencies": {
+    "esbuild": "0.28.0",
     "tsx": "^4.21.0"
   }
 }

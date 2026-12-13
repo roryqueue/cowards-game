@@ -1,7 +1,12 @@
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Worker } from "node:worker_threads"
-import { DEFAULT_RUNTIME_LIMITS } from "@cowards/spec"
+import {
+  DEFAULT_RUNTIME_LIMITS,
+  StrategyRuntimeRequestEnvelopeSchema,
+  StrategyRuntimeResponseEnvelopeSchema,
+  type StrategyRevision,
+} from "@cowards/spec"
 import type { StrategyExecutionAdapter } from "./adapter.js"
 import { DEFAULT_CONTAINER_SUBPROCESS_IMAGE } from "./container-subprocess-adapter.js"
 import { SUBPROCESS_HARNESS_SOURCE } from "./subprocess-harness.js"
@@ -11,29 +16,61 @@ import {
   SUBPROCESS_STDOUT_BYTES,
 } from "./subprocess-ipc.js"
 
-// One container per entrant per practice Match. Only this trusted relay
-// survives between calls. Each invocation starts an empty Node process with
-// the same harness and JSON protocol as the single-call subprocess adapter.
-const relay = `
+// The trusted relay receives at most one entrant's Strategy. Each call starts
+// a new guest process with no environment, shared guest heap or host mounts.
+// Wasmtime receives no preopened directories, argv or environment.
+const relay = (language: string) => `
 import { spawnSync } from "node:child_process"
 import { createInterface } from "node:readline"
+import { writeFileSync } from "node:fs"
+const language = ${JSON.stringify(language)}
+const wasm = language === "rust" || language === "zig"
 const harness = ${JSON.stringify(SUBPROCESS_HARNESS_SOURCE)}
-const send = (text) => process.stdout.write(text + "\\n")
+const binary = wasm ? "/usr/local/bin/wasmtime" : language === "python" ? "/usr/local/bin/python3" : process.execPath
+const args = wasm ? [
+  "run", "-C", "compiler=winch,parallel-compilation=n,cache=n",
+  "-O", "memory-reservation=1048576,memory-reservation-for-growth=0,memory-guard-size=0",
+  "-W","fuel=10000000,max-memory-size=67108864,max-wasm-stack=1048576,trap-on-grow-failure=y",
+  "/tmp/strategy.wasm"
+] : language === "python" ? [
+  "-I", "-S", "-B", "/provider/python_runtime_host.py"
+] : [
+  "--permission", "--max-old-space-size=32", "--input-type=module", "--eval", harness
+]
+const send = text => process.stdout.write(text + "\\n")
+const fail = type => send(JSON.stringify({ok:false,violation:{type,message:"Strategy exceeded a runtime limit or produced invalid output."}}))
 setTimeout(() => process.exit(1), 180000).unref()
-send("ready")
+let initialized = !wasm
+if (initialized) send("ready")
 for await (const input of createInterface({ input: process.stdin })) {
-  const result = spawnSync(process.execPath, [
-    "--permission", "--max-old-space-size=32", "--input-type=module", "--eval", harness
-  ], {
+  if(!initialized){
+    writeFileSync("/tmp/strategy.wasm", Buffer.from(input,"base64"),{flag:"wx",mode:0o400})
+    initialized=true
+    send("ready")
+    continue
+  }
+  const result = spawnSync(binary,args, {
     input, encoding: "utf8", env: {}, timeout: ${DEFAULT_RUNTIME_LIMITS.timeoutMs},
     killSignal: "SIGKILL", maxBuffer: ${SUBPROCESS_STDOUT_BYTES}
   })
-  if (result.error?.code === "ETIMEDOUT") {
-    send(JSON.stringify({ok:false,violation:{type:"TIMEOUT",message:"Strategy execution timed out"}}))
-  } else if (result.error || result.status !== 0 || result.stderr || !result.stdout || result.stdout.includes("\\n")) {
-    process.exit(1)
-  } else {
+  if (result.error?.code === "ETIMEDOUT") fail("TIMEOUT")
+  else if (result.error?.code === "ENOBUFS" || Buffer.byteLength(result.stderr ?? "") > ${DEFAULT_RUNTIME_LIMITS.stderrBytes}) fail("OVERSIZED_OUTPUT")
+  else if (result.error || result.signal) process.exit(1)
+  else if (wasm && result.status !== 0 && result.stderr.includes("all fuel consumed")) fail("TIMEOUT")
+  else if (wasm && result.status !== 0 && result.stderr.includes("wasm trap:")) fail("THROWN_EXCEPTION")
+  else if (result.status !== 0) process.exit(1)
+  else if (result.stderr || !result.stdout) fail("INVALID_OUTPUT")
+  else if (language === "typescript") {
+    if (result.stdout.includes("\\n")) process.exit(1)
     send(result.stdout)
+  } else {
+    // The external adapter owns failure attribution, never the WASM guest.
+    try {
+      const response = JSON.stringify({ok:true,value:JSON.parse(result.stdout)})
+      if (Buffer.byteLength(response) > ${SUBPROCESS_STDOUT_BYTES}) fail("OVERSIZED_OUTPUT")
+      else send(response)
+    }
+    catch { fail("INVALID_OUTPUT") }
   }
 }
 `
@@ -81,7 +118,15 @@ export interface PracticeContainer {
   close(): void
 }
 
-export const openPracticeContainer = (): PracticeContainer => {
+export const openPracticeContainer = (
+  revision?: StrategyRevision,
+): PracticeContainer => {
+  const language = revision?.runtime.language.id ?? "typescript"
+  if (!["typescript", "python", "rust", "zig"].includes(language))
+    throw new Error("Unsupported practice language")
+  const wasm = language === "rust" || language === "zig"
+  const artifact = revision?.metadata.compiledArtifact?.bytesBase64
+  if (wasm && !artifact) throw new Error("Practice artifact missing")
   const name = `cowards-practice-${randomUUID()}`
   const shared = new SharedArrayBuffer(SUBPROCESS_STDOUT_BYTES + 5)
   const signal = new Int32Array(shared, 0, 1)
@@ -93,12 +138,14 @@ export const openPracticeContainer = (): PracticeContainer => {
     name,
     "-i",
     "--user",
-    "node",
+    "65534:65534",
     "--network",
     "none",
     "--read-only",
     "--memory",
     "128m",
+    "--memory-swap=128m",
+    "--ulimit=core=0",
     "--cpus",
     "1",
     "--pids-limit",
@@ -107,11 +154,14 @@ export const openPracticeContainer = (): PracticeContainer => {
     "ALL",
     "--security-opt",
     "no-new-privileges",
-    DEFAULT_CONTAINER_SUBPROCESS_IMAGE,
+    ...(wasm ? ["--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=8m"] : []),
+    ...(!revision
+      ? [DEFAULT_CONTAINER_SUBPROCESS_IMAGE]
+      : ["--platform=linux/amd64", "cowards-practice-runtime:v1.39"]),
     "node",
     "--input-type=module",
     "--eval",
-    relay,
+    relay(language),
   ]
   const worker = new Worker(
     new URL(
@@ -147,6 +197,7 @@ export const openPracticeContainer = (): PracticeContainer => {
       throw new Error("Practice cleanup failed")
   }
   try {
+    if (wasm) worker.postMessage(artifact)
     if (read(15000) !== "ready") throw new Error("Practice startup failed")
   } catch (error) {
     close()
@@ -161,7 +212,7 @@ export const openPracticeContainer = (): PracticeContainer => {
         default: false,
         productionReadiness: "prototype",
         isolationBoundary:
-          "One Docker container per player, one Node subprocess per call.",
+          "One Docker container per player, one fresh guest subprocess per call.",
         notes: ["Practice only. No counted execution or host fallback."],
         runtimeControls: {
           timeout: true,
@@ -178,21 +229,76 @@ export const openPracticeContainer = (): PracticeContainer => {
             "128 MiB",
             "1 CPU",
             "32 processes",
-            "32 MiB guest old space",
+            ...(wasm
+              ? ["64 MiB WASM memory", "10 million fuel"]
+              : language === "typescript"
+                ? ["32 MiB guest old space"]
+                : []),
           ],
         },
       },
       execute(request) {
-        const input = encodeSubprocessIpcRequest({
-          source: request.source,
-          methodName: request.methodName,
-          input: request.input,
-          outputByteLimit: request.outputByteLimit,
-        })
+        const input =
+          revision && language !== "typescript"
+            ? JSON.stringify(
+                StrategyRuntimeRequestEnvelopeSchema.parse({
+                  abiVersion: revision.runtime.abiVersion,
+                  runtime: revision.runtime,
+                  methodName: request.methodName,
+                  input: request.input,
+                  source: {
+                    hash: revision.sourceHash,
+                    bytes: revision.sourceBytes,
+                    entrypoint: revision.runtime.package.entrypoint,
+                    ...(wasm ? {} : { text: revision.source }),
+                  },
+                }),
+              )
+            : encodeSubprocessIpcRequest({
+                source: request.source,
+                methodName: request.methodName,
+                input: request.input,
+                outputByteLimit: request.outputByteLimit,
+              })
         if (Atomics.exchange(signal, 0, 0) <= 0)
           throw new Error("Practice transport closed")
         worker.postMessage(input)
-        return parseSubprocessIpcResponse(read(5000), request.outputByteLimit)
+        const result = parseSubprocessIpcResponse(
+          read(5000),
+          request.outputByteLimit,
+        )
+        if (!result.ok)
+          return {
+            ok: false,
+            violation: {
+              type: result.violation.type,
+              message: "Strategy runtime violation.",
+            },
+          }
+        if (language === "typescript") return { ok: true, value: result.value }
+        const envelope = StrategyRuntimeResponseEnvelopeSchema.safeParse(
+          result.value,
+        )
+        if (envelope.success && envelope.data.ok)
+          return { ok: true, value: envelope.data.value }
+        if (language === "python" && envelope.success && !envelope.data.ok) {
+          if (envelope.data.failureKind === "systemFailure")
+            throw new Error("Practice host failed")
+          return {
+            ok: false,
+            violation: {
+              type: envelope.data.violation.code,
+              message: envelope.data.violation.publicMessage,
+            },
+          }
+        }
+        return {
+          ok: false,
+          violation: {
+            type: "INVALID_OUTPUT",
+            message: "Invalid Strategy runtime response",
+          },
+        }
       },
     },
   }

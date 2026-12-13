@@ -139,6 +139,7 @@
     "@cowards/engine": "workspace:*",
     "@cowards/golden": "workspace:*",
     "@cowards/persistence": "workspace:*",
+    "@cowards/replay": "workspace:*",
     "@cowards/runtime-js": "workspace:*",
     "@cowards/spec": "workspace:*",
     "@types/node": "^24.10.1",

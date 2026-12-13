@@ -10,26 +10,30 @@ import {
   validateCandidateReplayV119,
   validateCandidateReplayReconstructionV119,
 } from "@cowards/replay"
-import { buildStrategyRevision } from "@cowards/runtime-js"
-import {
-  createSelectedCurrentRuntimeFromRevisionV119,
-  openPracticeContainer,
-} from "@cowards/runtime-js/worker"
+import { Buffer } from "node:buffer"
+import { openPracticeContainer } from "@cowards/runtime-js/worker"
 import {
   ARENA_CATALOG_VERSION_V1_37,
   CANONICAL_ARENA_CATALOG_V1_37,
   CANDIDATE_RUNTIME_V119_SEMANTIC_TUPLE_RECORD,
   RuntimeExecutionMatchInputSchema,
-  StrategyRevisionSchema,
+  StrategyRuntimeRequestEnvelopeSchema,
+  SoldierBrainResultSchema,
+  StrategyResultSchema,
+  type StrategyRevision,
+  type StrategyResult,
   createSetScenarioV137,
   parsePracticeSeriesMatchId,
+  parseDuelMatchId,
   practiceSeriesSlot,
 } from "@cowards/spec"
+import { privateArtifactRequestAuthorized, readBody } from "./server.js"
+
 import {
-  privateArtifactRequestAuthorized,
-  readBody,
-  validateStrategyRequest,
-} from "./server.js"
+  parsePracticeRevision,
+  verifyPracticeRevision,
+  validatePracticeSource,
+} from "./local-provider.js"
 
 const protocol = "local-workshop-v1"
 const object = (input: unknown): Record<string, unknown> => {
@@ -38,38 +42,20 @@ const object = (input: unknown): Record<string, unknown> => {
   return input as Record<string, unknown>
 }
 
-function revision(raw: unknown, expectedId: string) {
-  const submitted = StrategyRevisionSchema.parse(raw)
-  // Compile the submitted source again. Never let callers substitute executable
-  // bytes, increase limits or select the host adapter via revision metadata.
-  const checked = buildStrategyRevision({ source: submitted.source })
-  if (
-    submitted.id !== expectedId ||
-    !checked.validation.valid ||
-    !submitted.validation.valid ||
-    submitted.sourceHash !== checked.sourceHash ||
-    submitted.sourceBytes !== checked.sourceBytes ||
-    submitted.validation.sourceHash !== checked.sourceHash ||
-    submitted.validation.sourceBytes !== checked.sourceBytes ||
-    !isDeepStrictEqual(submitted.runtime, checked.runtime) ||
-    !isDeepStrictEqual(
-      submitted.engineCompatibility,
-      checked.engineCompatibility,
-    ) ||
-    !isDeepStrictEqual(
-      submitted.metadata.sourceArtifact,
-      checked.metadata.sourceArtifact,
-    )
-  )
-    throw new Error("Revision mismatch")
-  return { ...checked, id: submitted.id }
-}
-
 // A practice request identifies one scheduled position. Never accept the
 // caller's own initiative or candidate authority, even on the loopback route.
 function practiceCondition(input: Record<string, unknown>) {
   if (typeof input.matchId !== "string")
     throw new Error("Practice request required")
+  const duel = parseDuelMatchId(input.matchId)
+  if (duel) {
+    return {
+      entrantA: { entrantKey: "duel:a", playerId: "player:duel:a" },
+      entrantB: { entrantKey: "duel:b", playerId: "player:duel:b" },
+      baseSeed: duel.seed,
+      ordinal: duel.ordinal,
+    }
+  }
   const index = parsePracticeSeriesMatchId(input.matchId)
   if (index !== null) {
     const slot = practiceSeriesSlot(index)
@@ -130,7 +116,6 @@ export function admitPractice(raw: unknown) {
   )
   if (
     !arena ||
-    arena.id !== "arena:smoke:v1" ||
     geometry.name !== arena.name ||
     !isDeepStrictEqual(geometry.initialBounds, arena.initialBounds) ||
     !isDeepStrictEqual(geometry.terrainStones, arena.terrainStones)
@@ -180,36 +165,100 @@ export function admitPractice(raw: unknown) {
   return {
     requestId: request.requestId,
     match,
-    bottom: revision(strategies.bottom, match.bottomStrategyRevisionId),
-    top: revision(strategies.top, match.topStrategyRevisionId),
+    bottom: parsePracticeRevision(
+      strategies.bottom,
+      match.bottomStrategyRevisionId,
+    ),
+    top: parsePracticeRevision(strategies.top, match.topStrategyRevisionId),
   }
 }
 
 type Practice = ReturnType<typeof admitPractice>
-function runPractice(request: Practice) {
-  const bottom = openPracticeContainer()
+function practiceRuntime(
+  revision: StrategyRevision,
+  container: ReturnType<typeof openPracticeContainer>,
+): StrategyRuntime {
+  const { adapter } = container
+  const { timeoutMs, stdoutBytes: outputByteLimit } = revision.runtime.limits
+  const source =
+    revision.runtime.language.id === "typescript"
+      ? Buffer.from(
+          revision.metadata.sourceArtifact!.bytesBase64!,
+          "base64",
+        ).toString("utf8")
+      : revision.source
+  const call = (
+    methodName: "selectActivations" | "soldierBrain",
+    input: unknown,
+  ) => {
+    if (revision.runtime.language.id === "typescript") {
+      StrategyRuntimeRequestEnvelopeSchema.parse({
+        abiVersion: revision.runtime.abiVersion,
+        runtime: revision.runtime,
+        methodName,
+        input,
+        source: {
+          hash: revision.sourceHash,
+          bytes: revision.sourceBytes,
+          entrypoint: revision.runtime.package.entrypoint,
+          text: revision.source,
+        },
+      })
+    }
+    return adapter.execute({
+      source,
+      methodName,
+      input,
+      timeoutMs,
+      outputByteLimit,
+    })
+  }
+  const invalid = (issues: readonly { message: string }[]) => ({
+    ok: false as const,
+    violation: {
+      type: issues.some((issue) => issue.message.includes("exceeds"))
+        ? ("OVERSIZED_OUTPUT" as const)
+        : ("INVALID_OUTPUT" as const),
+      message: "Strategy output did not match the runtime ABI.",
+    },
+  })
+  return {
+    selectActivations(input) {
+      const result = call("selectActivations", input)
+      if (!result.ok) return result
+      const parsed = StrategyResultSchema.safeParse(result.value)
+      return parsed.success
+        ? { ok: true, value: parsed.data as StrategyResult }
+        : invalid(parsed.error.issues)
+    },
+    runSoldierBrain(input) {
+      const result = call("soldierBrain", input)
+      if (!result.ok) return result
+      const parsed = SoldierBrainResultSchema.safeParse(result.value)
+      return parsed.success
+        ? { ok: true, value: parsed.data }
+        : invalid(parsed.error.issues)
+    },
+  }
+}
+
+function runPractice(admitted: Practice) {
+  const request = {
+    ...admitted,
+    bottom: verifyPracticeRevision(admitted.bottom),
+    top: verifyPracticeRevision(admitted.top),
+  }
+  const bottom = openPracticeContainer(request.bottom)
   try {
-    const top = openPracticeContainer()
+    const top = openPracticeContainer(request.top)
     try {
       const runtimeFor = (playerId: string | undefined): StrategyRuntime => {
         if (playerId === request.match.bottomPlayerId) return bottomRuntime
         if (playerId === request.match.topPlayerId) return topRuntime
         throw new Error("Unknown entrant")
       }
-      const bottomRuntime = createSelectedCurrentRuntimeFromRevisionV119(
-        request.bottom,
-        {
-          adapter: bottom.adapter,
-          timeoutMs: request.bottom.runtime.limits.timeoutMs,
-        },
-      )
-      const topRuntime = createSelectedCurrentRuntimeFromRevisionV119(
-        request.top,
-        {
-          adapter: top.adapter,
-          timeoutMs: request.top.runtime.limits.timeoutMs,
-        },
-      )
+      const bottomRuntime = practiceRuntime(request.bottom, bottom)
+      const topRuntime = practiceRuntime(request.top, top)
       return MATCH_KERNEL.runMatchV119({
         ...request.match,
         initialInitiativePlayerId: request.match.initialInitiativePlayerId!,
@@ -359,28 +408,26 @@ export function createPracticeServer() {
       const authorized = privateArtifactRequestAuthorized(req, token)
       if (req.url === "/local/execute-match" && !authorized)
         return send(res, 403, { ok: false })
-      const data = object(JSON.parse(await readBody(req, 1024 * 1024)))
+      const data = object(
+        JSON.parse(
+          await readBody(
+            req,
+            (req.url === "/local/execute-match" ? 14 : 1) * 1024 * 1024,
+          ),
+        ),
+      )
       if (req.url === "/validate-strategy") {
-        if (data.sourceFormat !== "typescript")
-          return send(res, 422, { ok: false, kind: "strategyValidation" })
         if (data.includePrivateArtifact === true && !authorized)
           return send(res, 403, { ok: false })
-        const result = validateStrategyRequest(data, {
-          includePrivateArtifact: data.includePrivateArtifact === true,
-        })
-        if (!result.ok) return send(res, 422, result)
-        return send(res, 200, {
-          ...result,
-          metadata: {
-            ...result.metadata,
-            tags: [
-              "typescript",
-              "artifact-proven",
-              "local-practice",
-              "provider",
-            ],
-          },
-        })
+        try {
+          const result = validatePracticeSource(data)
+          return send(res, result.ok ? 200 : 422, result)
+        } catch {
+          return send(res, 503, {
+            ok: false,
+            error: "practice_provider_unavailable",
+          })
+        }
       }
       if (busy) return send(res, 503, { ok: false, error: "practice_busy" })
       const request = admitPractice(data)
