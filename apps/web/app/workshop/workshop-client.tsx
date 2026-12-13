@@ -39,6 +39,7 @@ import {
   getTestStatusCopy,
   getSubmitBlockedReason,
   groupWorkshopSamples,
+  getTestRefreshDelay,
   isTerminalTestStatus,
   prependRevision,
   validationStateFromReport,
@@ -625,7 +626,10 @@ export function WorkshopClient({
       }
       setTestError("")
       setTestResult((current) =>
-        current?.matchSetId === matchSetId ? body : current,
+        current?.matchSetId === matchSetId &&
+        !isTerminalTestStatus(current.status)
+          ? body
+          : current,
       )
     } catch {
       setTestError("Test status could not be loaded. Refresh to try again.")
@@ -666,14 +670,14 @@ export function WorkshopClient({
   }
 
   useEffect(() => {
-    if (!testResult || isTerminalTestStatus(testResult.status)) {
-      return
-    }
+    if (!testResult) return
+    const delay = getTestRefreshDelay(testResult, localPractice)
+    if (delay === null) return
     const timeout = window.setTimeout(() => {
       void refreshTestStatus(testResult.matchSetId)
-    }, 2000)
+    }, delay)
     return () => window.clearTimeout(timeout)
-  }, [testResult])
+  }, [localPractice, testResult])
 
   return (
     <main

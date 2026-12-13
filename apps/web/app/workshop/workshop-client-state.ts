@@ -327,6 +327,14 @@ export const isTerminalTestStatus = (
   status === "blocked" ||
   status === "degraded"
 
+export const getTestRefreshDelay = (
+  { status, matchCount }: Pick<WorkshopTestSummary, "status" | "matchCount">,
+  localPractice: boolean,
+): number | null => {
+  if (isTerminalTestStatus(status)) return null
+  return localPractice && status === "running" && matchCount === 1 ? 500 : 2000
+}
+
 export type WorkshopMatchSummary = WorkshopTestSummary["matches"][number]
 
 export const LOCAL_WORKSHOP_PLAYER_ID = "player:workshop-local"

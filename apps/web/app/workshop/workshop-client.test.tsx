@@ -30,6 +30,7 @@ import {
   getSubmitBlockedReason,
   getTestStatusCopy,
   groupWorkshopSamples,
+  getTestRefreshDelay,
   isTerminalTestStatus,
   prependRevision,
   validationStateFromChecker,
@@ -510,6 +511,21 @@ describe("Strategy Workshop validation helpers", () => {
     expect("Coward's Game").toBe("Coward's Game")
     expect("Replace draft").toBe("Replace draft")
     expect("Launch test").toBe("Launch test")
+  })
+
+  it("only refreshes faster for a running local solo Match", () => {
+    const solo = { status: "running", matchCount: 1 } as const
+    expect(getTestRefreshDelay(solo, true)).toBe(500)
+    expect(getTestRefreshDelay(solo, false)).toBe(2000)
+    expect(getTestRefreshDelay({ ...solo, status: "pending" }, true)).toBe(2000)
+    expect(getTestRefreshDelay({ ...solo, matchCount: 4 }, true)).toBe(2000)
+    for (const status of [
+      "complete",
+      "blocked",
+      "failed_system",
+      "degraded",
+    ] as const)
+      expect(getTestRefreshDelay({ ...solo, status }, true)).toBeNull()
   })
 
   it("formats replay handoff rows and blocks failed/system replay links", () => {
