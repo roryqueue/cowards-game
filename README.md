@@ -75,6 +75,17 @@ The smoke command sets the owner ID only for its test fixtures. The suite checks
 
 ## Development checks
 
+| Task                                                         | Command                                                   |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| Start local practice                                         | `pnpm dev`                                                |
+| Start the account-required alpha                             | `pnpm dev:friends`                                        |
+| Check formatting, types, lint and service boundaries         | `pnpm check:product`                                      |
+| Run product workspace tests                                  | `pnpm test:product`                                       |
+| Exercise the live services with test accounts                | `COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only` |
+| Stop the local database and Redis after exiting the launcher | `pnpm workshop:down`                                      |
+
+For a focused check, run one of the following commands.
+
 ```sh
 pnpm typecheck
 pnpm --filter @cowards/engine test
@@ -87,6 +98,7 @@ pnpm boundary:imports
 - `pnpm format:changed` checks new and previously formatted files against HEAD, or the commit in `FORMAT_BASE`. CI uses the PR base or previous push. `pnpm format:check` still reports the full formatting backlog.
 - The persistence CI job runs `pnpm --filter @cowards/persistence test:database` with a disposable PostgreSQL database in `DATABASE_URL`. This includes the release rollback matrix, which requires database access.
 - The [research workflow](.github/workflows/research.yml) runs the private factory and league source checks on demand. It starts no experiments. `pnpm test` still includes private workspace packages.
+- The retired worker rejects execution. Superseded demos and Phase 262 research tools are available through [Git history](.planning/STATE.md#historical-records).
 
 ## Rules and project history
 
