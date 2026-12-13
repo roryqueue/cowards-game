@@ -31,6 +31,7 @@ test("fixed local Workshop workloads", async ({ browser, baseURL }) => {
   const players = []
   for (const sourceFormat of ["typescript", "python", "rust", "zig"]) {
     const page = await browser.newPage()
+    page.setDefaultTimeout(45000)
     const handle = "bench" + randomUUID().slice(0, 8)
     await post(page, "auth/sign-up", {
       username: handle,
@@ -69,12 +70,13 @@ test("fixed local Workshop workloads", async ({ browser, baseURL }) => {
     await expect(launch).toBeEnabled()
     const start = performance.now()
     await launch.click()
-    await viewer
-      .getByRole("link", { name: "Open replay" })
-      .first()
+    const replay = viewer.getByRole("link", { name: "Open replay" }).first()
+    await replay
+      .or(viewer.getByText("Test failed", { exact: true }))
       .waitFor({ timeout: 260000 })
+    expect(await replay.isVisible(), "Practice failed").toBe(true)
     elapsed("practice", start)
-    await viewer.getByRole("link", { name: "Open replay" }).first().click()
+    await replay.click()
     await viewer.getByLabel("Replay board canvas").waitFor({ timeout: 45000 })
     elapsed("practice-board", start)
     await expectFullStart(viewer)
@@ -104,9 +106,14 @@ test("fixed local Workshop workloads", async ({ browser, baseURL }) => {
         id,
         revision: last.revision,
       })
-      await viewer
-        .getByRole("heading", { name: "Final standings" })
+      const standings = viewer.getByRole("heading", { name: "Final standings" })
+      await standings
+        .or(viewer.getByText(/No points awarded/))
         .waitFor({ timeout: 720000 })
+      expect(
+        await standings.isVisible(),
+        "A system failure invalidates this sample",
+      ).toBe(true)
       elapsed("standings-" + capacity, filled)
       const links = viewer.getByRole("link", { name: "Replay", exact: true })
       await expect(links).toHaveCount(capacity === 2 ? 4 : 12)

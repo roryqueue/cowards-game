@@ -97,7 +97,10 @@ function fail() {
 }
 let length = 0
 child.on("error", fail)
-child.on("close", () => wake(-1))
+child.on("close", () => {
+  wake(-1)
+  parentPort.close()
+})
 child.stdin.on("error", fail)
 child.stdout.on("data", chunk => {
   const end = chunk.indexOf(10)
@@ -110,7 +113,10 @@ child.stdout.on("data", chunk => {
     length = 0
   }
 })
-parentPort.on("message", input => child.stdin.write(input + "\\n"))
+parentPort.on("message", input => {
+  if (input === null) return fail()
+  child.stdin.write(input + "\\n")
+})
 `
 
 export interface PracticeContainer {
@@ -192,7 +198,9 @@ export const openPracticeContainer = (
       timeout: 10000,
       stdio: "ignore",
     })
-    void worker.terminate()
+    // Let the transport reap its Docker child. Terminating the Worker here
+    // can strand an exited CLI process for the lifetime of the service.
+    worker.postMessage(null)
     if (result.error || result.status !== 0)
       throw new Error("Practice cleanup failed")
   }
