@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { createWorkerRuntimeConfig } from "./lib/worker-runtime-config.ts"
+import { activeStrategyExecutionAdapter } from "@cowards/runtime-js/worker"
 import {
   assertRequiredSandboxCandidatesPassed,
   assertRuntimeIsolationReadinessGuardrails,
@@ -97,7 +97,7 @@ const privateMarkers = [
 const localCommands = [
   "pnpm services:up",
   "pnpm dev",
-  "pnpm --filter @cowards/worker dev",
+  "pnpm dev:friends",
   "pnpm --filter @cowards/runtime-service start",
   "cd apps/go-backend && COWARDS_GO_BACKEND_OWNER_TOKENS=<secret>=user:local go run .",
   "cd apps/go-backend && COWARDS_GO_BACKEND_DATA_MODE=live redacted-db-env COWARDS_RUNTIME_SERVICE_URL=http://127.0.0.1:3107 go run .",
@@ -1519,8 +1519,8 @@ export const evaluateLocalTopology = async (
 
   checks.push(
     await check("worker_runtime", "runtime adapter metadata", true, () => {
-      const runtime = createWorkerRuntimeConfig()
-      return `${runtime.metadata.id}; abi=${STRATEGY_RUNTIME_ABI_VERSION}; boundary=${runtime.metadata.isolationBoundary}`
+      const runtime = activeStrategyExecutionAdapter
+      return `${runtime.id}; abi=${STRATEGY_RUNTIME_ABI_VERSION}; boundary=${runtime.isolationBoundary}`
     }),
   )
 

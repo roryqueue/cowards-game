@@ -5,7 +5,11 @@ import { createHash } from "node:crypto"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
-import { createWorkerRuntimeConfig } from "./lib/worker-runtime-config.ts"
+import {
+  workerThreadStrategyExecutionAdapterMetadata,
+  subprocessStrategyExecutionAdapterMetadata,
+  containerSubprocessStrategyExecutionAdapterMetadata,
+} from "@cowards/runtime-js/worker"
 import {
   assertRuntimeIsolationReadinessGuardrails,
   assertSandboxEvaluationPublicSafe,
@@ -130,8 +134,14 @@ export interface SelectedGoRouteManifest {
   explicitlyOutOfScope: readonly string[]
 }
 
+const adapterMetadata = {
+  "worker-thread": workerThreadStrategyExecutionAdapterMetadata,
+  subprocess: subprocessStrategyExecutionAdapterMetadata,
+  "container-subprocess": containerSubprocessStrategyExecutionAdapterMetadata,
+}
+
 interface RuntimeAdapterBridge {
-  selector: string
+  selector: keyof typeof adapterMetadata
   specAdapterId: StrategyRuntimeAdapterId
 }
 
@@ -2772,28 +2782,24 @@ const checkNoStrategyExecutionOutsideRuntimeBoundary = (): string => {
 export const checkRuntimeAdapterBridge = (
   bridge: RuntimeAdapterBridge,
 ): string => {
-  const runtime = createWorkerRuntimeConfig({
-    strategyExecutionAdapter: bridge.selector,
-  })
+  const runtime = adapterMetadata[bridge.selector]
   const spec = getStrategyRuntimeAdapterRecord(bridge.specAdapterId)
   if (!spec) {
     throw new Error(`missing spec adapter ${bridge.specAdapterId}`)
   }
-  if (spec.readiness !== runtime.metadata.productionReadiness) {
+  if (spec.readiness !== runtime.productionReadiness) {
     throw new Error(`${bridge.selector} readiness drifted`)
   }
-  if (
-    spec.limits.environment !== runtime.metadata.runtimeControls.environment
-  ) {
+  if (spec.limits.environment !== runtime.runtimeControls.environment) {
     throw new Error(`${bridge.selector} environment limit drifted`)
   }
-  if (spec.limits.filesystem !== runtime.metadata.runtimeControls.filesystem) {
+  if (spec.limits.filesystem !== runtime.runtimeControls.filesystem) {
     throw new Error(`${bridge.selector} filesystem limit drifted`)
   }
-  if (spec.limits.network !== runtime.metadata.runtimeControls.network) {
+  if (spec.limits.network !== runtime.runtimeControls.network) {
     throw new Error(`${bridge.selector} network limit drifted`)
   }
-  if (spec.limits.shell !== runtime.metadata.runtimeControls.shell) {
+  if (spec.limits.shell !== runtime.runtimeControls.shell) {
     throw new Error(`${bridge.selector} shell limit drifted`)
   }
   if (spec.version !== COMPATIBILITY_VERSIONS.runtimeJs) {
@@ -2838,7 +2844,7 @@ export const checkRuntimeAdapterBridge = (
   ) {
     throw new Error("container runtime missing required probe criteria")
   }
-  if (!runtime.metadata.runtimeControls.timeout) {
+  if (!runtime.runtimeControls.timeout) {
     throw new Error(`${bridge.selector} must expose timeout controls`)
   }
   const metadata = {

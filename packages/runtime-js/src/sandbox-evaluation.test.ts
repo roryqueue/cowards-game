@@ -12,9 +12,11 @@ import {
   type SandboxEvaluationReport,
   type SandboxCandidateDefinition,
 } from "./sandbox-evaluation.js"
-import type {
-  StrategyExecutionAdapter,
-  StrategyExecutionRequest,
+import {
+  activeStrategyExecutionAdapter,
+  workerThreadStrategyExecutionAdapterMetadata,
+  type StrategyExecutionAdapter,
+  type StrategyExecutionRequest,
 } from "./adapter.js"
 
 const fakeMetadata = {
@@ -290,19 +292,14 @@ describe("runtime sandbox evaluation harness", () => {
   })
 
   it("keeps the historical topology check on its original adapter", () => {
-    const text = readFileSync(
-      resolve(process.cwd(), "../..", "scripts/lib/worker-runtime-config.ts"),
-      "utf8",
-    )
-
-    expect(text).toContain(
-      'const DEFAULT_STRATEGY_EXECUTION_ADAPTER_ID = "worker-thread"',
+    expect(activeStrategyExecutionAdapter).toBe(
+      workerThreadStrategyExecutionAdapterMetadata,
     )
   })
 
   it("is not imported by counted worker, web, or persistence paths", () => {
     const checkedFiles = [
-      "scripts/lib/worker-runtime-config.ts",
+      "apps/worker/src/index.ts",
       "apps/worker/src/runner.ts",
       "packages/persistence/src/competition.ts",
       "packages/persistence/src/ladder.ts",
