@@ -317,7 +317,7 @@ describe("boundary drift monitors", () => {
       "pnpm v1.36:final-proof:check",
     )
     expect(packageJson.scripts["boundary:monitors"]).toContain(
-      "pnpm v1.36:historical-proof:check && pnpm v1.37:integrity-authority:check && pnpm v1.37:worker-retirement:check && pnpm v1.37:integrity-boundaries:check && pnpm v1.37:kernel-integrity:check && pnpm v1.37:executable-conformance:check && pnpm v1.37:phase260-proof:check && pnpm v1.37:release-boundaries:source-check && pnpm exec tsx scripts/check-boundary-monitors.ts",
+      "pnpm v1.36:historical-proof:check && pnpm v1.37:integrity-authority:check && pnpm v1.37:worker-retirement:check && pnpm v1.37:integrity-boundaries:check && pnpm v1.37:kernel-integrity:check && pnpm v1.37:executable-conformance:check && pnpm v1.37:phase260-proof:check && pnpm v1.37:release-boundaries:check && pnpm exec tsx scripts/check-boundary-monitors.ts",
     )
     expect(
       packageJson.scripts["boundary:monitors"].match(
