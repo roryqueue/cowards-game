@@ -1,3 +1,5 @@
+import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
+import { redirect } from "next/navigation.js"
 import {
   BoundaryNotice,
   EmptyStates,
@@ -9,6 +11,7 @@ import { getPublicWatchIndex } from "../../lib/public-discovery-service.js"
 export const dynamic = "force-dynamic"
 
 export default async function WatchPage(): Promise<JSX.Element> {
+  if (localWorkshopEnabled()) redirect("/competitions")
   const watch = await getPublicWatchIndex()
 
   return (

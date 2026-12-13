@@ -1,3 +1,4 @@
+import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
 import {
   ArenaSignal,
   BoundaryNotice,
@@ -11,6 +12,29 @@ import { getPublicHomeDiscovery } from "../lib/public-discovery-service.js"
 export const dynamic = "force-dynamic"
 
 export default async function HomePage(): Promise<JSX.Element> {
+  if (localWorkshopEnabled())
+    return (
+      <main className="app-page public-home-page">
+        <section className="app-panel public-home-hero">
+          <div className="public-hero-copy">
+            <p className="workshop-muted">Local alpha · Unranked</p>
+            <h1>Coward’s Game</h1>
+            <p>
+              Write a Strategy, test it against the practice roster and enter a
+              competition. Your Soldiers play autonomously. Watch each Match
+              back to see where they gained or lost ground.
+            </p>
+            <div className="app-actions">
+              <a href="/auth/sign-up">Create account</a>
+              <a href="/auth/sign-in">Sign in</a>
+              <a href="/workshop">Open Workshop</a>
+              <a href="/competitions">Browse competitions</a>
+            </div>
+          </div>
+          <ArenaSignal />
+        </section>
+      </main>
+    )
   const discovery = await getPublicHomeDiscovery()
 
   return (

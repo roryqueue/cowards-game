@@ -1,7 +1,10 @@
+import { allowLocalWorkshopWrite } from "../../../../lib/local-workshop.js"
 import { competitiveErrorResponse } from "../../../competitive/http.js"
 import { requireSelectedGoBackendClient } from "../../../../lib/account-service-adapter.js"
 
 export async function POST(request: Request): Promise<Response> {
+  if (!allowLocalWorkshopWrite(request))
+    return Response.json({ error: "Invalid request." }, { status: 403 })
   try {
     const body = (await request.json()) as Record<string, unknown>
     const result = await requireSelectedGoBackendClient(

@@ -1,0 +1,91 @@
+.page {
+  max-width: 960px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.page section {
+  min-width: 0;
+}
+.page h2,
+.page h3 {
+  margin: 0 0 0.6rem;
+}
+.choices,
+.form,
+.game {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 0.7fr auto;
+  gap: 16px;
+  align-items: end;
+}
+.choices {
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+}
+.choices span,
+.page small {
+  color: var(--text-secondary);
+}
+.page label {
+  font-weight: 650;
+  min-width: 0;
+}
+.page select,
+.page input {
+  margin-top: 5px;
+  font-weight: 400;
+}
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  gap: 0.5rem;
+  padding: 0;
+}
+.players li {
+  background: var(--surface-secondary);
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+}
+.page progress {
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--accent);
+}
+.page table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.page th:first-child {
+  text-align: left;
+}
+.page td,
+.page th {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.game {
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  grid-template-columns: 2fr 1fr 1fr 5em;
+}
+@media (max-width: 700px) {
+  .choices,
+  .form,
+  .game {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+  .game {
+    grid-template-columns: 1fr auto;
+  }
+  .game span:first-child {
+    grid-column: span 2;
+  }
+  .page td,
+  .page th {
+    padding: 6px;
+  }
+}

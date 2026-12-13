@@ -46,6 +46,68 @@ export default async function AccountPage(): Promise<JSX.Element> {
     }
   }
 
+  if (process.env.COWARDS_LOCAL_WORKSHOP === "1")
+    return (
+      <main className="app-page">
+        <section className="app-panel">
+          <div className="app-section-header">
+            <h1>{user ? "@" + user.handle : "Your account"}</h1>
+            <div className="app-actions">
+              {user ? (
+                <form action="/api/auth/sign-out" method="post">
+                  <button>Sign out</button>
+                </form>
+              ) : (
+                <>
+                  <a href="/auth/sign-up">Create account</a>
+                  <a href="/auth/sign-in">Sign in</a>
+                </>
+              )}
+            </div>
+          </div>
+          {accountUnavailable || revisionsUnavailable ? (
+            <p role="alert">Account service unavailable. Try again shortly.</p>
+          ) : (
+            <p>
+              Your submitted revisions are private. Other players see your
+              handle, language, results and public replays when you enter a
+              competition.
+            </p>
+          )}
+          <div className="app-actions">
+            <a href="/workshop">Open Workshop</a>
+            <a href="/competitions">Browse competitions</a>
+          </div>
+        </section>
+        {user && (
+          <section className="app-panel">
+            <h2>Your revisions</h2>
+            {revisions.length === 0 ? (
+              <p>
+                Validate and submit a Strategy in the Workshop to enter your
+                first competition.
+              </p>
+            ) : (
+              revisions.map((r) => (
+                <p key={r.id}>
+                  {r.runtimeSemantics.languageLabel} · {r.label} ·{" "}
+                  {r.id.slice(-8)} ·{" "}
+                  <a
+                    href={
+                      "/api/account/revisions/" +
+                      encodeURIComponent(r.id) +
+                      "/source"
+                    }
+                  >
+                    View source
+                  </a>
+                </p>
+              ))
+            )}
+          </section>
+        )}
+      </main>
+    )
   return (
     <main className="app-page">
       <section className="app-panel">

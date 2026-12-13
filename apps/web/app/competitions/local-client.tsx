@@ -1,0 +1,395 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import styles from "./local.module.css"
+
+interface Game {
+  id: string
+  bottom: string
+  top: string
+  first: string
+  status: "pending" | "running" | "failed_system" | "complete"
+  winner: string
+  attempt: number
+}
+interface Contest {
+  id: string
+  name: string
+  capacity: number
+  arena: string
+  players: { handle: string; language: string }[]
+  matches: Game[] | null
+  standings:
+    | {
+        handle: string
+        wins: number
+        draws: number
+        losses: number
+        points: number
+      }[]
+    | null
+}
+interface Props {
+  handle: string
+  revisions: { id: string; label: string }[]
+}
+const endpoint = "/api/local-competitions"
+const arenaName = (id: string) =>
+  id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
+const href = (id: string) => "/competitions?id=" + encodeURIComponent(id)
+
+export function LocalContests({ handle, revisions }: Props) {
+  const [events, setEvents] = useState<Contest[] | null>(null)
+  const [revision, setRevision] = useState(revisions[0]?.id ?? "")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [offline, setOffline] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [capacity, setCapacity] = useState(2)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id")
+    setFocused(!!id)
+    let active = true
+    let timer: number
+    const controller = new AbortController()
+    async function refresh() {
+      try {
+        const response = await fetch(
+          endpoint + (id ? "?id=" + encodeURIComponent(id) : ""),
+          { cache: "no-store", signal: controller.signal },
+        )
+        if (response.status === 404) {
+          setError("Competition not found.")
+          setEvents([])
+          return
+        }
+        if (!response.ok) throw new Error()
+        const list: Contest[] = await response.json()
+        if (!active) return
+        setEvents(list)
+        setOffline(false)
+        if (id && list[0]?.standings) return
+      } catch {
+        if (active) setOffline(true)
+      }
+      if (active) timer = window.setTimeout(refresh, id ? 2000 : 6000)
+    }
+    void refresh()
+    return () => {
+      active = false
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [])
+  async function submit(body: object) {
+    setBusy(true)
+    setError("")
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        setError(
+          response.status === 409
+            ? "Entry unavailable. Check the selected revision and open seats."
+            : response.status === 401
+              ? "Sign in again to enter."
+              : "Unable to reach the organizer. Try again.",
+        )
+        return
+      }
+      const result: { id: string } = await response.json()
+      window.location.assign(href(result.id))
+    } catch {
+      setError(
+        "Connection lost. Refresh to check your entry before trying again.",
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const entered =
+    focused && events?.[0]?.players.some((p) => p.handle === handle)
+  return (
+    <main className={"app-page " + styles.page}>
+      <section className="app-panel">
+        <div className="app-section-header">
+          <div>
+            <p className="workshop-muted">Local alpha · Unranked</p>
+            <h1>{focused ? "Competition room" : "Competitions"}</h1>
+          </div>
+          <div className="app-actions">
+            {focused && <a href="/competitions">All competitions</a>}
+            {handle ? (
+              <a href="/account">@{handle}</a>
+            ) : (
+              <>
+                <a href="/auth/sign-up">Create account</a>
+                <a href="/auth/sign-in">Sign in</a>
+              </>
+            )}
+          </div>
+        </div>
+        <p>
+          Two players play an exhibition. Larger fields play a round robin. Each
+          pair plays four Matches, swapping sides and first initiative. Play
+          starts automatically when the last seat fills.
+        </p>
+        {!entered &&
+          (!handle ? (
+            <p>
+              Sign in to enter with your own Strategy Revision. Anyone can
+              watch.
+            </p>
+          ) : revision ? (
+            <div className={styles.choices}>
+              <label>
+                Your revision
+                <select
+                  value={revision}
+                  onChange={(e) => setRevision(e.target.value)}
+                >
+                  {revisions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span>
+                Entry locks your choice. Only your handle and language appear in
+                the field.
+              </span>
+              <a href="/workshop">Open Workshop</a>
+            </div>
+          ) : (
+            <a href="/workshop">Submit your first revision in the Workshop</a>
+          ))}
+        {error && <p role="alert">{error}</p>}
+        {offline && (
+          <p role="alert">Unable to refresh results. Reconnecting…</p>
+        )}
+      </section>
+      {!focused && revision && (
+        <section className="app-panel">
+          <h2>Host a competition</h2>
+          <form
+            className={styles.form}
+            onSubmit={(e) => {
+              e.preventDefault()
+              const data = new FormData(e.currentTarget)
+              void submit({
+                action: "create",
+                name: data.get("name"),
+                capacity,
+                arena: data.get("arena"),
+                revision,
+              })
+            }}
+          >
+            <label>
+              Competition name
+              <input
+                required
+                name="name"
+                maxLength={60}
+                placeholder="Friday cup"
+              />
+            </label>
+            <label>
+              Arena
+              <select name="arena">
+                <option value="arena:smoke:v1">Smoke</option>
+                <option value="arena:standard-cross:v1">Standard Cross</option>
+              </select>
+            </label>
+            <label>
+              Players
+              <select
+                value={capacity}
+                onChange={(e) => setCapacity(Number(e.target.value))}
+              >
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="primary" disabled={busy}>
+              Create and enter
+            </button>
+          </form>
+          <p className="workshop-muted">
+            {capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
+            {2 * capacity * (capacity - 1)} Matches · No ladder points
+          </p>
+        </section>
+      )}
+      {events === null && !offline && (
+        <p role="status">Loading competitions…</p>
+      )}
+      {events?.length === 0 && !focused && (
+        <p>No competitions yet. Enter a revision to start the first one.</p>
+      )}
+      {events?.map((event) => {
+        const matches = event.matches ?? []
+        const failed = matches.filter(
+          (m) => m.status === "failed_system",
+        ).length
+        const complete = matches.filter((m) => m.status === "complete").length
+        const member = event.players.some((p) => p.handle === handle)
+        const open = event.capacity > event.players.length
+        return (
+          <section className="app-panel" key={event.id}>
+            <div className="app-section-header">
+              <div>
+                <p className="workshop-muted">
+                  {arenaName(event.arena)} ·{" "}
+                  {event.capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
+                  {event.players.length} / {event.capacity} players
+                </p>
+                <h2>
+                  <a href={href(event.id)}>{event.name}</a>
+                </h2>
+              </div>
+              <div className="app-actions">
+                {!focused && <a href={href(event.id)}>View room</a>}
+                {open && revision && !member && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void submit({ action: "join", id: event.id, revision })
+                    }
+                  >
+                    Join competition
+                  </button>
+                )}
+              </div>
+            </div>
+            <ul className={styles.players}>
+              {event.players.map((p) => (
+                <li key={p.handle}>
+                  @{p.handle} · {p.language}
+                  {p.handle === handle ? " (you)" : ""}
+                </li>
+              ))}
+            </ul>
+            {open ? (
+              <p role="status">
+                Waiting for {event.capacity - event.players.length} more{" "}
+                {event.capacity - event.players.length === 1
+                  ? "player"
+                  : "players"}
+                . Share the room link with players using this server.
+              </p>
+            ) : (
+              <>
+                <progress
+                  value={complete}
+                  max={matches.length}
+                  aria-label="Completed Matches"
+                />
+                <p role="status">
+                  {complete} / {matches.length} Matches complete
+                  {!event.standings && " · Standings pending"}
+                </p>
+                {failed > 0 && (
+                  <div role="alert">
+                    <p>
+                      {failed} system {failed === 1 ? "failure" : "failures"}.
+                      No points awarded. Check the runtime and Docker before
+                      retrying.
+                    </p>
+                    {member && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void submit({ action: "retry", id: event.id })
+                        }
+                      >
+                        Retry failed Matches
+                      </button>
+                    )}
+                  </div>
+                )}
+                {event.standings && (
+                  <>
+                    <h3>Final standings</h3>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Player</th>
+                          <th>W</th>
+                          <th>D</th>
+                          <th>L</th>
+                          <th>Points</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {event.standings.map((s) => (
+                          <tr key={s.handle}>
+                            <th scope="row">@{s.handle}</th>
+                            <td>{s.wins}</td>
+                            <td>{s.draws}</td>
+                            <td>{s.losses}</td>
+                            <td>
+                              <strong>{s.points}</strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="workshop-muted">
+                      Win 3 · Draw 1 · Loss 0. Wins break points ties. Equal
+                      records share a place.
+                    </p>
+                  </>
+                )}
+                {focused && (
+                  <>
+                    <h3>Match results</h3>
+                    {matches.map((m, i) => (
+                      <div key={m.id} className={styles.game}>
+                        <span>
+                          {i + 1}. @{m.bottom} <small>bottom</small> · @{m.top}{" "}
+                          <small>top</small>
+                        </span>
+                        <span>
+                          @{m.first} first
+                          {m.attempt > 1 && " · Attempt " + m.attempt}
+                        </span>
+                        <strong>
+                          {m.status === "complete"
+                            ? m.winner
+                              ? "@" + m.winner + " won"
+                              : "Draw"
+                            : m.status === "failed_system"
+                              ? "System failure"
+                              : m.status === "running"
+                                ? "Playing"
+                                : "Queued"}
+                        </strong>
+                        {m.status === "complete" && (
+                          <a
+                            href={
+                              "/matches/" + encodeURIComponent(m.id) + "/replay"
+                            }
+                          >
+                            Replay
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        )
+      })}
+    </main>
+  )
+}

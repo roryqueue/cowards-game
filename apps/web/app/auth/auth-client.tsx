@@ -46,7 +46,7 @@ export function AuthClient({ mode }: AuthClientProps) {
       <section className="app-panel auth-panel">
         <div className="app-section-header">
           <div>
-            <p className="workshop-muted">Coward's Game public beta</p>
+            <p className="workshop-muted">Coward's Game</p>
             <h1>{mode === "sign-in" ? "Sign in" : "Create account"}</h1>
           </div>
           <a href={mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in"}>
@@ -95,6 +95,9 @@ export function AuthClient({ mode }: AuthClientProps) {
           </label>
           {mode === "sign-up" ? (
             <p className="workshop-muted">
+              Use 3–32 lowercase letters, digits, underscores or hyphens for
+              username and handle. Start with a letter or digit. Use at least 12
+              characters including a letter and a digit for your password.
               Self-service recovery is not available. Read the{" "}
               <a href="/account/recovery">recovery expectations</a>.
             </p>

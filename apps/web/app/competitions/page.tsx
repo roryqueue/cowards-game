@@ -1,3 +1,5 @@
+import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
+import { LocalCompetitions } from "./local.js"
 import {
   BoundaryNotice,
   CompetitionDiscoveryCard,
@@ -10,6 +12,7 @@ import { COMPETITION_POLICY_V1_36_POSTURE } from "@cowards/spec"
 export const dynamic = "force-dynamic"
 
 export default async function CompetitionsPage(): Promise<JSX.Element> {
+  if (localWorkshopEnabled()) return <LocalCompetitions />
   const index = await getPublicCompetitionIndex()
 
   return (
