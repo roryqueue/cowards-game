@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-12"
 last_activity: 2026-12-12
-last_activity_desc: Tested eight Strategies across 224 Matches and found counters for all 64 arena choices
+last_activity_desc: Isolated Relay's selection filter and verified a Standard Cross counter in all four starts
 progress:
   total_phases: 9
   completed_phases: 3

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
 import { readMatrix } from "./analysis.js"
-import { arenas, extended, field, styles, type Entrant } from "./design.js"
+import {
+  arenas,
+  extended,
+  field,
+  player,
+  styles,
+  type Entrant,
+} from "./design.js"
 
 type Series = { wins: number; draws: number; losses: number }
 type Match = ReturnType<typeof readMatrix>[number]
@@ -125,6 +132,53 @@ function summarize(games: Match[], roster: readonly Entrant[]) {
   return { strategies, styles: matrix(games, styles), mixtures }
 }
 
+function worstSeries(key: Entrant, against: Record<string, Series>) {
+  const pairs = Object.entries(against)
+  const floor = Math.min(...pairs.map(([, s]) => s.wins - s.losses))
+  const opponents = pairs
+    .filter(([, s]) => s.wins - s.losses === floor)
+    .map(([k]) => k)
+  return { key, floor, opponents }
+}
+
+// A choice uses the arena and own starting side only. The counter uses
+// the opposite side on the same board, keeping BOTH initiative orders.
+function sideChoices(games: Match[], roster: readonly Entrant[]) {
+  const starts = arenas.flatMap((arena) =>
+    ["bottom", "top"].map((side) => {
+      const choices = roster.map((key) => {
+        const startsHere = games.filter(
+          ({ trial: t }) =>
+            t.arena === arena &&
+            (t.a === key || t.b === key) &&
+            (t.condition.bottomPlayerId === player(key)) ===
+              (side === "bottom"),
+        )
+        const against = Object.fromEntries(
+          roster
+            .filter((k) => k !== key)
+            .map((k) => [k, series(startsHere, [key], [k])] as const),
+        )
+        return worstSeries(key, against)
+      })
+      return { arena: arena.name, side, choices }
+    }),
+  )
+  // Count assignments by their worst net wins. This combines independent
+  // responses per start, without ever assuming a score for a mirror.
+  let floors = [0]
+  for (const { choices } of starts)
+    floors = floors.flatMap((n) => choices.map((c) => n + c.floor))
+  const counts: Record<string, number> = {}
+  for (const n of floors) counts[n] = (counts[n] ?? 0) + 1
+  return {
+    choices: floors.length,
+    starts,
+    countsByMinimumNetWins: counts,
+    everyChoiceHasCounter: floors.every((n) => n < 0),
+  }
+}
+
 // Both players may precommit to a different revision on each arena.
 // A counter can pick the worst distinct opponent independently on each
 // board. The best achievable floor is therefore the sum of the best
@@ -136,14 +190,9 @@ function arenaChoices(
   let bestFloor = 0
   const byArena = Object.fromEntries(
     Object.entries(splits).map(([name, split]) => {
-      const choices = roster.map((key) => {
-        const pairs = Object.entries(split.strategies[key]!.against)
-        const floor = Math.min(...pairs.map(([, s]) => s.wins - s.losses))
-        const opponents = pairs
-          .filter(([, s]) => s.wins - s.losses === floor)
-          .map(([k]) => k)
-        return { key, floor, opponents }
-      })
+      const choices = roster.map((key) =>
+        worstSeries(key, split.strategies[key]!.against),
+      )
       const best = Math.max(...choices.map((c) => c.floor))
       bestFloor += best
       return [name, { choices, best }] as const
@@ -204,5 +253,6 @@ export function analyzeField(
     total: summarize(all, roster),
     arena,
     arenaChoices: arenaChoices(arena, roster),
+    sideChoices: sideChoices(all, roster),
   }
 }

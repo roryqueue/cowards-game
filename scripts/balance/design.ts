@@ -11,6 +11,8 @@ export const contactProbes = ["separate-contact", "approach-contact"] as const
 export const challengers = ["citadel", "flanker", "press"] as const
 export const field = [...challengers, "anchor", "scout", "pincer"] as const
 export const extended = [...field, "warden", "relay"] as const
+export const crossChallengers = ["harrier", "bastion", "tempo"] as const
+export const relayVariants = ["relay", "relay-open"] as const
 export type Entrant = (typeof extended)[number]
 export const styles = {
   position: ["citadel", "anchor"],
@@ -31,6 +33,9 @@ export type Policy =
   | (typeof probes)[number]
   | (typeof contactProbes)[number]
   | Entrant
+  | (typeof crossChallengers)[number]
+  | (typeof relayVariants)[number]
+  | "side-switch"
   | "switch"
   | "switch-v3"
   | (typeof sentinels)[number]
@@ -118,6 +123,19 @@ export const switchSchedule = makeSchedule([
   { a: "pincer", b: "switch" },
   { a: "relay", b: "switch-v3" },
 ])
+// Keep Relay in slot B to reuse all seven original series on Standard Cross.
+const crossOpponents = [
+  ...extended.filter((k) => k !== "relay"),
+  ...crossChallengers,
+]
+const standardCross = (t: Trial) => t.arena.id === "arena:standard-cross:v1"
+export const crossSchedule = makeSchedule(
+  relayVariants.flatMap((b) => crossOpponents.map((a) => ({ a, b }))),
+).filter(standardCross)
+// A post-hoc counter belongs outside the paired comparison.
+export const sideSchedule = makeSchedule(
+  relayVariants.map((a) => ({ a, b: "side-switch" })),
+).filter(standardCross)
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
@@ -128,6 +146,8 @@ export function studySchedule(study = "pilot") {
   if (study === "extended") return extendedSchedule
   if (study === "counter") return counterSchedule
   if (study === "switch") return switchSchedule
+  if (study === "cross") return crossSchedule
+  if (study === "side") return sideSchedule
   throw new Error("Unknown balance study")
 }
 export type Trial = (typeof schedule)[number] & { measureRecovery?: boolean }

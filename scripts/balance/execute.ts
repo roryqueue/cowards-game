@@ -19,6 +19,7 @@ import {
 } from "@cowards/spec"
 import {
   extended,
+  crossChallengers,
   player,
   probeSource,
   type Policy,
@@ -34,7 +35,27 @@ import { anchorSource } from "./anchor.js"
 import { scoutSource } from "./scout.js"
 import { pincerSource } from "./pincer.js"
 import { wardenSource } from "./warden.js"
-import { relaySource } from "./relay.js"
+import { relayOpenSource, relaySource } from "./relay.js"
+import { harrierSource } from "./harrier.js"
+import { bastionSource } from "./bastion.js"
+import { tempoSource } from "./tempo.js"
+
+// Both policies are stateless. Each sets a distinct objective shape.
+// Remember the opening side after the Soldiers leave their starting row.
+const sideSwitchSource = `
+const pincer = (() => {${pincerSource.replace("export default", "return")}})()
+const harrier = (() => {${harrierSource.replace("export default", "return")}})()
+export default {
+  selectActivations(input) {
+    const bottom = input.strategyMemory?.bottom ??
+      (input.mySoldiers[0].position.y === input.board.bounds.maxY)
+    const {activationOrders} = (bottom ? pincer : harrier).selectActivations(input)
+    return {activationOrders,strategyMemory:{bottom}}
+  },
+  soldierBrain(input) {
+    return (input.objective.post ? pincer : harrier).soldierBrain(input)
+  }
+}`
 
 // A single legal revision can choose between these two stateless policies.
 // Remember the opening terrain even after contraction removes stones.
@@ -65,11 +86,21 @@ export default {
 
 function strategySource(key: Policy) {
   switch (key) {
+    case "side-switch":
+      return sideSwitchSource
+    case "harrier":
+      return harrierSource
+    case "bastion":
+      return bastionSource
+    case "tempo":
+      return tempoSource
     case "switch":
     case "switch-v3":
       return switchSource(key)
     case "relay":
       return relaySource
+    case "relay-open":
+      return relayOpenSource
     case "warden":
       return wardenSource
     case "anchor":
@@ -228,7 +259,10 @@ export function execute(
     const second = studyPlayer(rb, perPhase)
     try {
       const observations = { adjacent: 0, distant: 0, unseen: 0 }
-      const challenge = extended.some((key) => key === a)
+      const challenge =
+        extended.some((key) => key === a) ||
+        crossChallengers.some((key) => key === a) ||
+        a === "relay-open"
       const phaseTwo: { center: { a: number; b: number } | null } = {
         center: null,
       }

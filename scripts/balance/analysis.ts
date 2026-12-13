@@ -3,11 +3,13 @@ import { BOTTOM_STARTING_POSITIONS } from "@cowards/spec"
 import {
   challengers,
   contactProbes,
+  crossChallengers,
   defenders,
   isolated,
   player,
   probes,
   pursuers,
+  relayVariants,
   sentinels,
   studySchedule,
   type Policy,
@@ -65,6 +67,8 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     "field",
     "extended",
     "counter",
+    "cross",
+    "side",
     "switch",
     "isolation",
   ].includes(study)
@@ -338,9 +342,47 @@ export function analyzeIsolation(rows: unknown[]) {
   }
 }
 
+export function analyzeCross(rows: unknown[]) {
+  const all = readMatrix(rows, "cross")
+  const [original, open] = relayVariants
+  function compare(items: Entry[]) {
+    const fromB = (key: Policy) =>
+      tally(
+        items.filter((e) => e.trial.b === key),
+        true,
+      )
+    return {
+      relay: fromB(original),
+      open: fromB(open),
+      openMinusRelay: paired(items, [open, original], "b"),
+    }
+  }
+  return {
+    matches: all.length,
+    total: compare(all),
+    roster: by(
+      all,
+      (t) => (crossChallengers.some((k) => k === t.a) ? "new" : "original"),
+      compare,
+    ),
+    opponent: by(all, (t) => t.a, compare),
+    start: by(
+      all,
+      (t) =>
+        [
+          t.condition.bottomPlayerId === player(t.b) ? "bottom" : "top",
+          t.condition.initialInitiativePlayerId === player(t.b)
+            ? "first"
+            : "second",
+        ].join("-"),
+      compare,
+    ),
+  }
+}
+
 export function analyzeCounter(
   rows: unknown[],
-  study: "counter" | "switch" = "counter",
+  study: "counter" | "switch" | "side" = "counter",
 ) {
   const all = readMatrix(rows, study)
   const fromB = (games: Entry[]) => tally(games, true)

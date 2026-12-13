@@ -22,6 +22,8 @@ In the [224-Match round robin](../../scripts/balance/README.md#dominance-results
 
 Each of the 64 ways to choose one of eight Strategies per arena has a counter worth at least five wins in eight starts. A single revision using Flanker on Smoke and Pincer on Standard Cross beat Relay 6–2. For each tested pair representing position, pursuit or pressure, an outside opponent can hold any mix below half in expectation even if both sides adapt by arena. This leaves larger mixtures, shared tactics and other legal programs open. No rules changed.
 
+On [Standard Cross](../../scripts/balance/README.md#relay-on-standard-cross-on-december-12-2026), Relay scored 29 of 40 points against ten opponents. Allowing pinned Soldiers into selection reduced that to 23. Warden and Tempo accounted for the full net difference. A revision choosing Pincer from the bottom and Harrier from the top beat Relay 4–0 but tied the variant 2–2. In the original eight-Strategy field, all 4,096 deterministic choices by arena and side have a counter that wins at least seven starts. This does not cover every legal program.
+
 ## What the recordings show
 
 On one board geometry, none of the first 12 recorded Matches had a Push or Backstab. All 13 later Matches had both. Those observations include training and repeated conditions. Only one of four direct comparisons between the trained response and Teacher finished. The sample cannot establish cause, relative strength or a need for rule changes.

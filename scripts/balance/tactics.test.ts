@@ -12,6 +12,7 @@ import {
 import type { Direction } from "@cowards/spec"
 import {
   arenas,
+  crossChallengers,
   extended,
   contactProbes,
   isolated,
@@ -136,6 +137,9 @@ it
   .each([
     ...contactProbes,
     ...extended,
+    ...crossChallengers,
+    "relay-open" as const,
+    "side-switch" as const,
     ...sentinels,
     ...isolated,
     "switch" as const,
@@ -150,6 +154,46 @@ it
         adapter: container.adapter,
         timeoutMs: rev.runtime.limits.timeoutMs,
       })
+      if (key === "side-switch") {
+        for (const bottom of [true, false]) {
+          const state = initialState(arenas[1]!)
+          const owner = bottom ? "player:bottom" : "player:top"
+          const choose = () =>
+            runtime.selectActivations(createStrategyInputV119(state, owner))
+          const first = choose()
+          if (!first.ok) throw new Error(first.violation.message)
+          expect(first.value.strategyMemory).toEqual({ bottom })
+          const order = first.value.activationOrders[0]!
+          const shape = bottom
+            ? { post: expect.any(Object) }
+            : { route: expect.any(Array) }
+          expect(order.objective).toMatchObject(shape)
+          const decision = runtime.runSoldierBrain(
+            createSoldierBrainInputV119(
+              state,
+              order.soldierId,
+              0,
+              false,
+              order.objective,
+            ),
+          )
+          expect(decision.ok).toBe(true)
+          state.players[bottom ? 0 : 1]!.strategyMemory =
+            first.value.strategyMemory
+          state.soldiers.find((s) => s.ownerPlayerId === owner)!.position = {
+            x: 5,
+            y: 5,
+          }
+          expect(choose()).toMatchObject({
+            ok: true,
+            value: {
+              strategyMemory: { bottom },
+              activationOrders: [{ objective: shape }],
+            },
+          })
+        }
+        return
+      }
       const right = { type: "MOVE", direction: "RIGHT" }
       const up = { type: "MOVE", direction: "UP" }
       expect(decide(runtime, 6, "UP")).toEqual(right)
@@ -157,7 +201,8 @@ it
         key === "separate-contact" ? up : right,
       )
       const headOn = decide(runtime, 6, "LEFT", { advanced: true })
-      if (key === "warden" || key === "relay") {
+      const challenger = crossChallengers.some((k) => k === key)
+      if (key === "warden" || key === "relay" || challenger) {
         // Leave the pinned Soldier idle instead of risking a failed Advance.
         expect(headOn).toBeNull()
       } else if (key === "separate-contact" || key === "approach-contact") {
@@ -183,8 +228,20 @@ it
         expect(
           decide(runtime, 7, "UP", { advanced: true, closing: true, selfX: 0 }),
         ).toEqual(right)
-      } else if (key === "press" || key === "pincer" || key === "relay") {
+      } else if (
+        key === "press" ||
+        key === "pincer" ||
+        key === "relay" ||
+        key === "relay-open" ||
+        challenger
+      ) {
         expect(decide(runtime, 11, "UP", { selfX: 10 })).toEqual(right)
+        if (key === "relay" || key === "relay-open" || challenger) {
+          // A blocked side Push removes the only immediate opportunity.
+          const blocked = decide(runtime, 6, "UP", { blocked: true })
+          if (key !== "relay-open") expect(blocked).toBeNull()
+          else expect(blocked).not.toBeNull()
+        }
       } else if (key === "switch" || key === "switch-v3") {
         const cross = initialState(arenas[1]!)
         const choose = () =>

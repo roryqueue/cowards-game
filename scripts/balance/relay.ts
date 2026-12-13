@@ -98,3 +98,10 @@ export default {
   }
 }
 `.trim()
+
+// Admit pinned Soldiers to the existing ranking. They still compete for
+// slots and use the very same SoldierBrain if selected.
+export const relayOpenSource = relaySource.replace(
+  "if (contact.length && !ready && !capture && !rim) continue",
+  "",
+)

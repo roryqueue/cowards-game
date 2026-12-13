@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [two-arena comparison](research/SUMMARY.md#counterplay) found counters for all 64 choices in the tested field. Next, challenge Relay on Standard Cross with independent opponents and test whether its advantage comes from leaving pinned Soldiers idle. Accept one-sided pairings. If a Strategy or style still dominates across diverse opposition and starts, identify the responsible rule, change it in a versioned experiment and repeat the same comparison. Keep the league closed.
+The [Standard Cross follow-up](research/SUMMARY.md#counterplay) found a playable counter to Relay. Keep the rules and accept one-sided pairings. Next, test whether leaving pinned Soldiers idle helps other independently written Strategies on both arenas. If a style dominates across diverse opposition and starts, isolate the responsible rule, change it in a versioned experiment and repeat the comparison. Keep the league closed.
 
 ## 3. Prepare a playable alpha
 

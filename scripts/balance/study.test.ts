@@ -7,6 +7,7 @@ import {
   analyze,
   analyzeChallenge,
   analyzeCounter,
+  analyzeCross,
   analyzeIsolation,
   analyzeRecovery,
   readMatrix,
@@ -18,6 +19,8 @@ import {
   contactProbes,
   contactSchedule,
   counterSchedule,
+  crossChallengers,
+  crossSchedule,
   defenders,
   extended,
   extendedSchedule,
@@ -31,8 +34,10 @@ import {
   pursuers,
   references,
   recoverySchedule,
+  relayVariants,
   schedule,
   sentinels,
+  sideSchedule,
   styles,
 } from "./design.js"
 import { analyzeField, bestMix } from "./dominance.js"
@@ -172,7 +177,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(22)
+    expect(new Set(hashes.values()).size).toBe(27)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -236,6 +241,9 @@ const hashes = new Map(
     ...probes,
     ...contactProbes,
     ...extended,
+    ...crossChallengers,
+    "relay-open" as const,
+    "side-switch" as const,
     "switch" as const,
     "switch-v3" as const,
     ...isolated,
@@ -262,6 +270,78 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("keeps the side-based counter outside the original comparison", () => {
+    expect(sideSchedule).toHaveLength(8)
+    expect(sideSchedule.every((t) => t.arena.name === "Standard Cross")).toBe(
+      true,
+    )
+    const rows = fixture(sideSchedule).map((row) => ({
+      ...row,
+      center: null,
+      result: "L",
+      b: { ...stats, active: 1, backstab: 7 },
+    }))
+    expect(analyzeCounter(rows, "side").opponent).toMatchObject({
+      relay: { strategy: "side-switch", total: { wins: 4 } },
+      "relay-open": { strategy: "side-switch", total: { wins: 4 } },
+    })
+    expect(() => analyzeCross(rows)).toThrow()
+  })
+  it("pairs both Relay revisions at all four Standard Cross starts against every opponent", () => {
+    expect(revision("relay").sourceHash).toBe(
+      "a7ea73c0254764e5ab512308870f3ee2f9e0bc2dd9cb924fc02a0c98c8587b38",
+    )
+    const previous = extendedSchedule.filter(
+      (t) => t.b === "relay" && t.arena.name === "Standard Cross",
+    )
+    expect(previous).toHaveLength(28)
+    expect(crossSchedule.slice(0, 28)).toEqual(previous)
+    expect(
+      new Set(crossSchedule.map((t) => t.condition.conditionId)).size,
+    ).toBe(80)
+    expect(crossSchedule).toHaveLength(80)
+    for (const b of relayVariants)
+      for (const a of [
+        ...extended.filter((k) => k !== "relay"),
+        ...crossChallengers,
+      ]) {
+        const games = crossSchedule.filter((t) => t.a === a && t.b === b)
+        expect(games.every((t) => t.arena.name === "Standard Cross")).toBe(true)
+        expect(games.map((t) => t.condition.ordinal)).toEqual([0, 1, 2, 3])
+      }
+  })
+  it("scores paired changes from Relay's side and isolates new opponents", () => {
+    const rows = fixture(crossSchedule).map((row, i) => {
+      const t = crossSchedule[i]!
+      const win = t.b === "relay-open" && t.condition.ordinal === 0
+      return {
+        ...row,
+        center: null,
+        result: win ? "L" : "D",
+        b: win ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    const result = analyzeCross(rows.reverse())
+    expect(result.total).toMatchObject({
+      relay: { points: 20 },
+      open: { points: 25 },
+      openMinusRelay: { better: 10, same: 30, worse: 0, pointDelta: 5 },
+    })
+    expect(result.roster).toMatchObject({
+      original: { openMinusRelay: { better: 7 } },
+      new: { openMinusRelay: { better: 3 } },
+    })
+    expect(result.start["top-second"]).toMatchObject({
+      openMinusRelay: { better: 10 },
+    })
+    expect(result.opponent.pincer).toMatchObject({
+      openMinusRelay: { better: 1 },
+    })
+    expect(() => analyzeCross(rows.slice(1))).toThrow()
+    expect(() => analyzeCross([...rows, rows[0]])).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzeCross(rows)).toThrow("Runtime violation")
+  })
   it("keeps the targeted Relay test separate from the balanced field", () => {
     const rows = fixture(counterSchedule).map((row) => ({
       ...row,
@@ -440,36 +520,36 @@ describe("complete study comparisons", () => {
     )
   })
   it("reproduces the eight-Strategy bounds from aggregate wins", () => {
-    // Rows and columns follow extended. No draws occurred. The artificial
-    // order of wins here is only for testing the series arithmetic.
+    // Bottom wins out of two, in extended order. Top wins the rest.
+    // Assign split results in artificial initiative order for this test.
     const smoke = [
-      "-2211010",
-      "2-322134",
-      "21-11200",
-      "323-3000",
-      "3231-041",
-      "43244-20",
-      "314402-0",
-      "4044344-",
+      "-1101000",
+      "1-101112",
+      "10-00200",
+      "101-2000",
+      "2111-020",
+      "22222-00",
+      "102200-0",
+      "2022122-",
     ]
     const cross = [
-      "-1121011",
-      "3-220330",
-      "32-30011",
-      "221-3011",
-      "3441-211",
-      "41442-32",
-      "313331-0",
-      "3433324-",
+      "-0111010",
+      "1-120220",
+      "21-20011",
+      "121-2011",
+      "2221-200",
+      "21222-22",
+      "212211-0",
+      "1222122-",
     ]
     const rows = fixture(extendedSchedule).map((row, i) => {
       const t = extendedSchedule[i]!
       const scores = t.arena === arenas[0] ? smoke : cross
       const a = extended.findIndex((k) => k === t.a)
       const b = extended.findIndex((k) => k === t.b)
-      const wins = Number(scores[a]![b])
-      expect(wins + Number(scores[b]![a])).toBe(4)
-      const win = t.condition.ordinal < wins
+      const fromBottom = t.condition.ordinal < 2
+      const wins = Number(fromBottom ? scores[a]![b] : scores[b]![a])
+      const win = t.condition.ordinal % 2 < wins === fromBottom
       const winner = { ...stats, active: 1, backstab: 7 }
       return {
         ...row,
@@ -479,7 +559,15 @@ describe("complete study comparisons", () => {
         b: win ? stats : winner,
       }
     })
-    const { arenaChoices, total, arena } = analyzeField(rows, "extended")
+    const { arenaChoices, total, arena, sideChoices } = analyzeField(
+      rows,
+      "extended",
+    )
+    expect(sideChoices).toMatchObject({
+      choices: 4096,
+      everyChoiceHasCounter: true,
+      countsByMinimumNetWins: { "-8": 3072, "-6": 1024 },
+    })
     expect(total.strategies.relay).toMatchObject({
       total: { wins: 45 },
       counters: [],

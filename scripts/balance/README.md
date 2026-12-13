@@ -4,7 +4,7 @@ These deterministic studies use the v1.19 kernel, repository Strategies and the 
 
 ## Design
 
-Each pairing plays eight positions. Both Smoke and Standard Cross use all four combinations of starting side and initial initiative. The seed stays fixed. Repeating a position checks reproduction and adds no evidence of relative strength.
+Each pairing plays all four combinations of starting side and initial initiative on each included arena. The two-arena studies use Smoke and Standard Cross. The Relay follow-up uses Standard Cross alone. The seed stays fixed. Repeating a position checks reproduction and adds no evidence of relative strength.
 
 ### Pilot
 
@@ -182,9 +182,43 @@ These are finite counterexamples. They do not cover every legal program, selecti
 
 The 224 Matches include 24 verified challenger results. All 200 new field Matches finished on the first attempt without runtime violations. Sorted summary SHA-256 values are `7881fbcf3583d487e7398a62182c1c181d9ecffe0a4b098a0e6d2940e039fd2c` (field) and `0d84fab96b4239780d7ec8b202ac3f0e2846d643cf79c9f911e5860f2dcaabc1` (extended).
 
+## Relay on Standard Cross on December 12, 2026
+
+[Relay](relay.ts) omits an interior Soldier adjacent to an enemy when it sees neither an immediate side Push nor a path to a rear square in one step. Relay Open removes only that eligibility check. A newly eligible Soldier still has to rank high enough for an Activation. Both revisions use the same movement, targeting and ranking.
+
+The seven original opponents and three independently written challengers played both revisions from the same starts. [Harrier](harrier.ts) routes around terrain toward exposed backs. [Bastion](bastion.ts) guards passages and pushes toward the rim. [Tempo](tempo.ts) coordinates attacks during consecutive friendly slots. All three can also leave pinned Soldiers idle. This comparison isolates the filter in Relay alone.
+
+| Opponent  | Relay points | Open points | Better for Open |   Same | Worse for Open |
+| --------- | -----------: | ----------: | --------------: | -----: | -------------: |
+| Citadel   |            3 |           4 |               1 |      3 |              0 |
+| Flanker   |            4 |           4 |               0 |      4 |              0 |
+| Press     |            3 |           4 |               1 |      3 |              0 |
+| Anchor    |            3 |           2 |               1 |      1 |              2 |
+| Scout     |            3 |           3 |               1 |      2 |              1 |
+| Pincer    |            2 |           2 |               2 |      0 |              2 |
+| Warden    |            4 |           0 |               0 |      0 |              4 |
+| Harrier   |            2 |           2 |               0 |      4 |              0 |
+| Bastion   |            3 |           2 |               0 |      3 |              1 |
+| Tempo     |            2 |           0 |               0 |      1 |              3 |
+| **Total** |       **29** |      **23** |           **6** | **21** |         **13** |
+
+Relay won 28, drew 2 and lost 10. Open won 23 and lost 17. Warden and Tempo account for the full six-point gap. The other eight opponents split evenly between revisions in aggregate. Relay led 15–9 starting at the bottom and tied Open 14–14 from the top. Open lost more Soldiers to Backstab (124 versus 104) and fewer to failure to Advance (85 versus 93). These counts describe different Match trajectories and do not establish why a result changed.
+
+The 80 Matches include 28 original results from the extended field, verified against its sorted digest, conditions and source hashes. All 52 new Matches completed on the first attempt without runtime violations. Sorted summary SHA-256 is `2b6e20598ea780acc4af3d797824079cf677ae5cd320cd91fdac6701c2189ecd`.
+
+### Choosing by starting side
+
+Relay lost no series to those ten opponents. Pincer won both times it started at the bottom against Relay, and Harrier won both times it started at the top. [Side Switch](execute.ts) remembers its own starting row and uses Pincer from the bottom and Harrier from the top regardless of initiative. It beat Relay 4–0 and tied Open 2–2. The construction was chosen after seeing the results. It demonstrates counterplay against Relay and makes no claim of general strength.
+
+All eight checks completed without violations. Each outcome, Soldier tally and Phase 2 center count matched the corresponding component after reversing entrant order. The sorted summary SHA-256 is `14cddd0f781bc87ead9e3c603827bcebfb1a5165271ec85b371e62aa78fa087f`.
+
+The `extended` report also evaluates selection by arena and side within the original eight-Strategy round robin. Each of four arena and side combinations permits eight choices, giving 4,096 deterministic policies. For each choice, take the strongest distinct opponent from the opposite side across **both** initiative orders together. The four responses can be combined because each applies to a different starting condition.
+
+Of those policies, 3,072 can be swept and the other 1,024 can be held to one win in eight. This is arithmetic on the original 224 Matches. The response varies by policy. It assumes both sides can choose by arena and starting side, with no access to opposing source or live inputs beyond normal play. It excludes initiative-based selection and newly written Strategies.
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter) or `switch` (16). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80) or `side` (8). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
@@ -197,6 +231,6 @@ seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
 cat "$STUDY"/*.jsonl | node --import tsx scripts/balance/report.ts "$design" > "$STUDY/report.json"
 ```
 
-The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. Rerun only that zero-based schedule index with `run.ts INDEX LENGTH "$design" --per-phase` using the full design length above and replace the missing row before reporting. Record any retries. Isolation, field, extended, counter and switch reports reject runtime violations. For earlier designs inspect `matchesWithViolations` separately. Never replace a completed result.
+The runner emits only per-Match summaries. The report requires every scheduled position exactly once with the expected condition and Strategy source hashes. A system failure leaves a missing row with no score. Rerun only that zero-based schedule index with `run.ts INDEX LENGTH "$design" --per-phase` using the full design length above and replace the missing row before reporting. Record any retries. For pilot, contact, challenge and recovery inspect `matchesWithViolations` separately. Later reports reject runtime violations. Never replace a completed result.
 
 Run `pnpm exec vitest run scripts/balance` to check the schedule, event accounting and analysis without Docker. Use `BALANCE_DOCKER=1 pnpm exec vitest run scripts/balance` to include tactical checks in isolated containers.
