@@ -31,7 +31,6 @@ import {
 } from "@cowards/spec"
 import type {
   WorkshopLaunchTestRequest,
-  WorkshopLaunchTestResponse,
   WorkshopInitialData,
   WorkshopSubmitRequest,
   WorkshopSubmitResponse,
@@ -182,7 +181,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
     async launchTest(
       request: WorkshopLaunchTestRequest,
       owner?: string,
-    ): Promise<WorkshopLaunchTestResponse> {
+    ): ReturnType<typeof createWorkshopTestMatchSet> {
       return withPool((pool) =>
         localWorkshopEnabled() && !deps.createTestMatchSet
           ? createLocalWorkshopPractice(pool, request, owner)
