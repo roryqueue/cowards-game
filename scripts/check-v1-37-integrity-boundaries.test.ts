@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 import {
   analyzeV137CoreRulesAuditBaseline,
   analyzeV137IntegrityBoundaries,
@@ -570,9 +570,15 @@ describe("v1.37 core-rules audit baseline", () => {
 })
 
 describe("v1.37 Phase-257 current core-rules result", () => {
+  // Build the verified historical baseline once. The mutation test changes
+  // a copy, so either assertion can run alone or in any order.
+  let expected: ReturnType<typeof buildV137Phase257CoreRulesResult>
+  beforeAll(() => {
+    expected = buildV137Phase257CoreRulesResult()
+  }, 15_000)
+
   it("builds the deterministic current result contract", () => {
-    const result = buildV137Phase257CoreRulesResult()
-    expect(result).toMatchObject({
+    expect(expected).toMatchObject({
       activation: {
         commit: "3642493db803a8f68e3863777cc66dd6609ee93d",
         reviewCorrection: {
@@ -596,10 +602,9 @@ describe("v1.37 Phase-257 current core-rules result", () => {
         successfulPushPusherHistory: "RIGHT",
       },
     })
-  }, 15_000)
+  })
 
   it("rejects a rewritten current observation without changing its expected result", () => {
-    const expected = buildV137Phase257CoreRulesResult()
     const observations = expected.observations as Record<string, unknown>
     const result = {
       ...expected,
