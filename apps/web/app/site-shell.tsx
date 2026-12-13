@@ -15,7 +15,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <header className="site-header">
         <a className="site-brand" href="/">
           <span>Coward&apos;s Game</span>
-          <small>public alpha</small>
+          <small>
+            {process.env.COWARDS_LOCAL_WORKSHOP === "1"
+              ? "local alpha"
+              : "public alpha"}
+          </small>
         </a>
         <nav className="site-nav" aria-label="Primary navigation">
           {navLinks.map((link) => (

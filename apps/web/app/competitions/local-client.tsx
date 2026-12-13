@@ -33,6 +33,12 @@ interface Props {
   handle: string
   revisions: { id: string; label: string }[]
 }
+const languageNames: Record<string, string> = {
+  typescript: "TypeScript",
+  python: "Python",
+  rust: "Rust",
+  zig: "Zig",
+}
 const endpoint = "/api/local-competitions"
 const arenaName = (id: string) =>
   id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
@@ -110,8 +116,12 @@ export function LocalContests({ handle, revisions }: Props) {
       setBusy(false)
     }
   }
-  const entered =
-    focused && events?.[0]?.players.some((p) => p.handle === handle)
+  const room = focused ? events?.[0] : undefined
+  const canEnter =
+    !focused ||
+    (room &&
+      room.players.length < room.capacity &&
+      !room.players.some((p) => p.handle === handle))
   return (
     <main className={"app-page " + styles.page}>
       <section className="app-panel">
@@ -132,12 +142,14 @@ export function LocalContests({ handle, revisions }: Props) {
             )}
           </div>
         </div>
-        <p>
-          Two players play an exhibition. Larger fields play a round robin. Each
-          pair plays four Matches, swapping sides and first initiative. Play
-          starts automatically when the last seat fills.
-        </p>
-        {!entered &&
+        {!focused && (
+          <p>
+            Choose two players for an exhibition or three to six for a round
+            robin. When the last seat fills, each pair plays four Matches,
+            swapping sides and first initiative.
+          </p>
+        )}
+        {canEnter &&
           (!handle ? (
             <p>
               Sign in to enter with your own Strategy Revision. Anyone can
@@ -272,7 +284,7 @@ export function LocalContests({ handle, revisions }: Props) {
             <ul className={styles.players}>
               {event.players.map((p) => (
                 <li key={p.handle}>
-                  @{p.handle} · {p.language}
+                  @{p.handle} · {languageNames[p.language] ?? p.language}
                   {p.handle === handle ? " (you)" : ""}
                 </li>
               ))}
@@ -287,11 +299,13 @@ export function LocalContests({ handle, revisions }: Props) {
               </p>
             ) : (
               <>
-                <progress
-                  value={complete}
-                  max={matches.length}
-                  aria-label="Completed Matches"
-                />
+                {!event.standings && (
+                  <progress
+                    value={complete}
+                    max={matches.length}
+                    aria-label="Completed Matches"
+                  />
+                )}
                 <p role="status">
                   {complete} / {matches.length} Matches complete
                   {!event.standings && " · Standings pending"}
