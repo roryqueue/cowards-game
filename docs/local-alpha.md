@@ -30,11 +30,15 @@ Use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm dev:friends` to try two Matches at once on
 
 Go reserves capacity before claiming a job. Manual runs and background polling use the same limit. The loopback runtime accepts up to the same number of jobs, each with its own coordinator. Two slots can run four isolated side containers at once. Every guest call still starts a fresh process. Competition scoring waits for all four conditions for every pair. More host contention can affect wall-clock limits, so use one slot if timeouts increase.
 
+A running solo practice Match refreshes every 500 ms after the previous response. Queued Matches, series and rooms keep their existing refresh schedules. Automatic Workshop test polling stops at a terminal result.
+
 ## Recover from an interruption
 
 If a compiler is unavailable, check Docker and restart the launcher. A validation service failure gives no verdict on the Strategy. A player runtime violation is an event in the Match. A system failure produces no result. Pending jobs survive a restart. Go marks an abandoned running claim as failed after five minutes. Any entrant can select **Retry failed Matches**. The earlier jobs remain recorded and successful conditions are never rescheduled. For practice, launch a fresh run after fixing the service.
 
 An explicit `practice_busy` response means the runtime did not start the Match. Go waits and retries the same claim within its four-minute budget. Do not resubmit a room while work is pending. An HTTP 500, transport error or exhausted budget is a system failure. Check Docker availability, host load and the launcher log before retrying. If Docker cleanup fails, use `docker ps` to identify leftover containers and confirm that no active launcher owns them before removing any individually.
+
+The runtime logs fixed messages for container failures. `practice-container startup_timeout` means no ready response arrived within 15 seconds. `startup_failed` means the transport closed or the response was unusable. `cleanup_failed` means Docker did not confirm removal. Both startup and cleanup can fail on the same attempt. These messages contain no Strategy inputs. Check `docker info`, available memory and the practice images before retrying.
 
 Stop the launcher with Ctrl+C. Run `pnpm workshop:down` to stop PostgreSQL and Redis while preserving the volume. Use `pnpm dev:friends` again to resume. The default `pnpm dev` also permits a single shared guest Workshop. Sign in before writing anything private.
 
@@ -83,11 +87,14 @@ docker run -d --rm --name cowards-timing -p 127.0.0.1:55439:5432 \
   -e POSTGRES_DB=cowards_workshop_test postgres:18
 export DATABASE_URL=postgresql://cowards:cowards@127.0.0.1:55439/cowards_workshop_test
 docker exec cowards-timing pg_isready -U cowards -d cowards_workshop_test
+COWARDS_REQUIRE_ACCOUNT=1 COWARDS_BENCHMARK_SOLO=1 pnpm e2e:service --benchmark
 COWARDS_REQUIRE_ACCOUNT=1 COWARDS_LOCAL_MATCH_SLOTS=1 pnpm e2e:service --benchmark
 COWARDS_REQUIRE_ACCOUNT=1 COWARDS_LOCAL_MATCH_SLOTS=2 pnpm e2e:service --benchmark
 ```
 
-The benchmark creates four disposable accounts and submits the first Workshop template for each language. Each pass launches Smoke practice against Cautious, fills a TypeScript/Python Standard Cross exhibition and fills a Rust/Zig/Python Smoke round robin. Chromium waits for the link or standings, opens a replay and checks the rendered start. Discard a sample with any system failure and report it separately. Round 0 includes first use. Compare medians and ranges for rounds 1–3.
+Use `COWARDS_BENCHMARK_SOLO=1` for solo latency. It submits just the TypeScript template and runs seven Smoke Matches. Separate first use from rounds 1–6. `finish-to-link` measures from the database completion timestamp until the browser observes a visible replay link and samples the database clock. It includes commit and measurement overhead. `status-reads` counts Workshop test GET requests per Match.
+
+The full benchmark creates four disposable accounts and submits the first Workshop template for each language. Each pass launches Smoke practice against Cautious, fills a TypeScript/Python Standard Cross exhibition and fills a Rust/Zig/Python Smoke round robin. Chromium waits for the link or standings, opens a replay and checks the rendered start. Discard a sample with any system failure and report it separately. Round 0 includes first use. Compare medians and ranges for rounds 1–3.
 
 `practice-ms` reports elapsed milliseconds. Startup ends at preflight, before Next.js and Chromium. Submission includes provider validation. Compiler times are nested in validation or provider checks. Each Match has two opens, two closes, one kernel execution including guest calls, Chronicle recording and reconstruction, Go verification and a final database write. Concurrent lines can interleave. Timing stays outside the Chronicle. Set `COWARDS_LOCAL_TIMING=1` for these service timings during ordinary local play.
 
