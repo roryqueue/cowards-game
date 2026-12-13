@@ -1,3 +1,4 @@
+// Historical adapter metadata for topology and boundary checks only.
 import {
   createSubprocessStrategyExecutionAdapter,
   createContainerSubprocessStrategyExecutionAdapter,
@@ -52,10 +53,3 @@ export const createWorkerRuntimeConfig = (
       )
   }
 }
-
-export const formatWorkerRuntimeConfigLogLines = (
-  runtimeConfig: WorkerRuntimeConfig,
-): readonly string[] => [
-  `Strategy execution adapter: ${runtimeConfig.metadata.id} (${runtimeConfig.metadata.label})`,
-  `Strategy isolation boundary: ${runtimeConfig.metadata.isolationBoundary}`,
-]

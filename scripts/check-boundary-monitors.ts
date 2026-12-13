@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
-import { createWorkerRuntimeConfig } from "../apps/worker/src/runtime-config.ts"
+import { createWorkerRuntimeConfig } from "./lib/worker-runtime-config.ts"
 import {
   assertRuntimeIsolationReadinessGuardrails,
   assertSandboxEvaluationPublicSafe,

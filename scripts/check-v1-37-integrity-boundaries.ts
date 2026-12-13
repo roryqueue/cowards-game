@@ -1060,7 +1060,6 @@ const approvedSqlWriters: Readonly<Record<string, readonly string[]>> = {
 const approvedLegacyWorkerConsumers = new Set([
   "apps/worker/src/runner.ts",
   "scripts/preflight.ts",
-  "scripts/run-v1-4-demo-tournament.ts",
 ])
 
 const normalized = (value: string): string => value.split(path.sep).join("/")

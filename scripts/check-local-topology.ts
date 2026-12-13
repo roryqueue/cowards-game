@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { createWorkerRuntimeConfig } from "../apps/worker/src/runtime-config.ts"
+import { createWorkerRuntimeConfig } from "./lib/worker-runtime-config.ts"
 import {
   assertRequiredSandboxCandidatesPassed,
   assertRuntimeIsolationReadinessGuardrails,

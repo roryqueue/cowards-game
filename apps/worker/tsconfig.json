@@ -6,12 +6,5 @@
     "outDir": "dist",
     "types": ["node"]
   },
-  "references": [
-    { "path": "../../packages/spec" },
-    { "path": "../../packages/engine" },
-    { "path": "../../packages/runtime-js" },
-    { "path": "../../packages/replay" },
-    { "path": "../../packages/persistence" }
-  ],
   "include": ["src"]
 }

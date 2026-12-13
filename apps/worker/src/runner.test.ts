@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url"
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import type { Pool } from "pg"
 import {
   assertTypeScriptWorkerEntrypointAllowed,
   assertTypeScriptWorkerJobOwnershipAllowed,
@@ -13,7 +12,7 @@ import {
 } from "./runner.js"
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url))
-const pool = {} as Pool
+const pool = {}
 
 const RETIRED_CODE = "TYPESCRIPT_WORKER_RETIRED"
 const RETIRED_MESSAGE = "Direct TypeScript Match worker execution is retired."
@@ -115,7 +114,7 @@ describe("retired direct TypeScript Match worker", () => {
       const dependencies = allDependencies()
 
       await expect(
-        runWorkerOnce(pool, options as never, dependencies as never),
+        runWorkerOnce(pool, options, dependencies),
       ).rejects.toMatchObject({
         code: RETIRED_CODE,
         message: RETIRED_MESSAGE,
@@ -139,7 +138,7 @@ describe("retired direct TypeScript Match worker", () => {
           once: true,
           jobOwnership: { lifecycleOwner: "go", workerPurpose: "test" },
         },
-        dependencies as never,
+        dependencies,
       ),
     ).rejects.toMatchObject({ code: RETIRED_CODE })
 

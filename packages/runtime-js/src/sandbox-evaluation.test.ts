@@ -289,9 +289,9 @@ describe("runtime sandbox evaluation harness", () => {
     ).toThrow(/Required sandbox candidate container-subprocess did not pass/)
   })
 
-  it("does not change the worker runtime default", () => {
+  it("keeps the historical topology check on its original adapter", () => {
     const text = readFileSync(
-      resolve(process.cwd(), "../..", "apps/worker/src/runtime-config.ts"),
+      resolve(process.cwd(), "../..", "scripts/lib/worker-runtime-config.ts"),
       "utf8",
     )
 
@@ -302,7 +302,7 @@ describe("runtime sandbox evaluation harness", () => {
 
   it("is not imported by counted worker, web, or persistence paths", () => {
     const checkedFiles = [
-      "apps/worker/src/runtime-config.ts",
+      "scripts/lib/worker-runtime-config.ts",
       "apps/worker/src/runner.ts",
       "packages/persistence/src/competition.ts",
       "packages/persistence/src/ladder.ts",
