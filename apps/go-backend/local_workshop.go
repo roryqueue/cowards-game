@@ -20,7 +20,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +29,7 @@ import (
 const localContract = "local-workshop-v1"
 
 type localWorkshop struct {
-	runMu                          sync.Mutex
+	slots                          chan struct{}
 	pool                           *pgxpool.Pool
 	client                         *http.Client
 	endpoint, token, internalToken string
@@ -41,6 +40,14 @@ func localLoopback(host string) bool {
 }
 
 func newLocalWorkshop(ctx context.Context) (*localWorkshop, error) {
+	capacity := 1
+	switch os.Getenv("COWARDS_LOCAL_MATCH_SLOTS") {
+	case "", "1":
+	case "2":
+		capacity = 2
+	default:
+		return nil, errors.New("local workshop requires COWARDS_LOCAL_MATCH_SLOTS of 1 or 2")
+	}
 	host, _, err := net.SplitHostPort(listenAddr())
 	runtime, parseErr := url.Parse(os.Getenv("COWARDS_RUNTIME_SERVICE_URL"))
 	token := runtimeServicePrivateArtifactToken()
@@ -66,8 +73,8 @@ func newLocalWorkshop(ctx context.Context) (*localWorkshop, error) {
 		return nil, errors.New("initialize the local workshop database before starting Go")
 	}
 	return &localWorkshop{
-		pool: pool, endpoint: runtime.JoinPath("local/execute-match").String(), token: token, internalToken: internalToken,
-		client: &http.Client{Timeout: 4 * time.Minute, Transport: &http.Transport{DisableCompression: true},
+		slots: make(chan struct{}, capacity), pool: pool, endpoint: runtime.JoinPath("local/execute-match").String(), token: token, internalToken: internalToken,
+		client: &http.Client{Transport: &http.Transport{DisableCompression: true},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
@@ -84,9 +91,11 @@ func main() {
 		log.Fatal(err)
 	}
 	if os.Getenv("COWARDS_GO_ORCHESTRATION") != "0" {
-		go w.poll(ctx)
+		for range cap(w.slots) {
+			go w.poll(ctx)
+		}
 	}
-	log.Printf("local Workshop practice listening on %s", listener.Addr())
+	log.Printf("local Workshop listening on %s (Match slots: %d)", listener.Addr(), cap(w.slots))
 	server := http.Server{Handler: w.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
@@ -190,13 +199,14 @@ type practiceRequest struct {
 
 func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrchestrationResult, error) {
 	var result goMatchOrchestrationResult
-	// A manual run-once must not claim another slot while the single local
-	// runtime is busy processing a Match for the background poller.
-	if !w.runMu.TryLock() {
+	// Both manual and background callers reserve capacity before claiming.
+	select {
+	case w.slots <- struct{}{}:
+		defer func() { <-w.slots }()
+	default:
 		result.Status = "idle"
 		return result, nil
 	}
-	defer w.runMu.Unlock()
 	// A crashed executor cannot issue a result later. Fail closed once the
 	// request deadline plus one minute of bookkeeping time has expired.
 	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='failed_system',finished_at=now()
@@ -223,7 +233,11 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 	result.MatchID = m.MatchID
 	var chronicle any
 	var review *practiceReview
-	recording, err := w.execute(ctx, &input)
+	// Once claimed, a disconnected manual client cannot cancel a Match or
+	// release its slot early. Busy retries share the original execution budget.
+	runCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Minute)
+	defer stop()
+	recording, err := w.execute(runCtx, &input)
 	result.Status = "complete"
 	if err != nil {
 		log.Printf("Local practice failed: %s", err)
@@ -394,6 +408,23 @@ func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest)
 	if err != nil {
 		return nil, errors.New("invalid practice input")
 	}
+	for {
+		recording, err := w.postPractice(ctx, input, body)
+		if !errors.Is(err, errPracticeBusy) {
+			return recording, err
+		}
+		// Only an explicit refusal before dispatch can safely be retried.
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+var errPracticeBusy = errors.New("practice runtime busy")
+
+func (w *localWorkshop) postPractice(ctx context.Context, input *practiceRequest, body []byte) (map[string]any, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, errors.New("invalid practice service")
@@ -405,6 +436,16 @@ func (w *localWorkshop) callRuntime(ctx context.Context, input *practiceRequest)
 		return nil, errors.New("runtime unavailable")
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusServiceUnavailable {
+		var refusal struct {
+			OK    *bool  `json:"ok"`
+			Error string `json:"error"`
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(response.Body, 1024))
+		if readErr == nil && len(raw) < 1024 && decodeStrictJSONUseNumber(raw, &refusal) == nil && refusal.OK != nil && !*refusal.OK && refusal.Error == "practice_busy" {
+			return nil, errPracticeBusy
+		}
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("runtime HTTP %d", response.StatusCode)
 	}

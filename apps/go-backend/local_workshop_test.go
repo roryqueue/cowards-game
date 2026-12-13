@@ -11,7 +11,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestLocalWorkshopConfiguration(t *testing.T) {
@@ -25,6 +28,7 @@ func TestLocalWorkshopConfiguration(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
 	for _, tc := range []struct{ key, value string }{
 		{"COWARDS_LOCAL_WORKSHOP", ""},
+		{"COWARDS_LOCAL_MATCH_SLOTS", "3"},
 		{"NODE_ENV", "production"},
 		{"COWARDS_GO_BACKEND_ADDR", "0.0.0.0:8087"},
 		{"COWARDS_GO_BACKEND_DATA_MODE", "live"},
@@ -187,7 +191,7 @@ func setupPracticeQueue(t *testing.T) (*localWorkshop, runtimeServiceMatch) {
 		t.Skip("set COWARDS_GO_BACKEND_TEST_DATABASE_URL for the isolated queue test")
 	}
 	ctx := context.Background()
-	w := localWorkshop{pool: semanticCurrentIsolatedPool(t, ctx, databaseURL)}
+	w := localWorkshop{slots: make(chan struct{}, 1), pool: semanticCurrentIsolatedPool(t, ctx, databaseURL)}
 	schema, err := os.ReadFile("../../scripts/local-workshop.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -388,7 +392,8 @@ func TestLocalWorkshopReview(t *testing.T) {
 	}
 }
 
-func TestLocalWorkshopSeriesReads(t *testing.T) {
+func setupReadyQueue(t *testing.T) (*localWorkshop, runtimeServiceMatch, func(string, int, runtimeServiceMatch)) {
+	t.Helper()
 	ctx := t.Context()
 	w, base := setupPracticeQueue(t)
 	w.internalToken = "internal"
@@ -411,6 +416,93 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return w, base, insert
+}
+
+func TestLocalWorkshopSlots(t *testing.T) {
+	ctx := t.Context()
+	w, base, insert := setupReadyQueue(t)
+	w.slots = make(chan struct{}, 2)
+	for i := range 4 {
+		m, _ := seriesExample(base, i)
+		insert(testRematchID, i, m)
+	}
+	// Simulate one pre-dispatch refusal from a runner still draining at restart.
+	var calls atomic.Int32
+	entered := make(chan string, 4)
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		var req practiceRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			return
+		}
+		n := calls.Add(1)
+		if n == 1 {
+			http.Error(rw, `{"ok":false,"error":"practice_busy"}`, 503)
+			return
+		}
+		if n == 4 {
+			http.Error(rw, `{"ok":false,"error":"practice_provider_unavailable"}`, 503)
+			return
+		}
+		entered <- req.Match.MatchID
+		<-release
+		_, response := practiceExampleFor(req.Match, practiceInitialPlayer(req.Match))
+		json.NewEncoder(rw).Encode(response)
+	}))
+	defer srv.Close()
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	w.client, w.endpoint = srv.Client(), srv.URL
+	done := make(chan goMatchOrchestrationResult, 2)
+	run := func(ids []string) {
+		result, err := w.runOnce(ctx, ids)
+		if err != nil {
+			t.Error(err)
+		}
+		done <- result
+	}
+	ids := []string{"match:" + testRematchID + ":0", "match:" + testRematchID + ":1"}
+	go run(ids)
+	go run(nil)
+	claimed := map[string]bool{}
+	for range 2 {
+		select {
+		case id := <-entered:
+			if claimed[id] {
+				t.Fatal("duplicate claim")
+			}
+			claimed[id] = true
+		case <-time.After(5 * time.Second):
+			t.Fatal("two slots did not run")
+		}
+	}
+	if result, err := w.runOnce(ctx, nil); err != nil || result.Status != "idle" {
+		t.Fatal("third claim while busy")
+	}
+	unblock()
+	for range 2 {
+		result := <-done
+		if !claimed[result.MatchID] || result.Status != "complete" {
+			t.Fatal("wrong completion", result)
+		}
+		delete(claimed, result.MatchID)
+	}
+	if result, err := w.runOnce(ctx, nil); err != nil || result.Status != "failed_system" || calls.Load() != 4 {
+		t.Fatal("unexpected retry or player result", result, err)
+	}
+	var complete, failed, pending int
+	if err := w.pool.QueryRow(ctx, `select count(*) filter(where status='complete' and chronicle is not null),
+ count(*) filter(where status='failed_system' and outcome is null and chronicle is null),
+ count(*) filter(where status='pending' and claimed_at is null) from local_workshop_matches`).Scan(&complete, &failed, &pending); err != nil || complete != 2 || failed != 1 || pending != 1 {
+		t.Fatal("wrong terminal or pending rows", complete, failed, pending, err)
+	}
+}
+
+func TestLocalWorkshopSeriesReads(t *testing.T) {
+	ctx := t.Context()
+	w, base, insert := setupReadyQueue(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		var req practiceRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Strategies.Bottom.ID != base.TopStrategyRevisionID || req.Strategies.Top.ID != base.BottomStrategyRevisionID {

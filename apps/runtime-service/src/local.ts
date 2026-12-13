@@ -364,20 +364,10 @@ function send(res: ServerResponse, status: number, value: unknown) {
   res.end(JSON.stringify(value))
 }
 
-export function createPracticeServer() {
-  const token =
-    process.env.COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN?.trim() ?? ""
-  if (
-    process.env.COWARDS_LOCAL_WORKSHOP !== "1" ||
-    process.env.NODE_ENV === "production" ||
-    token.length < 32 ||
-    (process.env.COWARDS_PROVIDER_VALIDATION_SECRET?.trim().length ?? 0) < 32
-  )
-    throw new Error("Local Workshop configuration required")
-  // One serial runner for this practice queue. Never run two Matches in
-  // parallel, including when a manual run-once overlaps the poller.
+// A slot owns one trusted coordinator. Guest containers and all Match state
+// are created inside each job and discarded before the coordinator replies.
+function practiceSlot() {
   let runner: Worker | undefined
-  let busy = false
   const run = (request: VerifiedPractice) => {
     if (!runner) {
       const worker = new Worker(
@@ -418,6 +408,23 @@ export function createPracticeServer() {
       worker.postMessage(request)
     })
   }
+  return { run, close: () => void runner?.terminate() }
+}
+
+export function createPracticeServer() {
+  const token =
+    process.env.COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN?.trim() ?? ""
+  if (
+    process.env.COWARDS_LOCAL_WORKSHOP !== "1" ||
+    process.env.NODE_ENV === "production" ||
+    token.length < 32
+  )
+    throw new Error("Local Workshop configuration required")
+  const capacity = process.env.COWARDS_LOCAL_MATCH_SLOTS || "1"
+  if (capacity !== "1" && capacity !== "2")
+    throw new Error("COWARDS_LOCAL_MATCH_SLOTS must be 1 or 2")
+  const slots = Array.from({ length: Number(capacity) }, practiceSlot)
+  const available = [...slots]
   const server = createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health")
       return send(res, 200, { ok: true, service: protocol, counted: false })
@@ -458,21 +465,22 @@ export function createPracticeServer() {
           })
         }
       }
-      if (busy) return send(res, 503, { ok: false, error: "practice_busy" })
+      if (!available.length)
+        return send(res, 503, { ok: false, error: "practice_busy" })
       const request = admitPractice(data)
-      busy = true
+      const slot = available.pop()!
       try {
-        return send(res, 200, await run(verifyPractice(request)))
+        return send(res, 200, await slot.run(verifyPractice(request)))
       } catch {
         return send(res, 500, { ok: false, error: "practice_execution_failed" })
       } finally {
-        busy = false
+        available.push(slot)
       }
     } catch {
       return send(res, 400, { ok: false, error: "invalid_practice_request" })
     }
   })
-  server.once("close", () => void runner?.terminate())
+  server.once("close", () => slots.forEach((slot) => slot.close()))
   return server
 }
 

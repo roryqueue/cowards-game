@@ -41,7 +41,6 @@ const env = {
   COWARDS_LOCAL_WORKSHOP: "1",
   COWARDS_RUNTIME_SERVICE_URL: runtimeOrigin,
   COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN: secret(),
-  COWARDS_PROVIDER_VALIDATION_SECRET: secret(),
   RUNTIME_SERVICE_PORT: new URL(runtimeOrigin).port,
 }
 const temp = mkdtempSync(join(tmpdir(), "cowards-workshop-"))

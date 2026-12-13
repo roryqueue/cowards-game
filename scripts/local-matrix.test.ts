@@ -109,7 +109,6 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
             HOME: process.env.HOME,
             COWARDS_LOCAL_WORKSHOP: "1",
             COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN: token,
-            COWARDS_PROVIDER_VALIDATION_SECRET: randomBytes(32).toString("hex"),
           },
         },
       )

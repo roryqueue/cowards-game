@@ -104,19 +104,25 @@ const docker = process.env.COWARDS_RUN_CONTAINER_SANDBOX === "1"
 describe("loopback practice runtime", () => {
   beforeEach(() => {
     vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+    vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "")
     vi.stubEnv("COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN", token)
-    vi.stubEnv("COWARDS_PROVIDER_VALIDATION_SECRET", "b".repeat(32))
+    vi.stubEnv("COWARDS_PROVIDER_VALIDATION_SECRET", undefined)
   })
   afterEach(() => vi.unstubAllEnvs())
 
   it.each([
     ["COWARDS_LOCAL_WORKSHOP", "0"],
     ["COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN", "short"],
-    ["COWARDS_PROVIDER_VALIDATION_SECRET", ""],
+    ["COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN", ""],
     ["NODE_ENV", "production"],
   ] as const)("refuses unsafe %s", (key, value) => {
     vi.stubEnv(key, value)
     expect(createPracticeServer).toThrow("configuration")
+  })
+
+  it("rejects unsupported local capacity", () => {
+    vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "3")
+    expect(createPracticeServer).toThrow("COWARDS_LOCAL_MATCH_SLOTS")
   })
 
   it.runIf(docker)(
@@ -445,9 +451,10 @@ def soldier_brain(data):
     30000,
   )
 
-  it.runIf(docker)(
-    "validates edits while one Match is executing",
-    async () => {
+  it.runIf(docker).each([1, 2])(
+    "validates edits while all %i Match slots are occupied",
+    async (capacity) => {
+      if (capacity === 2) vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "2")
       const server = createPracticeServer()
       server.listen(0, "127.0.0.1")
       await once(server, "listening")
@@ -461,22 +468,34 @@ def soldier_brain(data):
             headers: { ...credentials, "content-type": "application/json" },
             body: JSON.stringify(body),
           })
-        const started = once(server, "request")
-        const pending = post("/local/execute-match", seriesRequest(2))
-        await started
+        const pending = []
+        for (let index = 0; index < capacity; index++) {
+          const started = once(server, "request")
+          pending.push(
+            post("/local/execute-match", {
+              ...seriesRequest(index),
+              requestId: "job-" + index,
+            }),
+          )
+          await started
+        }
         const validation = await post("/validate-strategy", {
           sourceFormat: "typescript",
           source,
           includePrivateArtifact: true,
         })
         expect(validation.status).toBe(200)
-        expect((await post("/local/execute-match", request)).status).toBe(503)
-        const result = await pending
-        expect(result.status).toBe(200)
-        expect(await result.json()).toMatchObject({
-          ok: true,
-          requestId: seriesRequest(2).requestId,
-        })
+        const busy = await post("/local/execute-match", request)
+        expect(busy.status).toBe(503)
+        expect(await busy.json()).toEqual({ ok: false, error: "practice_busy" })
+        for (const [index, result] of (await Promise.all(pending)).entries()) {
+          expect(result.status).toBe(200)
+          const body = await result.json()
+          expect(body.requestId).toBe("job-" + index)
+          expect(body.chronicle.reproducibility.matchId).toBe(
+            seriesRequest(index).match.matchId,
+          )
+        }
       } finally {
         server.close()
       }
