@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./unranked-match": "./src/unranked-match.ts",
     "./recorder-evidence": "./src/recorder-evidence.ts",
     "./test/current-kernel-runtime": "./src/test/current-kernel-runtime.ts"
   },

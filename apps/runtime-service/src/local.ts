@@ -4,7 +4,8 @@ import { Worker } from "node:worker_threads"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { MATCH_KERNEL, type StrategyRuntime } from "@cowards/engine"
+import type { StrategyRuntime } from "@cowards/engine"
+import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import {
   recordChronicleFromExecution,
   validateCandidateReplayV119,
@@ -277,7 +278,7 @@ function runPractice(request: VerifiedPractice) {
       const bottomRuntime = practiceRuntime(request.checked.bottom, bottom)
       const topRuntime = practiceRuntime(request.checked.top, top)
       return timePractice("match", () =>
-        MATCH_KERNEL.runMatchV119({
+        runUnrankedMatchV119({
           ...request.match,
           initialInitiativePlayerId: request.match.initialInitiativePlayerId!,
           runtime: {
