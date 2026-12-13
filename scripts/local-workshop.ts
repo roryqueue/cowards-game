@@ -149,7 +149,9 @@ async function run() {
         "--workers=1",
         ...(process.argv.includes("--alpha-only")
           ? ["alpha.spec.ts"]
-          : ["alpha.spec.ts", "workshop-to-replay.spec.ts"]),
+          : process.argv.includes("--practice-only")
+            ? ["workshop-to-replay.spec.ts"]
+            : ["alpha.spec.ts", "workshop-to-replay.spec.ts"]),
       ],
       ".",
       {

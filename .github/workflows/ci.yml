@@ -85,7 +85,8 @@ jobs:
           COWARDS_GO_BACKEND_TEST_DATABASE_URL: postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop
       - run: bash scripts/build-practice-images.sh
       - run: COWARDS_RUN_CONTAINER_SANDBOX=1 pnpm exec vitest run --maxWorkers=1 apps/runtime-service/src/local.test.ts scripts/local-workshop-db.test.ts scripts/preflight-v1-17.test.ts
-      - run: pnpm e2e:service
+      - run: COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only
+      - run: pnpm e2e:service --practice-only
       - if: always()
         run: pnpm workshop:down
 

@@ -52,7 +52,7 @@ flowchart TD
   Web -->|public replay projection| Players
 ```
 
-Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and an objective payload to 1 KiB. The local authority checks source and artifact identity again before use. Local checks supply no production attestation.
+Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. Python uses the ABI-compatible 3.9.25 image. Treat this as a local compatibility constraint when planning upgrades. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and an objective payload to 1 KiB. The local authority checks source and artifact identity again before use. Local checks supply no production attestation.
 
 ## Feature support
 
@@ -80,4 +80,4 @@ COWARDS_RUN_PRACTICE_MATRIX=1 pnpm exec vitest run --maxWorkers=1 scripts/local-
 pnpm workshop:down
 ```
 
-The service suite uses ports 3187, 8088 and 3108. With the default Compose setup, the launcher creates a separate `cowards_workshop_test` database if needed. If using custom local credentials, create that database on the same server first. The browser suite includes a guest practice flow, so leave `COWARDS_REQUIRE_ACCOUNT` unset for that suite.
+The service suite uses ports 3187, 8088 and 3108. With the default Compose setup, the launcher creates a separate `cowards_workshop_test` database if needed. If using custom local credentials, create that database on the same server first. The combined browser suite includes a guest practice flow, so leave `COWARDS_REQUIRE_ACCOUNT` unset for that suite. CI runs the two groups separately with `COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only` for the friends launcher and `pnpm e2e:service --practice-only` for guest practice.
