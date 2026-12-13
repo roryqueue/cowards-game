@@ -74,8 +74,20 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 		bounds.MinX >= bounds.MaxX || bounds.MinY >= bounds.MaxY || (initial && bounds != arena) {
 		return false
 	}
-	// Practice accepts only the terrain-free canonical Smoke arena.
-	if !jsonValuesEqual(board["terrainStones"], m.ArenaVariant["terrainStones"]) {
+	// Contraction removes terrain outside the surviving rectangle.
+	terrain := []any{}
+	occupied := map[semanticPosition]bool{}
+	for _, stone := range sliceValue(m.ArenaVariant, "terrainStones") {
+		pos, valid := semanticPositionValue(stone)
+		if !valid {
+			return false
+		}
+		if semanticWithinBounds(pos, bounds) {
+			terrain = append(terrain, stone)
+			occupied[pos] = true
+		}
+	}
+	if !jsonValuesEqual(board["terrainStones"], terrain) {
 		return false
 	}
 	expected := map[semanticPosition]string{}
@@ -89,7 +101,6 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 	if len(soldiers) != len(expected) {
 		return false
 	}
-	occupied := map[semanticPosition]bool{}
 	for _, raw := range soldiers {
 		s, ok := semanticMap(raw)
 		if !ok || !semanticExactKeys(s, "id", "ownerPlayerId", "position", "status", "facing", "lastSuccessfulMoveDirection") {

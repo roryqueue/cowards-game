@@ -438,7 +438,7 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 			m, _ := seriesExample(base, i)
 			insert(trial.id, i, m)
 			if i == 1 {
-				if _, err := w.practiceSummary(ctx, trial.id); err == nil {
+				if _, err := w.practiceSummary(ctx, trial.id, "user:local"); err == nil {
 					t.Fatalf("accepted incomplete %s", trial.id)
 				}
 			}
@@ -470,7 +470,7 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 		Series []practiceSeriesRef `json:"series"`
 	}
 	get("series", &history)
-	if len(history.Series) != 2 || history.Series[0] != (practiceSeriesRef{testRematchID, base.BottomStrategyRevisionID}) || history.Series[1] != (practiceSeriesRef{testSeriesID, base.BottomStrategyRevisionID}) {
+	if len(history.Series) != 2 || history.Series[0] != (practiceSeriesRef{testRematchID, base.BottomStrategyRevisionID, "arena:smoke:v1"}) || history.Series[1] != (practiceSeriesRef{testSeriesID, base.BottomStrategyRevisionID, "arena:smoke:v1"}) {
 		t.Fatalf("mixed history %+v", history)
 	}
 	// A completed run from the original series schema has no chosenStone
@@ -502,7 +502,7 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 		m, _ := seriesExample(base, slot)
 		insert(wrongID, i, m)
 	}
-	if _, err := w.practiceSummary(ctx, wrongID); err == nil {
+	if _, err := w.practiceSummary(ctx, wrongID, "user:local"); err == nil {
 		t.Fatal("accepted mixed rematch opponents")
 	}
 

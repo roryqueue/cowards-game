@@ -17,6 +17,7 @@ import {
   SERVICE_API_VERSION,
   ChronicleSchema,
   parsePracticeSeriesMatchId,
+  parseDuelMatchId,
   practiceSeriesSlot,
   type Chronicle,
   type MatchExecutionLifecycleV1,
@@ -295,10 +296,13 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
     const artifact = ChronicleSchema.parse(data) as Chronicle
     const metadata = createChronicleMetadata(artifact)
     const index = parsePracticeSeriesMatchId(matchId)
-    const slot = index === null ? null : practiceSeriesSlot(index)
+    const slot =
+      index === null ? parseDuelMatchId(matchId) : practiceSeriesSlot(index)
     if (
       metadata.matchId !== matchId ||
-      metadata.arenaVariantId !== "arena:smoke:v1" ||
+      !["arena:smoke:v1", "arena:standard-cross:v1"].includes(
+        metadata.arenaVariantId,
+      ) ||
       artifact.reproducibility.seed !==
         (slot?.seed ?? "seed:smoke:001:practice") ||
       metadata.bottomPlayerId !==

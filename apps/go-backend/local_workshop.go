@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -29,6 +30,7 @@ import (
 const localContract = "local-workshop-v1"
 
 type localWorkshop struct {
+	runMu                          sync.Mutex
 	pool                           *pgxpool.Pool
 	client                         *http.Client
 	endpoint, token, internalToken string
@@ -93,6 +95,13 @@ func main() {
 
 func (w *localWorkshop) routes() http.Handler {
 	mux := http.NewServeMux()
+	auth := &LiveServer{pool: w.pool, now: time.Now}
+	mux.HandleFunc("GET /auth/session", auth.authSession)
+	mux.HandleFunc("POST /auth/session", auth.signIn)
+	mux.HandleFunc("POST /auth/sign-up", auth.signUp)
+	mux.HandleFunc("DELETE /auth/session", auth.signOut)
+	mux.HandleFunc("GET /account/strategy-revisions", auth.listStrategyRevisions)
+	mux.HandleFunc("GET /account/strategy-revisions/{strategyRevisionId}/source", auth.strategyRevisionSource)
 	mux.HandleFunc("GET /health", func(rw http.ResponseWriter, r *http.Request) {
 		writeJSON(rw, 200, json.RawMessage(`{"status":"ok","mode":"local-workshop","counted":false}`))
 	})
@@ -102,11 +111,11 @@ func (w *localWorkshop) routes() http.Handler {
 		localReply(rw, err, map[string]any{"chronicle": artifact})
 	})
 	mux.HandleFunc("GET /internal/workshop/tests/{matchSetId}", func(rw http.ResponseWriter, r *http.Request) {
-		summary, err := w.practiceSummary(r.Context(), r.PathValue("matchSetId"))
+		summary, err := w.practiceSummary(r.Context(), r.PathValue("matchSetId"), practiceOwner(r))
 		localReply(rw, err, summary)
 	})
 	mux.HandleFunc("GET /internal/workshop/series", func(rw http.ResponseWriter, r *http.Request) {
-		series, err := w.recentPracticeSeries(r.Context())
+		series, err := w.recentPracticeSeries(r.Context(), practiceOwner(r))
 		localReply(rw, err, map[string]any{"series": series})
 	})
 	mux.HandleFunc("POST /internal/match-jobs/run-once", func(rw http.ResponseWriter, r *http.Request) {
@@ -129,6 +138,15 @@ func (w *localWorkshop) routes() http.Handler {
 		}
 		mux.ServeHTTP(rw, r)
 	})
+}
+
+// The web server resolves the session before calling these internal routes.
+// A missing header selects the existing single-user Workshop only.
+func practiceOwner(r *http.Request) string {
+	if owner := r.Header.Get("X-Cowards-Workshop-Owner"); owner != "" {
+		return owner
+	}
+	return "user:local"
 }
 
 func localReply(rw http.ResponseWriter, err error, value any) {
@@ -171,6 +189,13 @@ type practiceRequest struct {
 
 func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrchestrationResult, error) {
 	var result goMatchOrchestrationResult
+	// A manual run-once must not claim another slot while the single local
+	// runtime is busy processing a Match for the background poller.
+	if !w.runMu.TryLock() {
+		result.Status = "idle"
+		return result, nil
+	}
+	defer w.runMu.Unlock()
 	// A crashed executor cannot issue a result later. Fail closed once the
 	// request deadline plus one minute of bookkeeping time has expired.
 	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='failed_system',finished_at=now()
@@ -204,7 +229,7 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 		result.Status = "failed_system"
 	} else {
 		chronicle = recording
-		if !practiceSingleMatchID.MatchString(m.MatchID) {
+		if practiceBatchMatchID.MatchString(m.MatchID) {
 			review = reviewPractice(recording)
 		}
 	}
@@ -221,12 +246,15 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 
 const (
 	practicePlayer     = "player:workshop-local"
+	duelPlayerA        = "player:duel:a"
+	duelPlayerB        = "player:duel:b"
 	practiceUUID       = `[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`
 	practiceConditions = 4
 )
 
 var practiceOpponents = [...]string{"cautious", "reckless", "centerline-bully", "corner-lurker", "backstab-hunter"}
 var practiceSingleMatchID = regexp.MustCompile(`^match:match-set:workshop:practice:` + practiceUUID + `:0$`)
+var duelMatchID = regexp.MustCompile(`^match:(match-set:workshop:practice:duel-v1:` + practiceUUID + `):([0-3])$`)
 
 // Both the Go worker and the history query use the same versioned roster.
 // Capture 1 is an opponent slug only for a four-condition rematch.
@@ -241,12 +269,17 @@ func practiceBatchSize(slug string) int {
 	return len(practiceOpponents) * practiceConditions
 }
 
-// Entrant A is always local. The explicit condition determines initiative,
+// Entrant A is local in practice and the first entrant of a duel otherwise.
+// The explicit condition determines initiative,
 // and the seed must give legacy public readers the same answer.
 func practiceInitialPlayer(m runtimeServiceMatch) string {
 	slot := 0
+	entrant := practicePlayer
 	opponent := m.TopPlayerID
-	if practiceSingleMatchID.MatchString(m.MatchID) {
+	if duel := duelMatchID.FindStringSubmatch(m.MatchID); duel != nil {
+		entrant, opponent = duelPlayerA, duelPlayerB
+		slot, _ = strconv.Atoi(duel[2])
+	} else if practiceSingleMatchID.MatchString(m.MatchID) {
 		if opponent != "player:opponent:cautious" && opponent != "player:opponent:reckless" {
 			return ""
 		}
@@ -270,7 +303,7 @@ func practiceInitialPlayer(m runtimeServiceMatch) string {
 		return ""
 	}
 	condition := catalog.ConditionRows[slot%practiceConditions]
-	players := map[string]string{"a": practicePlayer, "b": opponent}
+	players := map[string]string{"a": entrant, "b": opponent}
 	seed := "seed:smoke:001:practice"
 	if condition.InitialInitiative == condition.Top {
 		seed = "seed:smoke:001:practice1"
@@ -292,7 +325,7 @@ func validPracticeMatch(m runtimeServiceMatch) bool {
 		return false
 	}
 	for _, arena := range catalog.Arenas {
-		if arena.ID == "arena:smoke:v1" && arena.Schedulable {
+		if arena.ID == stringValue(m.ArenaVariant, "id") && arena.Status == "active" && arena.Schedulable {
 			canonical := candidateArenaConfigV119(arena)
 			for _, key := range []string{"id", "name", "initialBounds", "terrainStones"} {
 				if !jsonValuesEqual(m.ArenaVariant[key], canonical[key]) {
@@ -305,15 +338,27 @@ func validPracticeMatch(m runtimeServiceMatch) bool {
 	return false
 }
 
+func localLanguage(id string) bool {
+	switch id {
+	case "typescript", "python", "rust", "zig":
+		return true
+	}
+	return false
+}
+
 func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s *runtimeServiceStrategyRevision) error {
 	err := w.pool.QueryRow(ctx, `select id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata
-   from strategy_revisions where id=$1 and strategy_id=$2 and locked_at is not null
-     and (strategy_id <> 'strategy:local-workshop' or
-       (id = 'strategy-revision:workshop:typescript:' || source_hash and metadata->'tags' @> '["local-practice"]'::jsonb))`, id, strategy).
+   from strategy_revisions where id=$1 and locked_at is not null and
+     (($2 <> '' and strategy_id=$2 and $2 <> 'strategy:local-workshop') or
+      (($2='' or strategy_id=$2) and
+       (strategy_id='strategy:local-workshop' or strategy_id like 'strategy:workshop:user:%') and
+       id ~ '^strategy-revision:workshop:(typescript|python|rust|zig):[0-9a-f]{64}$' and
+       split_part(id,':',3)=runtime#>>'{language,id}' and
+       metadata->'tags' @> '["local-practice"]'::jsonb))`, id, strategy).
 		Scan(&s.ID, &s.Source, &s.SourceHash, &s.SourceBytes, &s.Runtime, &s.EngineCompatibility, &s.Validation, &s.Metadata)
 	current := currentSemanticAuthorityGenerated()
 	if err != nil || s.SourceBytes <= 0 || s.SourceBytes > 65536 || len(s.Source) != s.SourceBytes || hashStrategySourceForGo(s.Source) != s.SourceHash ||
-		stringValue(s.Runtime, "abiVersion") != current.RuntimeABI || stringValue(mapValue(s.Runtime, "language"), "id") != "typescript" ||
+		stringValue(s.Runtime, "abiVersion") != current.RuntimeABI || !localLanguage(stringValue(mapValue(s.Runtime, "language"), "id")) ||
 		stringValue(s.EngineCompatibility, "spec") != current.Rules || stringValue(s.EngineCompatibility, "engine") != current.Engine ||
 		!boolValue(s.Validation, "valid") || stringValue(s.Validation, "sourceHash") != s.SourceHash || runtimeServiceIntValue(s.Validation, "sourceBytes") != s.SourceBytes {
 		return errors.New("invalid or unlocked practice revision")
@@ -327,8 +372,8 @@ func (w *localWorkshop) execute(ctx context.Context, input *practiceRequest) (ma
 		return nil, errors.New("invalid practice Match")
 	}
 	strategy := func(player string) string {
-		if player == practicePlayer {
-			return "strategy:local-workshop"
+		if player == practicePlayer || player == duelPlayerA || player == duelPlayerB {
+			return ""
 		}
 		return "strategy:" + strings.TrimPrefix(player, "player:opponent:")
 	}

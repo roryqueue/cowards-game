@@ -10,17 +10,26 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type practiceSeriesRef struct {
-	MatchSetID string `json:"matchSetId"`
-	RevisionID string `json:"revisionId"`
+func practiceStrategy(owner string) string {
+	if owner == "user:local" {
+		return "strategy:local-workshop"
+	}
+	return "strategy:workshop:" + owner
 }
 
-func (w *localWorkshop) recentPracticeSeries(ctx context.Context) ([]practiceSeriesRef, error) {
+type practiceSeriesRef struct {
+	MatchSetID     string `json:"matchSetId"`
+	RevisionID     string `json:"revisionId"`
+	ArenaVariantID string `json:"arenaVariantId"`
+}
+
+func (w *localWorkshop) recentPracticeSeries(ctx context.Context, owner string) ([]practiceSeriesRef, error) {
 	// Each series or rematch has exactly one slot zero, with the local revision at bottom.
-	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id
+	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id, arena_variant->>'id' 
         from local_workshop_matches
         where slot=0 and match_set_id ~ $1
-        order by created_at desc,match_set_id desc limit 12`, practiceBatchID.String())
+        and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$2)
+        order by created_at desc,match_set_id desc limit 12`, practiceBatchID.String(), practiceStrategy(owner))
 	if err != nil {
 		return nil, err
 	}
@@ -38,12 +47,13 @@ type practiceMatchSummary struct {
 }
 
 type practiceTestSummary struct {
+	ArenaVariantID      string                 `json:"arenaVariantId"`
 	Matches             []practiceMatchSummary `json:"matches"`
 	RevisionID          string                 `json:"revisionId,omitempty"`
 	OpponentRevisionIDs []string               `json:"opponentRevisionIds,omitempty"`
 }
 
-func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practiceTestSummary, error) {
+func (w *localWorkshop) practiceSummary(ctx context.Context, id, owner string) (*practiceTestSummary, error) {
 	batch := practiceBatchID.FindStringSubmatch(id)
 	if batch == nil && !practiceSingleMatchID.MatchString("match:"+id+":0") {
 		return nil, pgx.ErrNoRows
@@ -64,8 +74,11 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practi
                   where s->>'ownerPlayerId'=$2
                 )
             ) end,
-            bottom_strategy_revision_id,top_strategy_revision_id,seed
-        from local_workshop_matches where match_set_id=$1 order by slot`, id, practicePlayer)
+            bottom_strategy_revision_id,top_strategy_revision_id,seed,arena_variant->>'id'
+        from local_workshop_matches where match_set_id=$1 and
+         (case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end)
+          in (select id from strategy_revisions where strategy_id=$3)
+        order by slot`, id, practicePlayer, practiceStrategy(owner))
 	if err != nil {
 		return nil, err
 	}
@@ -73,9 +86,15 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id string) (*practi
 	var summary practiceTestSummary
 	for rows.Next() {
 		var match practiceMatchSummary
-		var local, opponent, seed string
-		if err := rows.Scan(&match.MatchID, &match.Status, &match.BottomPlayerID, &match.TopPlayerID, &match.HasReplay, &match.Outcome, &match.Review, &local, &opponent, &seed); err != nil {
+		var local, opponent, seed, arena string
+		if err := rows.Scan(&match.MatchID, &match.Status, &match.BottomPlayerID, &match.TopPlayerID, &match.HasReplay, &match.Outcome, &match.Review, &local, &opponent, &seed, &arena); err != nil {
 			return nil, err
+		}
+		if len(summary.Matches) == 0 {
+			summary.ArenaVariantID = arena
+		}
+		if arena != summary.ArenaVariantID {
+			return nil, errors.New("mixed practice arenas")
 		}
 		if batch != nil {
 			if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {

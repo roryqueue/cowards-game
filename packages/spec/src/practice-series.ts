@@ -71,3 +71,28 @@ export function practiceSeriesSlot(index: number) {
     initialInitiativePlayerId: players[row.initialInitiative],
   }
 }
+
+// Unranked head-to-head sets use the same four positions and replay seeds.
+// Opaque seats avoid publishing account IDs through the Chronicle.
+export function duelSlot(ordinal: number) {
+  const condition = CANONICAL_SET_CONDITION_ROWS_V1_37[ordinal]
+  if (!condition) throw new RangeError("Invalid exhibition condition")
+  const players = { a: "player:duel:a", b: "player:duel:b" } as const
+  return {
+    ordinal: condition.ordinal,
+    seed: practiceSeriesSlot(ordinal).seed,
+    bottomPlayerId: players[condition.bottom],
+    topPlayerId: players[condition.top],
+    initialInitiativePlayerId: players[condition.initialInitiative],
+  }
+}
+
+export function parseDuelMatchId(id: string) {
+  const match =
+    /^match:match-set:workshop:practice:duel-v1:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:([0-3])$/.exec(
+      id,
+    )
+  return match ? duelSlot(Number(match[1])) : null
+}
+
+export const isDuelMatchId = (id: string) => parseDuelMatchId(id) !== null

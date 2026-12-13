@@ -90,6 +90,10 @@ export const createSelectedGoBackendClient = (
     ? createGoBackendServiceClient({
         baseUrl: env.COWARDS_GO_BACKEND_URL,
         timeoutMs: selectedGoBackendTimeoutMs(env),
+        ...(env.COWARDS_LOCAL_WORKSHOP === "1" &&
+        env.COWARDS_GO_BACKEND_INTERNAL_TOKEN
+          ? { internalToken: env.COWARDS_GO_BACKEND_INTERNAL_TOKEN }
+          : {}),
         ...(fetchImpl ? { fetchImpl } : {}),
       })
     : null

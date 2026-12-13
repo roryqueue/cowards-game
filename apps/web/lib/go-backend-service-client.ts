@@ -47,6 +47,7 @@ const CreateGoMatchSetServiceDtoSchema: ServiceSchema<CreateMatchSetServiceDto> 
   }
 
 export interface GoBackendServiceClientOptions {
+  internalToken?: string | undefined
   baseUrl: string
   timeoutMs?: number
   fetchImpl?: typeof fetch
@@ -148,6 +149,7 @@ export const isGoBackendServiceUnavailableError = (
 
 export const createGoBackendServiceClient = ({
   baseUrl,
+  internalToken,
   timeoutMs = 5_000,
   fetchImpl = fetch,
 }: GoBackendServiceClientOptions): GoBackendServiceClient => {
@@ -176,9 +178,13 @@ export const createGoBackendServiceClient = ({
         method,
         headers: {
           accept: "application/json",
+          ...(internalToken
+            ? { "x-cowards-internal-token": internalToken }
+            : {}),
           ...(body === undefined ? {} : { "content-type": "application/json" }),
           ...(sessionId === undefined ? {} : cookieHeader(sessionId)),
         },
+        redirect: "error",
         signal: controller.signal,
       }
       const encodedBody = toBody(body)
