@@ -27,6 +27,8 @@ import {
 import { createCowardsLocalService } from "@cowards/service"
 import {
   createTrialLadderSeason,
+  createGoTrialEvidenceResolver,
+  TrialEvidenceUnavailable,
   enterTrialLadderSeason,
   LadderInputError,
   scheduleTrialLadderSeason,
@@ -175,6 +177,9 @@ const mapPersistenceError = (error: unknown): never => {
   if (error instanceof CompetitiveInputError) {
     throw error
   }
+  if (error instanceof TrialEvidenceUnavailable) {
+    throw new CompetitiveInputError(error.message, { status: 503 })
+  }
   if (error instanceof ExhibitionRateLimitError) {
     throw new CompetitiveInputError(error.message, {
       status: 429,
@@ -224,6 +229,15 @@ const mapPersistenceError = (error: unknown): never => {
     )
   }
   throw error
+}
+
+const requireHostedSeason = () => {
+  if (process.env.COWARDS_LOCAL_WORKSHOP === "1") {
+    throw new CompetitiveInputError(
+      "Local play is unranked. Counted Seasons are unavailable here.",
+      { status: 503 },
+    )
+  }
 }
 
 const competitivePresets = (): CompetitivePresetSummary[] =>
@@ -536,6 +550,7 @@ export const createCompetitiveServer = (deps: CompetitiveServerDeps = {}) => {
         return await withPool(async (pool) => ({
           seasonId: await (async () => {
             await assertAdminUser(pool, user.id)
+            requireHostedSeason()
             return createTrialLadderSeason(pool, {
               name: normalizeText(input.name),
               slug: normalizeText(input.slug),
@@ -560,6 +575,7 @@ export const createCompetitiveServer = (deps: CompetitiveServerDeps = {}) => {
           if (input.actorUserId) {
             await assertAdminUser(pool, input.actorUserId)
           }
+          requireHostedSeason()
           return setTrialLadderSeasonStatus(pool, {
             seasonId: normalizeText(input.seasonId),
             status: normalizeText(input.status) as TrialLadderSeasonStatus,
@@ -576,6 +592,7 @@ export const createCompetitiveServer = (deps: CompetitiveServerDeps = {}) => {
       user: CompetitiveUser,
       input: { seasonId: unknown; revisionId: unknown },
     ): Promise<{ entryId: string }> {
+      requireHostedSeason()
       try {
         return await withPool(async (pool) => ({
           entryId: await enterTrialLadderSeason(pool, {
@@ -593,6 +610,7 @@ export const createCompetitiveServer = (deps: CompetitiveServerDeps = {}) => {
       user: CompetitiveUser,
       seasonId: string,
     ): Promise<void> {
+      requireHostedSeason()
       try {
         return await withPool((pool) =>
           withdrawTrialLadderEntry(pool, { seasonId, userId: user.id }),
@@ -613,8 +631,10 @@ export const createCompetitiveServer = (deps: CompetitiveServerDeps = {}) => {
       try {
         return await withPool(async (pool) => {
           await assertAdminUser(pool, user.id)
+          requireHostedSeason()
           return scheduleTrialLadderSeason(pool, {
             seasonId,
+            evidenceResolver: createGoTrialEvidenceResolver(seasonId),
             actorUserId: user.id,
           })
         })

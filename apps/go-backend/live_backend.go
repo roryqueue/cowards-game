@@ -172,6 +172,7 @@ func (server *LiveServer) routes() http.Handler {
 	mux.HandleFunc("POST /internal/match-execution/requeue", server.requeueMatchExecutionJob)
 	mux.HandleFunc("POST /internal/match-execution/rerun", server.rerunMatchExecutionJob)
 	mux.HandleFunc("GET /internal/integrity/matchsets/{matchSetId}/evidence", server.operatorMatchSetIntegrityEvidence)
+	mux.HandleFunc("POST /internal/integrity/trial-evidence", server.trialEvidence)
 	return mux
 }
 

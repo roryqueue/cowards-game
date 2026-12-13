@@ -20,6 +20,7 @@ import {
   isCountedEntrySupportedLane,
   normalizeStrategyRuntimeMetadata,
   parseRuntimeEvidenceAuthorityPayloadBytes,
+  RUNTIME_EVIDENCE_AUTHORITY_TRUST_DOMAINS,
   projectTrialSeasonWindows,
   projectPublicCompetitionGovernance,
   STRATEGY_RUNTIME_ABI_VERSION,
@@ -43,6 +44,10 @@ import {
 import type { Pool } from "pg"
 import type { PoolClient } from "pg"
 import { withTransaction } from "./db.js"
+import {
+  createGoTrialEvidenceResolver,
+  TrialEvidenceUnavailable,
+} from "./ladder-evidence.js"
 import { generateCompetitionPairwiseMatrix } from "./competition.js"
 import {
   insertMatchSetWithMatrixOnClient,
@@ -61,6 +66,8 @@ import {
   recomputeSeasonStandings,
   type ClassifiedSeasonMatchSet,
 } from "./standings-recompute.js"
+
+export { createGoTrialEvidenceResolver, TrialEvidenceUnavailable }
 
 export class LadderInputError extends Error {
   readonly category: CountedEntryEligibilityCategory | undefined
@@ -1141,18 +1148,21 @@ const loadInstalledAuthorityPublication = async (
        join runtime_evidence_authority_publications p
          on p.id = installed_head.publication_id
       where p.generation < $1::bigint
+        and p.trust_domain = $3
         and p.issued_at <= $2::timestamptz
         and p.valid_from <= $2::timestamptz
         and p.valid_until >= $2::timestamptz
       order by p.generation desc
       limit 1`,
-    [nextGeneration, evaluationInstant],
+    [
+      nextGeneration,
+      evaluationInstant,
+      RUNTIME_EVIDENCE_AUTHORITY_TRUST_DOMAINS.production,
+    ],
   )
   const row = publicationResult.rows[0]
   if (!row) {
-    throw new LadderInputError(
-      "A current installed authority publication is required before scheduling.",
-    )
+    throw new TrialEvidenceUnavailable()
   }
 
   const generation = String(row.generation)
@@ -1201,6 +1211,8 @@ const loadInstalledAuthorityPublication = async (
     receipt.payloadSha256 !== row.payload_sha256 ||
     receipt.envelopeSha256 !== row.envelope_sha256 ||
     receipt.sourceManifestHash !== row.source_manifest_hash ||
+    Date.parse(payload.validFrom) > Date.parse(evaluationInstant) ||
+    Date.parse(payload.validUntil) < Date.parse(evaluationInstant) ||
     payload.registryGeneration !== generation ||
     payload.semanticTupleManifestHash !== row.semantic_tuple_manifest_hash ||
     hashRuntimeEvidenceAuthorityPayload(payloadBytes) !== row.payload_sha256 ||
@@ -1346,6 +1358,9 @@ const assertSchedulingIdentityMatchesInstalledPublication = (
       certificate.certificateRecordHash ===
         `sha256:${reference.certificateRecordHash}` &&
       certificate.laneIdentityHash === laneIdentityHash &&
+      Date.parse(certificate.issuedAt) <= Date.parse(evaluationInstant) &&
+      Date.parse(certificate.freshUntil) >=
+        Date.parse(entrant.schedulingDecision.freshUntil) &&
       !revoked.has(
         `${reference.certificateId}\0sha256:${reference.certificateRecordHash}`,
       ) &&
@@ -1512,6 +1527,8 @@ export const scheduleTrialLadderSeason = async (
       client,
       evaluationInstant,
     )
+    const evidenceResolver =
+      input.evidenceResolver ?? createGoTrialEvidenceResolver(input.seasonId)
     const preparedPods = []
     for (let podIndex = 0; podIndex < fullPodCount; podIndex += 1) {
       const pod = entries.slice(podIndex * podSize, (podIndex + 1) * podSize)
@@ -1528,7 +1545,7 @@ export const scheduleTrialLadderSeason = async (
         semanticAuthorityKey: resolvedSemanticAuthorityKey,
       })
       const integrityIdentity = await resolveMatchSetExecutionEvidence({
-        resolver: input.evidenceResolver,
+        resolver: evidenceResolver,
         purpose: "counted",
         evaluationInstant,
         entrants: entrants.map((entrant) => ({
