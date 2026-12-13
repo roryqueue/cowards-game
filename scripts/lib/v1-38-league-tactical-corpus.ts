@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { MATCH_KERNEL } from "../../packages/engine/src/index.js"
+import { MATCH_KERNEL, inspectOfflineMatch } from "../../packages/engine/src/index.js"
 import { admitCanonicalJsonBytes, admitCanonicalJsonValue, CANONICAL_ARENA_CATALOG_V1_37, SoldierBrainInputV119Schema, SoldierBrainResultSchema, StrategyResultSchema, type Action, type SoldierBrainInputV119 } from "@cowards/spec"
 import { LAB_ADMITTED_ROOTS, labRoot, type LabRoot } from "../../packages/strategy-lab/src/contracts.js"
 import { deriveFactoryExecutionCommitment } from "../../packages/strategy-lab/src/factory/admission.js"
@@ -85,7 +85,7 @@ const observationsFromCell = (cellResultRoot: LabRoot, roundRoot: LabRoot, targe
   const execution = value.execution as LabMatchExecution, match = value.match as Parameters<typeof MATCH_KERNEL.createMachineV119>[0]
   if (execution.kind !== "completed" || execution.privacy !== "private_offline" || "maxPhases" in match || !Array.isArray(execution.accounting) || !Array.isArray(execution.transitions) || execution.transitions.length > 1010000 || !CANONICAL_ARENA_CATALOG_V1_37.arenas.some((arena) => arena.status === "active" && same(arena, match.arenaVariant))) return fail("CANONICAL_MATCH")
   if (!targets.some((target) => target.candidateRoot === value.bottomCandidateRoot || target.candidateRoot === value.topCandidateRoot)) return []
-  let machine = MATCH_KERNEL.createMachineV119(match)
+  const machine = MATCH_KERNEL.createMachineV119(match)
   if (machine.initialState.soldiers.length !== 16) return fail("CANONICAL_START")
   const matchRoot = labRoot("tactical-adaptation-match-v1", match), executionRoot = labRoot("league-execution-commitment-v2", deriveFactoryExecutionCommitment(execution))
   const targetPlayers = new Map<string, Target>()
@@ -94,11 +94,11 @@ const observationsFromCell = (cellResultRoot: LabRoot, roundRoot: LabRoot, targe
     else if (value.topCandidateRoot === target.candidateRoot) targetPlayers.set(match.topPlayerId, target)
   }
   const selections = new Map<string, { request: any; evidence: LabRuntimeEvidence; index: number; ids: string[] }>(), ordinals = new Map<string, number>(), consumed = new Set<LabRoot>(), rows: Rehydrated[] = []
-  let invocation = 0, completed = false, eventIndex = 0
-  for (let transition = 0; transition < 1010000; transition++) {
-    let next = MATCH_KERNEL.stepMatch(machine, { kind: "advance" })
-    if (next.kind === "effect") {
-      const request = next.request, evidence = execution.accounting[invocation], index = invocation++, player = String(request.coordinates.actingPlayerId), expectedRevision = player === match.bottomPlayerId ? match.bottomStrategyRevisionId : player === match.topPlayerId ? match.topStrategyRevisionId : fail("PLAYER")
+  let invocation = 0, eventIndex = 0
+  const replay = inspectOfflineMatch(machine, {
+    maxTransitions: 1_010_000,
+    respond(request) {
+      const evidence = execution.accounting[invocation], index = invocation++, player = String(request.coordinates.actingPlayerId), expectedRevision = player === match.bottomPlayerId ? match.bottomStrategyRevisionId : player === match.topPlayerId ? match.topStrategyRevisionId : fail("PLAYER")
       if (!evidence || evidence.identity.revisionId !== expectedRevision || evidence.identity.tupleId !== machine.semanticTuple.tupleId || evidence.identity.tupleRoot !== LAB_ADMITTED_ROOTS.tupleRoot || evidence.identity.image !== LAB_ADMITTED_ROOTS.image || evidence.identity.runtimeLimitsRoot !== LAB_ADMITTED_ROOTS.runtimeLimitsRoot || evidence.requestId !== request.requestId || evidence.method !== request.kind || evidence.inputRoot !== labRoot("runtime-input", request.input) || evidence.ordinal !== (ordinals.get(player) ?? 0) || !evidence.charged || !evidence.completed || !Number.isSafeInteger(evidence.outputBytes) || evidence.outputBytes < 0 || evidence.outputBytes > 262144 || consumed.has(evidence.invocationRoot)) return fail("ACCOUNTING")
       consumed.add(evidence.invocationRoot); ordinals.set(player, evidence.ordinal + 1)
       const target = targetPlayers.get(player)
@@ -120,15 +120,16 @@ const observationsFromCell = (cellResultRoot: LabRoot, roundRoot: LabRoot, targe
           rows.push({ observation: { cellResultRoot, matchRoot, executionRoot, roundRoot, targetCandidateRoot: target.candidateRoot, roles: target.roles, mixtureWeight: target.mixtureWeight, selectAccountingOrdinal: selected.index, invocationRoot: selected.evidence.invocationRoot, selectRequestRoot: labRoot("tactical-adaptation-request-v1", selected.request), selectInputRoot: selected.evidence.inputRoot, selectedSoldierId: `soldier-${normalized}`, brainAccountingOrdinal: index, soldierBrainRequestRoot: labRoot("tactical-adaptation-request-v1", request), soldierBrainInputRoot: evidence.inputRoot, soldierBrainInvocationRoot: evidence.invocationRoot, soldierBrainOutputRoot: labRoot("tactical-adaptation-output-v1", evidence.result), targetAction: action }, input: SoldierBrainInputV119Schema.parse(request.input) as unknown as SoldierBrainInputV119 })
         }
       }
-      const base = { kind: "runtime_resume" as const, requestId: request.requestId, effectKind: request.kind }, result = evidence.result
-      next = MATCH_KERNEL.stepMatch(next.machine, result.ok ? { ...base, classification: "success", value: result.value } : "systemFailure" in result ? { ...base, classification: "system_failure", failure: result.systemFailure } : { ...base, classification: "player_violation", violation: result.violation })
-    }
-    if (next.kind === "effect" || next.kind === "failure" || !same(next.record, execution.transitions[transition])) return fail("TRANSITION")
-    for (const event of next.record.events) if (!same(event, execution.result.events[eventIndex++])) return fail("RESULT_EVENTS")
-    machine = next.machine
-    if (next.kind === "completed") { if (transition + 1 !== execution.transitions.length) return fail("TRAILING_TRANSITIONS"); completed = true; break }
-  }
-  if (!completed || invocation !== execution.accounting.length || eventIndex !== execution.result.events.length || !same(machine.state, execution.result.state)) return fail("COMPLETION")
+      return evidence.result
+    },
+    onTransition(record, index) {
+      if (!same(record, execution.transitions[index])) return fail("TRANSITION")
+      for (const event of record.events) if (!same(event, execution.result.events[eventIndex++])) return fail("RESULT_EVENTS")
+    },
+  })
+  if (replay.kind === "failure" || replay.kind === "effect") return fail("TRANSITION")
+  if (replay.kind === "completed" && replay.transitionCount !== execution.transitions.length) return fail("TRAILING_TRANSITIONS")
+  if (replay.kind !== "completed" || invocation !== execution.accounting.length || eventIndex !== execution.result.events.length || !same(replay.machine.state, execution.result.state)) return fail("COMPLETION")
   // Only the earliest canonical eligible observation for each target in a cell can be selected.
   return [...new Map(rows.sort((a, b) => brainKey(b.observation).localeCompare(brainKey(a.observation))).map((row) => [row.observation.targetCandidateRoot, row])).values()]
 }

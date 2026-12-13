@@ -19,10 +19,12 @@ import { stepCandidateMatch } from "./step.js"
 import type {
   CandidateActivationExecution,
   CandidateExecution,
+  CandidateRuntimeInvocationResult,
   CandidateStrategyRuntime,
   KernelEffectRequest,
   KernelRestrictedFailure,
   KernelResume,
+  KernelStepResult,
   KernelTransitionRecord,
   MatchMachine,
 } from "./types.js"
@@ -46,6 +48,7 @@ import type {
   CreateInitialGameStateInput,
   CreateInitialGameStateInputV119,
   GameState,
+  RuntimeResult,
 } from "../types.js"
 import { getSoldier } from "../selectors.js"
 
@@ -233,6 +236,36 @@ export const createCandidateActivationMachineV119 = (
     tuple: CANDIDATE_KERNEL_V119_SEMANTIC_TUPLE,
   })
 
+const plainRuntimeResume = (
+  request: KernelEffectRequest,
+  result: CandidateRuntimeInvocationResult<unknown>,
+): KernelResume => {
+  const base = {
+    kind: "runtime_resume" as const,
+    requestId: request.requestId,
+    effectKind: request.kind,
+  }
+  if ("ok" in result && result.ok)
+    return { ...base, classification: "success", value: result.value }
+  if ("systemFailure" in result)
+    return {
+      ...base,
+      classification: "system_failure",
+      failure: result.systemFailure,
+    }
+  if ("violation" in result)
+    return {
+      ...base,
+      classification: "player_violation",
+      violation: result.violation,
+    }
+  return {
+    ...base,
+    classification: "system_failure",
+    failure: { code: "RUNTIME_INVOCATION_THROWN", retryable: false },
+  }
+}
+
 const runtimeResume = (
   runtime: CandidateStrategyRuntime,
   request: KernelEffectRequest,
@@ -415,40 +448,7 @@ const runtimeResume = (
         violation,
       }
     }
-    if ("ok" in result && result.ok) {
-      return {
-        kind: "runtime_resume",
-        requestId: request.requestId,
-        effectKind: request.kind,
-        classification: "success",
-        value: result.value,
-      }
-    }
-    if ("systemFailure" in result) {
-      return {
-        kind: "runtime_resume",
-        requestId: request.requestId,
-        effectKind: request.kind,
-        classification: "system_failure",
-        failure: result.systemFailure,
-      }
-    }
-    if ("violation" in result) {
-      return {
-        kind: "runtime_resume",
-        requestId: request.requestId,
-        effectKind: request.kind,
-        classification: "player_violation",
-        violation: result.violation,
-      }
-    }
-    return {
-      kind: "runtime_resume",
-      requestId: request.requestId,
-      effectKind: request.kind,
-      classification: "system_failure",
-      failure: { code: "RUNTIME_INVOCATION_THROWN", retryable: false },
-    }
+    return plainRuntimeResume(request, result)
   } catch {
     const candidate =
       request.semanticTupleId ===
@@ -499,56 +499,153 @@ const failedExecution = (
   unchangedState,
 })
 
+type TraversalResult = {
+  readonly machine: MatchMachine
+  readonly nodes: number
+  readonly transitionCount: number
+} & (
+  | { readonly kind: "completed" | "limit" | "stopped" }
+  | { readonly kind: "effect"; readonly request: KernelEffectRequest }
+  | { readonly kind: "failure"; readonly failure: KernelRestrictedFailure }
+)
+
+// A transition costs one advance plus, for an effect, one resume. Suspension
+// leaves the pending request on the machine so branching never replays work.
+const traverse = (
+  initial: MatchMachine,
+  maxTransitions: number,
+  maxNodes: number,
+  respond: (request: KernelEffectRequest) => KernelResume | undefined,
+  observe: (
+    record: KernelTransitionRecord,
+    index: number,
+    machine: MatchMachine,
+    completed: boolean,
+  ) => boolean | void,
+): TraversalResult => {
+  let machine = initial
+  let nodes = 0
+  let transitionCount = 0
+  while (transitionCount < maxTransitions && nodes < maxNodes) {
+    let stepped: KernelStepResult
+    if (machine.pendingEffect) {
+      stepped = { kind: "effect", machine, request: machine.pendingEffect }
+    } else {
+      stepped = stepCandidateMatch(machine, { kind: "advance" })
+      nodes++
+    }
+    if (stepped.kind === "effect") {
+      const resume = nodes < maxNodes ? respond(stepped.request) : undefined
+      if (!resume) return { ...stepped, nodes, transitionCount }
+      stepped = stepCandidateMatch(stepped.machine, resume)
+      nodes++
+      if (stepped.kind === "effect") {
+        return {
+          kind: "failure",
+          failure: restrictedIntegrityFailure("KERNEL_NESTED_EFFECT_INVALID"),
+          machine,
+          nodes,
+          transitionCount,
+        }
+      }
+    }
+    if (stepped.kind === "failure")
+      return { ...stepped, nodes, transitionCount }
+    machine = stepped.machine
+    const completed = stepped.kind === "completed"
+    const proceed = observe(
+      stepped.record,
+      transitionCount,
+      machine,
+      completed,
+    )
+    transitionCount++
+    if (completed) return { kind: "completed", machine, nodes, transitionCount }
+    if (proceed === false)
+      return { kind: "stopped", machine, nodes, transitionCount }
+  }
+  return { kind: "limit", machine, nodes, transitionCount }
+}
+
+/**
+ * Private offline analysis only. A missing answer suspends at that request.
+ * Observers can stop after a transition by returning false. This path never
+ * issues execution evidence or invokes an authenticated runtime.
+ */
+export const inspectOfflineMatch = (
+  initial: MatchMachine,
+  options: {
+    readonly maxTransitions: number
+    readonly maxNodes?: number
+    readonly respond?: (
+      request: KernelEffectRequest,
+    ) => RuntimeResult<unknown> | undefined
+    readonly onTransition?: (
+      record: KernelTransitionRecord,
+      index: number,
+      completed: boolean,
+    ) => boolean | void
+  },
+): TraversalResult => {
+  const { maxTransitions, maxNodes = maxTransitions * 2 } = options
+  if (
+    !Number.isSafeInteger(maxTransitions) ||
+    maxTransitions < 1 ||
+    !Number.isSafeInteger(maxNodes) ||
+    maxNodes < 1
+  )
+    throw new RangeError("OFFLINE_TRAVERSAL_BUDGET")
+  return traverse(
+    initial,
+    maxTransitions,
+    maxNodes,
+    (request) => {
+      const result = options.respond?.(request)
+      return result === undefined ? undefined : plainRuntimeResume(request, result)
+    },
+    (record, index, _machine, completed) =>
+      options.onTransition?.(record, index, completed),
+  )
+}
+
 const drive = (
   initialMachine: MatchMachine,
   runtime: CandidateStrategyRuntime,
   stopAfter: "match" | "activation" | "round",
 ): CandidateExecution => {
-  let machine = initialMachine
   const attemptPrestate = globalThis.structuredClone(
     initialMachine.initialState,
   )
   const transitions: KernelTransitionRecord[] = []
-  const maximumSteps = Math.max(10_000, (machine.maxPhases + 1) * 10_000)
-  for (let stepIndex = 0; stepIndex < maximumSteps; stepIndex += 1) {
-    let stepped = stepCandidateMatch(machine, { kind: "advance" })
-    if (stepped.kind === "effect") {
-      stepped = stepCandidateMatch(
-        stepped.machine,
-        runtimeResume(runtime, stepped.request),
+  const maximumSteps = Math.max(10_000, (initialMachine.maxPhases + 1) * 10_000)
+  const result = traverse(
+    initialMachine,
+    maximumSteps,
+    maximumSteps * 2,
+    (request) => runtimeResume(runtime, request),
+    (record, _index, machine, completed) => {
+      transitions.push(record)
+      if (completed || stopAfter === "match") return
+      if (stopAfter === "activation")
+        return (
+          machine.cursor.stage !== "completed" &&
+          !record.events.some((event) =>
+            ["ACTIVATION_ENDED", "MATCH_ENDED"].includes(event.type),
+          )
+        )
+      return (
+        machine.cursor.stage !== "contraction" &&
+        machine.cursor.roundNumber === initialMachine.cursor.roundNumber
       )
-    }
-    if (stepped.kind === "failure") {
-      return failedExecution(attemptPrestate, stepped.failure)
-    }
-    if (stepped.kind === "effect") {
-      return failedExecution(
-        attemptPrestate,
-        restrictedIntegrityFailure("KERNEL_NESTED_EFFECT_INVALID"),
-      )
-    }
-    transitions.push(stepped.record)
-    machine = stepped.machine
-    if (stepped.kind === "completed") {
-      return completedExecution(machine, transitions)
-    }
-    if (
-      ((stopAfter === "activation" &&
-        (machine.cursor.stage === "completed" ||
-          stepped.record.events.some((summary) =>
-            ["ACTIVATION_ENDED", "MATCH_ENDED"].includes(summary.type),
-          ))) ||
-      (stopAfter === "round" &&
-        (machine.cursor.stage === "contraction" ||
-          machine.cursor.roundNumber !==
-            initialMachine.cursor.roundNumber)))
-    ) {
-      return completedExecution(machine, transitions)
-    }
-  }
+    },
+  )
+  if (result.kind === "completed" || result.kind === "stopped")
+    return completedExecution(result.machine, transitions)
   return failedExecution(
     attemptPrestate,
-    restrictedIntegrityFailure("KERNEL_DRIVER_STEP_LIMIT_EXCEEDED"),
+    result.kind === "failure"
+      ? result.failure
+      : restrictedIntegrityFailure("KERNEL_DRIVER_STEP_LIMIT_EXCEEDED"),
   )
 }
 

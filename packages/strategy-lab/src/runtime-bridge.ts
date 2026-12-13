@@ -1,8 +1,7 @@
-import { MATCH_KERNEL, type RuntimeResult, type GameState, type TransitionResult } from "@cowards/engine"
+import { MATCH_KERNEL, inspectOfflineMatch, type KernelEffectRequest, type KernelTransitionRecord as Transition, type RuntimeResult, type GameState, type TransitionResult } from "@cowards/engine"
 import { LAB_ADMITTED_ROOTS, freezeLabValue, labRoot, type LabRoot } from "./contracts.js"
 
-export type LabKernelRequest = Extract<ReturnType<typeof MATCH_KERNEL.stepMatch>, { kind: "effect" }>["request"]
-type Transition = Extract<ReturnType<typeof MATCH_KERNEL.stepMatch>, { kind: "transition" }>["record"]
+export type LabKernelRequest = KernelEffectRequest
 export interface LabRuntimeIdentity {
   revisionId: string; sourceRoot: LabRoot; executableRoot: LabRoot; tupleId: string; tupleRoot: string;
   image: string; harnessRoot: LabRoot; budgetRoot: LabRoot; attemptRoot: LabRoot; runtimeLimitsRoot: string;
@@ -82,7 +81,7 @@ export const runCanonicalLabMatch = async (options: {
   const remember = (code: LabHostCodeV15) => { if (binding && !firstFailure) firstFailure = { phase, code } }
   try {
     enter("machine_construction")
-    let machine = MATCH_KERNEL.createMachineV119(options.match)
+    const machine = MATCH_KERNEL.createMachineV119(options.match)
     initial = structuredClone(machine.initialState)
     enter("provider_binding")
     const identities = new Map<LabSupervisedProvider, LabRuntimeIdentity>()
@@ -95,40 +94,42 @@ export const runCanonicalLabMatch = async (options: {
     }
     const transitions: Transition[] = []
     const consumed = new Set<string>()
-    execution = failure("LAB_KERNEL_STEP_BOUND")
-    for (let step = 0; step < 1_010_000; step++) {
-      enter("kernel_step")
-      let next = MATCH_KERNEL.stepMatch(machine, { kind: "advance" })
-      if (next.kind === "effect") {
-        enter("provider_binding")
-        const request = freezeLabValue(structuredClone(next.request))
-        const provider = options.providers[String(request.coordinates.actingPlayerId)]
-        const identity = provider && identities.get(provider)
-        if (!provider || !identity) { remember("HOST_REFUSAL"); throw Error("LAB_RUNTIME_BINDING") }
-        enter("provider_invoke")
-        const e = await provider.invoke(request, identity)
-        enter("evidence_verification")
-        accounting.push(e)
-        if (!provider.verify(e) || labRoot("runtime-identity", e.identity) !== labRoot("runtime-identity", identity) ||
-          e.requestId !== request.requestId || e.method !== request.kind || e.inputRoot !== labRoot("runtime-input", request.input) ||
-          e.ordinal !== ordinals.get(provider) || !e.charged || !e.completed || !Number.isSafeInteger(e.outputBytes) || e.outputBytes < 0 || e.outputBytes > 262144 ||
-          consumed.has(e.invocationRoot)) { remember("HOST_REFUSAL"); throw Error("LAB_RUNTIME_BINDING") }
-        consumed.add(e.invocationRoot); ordinals.set(provider, e.ordinal + 1)
-        const base = { kind: "runtime_resume" as const, requestId: request.requestId, effectKind: request.kind }
-        const r = e.result
-        enter("kernel_step")
-        next = MATCH_KERNEL.stepMatch(next.machine, r.ok ? { ...base, classification: "success", value: r.value }
-          : "systemFailure" in r ? { ...base, classification: "system_failure", failure: r.systemFailure }
-          : { ...base, classification: "player_violation", violation: r.violation })
-      }
-      if (next.kind === "failure") { remember("HOST_REFUSAL"); execution = failure(next.failure.code); break }
-      if (next.kind === "effect") { remember("HOST_REFUSAL"); throw Error("LAB_NESTED_EFFECT") }
+    const onTransition = (record: Transition, _index: number, completed: boolean) => {
       enter("result_projection")
-      transitions.push(next.record); machine = next.machine
-      if (next.kind === "completed") {
-        execution = { kind: "completed", privacy: "private_offline", result: { state: machine.state, events: transitions.flatMap((t) => t.events) }, transitions, accounting }
-        break
-      }
+      transitions.push(record)
+      if (!completed) enter("kernel_step")
+    }
+    enter("kernel_step")
+    const limit = 1_010_000
+    let next = inspectOfflineMatch(machine, { maxTransitions: limit, onTransition })
+    while (next.kind === "effect") {
+      enter("provider_binding")
+      const request = freezeLabValue(structuredClone(next.request))
+      const provider = options.providers[String(request.coordinates.actingPlayerId)]
+      const identity = provider && identities.get(provider)
+      if (!provider || !identity) { remember("HOST_REFUSAL"); throw Error("LAB_RUNTIME_BINDING") }
+      enter("provider_invoke")
+      const e = await provider.invoke(request, identity)
+      enter("evidence_verification")
+      accounting.push(e)
+      if (!provider.verify(e) || labRoot("runtime-identity", e.identity) !== labRoot("runtime-identity", identity) ||
+        e.requestId !== request.requestId || e.method !== request.kind || e.inputRoot !== labRoot("runtime-input", request.input) ||
+        e.ordinal !== ordinals.get(provider) || !e.charged || !e.completed || !Number.isSafeInteger(e.outputBytes) || e.outputBytes < 0 || e.outputBytes > 262144 ||
+        consumed.has(e.invocationRoot)) { remember("HOST_REFUSAL"); throw Error("LAB_RUNTIME_BINDING") }
+      const result = e.result
+      if (!result) { remember("HOST_REFUSAL"); throw Error("LAB_RUNTIME_BINDING") }
+      consumed.add(e.invocationRoot); ordinals.set(provider, e.ordinal + 1)
+      enter("kernel_step")
+      next = inspectOfflineMatch(next.machine, {
+        maxTransitions: limit - transitions.length,
+        onTransition,
+        respond: pending => pending.requestId === request.requestId ? result : undefined,
+      })
+    }
+    if (next.kind === "completed") {
+      execution = { kind: "completed", privacy: "private_offline", result: { state: next.machine.state, events: transitions.flatMap((t) => t.events) }, transitions, accounting }
+    } else {
+      execution = failure(next.kind === "failure" ? next.failure.code : "LAB_KERNEL_STEP_BOUND")
     }
     if (execution.kind === "failure") remember("HOST_REFUSAL")
   } catch { remember("HOST_THROW"); execution = failure("LAB_SUPERVISOR_FAILURE") }

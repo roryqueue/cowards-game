@@ -7,7 +7,7 @@ import {
   type Action,
   type StrategyResult,
 } from "../../spec/src/index.js"
-import { MATCH_KERNEL, type GameState, type RunMatchInput } from "../../engine/src/index.js"
+import { MATCH_KERNEL, inspectOfflineMatch, type KernelEffectRequest as EffectRequest, type GameState, type RunMatchInput } from "../../engine/src/index.js"
 
 type Root = `sha256:${string}`
 type ParsedStrategyInput = ReturnType<typeof StrategyInputV119Schema.parse>
@@ -144,7 +144,6 @@ const brainResponse = (input: ParsedBrainInput, mode: Template["brainMode"]): Ac
   return ActionSchema.parse({ type: mode === "move" ? "MOVE" : "TURN", direction })
 }
 
-type EffectRequest = Extract<ReturnType<typeof MATCH_KERNEL.stepMatch>, { kind: "effect" }>["request"]
 
 const responseFor = (
   request: EffectRequest,
@@ -208,63 +207,33 @@ export const searchCanonicalCounterfactual = (request: TeacherSearchRequest): Te
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 1 || maxDepth > 6 || !Number.isSafeInteger(maxNodes) || maxNodes < 2 || maxNodes > 256) throw new TypeError("TEACHER_SEARCH_BUDGET")
   if (request.studentPlayerId !== request.canonicalMatch.bottomPlayerId && request.studentPlayerId !== request.canonicalMatch.topPlayerId) throw new TypeError("TEACHER_STUDENT_PLAYER")
 
-  let nodesVisited = 0
-  const canCharge = () => nodesVisited < maxNodes
-  const charge = <T>(operation: () => T): T | undefined => {
-    if (!canCharge()) return undefined
-    nodesVisited += 1
-    return operation()
-  }
-
-  const initial = charge(() => MATCH_KERNEL.createMachineV119(request.canonicalMatch))
-  if (!initial) throw new TypeError("TEACHER_EMPTY_FRONTIER")
-  let prefixMachine = initial
-  let firstDecision: Extract<ReturnType<typeof MATCH_KERNEL.stepMatch>, { kind: "effect" }> | undefined
-  let prefixTerminal = false
-
-  while (canCharge() && !firstDecision && !prefixTerminal) {
-    const stepped = charge(() => MATCH_KERNEL.stepMatch(prefixMachine, { kind: "advance" }))
-    if (!stepped) break
-    if (stepped.kind === "failure" || stepped.kind === "completed") {
-      prefixMachine = stepped.machine
-      prefixTerminal = true
-    } else if (stepped.kind === "transition") {
-      prefixMachine = stepped.machine
-    } else if (stepped.request.coordinates.actingPlayerId === request.studentPlayerId) {
-      firstDecision = stepped
-    } else {
-      const value = responseFor(stepped.request, opponentPolicy(request.counterfactual.opponentHypothesis))
-      const resumed = charge(() => MATCH_KERNEL.stepMatch(stepped.machine, {
-        kind: "runtime_resume",
-        requestId: stepped.request.requestId,
-        effectKind: stepped.request.kind,
-        classification: "success",
-        value,
-      }))
-      if (!resumed) break
-      prefixMachine = resumed.machine
-      prefixTerminal = resumed.kind === "failure" || resumed.kind === "completed"
-    }
-  }
-
+  // Machine construction costs one node. The driver charges advances and
+  // resumes separately, including a request at the very end of the budget.
+  const initial = MATCH_KERNEL.createMachineV119(request.canonicalMatch)
+  const isStudent = (effect: EffectRequest) => effect.coordinates.actingPlayerId === request.studentPlayerId
+  const opponent = opponentPolicy(request.counterfactual.opponentHypothesis)
+  const prefix = inspectOfflineMatch(initial, {
+    maxTransitions: maxNodes - 1,
+    maxNodes: maxNodes - 1,
+    respond: effect => isStudent(effect) ? undefined : { ok: true, value: responseFor(effect, opponent) },
+  })
+  let nodesVisited = 1 + prefix.nodes
+  const prefixTerminal = prefix.kind === "failure" || prefix.kind === "completed"
   const branches: SearchBranch[] = []
-  if (firstDecision) {
+  if (prefix.kind === "effect" && isStudent(prefix.request)) {
     for (const template of TEMPLATES) {
-      if (!canCharge()) break
-      const target = targetFor(firstDecision.request, template)
-      const resumed = charge(() => MATCH_KERNEL.stepMatch(firstDecision!.machine, {
-        kind: "runtime_resume",
-        requestId: firstDecision!.request.requestId,
-        effectKind: firstDecision!.request.kind,
-        classification: "success",
-        value: responseFor(firstDecision!.request, template),
-      }))
-      if (!resumed) break
+      if (nodesVisited >= maxNodes) break
+      const resumed = inspectOfflineMatch(prefix.machine, {
+        maxTransitions: 1,
+        maxNodes: maxNodes - nodesVisited,
+        respond: effect => ({ ok: true, value: responseFor(effect, template) }),
+      })
+      nodesVisited += resumed.nodes
       branches.push({
         template,
         machine: resumed.machine,
         depth: 1,
-        targets: [target],
+        targets: [targetFor(prefix.request, template)],
         evaluated: resumed.kind !== "failure",
         done: resumed.kind === "failure" || resumed.kind === "completed" || maxDepth === 1,
         failed: resumed.kind === "failure",
@@ -272,49 +241,27 @@ export const searchCanonicalCounterfactual = (request: TeacherSearchRequest): Te
     }
   }
 
-  while (canCharge() && branches.some((branch) => !branch.done)) {
-    let progressed = false
+  // Allocate one transition per active alternative in template order.
+  while (nodesVisited < maxNodes && branches.some(branch => !branch.done)) {
     for (const branch of branches) {
-      if (!canCharge() || branch.done) continue
-      const stepped = charge(() => MATCH_KERNEL.stepMatch(branch.machine, { kind: "advance" }))
-      if (!stepped) break
-      progressed = true
-      if (stepped.kind === "failure" || stepped.kind === "completed") {
-        branch.machine = stepped.machine
-        branch.failed = stepped.kind === "failure"
-        branch.done = true
-        continue
-      }
-      if (stepped.kind === "transition") {
-        branch.machine = stepped.machine
-        continue
-      }
-
-      const studentDecision = stepped.request.coordinates.actingPlayerId === request.studentPlayerId
-      if (studentDecision && branch.depth >= maxDepth) {
-        branch.done = true
-        continue
-      }
-      if (!canCharge()) break
-      const target = studentDecision ? targetFor(stepped.request, branch.template) : undefined
-      const policy = studentDecision ? branch.template : opponentPolicy(request.counterfactual.opponentHypothesis)
-      const resumed = charge(() => MATCH_KERNEL.stepMatch(stepped.machine, {
-        kind: "runtime_resume",
-        requestId: stepped.request.requestId,
-        effectKind: stepped.request.kind,
-        classification: "success",
-        value: responseFor(stepped.request, policy),
-      }))
-      if (!resumed) break
-      branch.machine = resumed.machine
-      if (studentDecision && target) {
-        branch.targets.push(target)
-        branch.depth += 1
-      }
-      branch.failed = resumed.kind === "failure"
-      branch.done = resumed.kind === "failure" || resumed.kind === "completed" || branch.depth >= maxDepth
+      if (nodesVisited >= maxNodes || branch.done) continue
+      const next = inspectOfflineMatch(branch.machine, {
+        maxTransitions: 1,
+        maxNodes: maxNodes - nodesVisited,
+        respond(effect) {
+          const student = isStudent(effect)
+          if (student) {
+            branch.targets.push(targetFor(effect, branch.template))
+            branch.depth++
+          }
+          return { ok: true, value: responseFor(effect, student ? branch.template : opponent) }
+        },
+      })
+      nodesVisited += next.nodes
+      branch.machine = next.machine
+      branch.failed = next.kind === "failure"
+      branch.done = branch.failed || next.kind === "completed" || branch.depth >= maxDepth
     }
-    if (!progressed) break
   }
 
   const evaluated = branches.filter((branch) => branch.evaluated)
@@ -331,7 +278,7 @@ export const searchCanonicalCounterfactual = (request: TeacherSearchRequest): Te
     }
   }).sort((left, right) => compareScore(right.score, left.score) || left.branch.template.id.localeCompare(right.branch.template.id))
   const selected = ranked[0]
-  const fallbackRoot = root({ state: prefixMachine.state, terminal: prefixTerminal, nodesVisited })
+  const fallbackRoot = root({ state: prefix.machine.state, terminal: prefixTerminal, nodesVisited })
   const selectedRoot = selected?.outcomeRoot ?? fallbackRoot
 
   return deepFreeze({

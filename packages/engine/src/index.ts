@@ -14,5 +14,9 @@ export * from "./selectors.js"
 export * from "./state.js"
 export * from "./types.js"
 export * from "./versioned-match.js"
-export { MATCH_KERNEL } from "./kernel/driver.js"
-export type { KernelStage } from "./kernel/types.js"
+export { MATCH_KERNEL, inspectOfflineMatch } from "./kernel/driver.js"
+export type {
+  KernelEffectRequest,
+  KernelStage,
+  KernelTransitionRecord,
+} from "./kernel/types.js"

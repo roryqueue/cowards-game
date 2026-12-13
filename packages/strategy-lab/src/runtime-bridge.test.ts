@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import * as stepper from "../../engine/src/kernel/step.js"
 import { MATCH_KERNEL } from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 } from "@cowards/spec"
 import { LAB_ADMITTED_ROOTS, labRoot } from "./contracts.js"
@@ -43,7 +44,7 @@ describe("policy cache host attribution inert host leaves", () => {
       return 10 - tick
     })
     const create = vi.spyOn(MATCH_KERNEL, "createMachineV119").mockImplementation(() => machine)
-    const step = vi.spyOn(MATCH_KERNEL, "stepMatch").mockImplementation(() => { throw hostile })
+    const step = vi.spyOn(stepper, "stepCandidateMatch").mockImplementation(() => { throw hostile })
     const bottom = synthetic("bottom"), top = synthetic("top")
     bottom.close = vi.fn(() => { throw hostile }); top.close = vi.fn(() => ({ cleanupComplete: true, orphanedChild: false }))
     try {
@@ -70,7 +71,7 @@ describe("policy cache host attribution inert host leaves", () => {
     let tick = 0
     const hostClockV15 = vi.fn(() => tick++)
     const create = vi.spyOn(MATCH_KERNEL, "createMachineV119").mockImplementation(() => machine)
-    const step = vi.spyOn(MATCH_KERNEL, "stepMatch").mockImplementation(() => { throw null })
+    const step = vi.spyOn(stepper, "stepCandidateMatch").mockImplementation(() => { throw null })
     try {
       const providers = { bottom: synthetic("bottom"), top: synthetic("top") }
       const execution = await runCanonicalLabMatch({ match, providers, hostBindingV15: binding, hostClockV15 })
@@ -88,7 +89,7 @@ describe("policy cache host attribution inert host leaves", () => {
     let inspections = 0
     const hostile = new Proxy({}, { get() { inspections++; throw Error("must-not-read") }, ownKeys() { inspections++; throw Error("must-not-enumerate") } })
     const create = vi.spyOn(MATCH_KERNEL, "createMachineV119").mockImplementation(() => { if (phase === "machine_construction") throw hostile; return machine })
-    const step = vi.spyOn(MATCH_KERNEL, "stepMatch").mockImplementation(() => { if (phase === "kernel_step") throw hostile; if (["provider_invoke", "evidence_verification"].includes(phase)) return effect(); const v = complete(); if (phase === "result_projection") Object.defineProperty(v.record, "events", { get() { throw hostile } }); return v })
+    const step = vi.spyOn(stepper, "stepCandidateMatch").mockImplementation(() => { if (phase === "kernel_step") throw hostile; if (["provider_invoke", "evidence_verification"].includes(phase)) return effect(); const v = complete(); if (phase === "result_projection") Object.defineProperty(v.record, "events", { get() { throw hostile } }); return v })
     const bottom = synthetic("bottom"), top = synthetic("top")
     if (phase === "provider_binding") Object.defineProperty(bottom, "identity", { get() { throw hostile } })
     if (phase === "provider_invoke") bottom.invoke = () => { throw hostile }
@@ -144,6 +145,16 @@ describe("private canonical effect pump (synthetic effects, no source execution)
     const actual = await runCanonicalLabMatch({ match, providers: { bottom: p, top: synthetic("top") } })
     expect(actual).toMatchObject({ kind: "failure", transitions: [], unchangedState: MATCH_KERNEL.createMachineV119(match).initialState })
     expect(actual).not.toHaveProperty("result")
+  })
+  it("refuses a missing provider result without repeating the invocation", async () => {
+    const bottom = synthetic("bottom", e => {
+      Reflect.deleteProperty(e, "result")
+      return e
+    })
+    const invoke = vi.spyOn(bottom, "invoke")
+    const actual = await runCanonicalLabMatch({ match, providers: { bottom, top: synthetic("top") } })
+    expect(invoke).toHaveBeenCalledOnce()
+    expect(actual).toMatchObject({ kind: "failure", transitions: [], failure: { code: "LAB_SUPERVISOR_FAILURE" } })
   })
   it("keeps player violations distinct and rejects cleanup uncertainty", async () => {
     const p = synthetic("bottom", (e) => ({ ...e, result: { ok: false, violation: { type: "INVALID_OUTPUT", message: "synthetic" } } }))

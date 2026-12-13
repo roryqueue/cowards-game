@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { closeSync, fsyncSync, lstatSync, openSync, readFileSync, readdirSync, statfsSync, writeSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { MATCH_KERNEL } from "../packages/engine/src/index.js"
+import { MATCH_KERNEL, inspectOfflineMatch, type KernelTransitionRecord } from "../packages/engine/src/index.js"
 import { admitCanonicalJsonBytes, admitCanonicalJsonValue, CANONICAL_ARENA_CATALOG_V1_37, createSetScenarioV137, defaultRuntimeMetadata } from "@cowards/spec"
 import { buildStrategyRevision } from "../packages/runtime-js/src/revision.js"
 import { issueProspectiveLeagueLifetimeAuthority, prospectiveLeagueRuntimeBinding } from "./lib/v1-38-league-prospective-lifetime.js"
@@ -863,19 +863,19 @@ export const runSeriousLeague = async (input: LeagueRunInput) => {
  * no Strategy invocation, creates no runtime capability and writes no files. */
 const replayRetainedKernel = (match: MatchInput, execution: LabMatchExecution, empirical: boolean, context: { invocationFailures: readonly any[]; cleanupIncomplete: boolean } = { invocationFailures: [], cleanupIncomplete: false }) => {
   if (!["completed", "failure"].includes(execution.kind) || "maxPhases" in match || execution.privacy !== "private_offline" || !Array.isArray(execution.accounting) || !Array.isArray(execution.transitions)) return fail("RETAINED_EXECUTION")
-  let machine = MATCH_KERNEL.createMachineV119(match)
+  const machine = MATCH_KERNEL.createMachineV119(match)
   if (machine.initialState.soldiers.length !== 16) return fail("CANONICAL_START")
   if (!empirical && execution.kind === "completed" && execution.accounting.every((entry) => entry.result.ok)) return
   if (execution.transitions.length > 1010000 || execution.kind === "failure" && (execution.transitions.length || !same(execution.unchangedState, machine.initialState) || execution.failure.classification !== "system_failure")) return fail("RETAINED_FAILURE_STATE")
-  let invocation = 0, completed = false, failureCode: string | null = null, transitionCount = 0
-  const transitions = [], consumed = new Set<LabRoot>(), ordinals = new Map<string, number>()
-  for (let ordinal = 0; ordinal < 1010000; ordinal++) {
-    let next = MATCH_KERNEL.stepMatch(machine, { kind: "advance" })
-    if (next.kind === "effect") {
-      const request = next.request, evidence = execution.accounting[invocation]
+  let invocation = 0
+  const transitions: KernelTransitionRecord[] = [], consumed = new Set<LabRoot>(), ordinals = new Map<string, number>()
+  const replay = inspectOfflineMatch(machine, {
+    maxTransitions: 1_010_000,
+    respond(request) {
+      const evidence = execution.accounting[invocation]
       if (!evidence) {
         if (execution.kind !== "failure" || context.invocationFailures.length !== 1 || !same(context.invocationFailures[0].request, request)) return fail("RETAINED_INVOCATION")
-        failureCode = "LAB_SUPERVISOR_FAILURE"; break
+        return undefined
       }
       invocation++
       const identity = labRoot("retained-runtime-identity", evidence.identity), expectedOrdinal = ordinals.get(identity) ?? 0
@@ -890,24 +890,26 @@ const replayRetainedKernel = (match: MatchInput, execution: LabMatchExecution, e
           !exact(result.violation, ["type", "message"]) || result.violation.type !== "INVALID_OUTPUT" || result.violation.message !== "Runtime system failure" ||
           !exact(result.systemFailure, ["code", "retryable"]) || typeof result.systemFailure.code !== "string" || !(SUBPROCESS_SYSTEM_FAILURE_CODES as readonly string[]).includes(result.systemFailure.code) || result.systemFailure.retryable !== false) return fail("RETAINED_INVOCATION")
         consumed.add(evidence.invocationRoot); ordinals.set(identity, expectedOrdinal + 1)
-        failureCode = "LAB_SUPERVISOR_FAILURE"; break
+        return undefined
       }
       consumed.add(evidence.invocationRoot); ordinals.set(identity, expectedOrdinal + 1)
-      const base = { kind: "runtime_resume" as const, requestId: request.requestId, effectKind: request.kind }, result = evidence.result
-      next = MATCH_KERNEL.stepMatch(next.machine, result.ok ? { ...base, classification: "success", value: result.value } : "systemFailure" in result ? { ...base, classification: "system_failure", failure: result.systemFailure } : { ...base, classification: "player_violation", violation: result.violation })
-    }
-    if (next.kind === "failure") { failureCode = next.failure.code; break }
-    if (next.kind === "effect") return fail("RETAINED_TRANSITION")
-    if (execution.kind === "completed" && !same(next.record, execution.transitions[ordinal])) return fail("RETAINED_TRANSITION")
-    transitions.push(next.record); transitionCount++; machine = next.machine
-    if (next.kind === "completed") { completed = true; break }
-  }
+      if (!evidence.result) return fail("RETAINED_INVOCATION")
+      return evidence.result
+    },
+    onTransition(record, index) {
+      if (execution.kind === "completed" && !same(record, execution.transitions[index])) return fail("RETAINED_TRANSITION")
+      transitions.push(record)
+    },
+  })
+  const { transitionCount } = replay
+  const completed = replay.kind === "completed"
+  const failureCode = replay.kind === "failure" ? replay.failure.code : replay.kind === "effect" ? "LAB_SUPERVISOR_FAILURE" : null
   if (invocation !== execution.accounting.length) return fail("RETAINED_TRAILING_INVOCATIONS")
   if (execution.kind === "failure") {
     const expected = context.cleanupIncomplete ? "LAB_CLEANUP_INCOMPLETE" : failureCode ?? (!completed && transitionCount === 1010000 ? "LAB_KERNEL_STEP_BOUND" : null)
     if (expected === null || execution.failure.code !== expected) return fail("RETAINED_FAILURE_CAUSE")
   } else {
-    if (!completed || context.cleanupIncomplete || context.invocationFailures.length || transitionCount !== execution.transitions.length || !sameLargeResult({ state: machine.state, events: transitions.flatMap((transition) => transition.events) }, execution.result)) return fail("RETAINED_COMPLETION")
+    if (!completed || context.cleanupIncomplete || context.invocationFailures.length || transitionCount !== execution.transitions.length || !sameLargeResult({ state: replay.machine.state, events: transitions.flatMap((transition) => transition.events) }, execution.result)) return fail("RETAINED_COMPLETION")
   }
 }
 
