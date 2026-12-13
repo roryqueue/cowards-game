@@ -95,6 +95,7 @@ func main() {
 
 func (w *localWorkshop) routes() http.Handler {
 	mux := http.NewServeMux()
+	w.registerCompetitions(mux)
 	auth := &LiveServer{pool: w.pool, now: time.Now}
 	mux.HandleFunc("GET /auth/session", auth.authSession)
 	mux.HandleFunc("POST /auth/session", auth.signIn)

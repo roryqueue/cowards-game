@@ -1,4 +1,4 @@
--- Only installed by the local launcher. No competition, ratings or evidence joins.
+-- Only installed by the local launcher. No counted competition, ratings or evidence joins.
 create table if not exists local_workshop_matches (
   id text primary key,
   match_set_id text not null check (match_set_id like 'match-set:workshop:practice:%'),
@@ -30,16 +30,20 @@ alter table local_workshop_matches
 
 do $$ begin
   if not exists (select 1 from pg_constraint where conrelid='local_workshop_matches'::regclass
-      and conname='local_workshop_slot_v2') then
+      and conname='local_workshop_slot_v3') then
     alter table local_workshop_matches
       drop constraint if exists local_workshop_slot,
-      add constraint local_workshop_slot_v2 check (
+      drop constraint if exists local_workshop_slot_v2,
+      add constraint local_workshop_slot_v3 check (
       id = 'match:' || match_set_id || ':' || slot::text and
       (case when match_set_id like 'match-set:workshop:practice:series-v1:%'
         then slot between 0 and 19
         when match_set_id like 'match-set:workshop:practice:rematch-v1:%'
           then slot between 0 and 3 and match_set_id ~
             '^match-set:workshop:practice:rematch-v1:(cautious|reckless|centerline-bully|corner-lurker|backstab-hunter):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+        when match_set_id like 'match-set:workshop:practice:duel-v1:%'
+          then slot between 0 and 3 and match_set_id ~
+            '^match-set:workshop:practice:duel-v1:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
         else slot = 0 end)
     );
   end if;
@@ -63,3 +67,33 @@ end $$;
 create or replace trigger local_workshop_match_guard
   before insert or update or delete on local_workshop_matches
   for each row execute function local_workshop_transition();
+
+-- Each competition is one unranked round robin. Seats freeze on entry.
+create table if not exists local_competitions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(name) between 1 and 60),
+  arena_id text not null check (arena_id in ('arena:smoke:v1','arena:standard-cross:v1')),
+  capacity integer not null check (capacity between 2 and 6),
+  created_at timestamptz not null default now()
+);
+create table if not exists local_entries (
+  event_id uuid not null references local_competitions(id),
+  seat integer not null check (seat between 1 and 6),
+  user_id text not null references users(id),
+  revision_id text not null references strategy_revisions(id),
+  primary key(event_id,seat),
+  unique(event_id,user_id),
+  unique(event_id,revision_id)
+);
+-- A replacement attempt contains only conditions that failed at system level.
+-- Earlier jobs and completed Chronicles remain immutable.
+create table if not exists local_duels (
+  set_id text primary key default ('match-set:workshop:practice:duel-v1:' || gen_random_uuid()::text),
+  event_id uuid not null,
+  a integer not null,
+  b integer not null check (a<b),
+  attempt integer not null check (attempt>=1),
+  unique(event_id,a,b,attempt),
+  foreign key(event_id,a) references local_entries(event_id,seat),
+  foreign key(event_id,b) references local_entries(event_id,seat)
+);

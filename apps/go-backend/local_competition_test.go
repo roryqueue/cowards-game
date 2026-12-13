@@ -1,0 +1,118 @@
+//go:build localworkshop
+
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+)
+
+func TestLocalWorkshopCompetition(t *testing.T) {
+	ctx := t.Context()
+	w, _ := setupPracticeQueue(t)
+	for i := 1; i <= 3; i++ {
+		owner := fmt.Sprintf("user:p%d", i)
+		strategy := practiceStrategy(owner)
+		if _, err := w.pool.Exec(ctx, `insert into users(id,handle,display_name) values ($1,$2,'Test')`, owner, fmt.Sprintf("player%d", i)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.pool.Exec(ctx, `insert into strategies(id,owner_user_id,name) values ($1,$2,'Test')`, strategy, owner); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.pool.Exec(ctx, `insert into strategy_revisions(id,strategy_id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,locked_at)
+  select $1,$2,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,now() from strategy_revisions where strategy_id='strategy:local-workshop'`, fmt.Sprintf("rev%d", i), strategy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := localEntryRequest{Action: "create", Name: "Cup", Arena: "arena:standard-cross:v1", Capacity: 3, Revision: "rev2"}
+	if _, err := w.enterLocal(ctx, "user:p1", req); !errors.Is(err, errLocalEntry) {
+		t.Fatalf("other player's revision: %v", err)
+	}
+	req.Revision = "rev1"
+	id, err := w.enterLocal(ctx, "user:p1", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() localEvent {
+		t.Helper()
+		list, err := w.competitions(ctx, "")
+		if err != nil || len(list) != 1 || list[0].ID != id {
+			t.Fatalf("events: %+v %v", list, err)
+		}
+		return list[0]
+	}
+	if e := read(); len(e.Matches) != 0 || len(e.Players) != 1 {
+		t.Fatal("early schedule")
+	}
+	var wg sync.WaitGroup
+	for _, i := range []int{2, 2, 3} {
+		wg.Go(func() {
+			_, err := w.enterLocal(ctx, fmt.Sprintf("user:p%d", i), localEntryRequest{Action: "join", ID: id, Revision: fmt.Sprintf("rev%d", i)})
+			if err != nil && !errors.Is(err, errLocalEntry) {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	e := read()
+	if len(e.Matches) != 12 || len(e.Standings) > 0 {
+		t.Fatal("expected exactly 12 pending Matches")
+	}
+	for i, m := range e.Matches {
+		if m.Status != "pending" || m.Attempt != 1 || m.Bottom == m.Top || m.First == "" {
+			t.Fatal("invalid condition", i, m)
+		}
+	}
+	// Simulate bookkeeping after a worker exits with a claim. A replacement
+	// must preserve all eleven unaffected recordings.
+	if _, err = w.pool.Exec(ctx, `update local_workshop_matches set status='running',claimed_at=now()-interval '6 minutes';
+ update local_workshop_matches set status='complete',finished_at=now(),chronicle='{"snapshots":[{"outcome":{"type":"DRAW"}}]}' where id<>(select min(id) from local_workshop_matches)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.runOnce(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(read().Standings) != 0 {
+		t.Fatal("partial standings")
+	}
+	retry := localEntryRequest{Action: "retry", ID: id}
+	if _, err = w.enterLocal(ctx, "user:local", retry); !errors.Is(err, errLocalEntry) {
+		t.Fatal("spectator retry")
+	}
+	if _, err = w.enterLocal(ctx, "user:p2", retry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.enterLocal(ctx, "user:p2", retry); !errors.Is(err, errLocalEntry) {
+		t.Fatal("duplicate retry")
+	}
+	if _, err = w.pool.Exec(ctx, `update local_workshop_matches set status='running',claimed_at=now() where status='pending';
+ update local_workshop_matches set status='complete',finished_at=now(),chronicle='{"snapshots":[{"outcome":{"type":"WIN","winnerPlayerId":"player:duel:a"}}]}' where status='running'`); err != nil {
+		t.Fatal(err)
+	}
+	e = read()
+	if len(e.Matches) != 12 || len(e.Standings) != 3 || e.Standings[0].Points != 10 || e.Standings[1].Points != 8 || e.Standings[2].Points != 7 {
+		t.Fatal("incorrect standings", e.Standings)
+	}
+}
+
+func TestLocalWorkshopTerrain(t *testing.T) {
+	in, result := localPracticeExample()
+	m := in.Match
+	raw, err := json.Marshal(localGeometry("arena:standard-cross:v1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.ArenaVariant = jsonMap(raw)
+	board := mapValue(sliceValue(result.Chronicle, "snapshots")[0].(map[string]any), "board")
+	board["terrainStones"] = m.ArenaVariant["terrainStones"]
+	if !validPracticeMatch(m) || !validPracticeBoard(m, board, true) {
+		t.Fatal("canonical geometry rejected")
+	}
+	board["terrainStones"] = []any{}
+	if validPracticeBoard(m, board, true) {
+		t.Fatal("missing terrain accepted")
+	}
+}
