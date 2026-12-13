@@ -25,7 +25,7 @@ type practiceSeriesRef struct {
 
 func (w *localWorkshop) recentPracticeSeries(ctx context.Context, owner string) ([]practiceSeriesRef, error) {
 	// Each series or rematch has exactly one slot zero, with the local revision at bottom.
-	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id, arena_variant->>'id' 
+	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id, arena_variant->>'id'
         from local_workshop_matches
         where slot=0 and match_set_id ~ $1
         and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$2)

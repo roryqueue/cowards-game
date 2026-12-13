@@ -107,7 +107,7 @@ func TestLocalWorkshopTerrain(t *testing.T) {
 	}
 	m.ArenaVariant = jsonMap(raw)
 	board := mapValue(sliceValue(result.Chronicle, "snapshots")[0].(map[string]any), "board")
-	board["terrainStones"] = m.ArenaVariant["terrainStones"]
+	board["terrainStones"] = []any{map[string]any{"x": 2, "y": 3}, map[string]any{"x": 3, "y": 2}, map[string]any{"x": 3, "y": 4}, map[string]any{"x": 4, "y": 3}}
 	if !validPracticeMatch(m) || !validPracticeBoard(m, board, true) {
 		t.Fatal("canonical geometry rejected")
 	}

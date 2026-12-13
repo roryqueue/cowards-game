@@ -75,7 +75,7 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 		return false
 	}
 	// Contraction removes terrain outside the surviving rectangle.
-	terrain := []any{}
+	terrain := []runtimeSemanticPositionV117{}
 	occupied := map[semanticPosition]bool{}
 	for _, stone := range sliceValue(m.ArenaVariant, "terrainStones") {
 		pos, valid := semanticPositionValue(stone)
@@ -83,10 +83,12 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 			return false
 		}
 		if semanticWithinBounds(pos, bounds) {
-			terrain = append(terrain, stone)
+			terrain = append(terrain, runtimeSemanticPositionV117{X: pos.X, Y: pos.Y})
 			occupied[pos] = true
 		}
 	}
+	// The catalog orders by Y then X. Chronicle projection orders by X then Y.
+	runtimeSemanticSortPositionsV117(terrain)
 	if !jsonValuesEqual(board["terrainStones"], terrain) {
 		return false
 	}
