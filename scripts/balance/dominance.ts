@@ -2,12 +2,16 @@ import assert from "node:assert/strict"
 import { readMatrix } from "./analysis.js"
 import {
   arenas,
+  checkRivals,
+  checkTargets,
   extended,
   field,
   newRivals,
   pinPairs,
   player,
   styles,
+  wideField,
+  wideGroups,
   type Entrant,
   type Policy,
 } from "./design.js"
@@ -233,12 +237,12 @@ function arenaChoices(
   }
 }
 
-// These weights were found after play. Verify each side of the bound
-// against every pure response. Linearity extends it to all mixtures.
+// Verify both bounds against every pure response, including members
+// with zero weight. Linearity extends the bounds to all mixtures.
 type Scores = Record<string, Record<string, number>>
-function pinBounds(
+function mixBounds(
   scores: Scores,
-  filtered: Record<string, number>,
+  focal: Record<string, number>,
   rivals: Record<string, number>,
 ) {
   const weighted = (
@@ -246,22 +250,22 @@ function pinBounds(
     points: (key: string) => number,
   ) =>
     Object.entries(weights).reduce((sum, [key, n]) => sum + n * points(key), 0)
-  const denominator = weighted(filtered, () => 1)
+  const denominator = weighted(focal, () => 1)
   assert.equal(
     denominator,
     weighted(rivals, () => 1),
   )
   const lower = Math.min(
-    ...Object.values(scores).map((row) =>
-      weighted(filtered, (key) => row[key]!),
-    ),
+    ...Object.values(scores).map((row) => weighted(focal, (key) => row[key]!)),
   )
   const upper = Math.max(
-    ...pinPairs.map(([on]) => weighted(rivals, (key) => scores[key]![on]!)),
+    ...Object.keys(Object.values(scores)[0]!).map((member) =>
+      weighted(rivals, (key) => scores[key]![member]!),
+    ),
   )
   assert(Number.isFinite(lower) && Number.isFinite(upper) && lower <= upper)
   return {
-    filtered,
+    focal,
     rivals,
     denominator,
     lowerNumerator: lower,
@@ -269,7 +273,7 @@ function pinBounds(
   }
 }
 
-function subsets(keys: string[], count: number): string[][] {
+function subsets<K extends string>(keys: readonly K[], count: number): K[][] {
   if (!count) return [[]]
   return keys.flatMap((key, i) =>
     subsets(keys.slice(i + 1), count - 1).map((rest) => [key, ...rest]),
@@ -306,10 +310,12 @@ function equalize(rows: number[][]) {
   if (weights.some((w) => w !== 0)) return weights.map(Math.abs)
 }
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+
 // Search square submatrices, allowing zero weights for degeneracy.
 // Only accept a solution whose bounds coincide on the FULL matrix.
-export function solvePinMix(scores: Scores) {
-  const all = pinPairs.map(([on]) => on)
+function solveMix(scores: Scores) {
+  const all = Object.keys(Object.values(scores)[0]!)
   for (let size = 1; size <= all.length; size++) {
     for (const cols of subsets(all, size)) {
       for (const rows of subsets(Object.keys(scores), size)) {
@@ -321,17 +327,27 @@ export function solvePinMix(scores: Scores) {
         const y = equalize(cols.map((_, i) => matrix.map((row) => row[i]!)))
         if (!y) continue
         // The two weight sums are equal (cofactor sums of transposed matrices).
-        const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
         const divisor = [...x, ...y].reduce(gcd)
         const weights = (keys: string[], nums: number[]) =>
           Object.fromEntries(keys.map((key, i) => [key, nums[i]! / divisor]))
-        const candidate = pinBounds(scores, weights(cols, x), weights(rows, y))
+        const candidate = mixBounds(scores, weights(cols, x), weights(rows, y))
         if (candidate.lowerNumerator === candidate.upperNumerator)
           return candidate
       }
     }
   }
-  throw new Error("No matching bounds for the pin study")
+  throw new Error("No matching bounds for the payoff matrix")
+}
+
+// Keep the existing pin study's report format.
+function asPinMix({ focal, ...bounds }: ReturnType<typeof mixBounds>) {
+  return { filtered: focal, ...bounds }
+}
+function pinBounds(...args: Parameters<typeof mixBounds>) {
+  return asPinMix(mixBounds(...args))
+}
+export function solvePinMix(scores: Scores) {
+  return asPinMix(solveMix(scores))
 }
 
 // Each cell is the filtered Strategy's score across both initiative
@@ -454,12 +470,118 @@ export function analyzePinCounters(
   }
 }
 
+// Rows are rivals and columns are focal Strategies. Side always refers
+// to the focal Strategy. Both initiative orders contribute to each cell.
+function fieldScores(
+  games: Match[],
+  start: "all" | "arena" | "bottom" | "top",
+  candidates: readonly Entrant[],
+  opponents: readonly Policy[],
+): Scores {
+  const expected = { all: 8, arena: 4, bottom: 2, top: 2 }[start]
+  return Object.fromEntries(
+    opponents.map((rival) => [
+      rival,
+      Object.fromEntries(
+        candidates
+          .filter((k) => k !== rival)
+          .map((key) => {
+            const subset =
+              start === "bottom" || start === "top"
+                ? games.filter(
+                    ({ trial }) =>
+                      (trial.condition.bottomPlayerId === player(key)) ===
+                      (start === "bottom"),
+                  )
+                : games
+            const { wins, draws, losses } = series(subset, [key], [rival])
+            assert.equal(wins + draws + losses, expected)
+            return [key, wins + draws / 2]
+          }),
+      ),
+    ]),
+  )
+}
+
+// A rival may respond to the mixture but not to the draw. Exclude the
+// entire focal group from the reply pool, even if a member gets zero weight.
+function groupGuarantee(members: Entrant[], matrices: Record<string, Scores>) {
+  let numerator = 0,
+    denominator = 1
+  const parts = Object.fromEntries(
+    Object.entries(matrices).map(([label, table]) => {
+      const scores = Object.fromEntries(
+        Object.keys(table)
+          .filter((k) => !members.some((member) => member === k))
+          .map((rival) => [
+            rival,
+            Object.fromEntries(members.map((k) => [k, table[rival]![k]!])),
+          ]),
+      )
+      const mix = solveMix(scores)
+      // Add the exact scores in half-points, then reduce to Match points.
+      numerator =
+        numerator * mix.denominator + 2 * mix.lowerNumerator * denominator
+      denominator *= mix.denominator
+      return [label, mix] as const
+    }),
+  )
+  const divisor = gcd(numerator, 2 * denominator)
+  return {
+    numerator: numerator / divisor,
+    denominator: (2 * denominator) / divisor,
+    parts,
+  }
+}
+
+function wideMixtures(all: Match[], followUp = false) {
+  const candidates = followUp ? checkTargets : wideField
+  const opponents = followUp ? [...wideField, ...checkRivals] : wideField
+  const pooled = { both: fieldScores(all, "all", candidates, opponents) }
+  const byArena: Record<string, Scores> = {},
+    bySide: Record<string, Scores> = {}
+  for (const arena of arenas) {
+    const here = all.filter(({ trial }) => trial.arena === arena)
+    byArena[arena.name] = fieldScores(here, "arena", candidates, opponents)
+    for (const side of ["bottom", "top"] as const)
+      bySide[arena.name + "/" + side] = fieldScores(
+        here,
+        side,
+        candidates,
+        opponents,
+      )
+  }
+  const groups = [...subsets(candidates, 2), ...subsets(candidates, 3)].map(
+    (members) => {
+      const name = Object.entries(wideGroups).find(([, keys]) =>
+        keys.every((k) => members.includes(k)),
+      )?.[0]
+      return {
+        members,
+        name,
+        fixed: groupGuarantee(members, pooled),
+        arena: groupGuarantee(members, byArena),
+        side: groupGuarantee(members, bySide),
+      }
+    },
+  )
+  return groups
+}
+
+// The extra rivals did not face the whole field. Only report mixtures
+// whose members have complete results against all three of them.
+export function analyzeWideCheck(rows: unknown[]) {
+  const games = readMatrix(rows, "wide-check")
+  return { matches: games.length, groups: wideMixtures(games, true) }
+}
+
 export function analyzeField(
   rows: unknown[],
-  study: "field" | "extended" = "field",
+  study: "field" | "extended" | "wide" = "field",
 ) {
   const all = readMatrix(rows, study)
-  const roster = study === "field" ? field : extended
+  const roster =
+    study === "field" ? field : study === "extended" ? extended : wideField
   const arena = Object.fromEntries(
     arenas.map(
       (a) =>
@@ -478,5 +600,6 @@ export function analyzeField(
     arena,
     arenaChoices: arenaChoices(arena, roster),
     sideChoices: sideChoices(all, roster),
+    ...(study === "wide" ? { groups: wideMixtures(all) } : {}),
   }
 }

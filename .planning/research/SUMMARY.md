@@ -26,7 +26,9 @@ On [Standard Cross](../../scripts/balance/README.md#relay-on-standard-cross-on-d
 
 [Leaving pinned Soldiers idle](../../scripts/balance/README.md#leaving-pinned-soldiers-idle-on-december-13-2026) improved Citadel, Flanker and Press on both arenas, raising their combined score from 31 to 56 points out of 96. Including Relay, every fixed mixture and every deterministic choice by arena and side still had a losing response. When both players could vary mixtures by arena and side without revealing the draw, the four filtered Strategies could guarantee 51.36% against the five rivals per board. The margin applies to this roster only. Keep the rules while testing new opposition.
 
-In [96 new Matches](../../scripts/balance/README.md#independent-opponents-on-december-13-2026), Vice earned 21 of 32 points, Orbit 16 and Haven 14½. When both players could choose new mixtures by arena and side, the filtered group's guarantee fell to 45% against these three alone and 35.42% against all eight rivals per arena. Counterplay exists within this field. The new opponents have yet to face each other. No rules changed.
+In [96 new Matches](../../scripts/balance/README.md#independent-opponents-on-december-13-2026), Vice earned 21 of 32 points, Orbit 16 and Haven 14½. When both players could choose new mixtures by arena and side, the filtered group's guarantee fell to 45% against these three alone and 35.42% against all eight rivals per arena.
+
+In the [11-Strategy round robin](../../scripts/balance/README.md#vice-in-the-wider-field-on-december-13-2026), Vice placed second at 50–30, losing 1–7 to Haven and 2–6 to Relay. Every entrant lost at least one series. With arena and starting side available to both players, all 55 pairs and 162 of 165 trios had losing responses. Three filtered rivals brought the remaining trios below half. This result depends on the selection model and excludes larger mixtures. No rules changed.
 
 ## What the recordings show
 

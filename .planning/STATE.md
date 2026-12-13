@@ -8,7 +8,7 @@ status: closed_partial
 stopped_at: Offline retest delivered. No league restart.
 last_updated: "2026-12-13"
 last_activity: 2026-12-13
-last_activity_desc: Tested Orbit, Vice and Haven against the four filtered Strategies and recomputed mixture bounds
+last_activity_desc: Completed the 11-Strategy round robin and checked adaptive mixtures of pairs and trios
 progress:
   total_phases: 9
   completed_phases: 3

@@ -67,6 +67,8 @@ export function readMatrix(rows: unknown[], study = "pilot") {
   const cleanRun = [
     "field",
     "extended",
+    "wide",
+    "wide-check",
     "counter",
     "cross",
     "pins",

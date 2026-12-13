@@ -46,9 +46,15 @@ import {
   sentinels,
   sideSchedule,
   styles,
+  wideField,
+  wideCheckSchedule,
+  checkTargets,
+  checkRivals,
+  wideSchedule,
 } from "./design.js"
 import {
   analyzeField,
+  analyzeWideCheck,
   analyzePinCounters,
   bestMix,
   solvePinMix,
@@ -673,6 +679,137 @@ describe("complete study comparisons", () => {
               .map((t) => t.condition.ordinal),
           ).toEqual([0, 1, 2, 3])
         }
+  })
+  it("expands the round robin without replaying or reversing prior series", () => {
+    expect(wideSchedule).toHaveLength(440)
+    expect(wideSchedule.slice(0, 224)).toEqual(extendedSchedule)
+    const prior = new Map(
+      [...extendedSchedule, ...rivalSchedule].map((t) => [t.id, t]),
+    )
+    const reused = wideSchedule.filter((t) => prior.has(t.id))
+    expect(reused).toHaveLength(248)
+    for (const t of reused) expect(t).toEqual(prior.get(t.id))
+    const starts = wideSchedule.map(({ a, b, arena, condition: c }) =>
+      [
+        ...[a, b].sort(),
+        arena.id,
+        c.bottomPlayerId,
+        c.initialInitiativePlayerId,
+      ].join("/"),
+    )
+    expect(new Set(starts).size).toBe(440)
+    for (const k of wideField)
+      expect(wideSchedule.filter((t) => t.a === k || t.b === k)).toHaveLength(
+        80,
+      )
+  })
+  it("keeps focal side and initiative consistent for every pair and trio in the wider field", () => {
+    const rows = fixture(wideSchedule).map((row, i) => {
+      const t = wideSchedule[i]!
+      const win = t.condition.bottomPlayerId === player(t.a)
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : "L",
+        a: win ? winner : stats,
+        b: win ? stats : winner,
+      }
+    })
+    const report = analyzeField(rows.reverse(), "wide")
+    expect(report.sideChoices.choices).toBe(14641)
+    expect(report.total.strategies.vice!.total).toEqual({
+      wins: 40,
+      draws: 0,
+      losses: 40,
+    })
+    const groups = report.groups!
+    expect(groups.filter((g) => g.members.length === 2)).toHaveLength(55)
+    expect(groups.filter((g) => g.members.length === 3)).toHaveLength(165)
+    expect(groups.find((g) => g.name === "pressure")?.members).toEqual([
+      "press",
+      "pincer",
+      "vice",
+    ])
+    for (const group of groups) {
+      for (const mix of [group.fixed, group.arena, group.side]) {
+        expect(mix.numerator).toBe(4 * mix.denominator)
+        for (const part of Object.values(mix.parts)) {
+          expect(
+            Object.keys(part.focal).every((k) =>
+              group.members.some((m) => m === k),
+            ),
+          ).toBe(true)
+          expect(
+            Object.keys(part.rivals).some((k) =>
+              group.members.some((m) => m === k),
+            ),
+          ).toBe(false)
+        }
+      }
+      expect(group.side.parts["Smoke/bottom"]!.lowerNumerator).toBe(2)
+      expect(group.side.parts["Standard Cross/top"]!.upperNumerator).toBe(0)
+    }
+    expect(() => analyzeField(rows.slice(1), "wide")).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzeField(rows, "wide")).toThrow("Runtime violation")
+  })
+  it("finds a mixed response and excludes internal matches from newcomer guarantees", () => {
+    const rows = fixture(wideSchedule).map((row, i) => {
+      const { a, b } = wideSchedule[i]!
+      const winner = { ...stats, active: 1, backstab: 7 }
+      if (!newRivals.some((k) => k === a) || newRivals.some((k) => k === b))
+        return { ...row, center: null }
+      // Orbit always beats Anchor, Vice draws against everyone except Anchor.
+      // The best mixture uses one part Orbit to two parts Vice.
+      const outcome =
+        a === "orbit" && b === "anchor"
+          ? "W"
+          : a === "vice" && b !== "anchor"
+            ? "D"
+            : "L"
+      return {
+        ...row,
+        center: null,
+        result: outcome,
+        a: outcome === "W" ? winner : stats,
+        b: outcome === "L" ? winner : stats,
+      }
+    })
+    const report = analyzeField(rows, "wide")
+    const group = report.groups!.find((g) => g.name === "newcomers")!
+    expect(group.fixed.parts.both).toMatchObject({
+      focal: { orbit: 1, vice: 2 },
+      denominator: 3,
+    })
+    for (const g of [group.fixed, group.arena, group.side])
+      expect([g.numerator, g.denominator]).toEqual([8, 3])
+  })
+  it("keeps the extra pin rivals out of standings and checks only groups with complete coverage", () => {
+    expect(wideCheckSchedule.slice(0, 440)).toEqual(wideSchedule)
+    expect(wideCheckSchedule).toHaveLength(536)
+    const prior = new Set([...wideSchedule, ...rivalSchedule].map((t) => t.id))
+    expect(wideCheckSchedule.filter((t) => !prior.has(t.id))).toHaveLength(24)
+    const rows = fixture(wideCheckSchedule).map((row, i) => {
+      const extra = checkRivals.some((key) => key === wideCheckSchedule[i]!.a)
+      return {
+        ...row,
+        center: null,
+        result: extra ? "W" : "D",
+        a: extra ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    const report = analyzeWideCheck(rows.reverse())
+    expect(report.groups).toHaveLength(10)
+    for (const g of report.groups) {
+      expect(g.members.every((k) => checkTargets.some((t) => t === k))).toBe(
+        true,
+      )
+      for (const bound of [g.fixed, g.arena, g.side])
+        expect(bound.numerator).toBe(0)
+    }
+    expect(() => analyzeField(rows, "wide")).toThrow()
+    expect(() => analyzeWideCheck(rows.slice(1))).toThrow()
   })
   it("reports counters from either slot and excludes teammates from style scores", () => {
     const rows = fixture(fieldSchedule).map((row, i) => {

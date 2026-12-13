@@ -299,14 +299,67 @@ The report's `mix` lower bound tests the previously published weights against al
 
 All 96 new Matches completed on the first attempt without violations. The other 160 results matched the prior study's digest, conditions and revisions. Sorted summary SHA-256 is `443afb6b0af7553610b9023392d57605779fa625137248f7711144806830692c`. This shows counterplay against these four filtered implementations. It leaves the new opponents' performance against each other and the wider field open.
 
+## Vice in the wider field on December 13, 2026
+
+The `wide` round robin adds Vice, Orbit and Haven to the original eight. Each unordered pair plays all four starts on each arena, for 55 series and 440 Matches. Each Strategy can earn 40 points per arena. Relay's three prior series against the newcomers count once. The separate tests against filtered Citadel, Flanker and Press do not count in the standings.
+
+| Strategy | Smoke | Standard Cross | Total / 80 |
+| -------- | ----: | -------------: | ---------: |
+| Relay    |    28 |             30 |         58 |
+| Vice     |    23 |             27 |         50 |
+| Pincer   |    24 |            24½ |        48½ |
+| Orbit    |    28 |             20 |         48 |
+| Haven    |   24½ |             20 |        44½ |
+| Flanker  |    24 |             19 |         43 |
+| Warden   |    20 |             23 |         43 |
+| Scout    |   17½ |             19 |        36½ |
+| Anchor   |    16 |             12 |         28 |
+| Citadel  |     7 |            13½ |        20½ |
+| Press    |     8 |             12 |         20 |
+
+Vice beat Press, Scout and Warden 7–1 each and Citadel, Anchor and Pincer 6–2 each. It split with Flanker and Orbit, lost 1–7 to Haven and lost 2–6 to Relay. Haven in turn lost all eight to Warden. Orbit beat the leader Relay 6–2.
+
+**Every Strategy lost a series.** For any of the 121 deterministic choices by arena, a rival choosing by arena can hold it to at most two points out of eight. Allow both players to choose by arena and starting side and all 14,641 deterministic policies can be swept. A response can differ for each policy. Both initiative orders count together.
+
+### Hidden mixtures
+
+The `groups` report checks all 55 pairs and 165 trios. Each group faces only the Strategies outside it, even when it gives some members zero weight. Both players can use the same information. Each knows the other's choices and probabilities but cannot see the draw. The table shows the best share of points a group can guarantee against a responding opponent.
+
+| Group                             | Fixed weights | By arena | By arena and side |
+| --------------------------------- | ------------: | -------: | ----------------: |
+| Position (Citadel, Anchor, Haven) |        17.31% |   15.97% |             8.33% |
+| Pursuit (Flanker, Scout, Orbit)   |        50.00% |   34.38% |            37.08% |
+| Pressure (Press, Pincer, Vice)    |        25.00% |   22.50% |            12.50% |
+| Newcomers (Orbit, Vice, Haven)    |        52.78% |   43.75% |            36.90% |
+
+With fixed weights, one pair and 13 trios exceeded half. With weights chosen by arena, four trios exceeded half. With arena and side available, three trios exceeded half. No pair reached half in either adaptive comparison. The strongest trio containing Vice by arena and side was Relay, Orbit and Vice at 45.83%.
+
+The 224 prior field Matches and 24 prior Relay Matches matched their source hashes, conditions and study digests. All 192 new Matches completed on the first attempt without runtime violations. Sorted summary SHA-256 is `bea254860ca7463ad76068942a366ef7ee1e25a05ec6afd0d7e7ee5b6d4bfcfd`.
+
+### Testing the three remaining trios
+
+The three trios that cleared half with arena and starting side available all included Relay. The `wide-check` study adds filtered Citadel, Flanker and Press as possible responses to those trios. This gives each trio 11 outside opponents. It keeps the original 440 results and adds 96 Matches against Pincer, Relay, Orbit and Haven. The report covers only groups drawn from these four, whose new pairings are complete. Each group can change its weights again.
+
+| Trio                 | Eight outside opponents | Eleven outside opponents |
+| -------------------- | ----------------------: | -----------------------: |
+| Pincer, Relay, Orbit |                  55.56% |                   44.54% |
+| Pincer, Relay, Haven |                  52.50% |                   43.06% |
+| Relay, Orbit, Haven  |                  50.71% |                   40.00% |
+
+**Every pair and trio from the 11-Strategy round robin now has a losing response when both players can choose by arena and starting side.** The other 162 trios and all 55 pairs already fell below half. More options for the responder cannot raise a group's guarantee. The highest remaining upper bound is 49.17% for Flanker, Relay and Haven.
+
+This conclusion depends on which choices are available. For example, Flanker, Relay and Orbit guaranteed 59.38% against their eight outside rivals with arena alone and 47.92% when both players could also use starting side. The tests do not cover all groups involving the extra responses, mixtures with four or more members, or arbitrary legal programs.
+
+The extension reused 72 verified `pin-rivals` results. The 24 new Relay Matches completed on the first attempt without violations. Sorted summary SHA-256 is `65bb910cceb3ee38656170d5e3097420aaa358197301a317fbd6a30ce4fa5d9e`.
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80), `side` (8), `pins` (256), `pin-counters` (160) or `pin-rivals` (256). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80), `side` (8), `pins` (256), `pin-counters` (160), `pin-rivals` (256), `wide` (440) or `wide-check` (536). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
 export STUDY="$(mktemp -d)"
-export design=pin-rivals
+export design=wide
 lanes=3
 seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
   node --import tsx scripts/balance/run.ts "$2" "$1" "$design" --per-phase > "$STUDY/$2.jsonl"

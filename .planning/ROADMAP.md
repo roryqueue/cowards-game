@@ -8,7 +8,7 @@ The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, fou
 
 ## 2. Measure balance separately
 
-The [new opponents](research/SUMMARY.md#counterplay) removed the filtered group's advantage. Keep the rules and allow one-sided pairings. Next, test Vice and the other newcomers against each other and the wider field before drawing conclusions about their strength. If a class dominates across diverse opposition and starts, isolate the responsible rule, change it in a versioned experiment and repeat the comparison. Keep the league closed.
+The [wider field](research/SUMMARY.md#counterplay) showed counterplay against Vice and every tested pair and trio when both sides could adapt by arena and starting side. Keep the rules and allow one-sided pairings. Some mixtures retained an advantage when choices were restricted to arena alone. A useful next check is to implement a counter that reads the starting side from the opening board and verify its performance against the component Strategies. Keep the league closed.
 
 ## 3. Prepare a playable alpha
 

@@ -22,12 +22,20 @@ export const pinPairs = [
 ] as const
 export const pinOpponents = ["anchor", "scout", "pincer", "warden"] as const
 export const newRivals = ["orbit", "vice", "haven"] as const
-export type Entrant = (typeof extended)[number]
+export const wideField = [...extended, ...newRivals] as const
+export type Entrant = (typeof wideField)[number]
 export const styles = {
   position: ["citadel", "anchor"],
   pursuit: ["flanker", "scout"],
   pressure: ["press", "pincer"],
 } as const satisfies Record<string, readonly [Entrant, Entrant]>
+// Declare the groups of interest before comparing all pairs and trios.
+export const wideGroups = {
+  position: [...styles.position, "haven"],
+  pursuit: [...styles.pursuit, "orbit"],
+  pressure: [...styles.pressure, "vice"],
+  newcomers: newRivals,
+} as const
 export const sentinels = ["sentinel", "sentinel-v2"] as const
 export const isolated = ["priority-only", "movement-only"] as const
 export const references = [
@@ -44,7 +52,6 @@ export type Policy =
   | Entrant
   | (typeof crossChallengers)[number]
   | (typeof pinPairs)[number][number]
-  | (typeof newRivals)[number]
   | "side-switch"
   | "switch"
   | "switch-v3"
@@ -178,6 +185,26 @@ export const rivalSchedule = [
     newRivals.flatMap((rival) => pinPairs.map(([on]) => pinMatchup(on, rival))),
   ),
 ]
+// Complete the round robin. Keep each newcomer in slot A against
+// the original eight so the prior Relay series is unchanged.
+export const wideSchedule = [
+  ...extendedSchedule,
+  ...makeSchedule(
+    newRivals.flatMap((a, i) =>
+      [...extended, ...newRivals.slice(i + 1)].map((b) => ({ a, b })),
+    ),
+  ),
+]
+// Only these four appeared in a trio that beat half when both players
+// could choose by arena and side. Keep the extension out of the standings.
+export const checkTargets = ["pincer", "relay", "orbit", "haven"] as const
+export const checkRivals = ["citadel-pin", "flanker-pin", "press-pin"] as const
+export const wideCheckSchedule = [
+  ...wideSchedule,
+  ...makeSchedule(
+    checkRivals.flatMap((a) => checkTargets.map((b) => ({ a, b }))),
+  ),
+]
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
@@ -186,6 +213,8 @@ export function studySchedule(study = "pilot") {
   if (study === "isolation") return isolationSchedule
   if (study === "field") return fieldSchedule
   if (study === "extended") return extendedSchedule
+  if (study === "wide") return wideSchedule
+  if (study === "wide-check") return wideCheckSchedule
   if (study === "counter") return counterSchedule
   if (study === "switch") return switchSchedule
   if (study === "cross") return crossSchedule

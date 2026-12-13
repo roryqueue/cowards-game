@@ -8,7 +8,11 @@ import {
   analyzePins,
   analyzeRecovery,
 } from "./analysis.js"
-import { analyzeField, analyzePinCounters } from "./dominance.js"
+import {
+  analyzeField,
+  analyzePinCounters,
+  analyzeWideCheck,
+} from "./dominance.js"
 const rows = readFileSync(0, "utf8")
   .trim()
   .split(/\r?\n/)
@@ -16,6 +20,8 @@ const rows = readFileSync(0, "utf8")
 const study = process.argv[2]
 function report() {
   switch (study) {
+    case "wide-check":
+      return analyzeWideCheck(rows)
     case "pin-rivals":
     case "pin-counters":
       return analyzePinCounters(rows, study)
@@ -25,6 +31,7 @@ function report() {
       return analyzeCross(rows)
     case "field":
     case "extended":
+    case "wide":
       return analyzeField(rows, study)
     case "isolation":
       return analyzeIsolation(rows)
