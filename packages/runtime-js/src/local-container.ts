@@ -183,11 +183,12 @@ export const openPracticeContainer = (
     Atomics.store(signal, 0, -1)
     Atomics.notify(signal, 0)
   })
+  const transportTimeout = new Error("Practice transport timed out")
   const read = (timeout: number) => {
     const wait = Atomics.wait(signal, 0, 0, timeout)
     const length = Atomics.load(signal, 0)
-    if (wait === "timed-out" || length <= 0)
-      throw new Error("Practice transport unavailable")
+    if (wait === "timed-out") throw transportTimeout
+    if (length <= 0) throw new Error("Practice transport unavailable")
     return new TextDecoder("utf-8", { fatal: true }).decode(
       new Uint8Array(shared, 4, length),
     )
@@ -201,13 +202,22 @@ export const openPracticeContainer = (
     // Let the transport reap its Docker child. Terminating the Worker here
     // can strand an exited CLI process for the lifetime of the service.
     worker.postMessage(null)
-    if (result.error || result.status !== 0)
+    if (result.error || result.status !== 0) {
+      console.error("practice-container cleanup_failed")
       throw new Error("Practice cleanup failed")
+    }
   }
   try {
     if (wasm) worker.postMessage(artifact)
     if (read(15000) !== "ready") throw new Error("Practice startup failed")
   } catch (error) {
+    // Cleanup can also fail. Preserve the startup signal without logging
+    // exception details, commands, guest output or revision identifiers.
+    console.error(
+      error === transportTimeout
+        ? "practice-container startup_timeout"
+        : "practice-container startup_failed",
+    )
     close()
     throw error
   }
