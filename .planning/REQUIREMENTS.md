@@ -13,6 +13,10 @@
 - Keep Strategy source, StrategyMemory, SoldierMemory and objective payloads out of public replay. Gate private views on verified ownership and explicit opt-in. Keep local research and raw recordings out of Git and public exports.
 - Require focused and invariant tests for rules, reconstruction and integrity tests for replay, failure and isolation tests for runtime, and an end-to-end Workshop to replay check for the live path.
 
-## Open scope
+## Local play
+
+Practice and unranked competitions use the same ABI, providers, limits, arena catalog, Go worker and Chronicle checks. Resolve each owner from the account session. Allow a single entry per account, freeze the entrants, and score only complete side and initiative matrices. Compare practice runs only when the opponents and arena match. Public results contain handles, languages and outcomes. A local result never supplies a counted admission.
+
+## Scope
 
 The [v1.39 acceptance criteria](v1.39.md) govern the playable alpha. All nine league requirements (LEAG-01 through LEAG-09) remain unverified. The [experiment closeout](v1.38-RETEST.md) records the limits of the evidence. Deferred requirements have no completion credit.

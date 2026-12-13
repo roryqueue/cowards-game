@@ -2,17 +2,21 @@
 
 The [v1.39 alpha](v1.39.md) is in progress. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
-## 1. Improve the local Strategy loop
+## 1. Play the local alpha
 
-The [Workshop](../README.md#compare-strategy-revisions) runs single Matches, four-position rematches and 20-Match series on Smoke. Compare complete runs under matching conditions. In replay, examine the first change and final loss of ACTIVE Soldiers. Practice remains unranked. Hosted execution still requires its [runtime proof](../docs/verification.md).
+Use the [hosting guide](../docs/local-alpha.md) to run independent accounts on one computer. The [Workshop](../README.md#compare-strategy-revisions) supports TypeScript, Python, Rust and Zig on Smoke and Standard Cross. A competition starts when two to six independent players have submitted entries. The Go queue and local runtime serve both practice and competitions. Keep results unranked.
 
-## 2. Measure balance separately
+## 2. Make private remote play possible
+
+The next useful step for friends on different devices is an invite-only unranked service. Separate the browser origin from the compiler and runtime hosts. Add HTTPS, registration controls, per-account queue limits, backup and recovery, and isolation checks against the deployed images. Repeat the multi-account and interruption tests over real remote connections. Measure queue delay and provider failures under simultaneous use.
+
+## 3. Prepare counted Seasons separately
+
+Follow the [counted prerequisites](../docs/alpha-counted.md) before enabling any counted lane. An authenticated v1.19 execution path, signed receipts, independently verified containment and conformance, and installed authority are still required. Recheck freshness and revocation during execution. Keep the working local path independent of these decisions.
+
+## Deferred research
 
 The [wider field](research/SUMMARY.md#counterplay) showed counterplay against Vice and every tested pair and trio when both sides could adapt by arena and starting side. Keep the rules and allow one-sided pairings. Some mixtures retained an advantage when choices were restricted to arena alone. A useful next check is to implement a counter that reads the starting side from the opening board and verify its performance against the component Strategies. Keep the league closed.
-
-## 3. Prepare a playable alpha
-
-After the local loop is useful, verify hosted isolation and account ownership before enabling asynchronous challenges. Keep Strategy source private and share only verified public replays.
 
 ## Routine verification
 

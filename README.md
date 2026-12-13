@@ -2,6 +2,12 @@
 
 Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
+## Play with friends locally
+
+Start Docker, use Node 24, pnpm 11.1.2 and Go 1.25 or later, then run `pnpm install --frozen-lockfile` and `pnpm dev:friends`. Create separate accounts in different browser profiles on this computer. Submit a Strategy in TypeScript, Python, Rust or Zig. Open [Competitions](http://127.0.0.1:3000/competitions) to host or join an unranked exhibition or round robin.
+
+See the [local alpha guide](docs/local-alpha.md) for hosting, supported features, recovery and the architecture diagram. The launcher uses loopback. Counted Seasons and remote hosting remain [unavailable](docs/alpha-counted.md).
+
 ## Try a Push and Backstab
 
 Use Node 24 and pnpm 11.1.2. From the repository root, run
@@ -22,11 +28,11 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [Strategy Workshop](http://127.0.0.1:3000/workshop). Edit the TypeScript draft, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
+Open [Strategy Workshop](http://127.0.0.1:3000/workshop). Select a language and edit its starter, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
 
 For a Match with early contact, choose **Load Vanguard Pressure** before validating and select **Reckless** as the opponent. In replay, jump to **First Advance**, **First Push** or **First Backstab**. Choose **See before** to study the circled Soldier’s facing, then **Show result** to check your prediction. A disabled jump means that event never occurred.
 
-The single-Match shortcut runs one unranked Match on the canonical Smoke arena. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
+The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
 - The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal credentials each time.
 - Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
@@ -34,14 +40,14 @@ The single-Match shortcut runs one unranked Match on the canonical Smoke arena. 
 
 ### Compare Strategy Revisions
 
-1. Submit a TypeScript Strategy or select a saved revision. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
+1. Submit a Strategy or select a saved revision. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
 2. Keep local services running. The queue plays one Match at a time. You can edit during a run or return to **Recent series** after closing the tab. Unsaved edits live only in that tab.
 3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
 4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.
 
-A full series covers Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on Smoke. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
+A full series covers Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on the selected arena. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
 
-Only one series or rematch runs at a time. System errors never count as losses. Both runs must finish successfully to compare them. Full series compare all 20 positions. A rematch compares only the matching four positions from a full series or another rematch against the same opponent revision. Rows show the baseline result first. A win beats a draw, and a draw beats a loss.
+Each player may queue one active series or rematch. System errors never count as losses. Both runs must finish successfully on the same arena to compare them. Full series compare all 20 positions. A rematch compares only the matching four positions from a full series or another rematch against the same opponent revision. Rows show the baseline result first. A win beats a draw, and a draw beats a loss.
 
 Event totals separate a Strategy choosing STONE from a Soldier becoming STONE after a Backstab or an Activation without an Advance. A STONE Soldier can later fall, so totals can count the same Soldier twice. Replay review counts each Soldier leaving ACTIVE play once. Practice is unranked and measures performance against this fixed roster only.
 
@@ -56,7 +62,7 @@ pnpm e2e:service
 pnpm workshop:down
 ```
 
-The service suite launches the same Go and runtime processes as local development. It exercises a saved edit, a throwing Strategy, the contact example, a full practice series and a rematch. It checks the canonical start and reloads each public replay.
+The service suite launches the same Go and runtime processes as local development. It exercises independent accounts, four languages, both arenas, exhibition standings, a saved edit, a throwing Strategy, the contact example, a full practice series and a rematch. It checks the canonical start and reloads each public replay.
 
 For replay fixtures alone, let Playwright start its own server.
 
