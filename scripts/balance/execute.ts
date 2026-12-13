@@ -39,6 +39,7 @@ import { relayOpenSource, relaySource } from "./relay.js"
 import { harrierSource } from "./harrier.js"
 import { bastionSource } from "./bastion.js"
 import { tempoSource } from "./tempo.js"
+import { pinSources } from "./pins.js"
 
 // Both policies are stateless. Each sets a distinct objective shape.
 // Remember the opening side after the Soldiers leave their starting row.
@@ -86,6 +87,10 @@ export default {
 
 function strategySource(key: Policy) {
   switch (key) {
+    case "citadel-pin":
+    case "flanker-pin":
+    case "press-pin":
+      return pinSources[key]
     case "side-switch":
       return sideSwitchSource
     case "harrier":
@@ -260,6 +265,7 @@ export function execute(
     try {
       const observations = { adjacent: 0, distant: 0, unseen: 0 }
       const challenge =
+        a.endsWith("-pin") ||
         extended.some((key) => key === a) ||
         crossChallengers.some((key) => key === a) ||
         a === "relay-open"

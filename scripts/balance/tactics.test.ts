@@ -80,6 +80,42 @@ function decide(
   return result.value.action
 }
 
+function checkPinExceptions(runtime: StrategyRuntime) {
+  const state = initialState()
+  const self = state.soldiers[0]!,
+    enemy = state.soldiers[8]!,
+    second = state.soldiers[9]!
+  for (const s of state.soldiers)
+    if (s !== self && s !== enemy) s.status = "STONE"
+  const selected = () => {
+    const orders = runtime.selectActivations(
+      createStrategyInputV119(state, self.ownerPlayerId),
+    )
+    if (!orders.ok) throw new Error(orders.violation.message)
+    return orders.value.activationOrders.map((order) => order.soldierId)
+  }
+  self.position = { x: 0, y: 5 }
+  enemy.position = { x: 1, y: 5 }
+  enemy.facing = "LEFT"
+  expect(selected()).toEqual([self.id])
+  self.position = { x: 5, y: 5 }
+  enemy.position = { x: 6, y: 5 }
+  expect(selected()).toEqual([])
+  // The rear-square heuristic, unlike the Push check, ignores reversal.
+  second.status = "ACTIVE"
+  second.position = { x: 5, y: 3 }
+  second.facing = "UP"
+  self.lastSuccessfulMoveDirection = "DOWN"
+  expect(selected()).toEqual([self.id])
+  state.terrainStones.push({ x: 5, y: 4 })
+  expect(selected()).toEqual([])
+  enemy.facing = "UP"
+  self.lastSuccessfulMoveDirection = "LEFT"
+  expect(selected()).toEqual([])
+  self.lastSuccessfulMoveDirection = "UP"
+  expect(selected()).toEqual([self.id])
+}
+
 function checkRecovery(
   runtime: StrategyRuntime,
   priority: boolean,
@@ -137,6 +173,9 @@ it
   .each([
     ...contactProbes,
     ...extended,
+    "citadel-pin" as const,
+    "flanker-pin" as const,
+    "press-pin" as const,
     ...crossChallengers,
     "relay-open" as const,
     "side-switch" as const,
@@ -202,7 +241,13 @@ it
       )
       const headOn = decide(runtime, 6, "LEFT", { advanced: true })
       const challenger = crossChallengers.some((k) => k === key)
-      if (key === "warden" || key === "relay" || challenger) {
+      if (key === "relay" || key.endsWith("-pin")) checkPinExceptions(runtime)
+      if (
+        key === "warden" ||
+        key === "relay" ||
+        challenger ||
+        key.endsWith("-pin")
+      ) {
         // Leave the pinned Soldier idle instead of risking a failed Advance.
         expect(headOn).toBeNull()
       } else if (key === "separate-contact" || key === "approach-contact") {
@@ -233,10 +278,16 @@ it
         key === "pincer" ||
         key === "relay" ||
         key === "relay-open" ||
-        challenger
+        challenger ||
+        key.endsWith("-pin")
       ) {
         expect(decide(runtime, 11, "UP", { selfX: 10 })).toEqual(right)
-        if (key === "relay" || key === "relay-open" || challenger) {
+        if (
+          key === "relay" ||
+          key === "relay-open" ||
+          challenger ||
+          key.endsWith("-pin")
+        ) {
           // A blocked side Push removes the only immediate opportunity.
           const blocked = decide(runtime, 6, "UP", { blocked: true })
           if (key !== "relay-open") expect(blocked).toBeNull()

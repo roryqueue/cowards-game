@@ -4,9 +4,11 @@ import {
   arenas,
   extended,
   field,
+  pinPairs,
   player,
   styles,
   type Entrant,
+  type Policy,
 } from "./design.js"
 
 type Series = { wins: number; draws: number; losses: number }
@@ -14,8 +16,8 @@ type Match = ReturnType<typeof readMatrix>[number]
 
 function series(
   games: Match[],
-  own: readonly Entrant[],
-  opponents: readonly Entrant[],
+  own: readonly Policy[],
+  opponents: readonly Policy[],
 ): Series {
   const score = { wins: 0, draws: 0, losses: 0 }
   for (const { trial, row } of games) {
@@ -227,6 +229,132 @@ function arenaChoices(
     bestFloor,
     styleFloors,
     everyChoiceHasCounter: bestFloor < 0,
+  }
+}
+
+// These weights were found after play. Verify each side of the bound
+// against every pure response. Linearity extends it to all mixtures.
+type Scores = Record<string, Record<string, number>>
+function pinBounds(
+  scores: Scores,
+  filtered: Record<string, number>,
+  rivals: Record<string, number>,
+) {
+  const weighted = (
+    weights: Record<string, number>,
+    points: (key: string) => number,
+  ) =>
+    Object.entries(weights).reduce((sum, [key, n]) => sum + n * points(key), 0)
+  const denominator = weighted(filtered, () => 1)
+  assert.equal(
+    denominator,
+    weighted(rivals, () => 1),
+  )
+  const lower = Math.min(
+    ...Object.values(scores).map((row) =>
+      weighted(filtered, (key) => row[key]!),
+    ),
+  )
+  const upper = Math.max(
+    ...pinPairs.map(([on]) => weighted(rivals, (key) => scores[key]![on]!)),
+  )
+  assert(Number.isFinite(lower) && Number.isFinite(upper) && lower <= upper)
+  return {
+    filtered,
+    rivals,
+    denominator,
+    lowerNumerator: lower,
+    upperNumerator: upper,
+  }
+}
+
+// Each cell is the filtered Strategy's score across both initiative
+// orders. Label the side from the counter's perspective, even for Relay.
+export function analyzePinCounters(rows: unknown[]) {
+  const games = readMatrix(rows, "pin-counters")
+  const starts = arenas.flatMap((arena) => {
+    const here = games.filter(({ trial }) => trial.arena === arena)
+    const rivals = new Set(
+      here.map(({ trial: t }) => (t.b === "relay" ? t.a : t.b)),
+    )
+    const smoke = arena.name === "Smoke"
+    return ["bottom", "top"].map((side) => {
+      const against: Scores = Object.fromEntries(
+        Array.from(rivals, (rival) => {
+          const matches = here.filter(
+            ({ trial: t }) =>
+              (t.a === rival || t.b === rival) &&
+              (t.condition.bottomPlayerId === player(rival)) ===
+                (side === "bottom"),
+          )
+          const points = Object.fromEntries(
+            pinPairs.map(([on]) => {
+              const { wins, draws, losses } = series(matches, [on], [rival])
+              assert.equal(wins + draws + losses, 2)
+              return [on, wins + draws / 2]
+            }),
+          )
+          return [rival, points]
+        }),
+      )
+      const bestFloor = Math.max(
+        ...pinPairs.map(([on]) =>
+          Math.min(...Object.values(against).map((row) => row[on]!)),
+        ),
+      )
+      const mix = smoke
+        ? side === "bottom"
+          ? pinBounds(
+              against,
+              { "citadel-pin": 6, "flanker-pin": 2, "press-pin": 2, relay: 1 },
+              { scout: 3, warden: 2, flanker: 6 },
+            )
+          : pinBounds(
+              against,
+              { "citadel-pin": 2, "flanker-pin": 2, "press-pin": 1 },
+              { anchor: 1, scout: 2, flanker: 2 },
+            )
+        : side === "bottom"
+          ? pinBounds(
+              against,
+              { "flanker-pin": 1, relay: 1 },
+              { scout: 1, pincer: 1 },
+            )
+          : pinBounds(against, { "flanker-pin": 1, relay: 1 }, { scout: 2 })
+      return { arena: arena.name, side, against, bestFloor, mix }
+    })
+  })
+  const byArena = arenas.map(({ name }) => {
+    const [bottom, top] = starts.filter((s) => s.arena === name)
+    assert(bottom && top)
+    const against: Scores = Object.fromEntries(
+      Object.entries(bottom.against).map(([k, row]) => [
+        k,
+        Object.fromEntries(
+          pinPairs.map(([on]) => [on, row[on]! + top.against[k]![on]!]),
+        ),
+      ]),
+    )
+    const mix =
+      name === "Smoke"
+        ? pinBounds(
+            against,
+            { "citadel-pin": 1, "flanker-pin": 1 },
+            { scout: 1, flanker: 1 },
+          )
+        : pinBounds(
+            against,
+            { "flanker-pin": 1, relay: 2 },
+            { scout: 1, harrier: 2 },
+          )
+    return { arena: name, against, mix }
+  })
+  return {
+    matches: games.length,
+    starts,
+    byArena,
+    deterministicChoices: pinPairs.length ** starts.length,
+    bestGuaranteedPoints: starts.reduce((sum, s) => sum + s.bestFloor, 0),
   }
 }
 

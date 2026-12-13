@@ -13,6 +13,14 @@ export const field = [...challengers, "anchor", "scout", "pincer"] as const
 export const extended = [...field, "warden", "relay"] as const
 export const crossChallengers = ["harrier", "bastion", "tempo"] as const
 export const relayVariants = ["relay", "relay-open"] as const
+// Preserve the field's entrant order. Each pair is [filter on, filter off].
+export const pinPairs = [
+  ["citadel-pin", "citadel"],
+  ["flanker-pin", "flanker"],
+  ["press-pin", "press"],
+  relayVariants,
+] as const
+export const pinOpponents = ["anchor", "scout", "pincer", "warden"] as const
 export type Entrant = (typeof extended)[number]
 export const styles = {
   position: ["citadel", "anchor"],
@@ -34,7 +42,7 @@ export type Policy =
   | (typeof contactProbes)[number]
   | Entrant
   | (typeof crossChallengers)[number]
-  | (typeof relayVariants)[number]
+  | (typeof pinPairs)[number][number]
   | "side-switch"
   | "switch"
   | "switch-v3"
@@ -136,6 +144,32 @@ export const crossSchedule = makeSchedule(
 export const sideSchedule = makeSchedule(
   relayVariants.map((a) => ({ a, b: "side-switch" })),
 ).filter(standardCross)
+function pinMatchup(key: Policy, opponent: Policy) {
+  return key === "relay" || key === "relay-open"
+    ? { a: opponent, b: key }
+    : { a: key, b: opponent }
+}
+export const pinSchedule = makeSchedule(
+  pinPairs.flatMap((pair) =>
+    pair.flatMap((key) => pinOpponents.map((rival) => pinMatchup(key, rival))),
+  ),
+)
+// Separately test counterplay against filtered Strategies only. Include
+// the original Flanker on Smoke and Harrier on Standard Cross.
+export const pinCounterSchedule = [
+  ...pinSchedule.filter((t) =>
+    pinPairs.some(([on]) => t.a === on || t.b === on),
+  ),
+  ...makeSchedule(
+    pinPairs.flatMap(([on]) => [
+      pinMatchup(on, "flanker"),
+      pinMatchup(on, "harrier"),
+    ]),
+  ).filter((t) => {
+    const rival = t.b === "relay" ? t.a : t.b
+    return rival === (standardCross(t) ? "harrier" : "flanker")
+  }),
+]
 export function studySchedule(study = "pilot") {
   if (study === "pilot") return schedule
   if (study === "contact") return contactSchedule
@@ -148,6 +182,8 @@ export function studySchedule(study = "pilot") {
   if (study === "switch") return switchSchedule
   if (study === "cross") return crossSchedule
   if (study === "side") return sideSchedule
+  if (study === "pins") return pinSchedule
+  if (study === "pin-counters") return pinCounterSchedule
   throw new Error("Unknown balance study")
 }
 export type Trial = (typeof schedule)[number] & { measureRecovery?: boolean }

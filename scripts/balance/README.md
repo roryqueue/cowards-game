@@ -216,14 +216,59 @@ The `extended` report also evaluates selection by arena and side within the orig
 
 Of those policies, 3,072 can be swept and the other 1,024 can be held to one win in eight. This is arithmetic on the original 224 Matches. The response varies by policy. It assumes both sides can choose by arena and starting side, with no access to opposing source or live inputs beyond normal play. It excludes initiative-based selection and newly written Strategies.
 
+## Leaving pinned Soldiers idle on December 13, 2026
+
+Does Relay's [selection filter](pins.ts) also help Citadel, Flanker and Press? For each Strategy, play with and without the filter against Anchor, Scout, Pincer and Warden. Each opponent supplies eight paired starts across Smoke and Standard Cross. Score the three new comparisons separately from Relay, which motivated the test.
+
+The filter skips an interior Soldier adjacent to an ACTIVE enemy unless it sees a side Push or an empty square one step away behind an enemy. Like Relay, it checks the last movement direction for the Push only. All Soldiers on the rim stay eligible. Rankings and SoldierBrain code stay fixed. Another Soldier may take the Activation, or it may go unused. The comparison measures the effect of the selection policy across a whole Match.
+
+Each arena column shows points **without → with** the filter out of 16. The last three columns compare the filtered outcome with the original outcome at the same start.
+
+| Strategy                  |        Smoke | Standard Cross |    Gain | Better |   Same |  Worse |
+| ------------------------- | -----------: | -------------: | ------: | -----: | -----: | -----: |
+| Citadel                   |       3 → 9½ |          4 → 5 |     +7½ |     13 |     13 |      6 |
+| Flanker                   |       8 → 11 |         8 → 12 |      +7 |     10 |     19 |      3 |
+| Press                     |       4 → 10 |         4 → 8½ |    +10½ |     14 |     16 |      2 |
+| **Three new comparisons** | **15 → 30½** |   **16 → 25½** | **+25** | **37** | **48** | **11** |
+| Relay (reference)         |       7 → 15 |         7 → 12 |     +13 |     18 |      9 |      5 |
+
+The three Strategies rose from 31 to 56 points out of 96. They gained against every opponent in aggregate, with 5 extra points against Anchor, 4 against Scout, 10 against Pincer and 6 against Warden. They lost fewer Soldiers to Backstab (418 → 285), more to failed Advances (165 → 174) and more to being pushed off the board (54 → 87). These are counts along different Match trajectories. They cannot identify which decisions caused the improvement.
+
+Scout alone held filtered Citadel, Flanker and Press to 2, 2 and 1 points out of four on Smoke and 2, 1 and 1 on Standard Cross. Thus any mixture of these three chosen by arena has a losing response. Use Scout on Smoke. On Standard Cross, use Scout unless the mixture always picks Citadel, in which case Pincer wins 3–1. This argument does not cover Relay.
+
+The 256 Matches include 144 verified results from `extended` and `cross`. The 112 new Matches completed on the first attempt without runtime violations. Sorted summary SHA-256 is `be77a1c0d3bcf1b57b062f0cbdb85d44b2b83a716e93a834caa33290e5458f5e`.
+
+### Can the four filtered Strategies dominate together?
+
+Keep the four original opponents. Add unfiltered Flanker on Smoke and Harrier on Standard Cross because each previously beat Relay from at least one side. This separate test includes only filtered Citadel, Flanker, Press and Relay on the focal side. Both players know the arena. They can also use their starting side where indicated. Both initiative orders count together.
+
+**Any fixed mixture of the four has a losing matchup.** Flanker on Smoke and Scout on Standard Cross hold the four to 4, 3, 4 and 3 points respectively out of eight. Scout on Smoke and Harrier on Standard Cross hold them to 2½, 5, 3 and 5. Weight the first response twice and the second once. Every column averages below four, so at least one of the two responses wins against any fixed weights.
+
+**All 256 deterministic choices by arena and side also have counters.** At each start, take the lowest score against the five rivals for each filtered Strategy, then the highest of those four scores. These bounds are ½ and 1 on Smoke and 0 and 1 on Standard Cross, listing the rival's bottom side first. Their sum caps the best guarantee at 2½ out of eight. The rival may choose a different response to each policy.
+
+**A hidden draw from different mixtures by arena changes the answer.** The rival knows the weights and cannot see the draw. This models selecting a revision before play. The kernel remains deterministic.
+
+| Information available to both |       Smoke | Standard Cross | Guaranteed points out of eight |
+| ----------------------------- | ----------: | -------------: | -----------------------------: |
+| Arena                         |           2 |            7/3 |                  13/3 (54.17%) |
+| Arena and starting side       | 10/11 + 6/5 |          1 + 1 |                226/55 (51.36%) |
+
+For arena alone, mix filtered Citadel and Flanker equally on Smoke. On Standard Cross use filtered Flanker one third of the time and Relay two thirds. These choices achieve at least the stated scores against every tested rival. The rival can cap the scores at the same values by mixing Scout and original Flanker equally on Smoke and weighting Scout once and Harrier twice on Standard Cross.
+
+The [report](dominance.ts) checks both bounds for each arena and each side separately. It multiplies the observed points by each set of integer weights, takes the worst response and divides by the weight sum. The lower and upper bounds agree in every case. Any mixture averages the corresponding pure scores, so these bounds cover all weights. The weights were chosen after seeing the results.
+
+The advantage is specific to this roster. The opponents include Strategies with their own reasons to skip Soldiers. This comparison cannot attribute the entire margin to the filter or establish dominance over other programs. Challenge the mixtures with new opponents before changing rules.
+
+The 160 Matches include 128 from `pins`, eight verified Relay results from `extended` and `cross` and 24 new Matches completed on the first attempt without violations. Sorted summary SHA-256 is `340546bfd6a9b1e8c6b83c18adc1d3b509eb9c38ac9e44c0a220662068793714`.
+
 ## Reproduce
 
-From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80) or `side` (8). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
+From the repository root with dependencies installed, Docker running and `node:24-alpine` available locally, run the following commands. Choose `pilot`, `contact`, `challenge` (96 Matches each), `recovery` (48), `isolation` (32), `field` (120), `counter` (16 for Relay), `extended` (224, includes field and counter), `switch` (16), `cross` (80), `side` (8), `pins` (256) or `pin-counters` (160). The practice containers expire after three minutes. The optional `--per-phase` flag gives each entrant a fresh container at each Phase boundary with the same resource and invocation limits. The kernel carries memory across Phases. Reduce concurrency to one lane on slower machines.
 
 ```sh
 umask 077
 export STUDY="$(mktemp -d)"
-export design=extended
+export design=pins
 lanes=3
 seq 0 "$((lanes - 1))" | xargs -P "$lanes" -n 1 sh -c '
   node --import tsx scripts/balance/run.ts "$2" "$1" "$design" --per-phase > "$STUDY/$2.jsonl"

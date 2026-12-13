@@ -6,6 +6,7 @@ import {
   crossChallengers,
   defenders,
   isolated,
+  pinPairs,
   player,
   probes,
   pursuers,
@@ -68,6 +69,8 @@ export function readMatrix(rows: unknown[], study = "pilot") {
     "extended",
     "counter",
     "cross",
+    "pins",
+    "pin-counters",
     "side",
     "switch",
     "isolation",
@@ -197,7 +200,7 @@ export function tally(entries: Entry[], reverse = false) {
   }
 }
 
-function paired(
+function pointChanges(
   entries: Entry[],
   [candidate, baseline]: readonly [Policy, Policy],
   side: "a" | "b" = "a",
@@ -219,12 +222,20 @@ function paired(
       return side === "a" ? delta : -delta
     })
   assert.equal(changes.length, reference.size)
+  return changes
+}
+
+function summarizeChanges(changes: number[]) {
   return {
     better: changes.filter((x) => x > 0).length,
     same: changes.filter((x) => x === 0).length,
     worse: changes.filter((x) => x < 0).length,
     pointDelta: changes.reduce((n, x) => n + x, 0),
   }
+}
+
+function paired(...args: Parameters<typeof pointChanges>) {
+  return summarizeChanges(pointChanges(...args))
 }
 
 function by(
@@ -376,6 +387,64 @@ export function analyzeCross(rows: unknown[]) {
             : "second",
         ].join("-"),
       compare,
+    ),
+  }
+}
+
+export function analyzePins(rows: unknown[]) {
+  const all = readMatrix(rows, "pins")
+  // Relay is the prior example, in slot B. Keep it out of the test of
+  // whether the tactic transfers to independently written Strategies.
+  function split(games: Entry[], side: "a" | "b") {
+    const reverse = side === "b"
+    const opponent = (t: Trial) => (reverse ? t.a : t.b)
+    const compare = (items: Entry[]) => {
+      const arm = (index: 0 | 1) =>
+        tally(
+          items.filter(({ trial }) =>
+            pinPairs.some((pair) => pair[index] === trial[side]),
+          ),
+          reverse,
+        )
+      return {
+        filtered: arm(0),
+        open: arm(1),
+        change: summarizeChanges(
+          pinPairs.flatMap((pair) => pointChanges(items, pair, side)),
+        ),
+      }
+    }
+    return {
+      total: compare(games),
+      arena: by(games, (t) => t.arena.name, compare),
+      opponent: by(games, opponent, compare),
+      matchup: by(games, (t) => [opponent(t), t.arena.name].join("/"), compare),
+      start: by(
+        games,
+        (t) =>
+          [
+            t.condition.bottomPlayerId === player(t[side]) ? "bottom" : "top",
+            t.condition.initialInitiativePlayerId === player(t[side])
+              ? "first"
+              : "second",
+          ].join("-"),
+        compare,
+      ),
+    }
+  }
+  const reference = (t: Trial) => relayVariants.some((key) => key === t.b)
+  const transfer = all.filter(({ trial }) => !reference(trial))
+  return {
+    matches: all.length,
+    transfer: split(transfer, "a"),
+    strategy: by(
+      transfer,
+      (t) => pinPairs.find((pair) => pair.some((key) => key === t.a))![1],
+      (items) => split(items, "a"),
+    ),
+    relay: split(
+      all.filter(({ trial }) => reference(trial)),
+      "b",
     ),
   }
 }

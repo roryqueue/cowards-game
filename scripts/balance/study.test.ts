@@ -9,6 +9,7 @@ import {
   analyzeCounter,
   analyzeCross,
   analyzeIsolation,
+  analyzePins,
   analyzeRecovery,
   readMatrix,
 } from "./analysis.js"
@@ -28,6 +29,10 @@ import {
   fieldSchedule,
   isolated,
   isolationSchedule,
+  pinCounterSchedule,
+  pinOpponents,
+  pinPairs,
+  pinSchedule,
   player,
   probes,
   probeSource,
@@ -40,7 +45,7 @@ import {
   sideSchedule,
   styles,
 } from "./design.js"
-import { analyzeField, bestMix } from "./dominance.js"
+import { analyzeField, analyzePinCounters, bestMix } from "./dominance.js"
 import { causes, centerCount, revision } from "./execute.js"
 
 describe("two-arena balance study", () => {
@@ -177,7 +182,7 @@ describe("two-arena balance study", () => {
         "preference = -1",
       ),
     ).toBe(probeSource("approach-contact"))
-    expect(new Set(hashes.values()).size).toBe(27)
+    expect(new Set(hashes.values()).size).toBe(30)
   })
   it("counts the first ACTIVE loss once per Soldier, including simultaneous losses", () => {
     const events = [
@@ -242,6 +247,7 @@ const hashes = new Map(
     ...contactProbes,
     ...extended,
     ...crossChallengers,
+    ...pinPairs.map(([on]) => on),
     "relay-open" as const,
     "side-switch" as const,
     "switch" as const,
@@ -270,6 +276,159 @@ function fixture(trials = schedule) {
 }
 
 describe("complete study comparisons", () => {
+  it("scores both orders against the counter's starting side independently of entrant order", () => {
+    const schedule = pinCounterSchedule
+    expect(schedule).toHaveLength(160)
+    expect(new Set(schedule.map((t) => t.condition.conditionId)).size).toBe(160)
+    const prior = new Set(
+      [...pinSchedule, ...extendedSchedule, ...crossSchedule].map((t) => t.id),
+    )
+    expect(schedule.filter((t) => prior.has(t.id))).toHaveLength(136)
+    const rows = fixture(schedule).map((row, i) => {
+      // Bottom wins one initiative order and draws the other.
+      const ordinal = schedule[i]!.condition.ordinal
+      const winner = { ...stats, active: 1, backstab: 7 }
+      return {
+        ...row,
+        center: null,
+        result: ordinal === 0 ? "W" : ordinal === 2 ? "L" : "D",
+        a: ordinal === 0 ? winner : stats,
+        b: ordinal === 2 ? winner : stats,
+      }
+    })
+    const report = analyzePinCounters(rows.reverse())
+    expect(report.starts).toHaveLength(4)
+    expect(report.deterministicChoices).toBe(256)
+    expect(report.bestGuaranteedPoints).toBe(4)
+    for (const { mix } of report.byArena) {
+      expect(mix.lowerNumerator).toBe(2 * mix.denominator)
+      expect(mix.upperNumerator).toBe(2 * mix.denominator)
+    }
+    for (const start of report.starts) {
+      const expected = start.side === "bottom" ? 0.5 : 1.5
+      expect(start.bestFloor).toBe(expected)
+      expect(start.mix.lowerNumerator).toBe(expected * start.mix.denominator)
+      expect(start.mix.upperNumerator).toBe(expected * start.mix.denominator)
+      expect(Object.keys(start.against).sort()).toEqual(
+        [
+          ...pinOpponents,
+          start.arena === "Smoke" ? "flanker" : "harrier",
+        ].sort(),
+      )
+      for (const scores of Object.values(start.against)) {
+        expect(Object.values(scores)).toEqual(Array(4).fill(expected))
+      }
+    }
+    // On new data the published weights may cease to be optimal.
+    // A single off-support change must leave an explicit gap.
+    const data = fixture(schedule).map((row, i) => {
+      const win = schedule[i]!.a === "press-pin" && schedule[i]!.b === "scout"
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : "D",
+        a: win ? { ...stats, active: 1, backstab: 7 } : stats,
+      }
+    })
+    expect(analyzePinCounters(data).byArena[0]!.mix).toMatchObject({
+      lowerNumerator: 4,
+      upperNumerator: 6,
+      denominator: 2,
+    })
+    expect(() => analyzePins(rows)).toThrow()
+    rows[0]!.violations = 1
+    expect(() => analyzePinCounters(rows)).toThrow("Runtime violation")
+  })
+  it("holds all four starts, both arenas and four opponents fixed for every pin comparison", () => {
+    expect(pinSchedule).toHaveLength(256)
+    expect(new Set(pinSchedule.map((t) => t.condition.conditionId)).size).toBe(
+      256,
+    )
+    const prior = new Map(
+      [...extendedSchedule, ...crossSchedule].map((t) => [t.id, t]),
+    )
+    expect(pinSchedule.filter((t) => prior.has(t.id))).toHaveLength(144)
+    for (const t of pinSchedule)
+      if (prior.has(t.id)) expect(t).toEqual(prior.get(t.id))
+    for (const pair of pinPairs) {
+      for (const key of pair) {
+        for (const rival of pinOpponents) {
+          for (const arena of arenas) {
+            const starts = pinSchedule.filter(
+              (t) =>
+                t.arena === arena &&
+                (pair === relayVariants
+                  ? t.a === rival && t.b === key
+                  : t.a === key && t.b === rival),
+            )
+            expect(
+              starts
+                .map(({ condition: c }) => [
+                  c.bottomPlayerId === player(key),
+                  c.initialInitiativePlayerId === player(key),
+                ])
+                .sort(),
+            ).toEqual([
+              [false, false],
+              [false, true],
+              [true, false],
+              [true, true],
+            ])
+          }
+        }
+      }
+    }
+  })
+  it("separates pin transfer from Relay and scores paired draws and wins in both slots", () => {
+    const winner = { ...stats, active: 1, backstab: 7 }
+    const rows = fixture(pinSchedule).map((row, i) => {
+      const { a, b, condition: c } = pinSchedule[i]!
+      const win = a === "citadel-pin" && c.ordinal === 0
+      const loss =
+        (b === "relay" && c.ordinal === 0) ||
+        (a === "flanker-pin" && c.ordinal === 1)
+      return {
+        ...row,
+        center: null,
+        result: win ? "W" : loss ? "L" : "D",
+        a: win ? winner : stats,
+        b: loss ? winner : stats,
+      }
+    })
+    const report = analyzePins(rows.reverse())
+    expect(report.matches).toBe(256)
+    expect(report.transfer.total).toMatchObject({
+      filtered: { wins: 8, draws: 80, losses: 8, points: 48 },
+      open: { draws: 96, points: 48 },
+      change: { better: 8, same: 80, worse: 8, pointDelta: 0 },
+    })
+    expect(report.strategy.citadel).toMatchObject({
+      arena: { Smoke: { change: { pointDelta: 2 } } },
+    })
+    expect(report.strategy.flanker).toMatchObject({
+      opponent: { warden: { change: { pointDelta: -1 } } },
+    })
+    expect(report.relay.total).toMatchObject({
+      filtered: { wins: 8, points: 20, a: { active: 8 } },
+      open: { draws: 32, points: 16 },
+      change: { better: 8, same: 24, worse: 0, pointDelta: 4 },
+    })
+    expect(report.relay.start["top-second"]).toMatchObject({
+      change: { better: 8 },
+    })
+    expect(() => analyzePins(rows.slice(1))).toThrow()
+    for (const change of [
+      { violations: 1 },
+      { missing: true },
+      { hashB: "different" },
+      { center: undefined },
+      { id: rows[1]!.id },
+    ]) {
+      expect(() =>
+        analyzePins([{ ...rows[0], ...change }, ...rows.slice(1)]),
+      ).toThrow()
+    }
+  })
   it("keeps the side-based counter outside the original comparison", () => {
     expect(sideSchedule).toHaveLength(8)
     expect(sideSchedule.every((t) => t.arena.name === "Standard Cross")).toBe(
