@@ -15,4 +15,4 @@
 
 ## Open scope
 
-No new milestone has been chosen. All nine league requirements (LEAG-01 through LEAG-09) remain unverified. The [experiment closeout](v1.38-RETEST.md) records the limits of the evidence. Deferred requirements have no completion credit.
+The [v1.39 acceptance criteria](v1.39.md) govern the playable alpha. All nine league requirements (LEAG-01 through LEAG-09) remain unverified. The [experiment closeout](v1.38-RETEST.md) records the limits of the evidence. Deferred requirements have no completion credit.

@@ -1,6 +1,6 @@
 # Product status and next steps
 
-No milestone is active. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
+The [v1.39 alpha](v1.39.md) is in progress. The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
 ## 1. Improve the local Strategy loop
 

@@ -1,21 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.38
-milestone_name: Competitive Strategy Factory and Adversarial League
-current_phase: 265
-current_phase_name: serious-current-rules-league-and-development-red-team
-status: closed_partial
-stopped_at: Offline retest delivered. No league restart.
+milestone: v1.39
+milestone_name: Playable competitive alpha
+status: in_progress
 last_updated: "2026-12-13"
-last_activity: 2026-12-13
-last_activity_desc: Completed the 11-Strategy round robin and checked adaptive mixtures of pairs and trios
-progress:
-  total_phases: 9
-  completed_phases: 3
-  percent: 33
 ---
 
 # Project state
+
+The [alpha plan](v1.39.md) covers local multilingual practice, independent accounts and competition, and separate counted readiness. No hosted deployment authority is installed.
 
 [v1.37](MILESTONES.md) is the latest release. **v1.38 closed as a partial experiment** on December 12, 2026. Phases 262–264 completed under the revised scope. Phase 265 stopped during Plan 16. Phases 266–270 are deferred. No run, approval or release is pending.
 
