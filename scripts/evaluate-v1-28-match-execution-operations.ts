@@ -318,7 +318,6 @@ const proof = {
   fixtureValidation,
   relevantCommands: [
     "pnpm match-execution:operations",
-    "pnpm match-execution:operations:check",
     "cd apps/go-backend && PATH=/usr/local/go/bin:$PATH go test ./...",
     "pnpm --filter @cowards/persistence test",
   ],
