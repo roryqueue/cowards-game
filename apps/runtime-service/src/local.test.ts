@@ -1,4 +1,10 @@
 import { once } from "node:events"
+import { createHash } from "node:crypto"
+import { Buffer } from "node:buffer"
+import {
+  validatePracticeSource,
+  verifyPracticeRevision,
+} from "./local-provider.js"
 import { createReplay, projectPublicChronicle } from "@cowards/replay"
 import { buildStrategyRevision } from "@cowards/runtime-js"
 import { openPracticeContainer } from "@cowards/runtime-js/worker"
@@ -112,72 +118,76 @@ describe("loopback practice runtime", () => {
     expect(createPracticeServer).toThrow("configuration")
   })
 
-  it("keeps practice separate from counted execution and discloses artifact bytes only to the server", async () => {
-    const server = createPracticeServer()
-    server.listen(0, "127.0.0.1")
-    await once(server, "listening")
-    try {
-      const address = server.address()
-      if (!address || typeof address === "string")
-        throw new Error("Missing port")
-      const origin = "http://127.0.0.1:" + address.port
-      const post = (
-        path: string,
-        body: unknown,
-        headers: Record<string, string> = {},
-      ) =>
-        fetch(origin + path, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...headers },
-          body: JSON.stringify(body),
+  it.runIf(docker)(
+    "keeps practice separate from counted execution and discloses artifact bytes only to the server",
+    async () => {
+      const server = createPracticeServer()
+      server.listen(0, "127.0.0.1")
+      await once(server, "listening")
+      try {
+        const address = server.address()
+        if (!address || typeof address === "string")
+          throw new Error("Missing port")
+        const origin = "http://127.0.0.1:" + address.port
+        const post = (
+          path: string,
+          body: unknown,
+          headers: Record<string, string> = {},
+        ) =>
+          fetch(origin + path, {
+            method: "POST",
+            headers: { "content-type": "application/json", ...headers },
+            body: JSON.stringify(body),
+          })
+        expect(await (await fetch(origin + "/health")).json()).toMatchObject({
+          ok: true,
+          counted: false,
         })
-      expect(await (await fetch(origin + "/health")).json()).toMatchObject({
-        ok: true,
-        counted: false,
-      })
-      expect((await post("/execute-match", request, credentials)).status).toBe(
-        404,
-      )
-      expect((await post("/local/execute-match", request)).status).toBe(403)
-      expect((await post("/local/execute-match", {}, credentials)).status).toBe(
-        400,
-      )
-      const path = "/validate-strategy"
-      const data = { sourceFormat: "typescript", source }
-      expect(
-        (await post(path, data, { origin: "https://example.org" })).status,
-      ).toBe(403)
-      expect(
-        (await post(path, { ...data, sourceFormat: "python" })).status,
-      ).toBe(422)
-      expect(
-        (await post(path, { ...data, source: "export default {" })).status,
-      ).toBe(422)
-      expect(
-        (await post(path, { ...data, source: "a".repeat(65537) })).status,
-      ).toBe(422)
-      const result = await (await post(path, data)).json()
-      expect(result).toMatchObject({
-        ok: true,
-        metadata: { tags: expect.arrayContaining(["local-practice"]) },
-      })
-      expect(JSON.stringify(result)).not.toContain("bytesBase64")
-      const privateRequest = { ...data, includePrivateArtifact: true }
-      expect((await post(path, privateRequest)).status).toBe(403)
-      expect(
-        await (await post(path, privateRequest, credentials)).json(),
-      ).toMatchObject({
-        ok: true,
-        metadata: {
-          sourceArtifact: {
-            bytesBase64: bottom.metadata.sourceArtifact!.bytesBase64,
+        expect(
+          (await post("/execute-match", request, credentials)).status,
+        ).toBe(404)
+        expect((await post("/local/execute-match", request)).status).toBe(403)
+        expect(
+          (await post("/local/execute-match", {}, credentials)).status,
+        ).toBe(400)
+        const path = "/validate-strategy"
+        const data = { sourceFormat: "typescript", source }
+        expect(
+          (await post(path, data, { origin: "https://example.org" })).status,
+        ).toBe(403)
+        expect(
+          (await post(path, { ...data, sourceFormat: "unknown" })).status,
+        ).toBe(422)
+        expect(
+          (await post(path, { ...data, source: "export default {" })).status,
+        ).toBe(422)
+        expect(
+          (await post(path, { ...data, source: "a".repeat(65537) })).status,
+        ).toBe(422)
+        const result = await (await post(path, data)).json()
+        expect(result).toMatchObject({
+          ok: true,
+          metadata: { tags: expect.arrayContaining(["local-practice"]) },
+        })
+        expect(JSON.stringify(result)).not.toContain("bytesBase64")
+        const privateRequest = { ...data, includePrivateArtifact: true }
+        expect((await post(path, privateRequest)).status).toBe(403)
+        expect(
+          await (await post(path, privateRequest, credentials)).json(),
+        ).toMatchObject({
+          ok: true,
+          metadata: {
+            sourceArtifact: {
+              bytesBase64: bottom.metadata.sourceArtifact!.bytesBase64,
+            },
           },
-        },
-      })
-    } finally {
-      server.close()
-    }
-  })
+        })
+      } finally {
+        server.close()
+      }
+    },
+    60000,
+  )
 
   it("rejects altered execution parameters and stale artifacts before launching Docker", () => {
     expect(admitPractice(request).match.initialInitiativePlayerId).toBe(
@@ -299,10 +309,101 @@ describe("loopback practice runtime", () => {
     }
   })
 
+  it.each(["typescript", "python", "rust", "zig"])(
+    "rejects oversized %s without starting the compiler and fails closed without Docker",
+    (sourceFormat) => {
+      vi.stubEnv("PATH", "/no-such-directory")
+      expect(
+        validatePracticeSource({ sourceFormat, source: "x".repeat(65537) }),
+      ).toMatchObject({ ok: false })
+      expect(() =>
+        validatePracticeSource({ sourceFormat, source: "unused test source" }),
+      ).toThrow("Practice compiler unavailable")
+    },
+  )
+
+  it.runIf(docker).each([
+    ["typescript", "export default {"],
+    [
+      "python",
+      "import os\ndef select_activations(data): return {}\ndef soldier_brain(data): return {}",
+    ],
+    ["rust", 'fn main() { let _ = std::fs::read("foo"); }'],
+    ["zig", 'const std = @import("std"); export fn _start() void {}'],
+  ])(
+    "rejects invalid %s source in the isolated compiler",
+    (sourceFormat, source) => {
+      const result = validatePracticeSource({ sourceFormat, source })
+      expect(result).toMatchObject({ ok: false, validation: { valid: false } })
+      expect(JSON.stringify(result)).not.toContain("bytesBase64")
+    },
+    45000,
+  )
+
+  it.runIf(docker)(
+    "recompiles before accepting an artifact, even when its own digest matches",
+    () => {
+      const bytes = Buffer.from("this is not compiled Strategy code")
+      const altered = {
+        ...bottom,
+        metadata: {
+          ...bottom.metadata,
+          sourceArtifact: {
+            ...bottom.metadata.sourceArtifact!,
+            bytesBase64: bytes.toString("base64"),
+            bytes: bytes.length,
+            hash: createHash("sha256").update(bytes).digest("hex"),
+          },
+        },
+      }
+      expect(() => verifyPracticeRevision(altered)).toThrow(
+        "Practice provider mismatch",
+      )
+    },
+    45000,
+  )
+
+  it.runIf(docker)(
+    "rejects excessive StrategyMemory as a player violation without disclosing it",
+    () => {
+      const python = `def select_activations(data):
+    return {"activationOrders": [], "strategyMemory": "private-value" * 3000}
+
+def soldier_brain(data):
+    return {"action": {"type":"TURN_TO_STONE"}, "soldierMemory": None}`
+      const result = validatePracticeSource({
+        sourceFormat: "python",
+        source: python,
+        includePrivateArtifact: true,
+      })
+      expect(result.ok).toBe(true)
+      const pythonRequest = {
+        ...request,
+        strategies: {
+          top,
+          bottom: { ...result, id: bottom.id, source: python },
+        },
+      }
+      const { chronicle } = executePractice(admitPractice(pythonRequest))
+      const projection = projectPublicChronicle(chronicle)
+      expect(projection.events).toContainEqual(
+        expect.objectContaining({
+          type: "RUNTIME_VIOLATION",
+          payload: expect.objectContaining({
+            type: "OVERSIZED_OUTPUT",
+            playerId: match.bottomPlayerId,
+          }),
+        }),
+      )
+      expect(JSON.stringify(projection)).not.toContain("private-value")
+    },
+    90000,
+  )
+
   it.runIf(docker)(
     "limits hostile calls and starts a fresh process after timeout",
     () => {
-      const sandbox = openPracticeContainer()
+      const sandbox = openPracticeContainer(bottom)
       try {
         const call = (body: string) =>
           sandbox.adapter.execute({
