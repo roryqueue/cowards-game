@@ -98,12 +98,12 @@ test("fixed local Workshop workloads", async ({ browser, baseURL }) => {
       // half-second of polling to the refresh interval we are measuring.
       await viewer.waitForFunction(
         () =>
-          Array.from(document.querySelectorAll("a")).some(
+          Array.from(globalThis.document.querySelectorAll("a")).some(
             (a) =>
               a.textContent?.trim() === "Open replay" &&
               a.getClientRects().length > 0,
           ) ||
-          document
+          globalThis.document
             .querySelector(".workshop-test-status")
             ?.textContent?.startsWith("Test failed"),
         undefined,
