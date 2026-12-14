@@ -167,6 +167,7 @@ const normalizeRuntimeServiceResponse = (
 const runtimeServiceValidateStrategy = async (
   sourceFormat: WorkshopCheckerSourceFormat,
   source: string,
+  structured = false,
 ): Promise<WorkshopValidateResponse> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -192,7 +193,11 @@ const runtimeServiceValidateStrategy = async (
             }
           : {}),
       },
-      body: JSON.stringify({ sourceFormat, source }),
+      body: JSON.stringify({
+        sourceFormat,
+        source,
+        ...(structured ? { orderContract: "structured-v1" } : {}),
+      }),
     })
   } catch {
     return unavailableResponse(
@@ -284,6 +289,21 @@ export async function POST(request: Request): Promise<Response> {
       { error: "Strategy source exceeds 64 KiB." },
       { status: 413 },
     )
-  const response = await validateWithCache(sourceFormat, body.source)
+  if (
+    body.orderContract !== undefined &&
+    body.orderContract !== "json-v1" &&
+    !(
+      body.orderContract === "structured-v1" &&
+      process.env.COWARDS_LOCAL_WORKSHOP === "1"
+    )
+  )
+    return Response.json(
+      { error: "Unsupported order format." },
+      { status: 400 },
+    )
+  const response =
+    body.orderContract === "structured-v1"
+      ? await runtimeServiceValidateStrategy(sourceFormat, body.source, true)
+      : await validateWithCache(sourceFormat, body.source)
   return Response.json(response)
 }

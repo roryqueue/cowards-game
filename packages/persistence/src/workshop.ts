@@ -48,6 +48,7 @@ import type {
 } from "@cowards/spec"
 import type { Pool } from "pg"
 import {
+  structuredExamples,
   practiceRustSource,
   practiceZigSource,
 } from "./workshop-practice-templates.js"
@@ -426,6 +427,7 @@ export interface WorkshopOpponentSummary {
 }
 
 export interface WorkshopTemplateSummary {
+  structuredSource?: string
   id:
     | "template:cautious"
     | "template:reckless"
@@ -593,11 +595,15 @@ export const listWorkshopTemplates = (): WorkshopTemplateSummary[] => [
 export const listPracticeTemplates = (): WorkshopTemplateSummary[] =>
   listWorkshopTemplates().map((template) => {
     const { sourceFormat } = template
-    if (sourceFormat !== "rust" && sourceFormat !== "zig") return template
+    const structuredSource =
+      structuredExamples[sourceFormat as keyof typeof structuredExamples]
+    if (sourceFormat !== "rust" && sourceFormat !== "zig")
+      return { ...template, structuredSource }
     const source =
       sourceFormat === "rust" ? practiceRustSource : practiceZigSource
     return {
       ...template,
+      structuredSource,
       source,
       validation: validateWorkshopSource(source, sourceFormat),
     }

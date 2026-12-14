@@ -46,6 +46,7 @@ export interface WorkshopOpponentSummary {
 }
 
 export interface WorkshopTemplateSummary {
+  structuredSource?: string
   id:
     | "template:cautious"
     | "template:reckless"

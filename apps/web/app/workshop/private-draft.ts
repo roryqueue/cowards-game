@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 type Draft = {
+  orderContract?: import("@cowards/spec").LocalOrderContract | undefined
   source: string
   sourceFormat: "typescript" | "python" | "rust" | "zig"
   label: string
@@ -40,6 +41,8 @@ export async function openDraft(secret: string, value: string): Promise<Draft> {
   )
   const draft = JSON.parse(new TextDecoder().decode(decrypted))
   if (
+    (draft?.orderContract !== undefined &&
+      !["json-v1", "structured-v1"].includes(draft.orderContract)) ||
     !["typescript", "python", "rust", "zig"].includes(draft?.sourceFormat) ||
     [draft.source, draft.label, draft.notes].some((v) => typeof v !== "string")
   )
@@ -54,7 +57,7 @@ export function usePrivateDraft(
   key: string | undefined,
   handle: string | null | undefined,
   dirty: boolean,
-  { source, sourceFormat, label, notes }: Draft,
+  { source, sourceFormat, label, notes, orderContract }: Draft,
 ) {
   const slot = "cg:draft:" + handle
   const [saved, setSaved] = useState<Draft | null>(null)
@@ -89,7 +92,7 @@ export function usePrivateDraft(
   useEffect(() => {
     if (!key || !dirty) return
     let cancelled = false
-    const draft = { source, sourceFormat, label, notes }
+    const draft = { source, sourceFormat, label, notes, orderContract }
     setStatus("Saving draft…")
     void seal(key, draft)
       .then((value) => {
@@ -104,7 +107,17 @@ export function usePrivateDraft(
     return () => {
       cancelled = true
     }
-  }, [dirty, source, sourceFormat, label, notes, key, slot, serial])
+  }, [
+    dirty,
+    source,
+    sourceFormat,
+    label,
+    notes,
+    orderContract,
+    key,
+    slot,
+    serial,
+  ])
   const clear = () => {
     try {
       window.localStorage.removeItem(slot)

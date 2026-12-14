@@ -1,6 +1,10 @@
 export const fields = [
   ["mySoldiers", "Your Soldiers at selection. Check status before choosing."],
   ["enemySoldiers", "Enemy Soldiers at selection. Check facing and position."],
+  [
+    "objective",
+    "Optional order for this Activation. Check for omission before reading its fields.",
+  ],
   ["activationCount", "Number of orders to return for this Round."],
   [
     "board.bounds",

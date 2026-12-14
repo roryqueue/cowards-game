@@ -4,6 +4,7 @@ import { Worker } from "node:worker_threads"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
+import { MATCH_KERNEL, createStrategyInputV119 } from "@cowards/engine"
 import type { StrategyRuntime } from "@cowards/engine"
 import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import {
@@ -183,6 +184,7 @@ type Practice = ReturnType<typeof admitPractice>
 function practiceRuntime(
   revision: StrategyRevision,
   container: ReturnType<typeof openPracticeContainer>,
+  openingIssue?: (path: string) => void,
 ): StrategyRuntime {
   const { adapter } = container
   const { timeoutMs, stdoutBytes: outputByteLimit } = revision.runtime.limits
@@ -238,6 +240,10 @@ function practiceRuntime(
         revisionOrders(revision.id),
         input.board.bounds,
       )
+      if (!parsed.success && openingIssue) {
+        const issue = parsed.error.issues[0]
+        openingIssue(issue?.path.join(".") || "selection")
+      }
       return parsed.success
         ? { ok: true, value: parsed.data as StrategyResult }
         : invalid(parsed.error.issues)
@@ -250,6 +256,51 @@ function practiceRuntime(
         ? { ok: true, value: parsed.data }
         : invalid(parsed.error.issues)
     },
+  }
+}
+
+// Validation can check one real selection without creating a Match. Return
+// field paths only. A compiler or container failure supplies no verdict.
+export function checkStructuredOpening(checked: StrategyRevision) {
+  const revision = { ...checked, id: "practice:structured-v1:blue" }
+  const arenaVariant = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+    (a) => a.id === "arena:smoke:v1",
+  )!
+  const { state } = MATCH_KERNEL.createMachineV119({
+    matchId: "match:practice:opening",
+    seed: "seed:smoke:001:practice",
+    arenaVariant,
+    bottomPlayerId: "player:workshop-local",
+    topPlayerId: "player:opponent:reckless",
+    bottomStrategyRevisionId: revision.id,
+    topStrategyRevisionId: "practice:structured-v1:orange",
+    initialInitiativePlayerId: "player:workshop-local",
+  })
+  const input = createStrategyInputV119(state, state.players[0].id)
+  const container = openPracticeContainer(revision)
+  try {
+    let path = ""
+    const result = practiceRuntime(revision, container, (p) => {
+      path = p
+    }).selectActivations(input)
+    if (!result.ok) {
+      if ("systemFailure" in result)
+        throw new Error("Opening check unavailable")
+      if (path)
+        return `Smoke opening rejected at ${path}. Use soldierId and omit objective or give exactly targetX and targetY (integers 0–11) and signal (integer 0–15). Check for extra fields and return strategyMemory.`
+      return "Smoke opening selection failed (" + result.violation.type + ")."
+    }
+    const first = result.value.activationOrders[0]
+    if (
+      first &&
+      !input.mySoldiers.some(
+        (s) => s.id === first.soldierId && s.status === "ACTIVE",
+      )
+    )
+      return "Smoke opening rejected at soldierId. Choose one of your ACTIVE Soldiers."
+    return undefined
+  } finally {
+    container.close()
   }
 }
 
@@ -461,7 +512,12 @@ export function createPracticeServer() {
       if (req.url === "/validate-strategy") {
         try {
           const result = timePractice("validate", () =>
-            validatePracticeSource(data),
+            validatePracticeSource(
+              data,
+              data.orderContract === "structured-v1"
+                ? checkStructuredOpening
+                : undefined,
+            ),
           )
           return send(res, result.ok ? 200 : 422, result)
         } catch {

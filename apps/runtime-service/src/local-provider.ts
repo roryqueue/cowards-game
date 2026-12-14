@@ -244,7 +244,10 @@ function checkPracticeProvider(sourceFormat: Language, source: string) {
   return { ok: true as const, revision }
 }
 
-export function validatePracticeSource(data: Record<string, unknown>) {
+export function validatePracticeSource(
+  data: Record<string, unknown>,
+  checkOpening?: (revision: StrategyRevision) => string | undefined,
+) {
   const { sourceFormat, source } = data
   const kind = "strategyValidation"
   if (
@@ -271,6 +274,24 @@ export function validatePracticeSource(data: Record<string, unknown>) {
     sourceBytes,
     engineCompatibility,
   } = result.revision
+  const problem = checkOpening?.(result.revision)
+  if (problem)
+    return {
+      ok: false,
+      kind,
+      sourceFormat,
+      validation: {
+        ...validation,
+        valid: false,
+        errors: [
+          {
+            code: "ABI_MISMATCH" as const,
+            severity: "error" as const,
+            message: problem,
+          },
+        ],
+      },
+    }
   if (data.includePrivateArtifact !== true) {
     if (metadata.sourceArtifact) {
       delete metadata.sourceArtifact.bytesBase64

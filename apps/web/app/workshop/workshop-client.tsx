@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import type {
+  LocalOrderContract,
   StrategyArtifactSourceFormat,
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
@@ -160,6 +161,9 @@ export function WorkshopClient({
   const [sourceFormat, setSourceFormat] = useState<WorkshopEditorSourceFormat>(
     normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
   )
+  const [orderContract, setOrderContract] =
+    useState<LocalOrderContract>("json-v1")
+  const structured = orderContract === "structured-v1"
   const [isDirty, setIsDirty] = useState(false)
   // Preserve the unload warning even when browser storage is unavailable.
   const switching = useRef(false)
@@ -193,6 +197,7 @@ export function WorkshopClient({
   const draft = usePrivateDraft(draftKey, accountHandle, isDirty, {
     source,
     sourceFormat,
+    orderContract,
     label,
     notes,
   })
@@ -464,7 +469,11 @@ export function WorkshopClient({
       const response = await fetch("/api/workshop/validate", {
         method: "POST",
         headers: accountHeaders,
-        body: JSON.stringify({ source: nextSource, sourceFormat: format }),
+        body: JSON.stringify({
+          source: nextSource,
+          sourceFormat: format,
+          ...(structured ? { orderContract } : {}),
+        }),
       })
       const body = (await response.json()) as {
         checker?: WorkshopCheckerResponse
@@ -562,13 +571,26 @@ export function WorkshopClient({
     })
   }
 
-  const applyTemplate = (template: WorkshopTemplateSummary) => {
+  const applyTemplate = (
+    original: WorkshopTemplateSummary,
+    contract: LocalOrderContract = "json-v1",
+  ) => {
+    const template =
+      contract === "structured-v1" && original.structuredSource
+        ? {
+            ...original,
+            source: original.structuredSource,
+            label:
+              "Scout · " + sourceFormatLanguageLabel(original.sourceFormat),
+          }
+        : original
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
     replacePracticeDraft()
     focusSource()
-    setSelectedTemplateId(template.id)
+    setOrderContract(contract)
+    setSelectedTemplateId(contract === "structured-v1" ? "" : template.id)
     setSelectedAdvancedId("")
     setSelectedStarterId("")
     setSelectedSampleId("")
@@ -594,6 +616,7 @@ export function WorkshopClient({
     replacePracticeDraft()
     focusSource()
     setSelectedTemplateId("")
+    setOrderContract("json-v1")
     setSelectedStarterId(starter.id)
     setSelectedAdvancedId("")
     setSelectedSampleId("")
@@ -618,6 +641,7 @@ export function WorkshopClient({
     focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
+    setOrderContract("json-v1")
     setSelectedAdvancedId(advanced.id)
     setSelectedSampleId("")
     setSourceFormat("typescript")
@@ -640,6 +664,7 @@ export function WorkshopClient({
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
+    setOrderContract("json-v1")
     setSelectedSampleId(sample.id)
     setSourceFormat(normalizeEditorSourceFormat(sample.sourceFormat))
     setSource(sample.source)
@@ -689,7 +714,10 @@ export function WorkshopClient({
       const response = await fetch("/api/workshop/revisions", {
         method: "POST",
         headers: accountHeaders,
-        body: JSON.stringify(checked ?? { source, sourceFormat, label, notes }),
+        body: JSON.stringify({
+          ...(checked ?? { source, sourceFormat, label, notes }),
+          ...(structured ? { orderContract } : {}),
+        }),
       })
       const body = (await response.json()) as {
         error?: string
@@ -855,6 +883,9 @@ export function WorkshopClient({
     setSelectedStarterId("")
     setSelectedAdvancedId("")
     setSelectedSampleId("")
+    setOrderContract(
+      revisionId.includes(":structured-v1:") ? "structured-v1" : "json-v1",
+    )
     setSource(body)
     setReference(body)
     const language = normalizeEditorSourceFormat(saved.sourceFormat)
@@ -1050,6 +1081,8 @@ export function WorkshopClient({
       (run) =>
         run.arena === latest?.arena &&
         run.revisionId !== latest.revisionId &&
+        run.revisionId.includes(":structured-v1:") ===
+          latest.revisionId.includes(":structured-v1:") &&
         run.summary.status === "complete" &&
         run.summary.matches[0]?.topPlayerId === recentMatch?.topPlayerId,
     )
@@ -1205,6 +1238,7 @@ export function WorkshopClient({
                   onClick={() => {
                     const item = draft.saved!
                     onSourceChange(item.source)
+                    setOrderContract(item.orderContract ?? "json-v1")
                     setSourceFormat(item.sourceFormat)
                     setLabel(item.label)
                     setNotes(item.notes)
@@ -1228,15 +1262,17 @@ export function WorkshopClient({
                 Watch latest Match →
               </a>
             )}
-            {!isDirty && (!recentMatch || (starter && !submitted)) && (
-              <button
-                className="primary"
-                disabled={disabledRun}
-                onClick={() => void runDraft(true)}
-              >
-                Run Vanguard vs Reckless
-              </button>
-            )}
+            {!structured &&
+              !isDirty &&
+              (!recentMatch || (starter && !submitted)) && (
+                <button
+                  className="primary"
+                  disabled={disabledRun}
+                  onClick={() => void runDraft(true)}
+                >
+                  Run Vanguard vs Reckless
+                </button>
+              )}
             {latest && recentMatch && !isDirty && (
               <button
                 disabled={disabledRun}
@@ -1356,6 +1392,52 @@ export function WorkshopClient({
             {localPractice && (
               <>
                 <label>
+                  <span className="workshop-label">Order format</span>
+                  <select
+                    autoComplete="off"
+                    value={orderContract}
+                    disabled={!editorReady || quick || submitting}
+                    onChange={(e) => {
+                      const example = initialData.templates.find(
+                        (t) => t.sourceFormat === sourceFormat,
+                      )
+                      if (example)
+                        applyTemplate(
+                          example,
+                          e.target.value === "structured-v1"
+                            ? "structured-v1"
+                            : "json-v1",
+                        )
+                    }}
+                  >
+                    <option value="json-v1">JSON (default)</option>
+                    <option value="structured-v1">Structured orders</option>
+                  </select>
+                </label>
+                {structured ? (
+                  <div className={styles.hint}>
+                    <strong>Scout · Approach (5, 5) and face a blocker</strong>
+                    <span>
+                      Choose each soldierId with an optional objective. Give
+                      exactly three integers. targetX and targetY must lie
+                      inside the current board, including its edges. signal is
+                      0–15. Omit objective for no order. Null, extra fields,
+                      decimals and strings fail.
+                    </span>
+                    <span>
+                      You define the signal. The target stays fixed while the
+                      grid refreshes each Cycle. Validate source checks Blue’s
+                      first Smoke selection. Later orders are checked during
+                      play.
+                    </span>
+                  </div>
+                ) : (
+                  <p className="workshop-muted">
+                    An optional JSON objective can use up to 1,024 bytes.
+                    Switching format loads a fresh example.
+                  </p>
+                )}
+                <label>
                   <span className="workshop-label">Strategy language</span>
                   <select
                     autoComplete="off"
@@ -1365,7 +1447,7 @@ export function WorkshopClient({
                       const starter = initialData.templates.find(
                         (item) => item.sourceFormat === event.target.value,
                       )
-                      if (starter) applyTemplate(starter)
+                      if (starter) applyTemplate(starter, orderContract)
                     }}
                   >
                     {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
@@ -1385,6 +1467,7 @@ export function WorkshopClient({
               </>
             )}
             {localPractice &&
+              !structured &&
               sourceFormat === "typescript" &&
               contactExample &&
               source !== contactExample.source &&
@@ -1544,17 +1627,32 @@ export function WorkshopClient({
             )}
           </section>
 
-          {localPractice && (
-            <PracticeSeriesPanel
-              presetId={selectedPresetId}
-              onPresetChange={setSelectedPresetId}
-              opponents={practiceOpponents}
-              revision={selectedRevision}
-              enabled={practiceLaunch.enabled}
-              message={practiceLaunch.message}
-              revisions={revisions}
-            />
-          )}
+          {localPractice &&
+            ((
+              selectedRevision
+                ? selectedRevision.id.includes(":structured-v1:")
+                : structured
+            ) ? (
+              <section className="workshop-panel">
+                <h2 className="workshop-heading">Structured orders</h2>
+                <p>
+                  Play Cautious or Reckless in a single Match, or pair two
+                  Structured orders revisions in{" "}
+                  <a href="/competitions">Competitions</a>. Practice series use
+                  JSON.
+                </p>
+              </section>
+            ) : (
+              <PracticeSeriesPanel
+                presetId={selectedPresetId}
+                onPresetChange={setSelectedPresetId}
+                opponents={practiceOpponents}
+                revision={selectedRevision}
+                enabled={practiceLaunch.enabled}
+                message={practiceLaunch.message}
+                revisions={revisions}
+              />
+            ))}
           <section className="workshop-panel workshop-validation-panel">
             <h2 className="workshop-heading">Validation</h2>
             <p>
@@ -1805,6 +1903,9 @@ export function WorkshopClient({
                       onClick={() => setSelectedRevisionId(revision.id)}
                     >
                       {revision.label ?? "Untitled revision"}
+                      {revision.id.includes(":structured-v1:")
+                        ? " · Structured orders"
+                        : ""}
                     </button>
                     <p className="workshop-muted">
                       {new Date(revision.createdAt).toLocaleString()} ·{" "}
@@ -2177,6 +2278,9 @@ export function WorkshopClient({
                   .map((revision) => (
                     <option key={revision.id} value={revision.id}>
                       {revision.label ?? revision.sourceHash.slice(0, 10)}
+                      {revision.id.includes(":structured-v1:")
+                        ? " · Structured orders"
+                        : ""}
                       {localPractice && revision.label
                         ? ` · ${sourceFormatLanguageLabel(revision.sourceFormat)} · ${revision.sourceHash.slice(0, 10)}`
                         : ""}

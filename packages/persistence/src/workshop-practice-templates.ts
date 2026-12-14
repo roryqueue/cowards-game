@@ -2,7 +2,7 @@ import { STRATEGY_RUNTIME_ABI_VERSION } from "@cowards/spec"
 
 // Editable examples for the loopback Workshop only. The pinned contract
 // examples stay unchanged, including their historical selection behavior.
-export const practiceRustSource = String.raw`use std::io::{self, Read};
+const rustIO = String.raw`use std::io::{self, Read};
 
 fn first_active(input: &str) -> Option<&str> {
     // The engine supplies compact JSON. Only read IDs in mySoldiers.
@@ -13,7 +13,8 @@ fn first_active(input: &str) -> Option<&str> {
         }
     }
     None
-}
+}`
+export const practiceRustSource = String.raw`${rustIO}
 
 fn main() {
     let mut input = String::new();
@@ -40,7 +41,7 @@ fn main() {
     println!(r#"{{"ok":true,"abiVersion":"${STRATEGY_RUNTIME_ABI_VERSION}","value":{}}}"#, value);
 }`
 
-export const practiceZigSource = String.raw`const In = extern struct { buf: [*]u8, len: usize };
+const zigIO = String.raw`const In = extern struct { buf: [*]u8, len: usize };
 const Out = extern struct { buf: [*]const u8, len: usize };
 extern "wasi_snapshot_preview1" fn fd_read(u32, *const In, usize, *usize) u16;
 extern "wasi_snapshot_preview1" fn fd_write(u32, *const Out, usize, *usize) u16;
@@ -79,7 +80,8 @@ fn firstActive(input: []const u8) ?[]const u8 {
         rows = rows[end+3..];
     }
     return null;
-}
+}`
+export const practiceZigSource = String.raw`${zigIO}
 
 export fn _start() void {
     var buf: [32768]u8 = undefined;
@@ -116,3 +118,130 @@ export fn _start() void {
     }
     write("}}\n");
 }`
+
+// One scout approaches (5,5), which survives every contraction on both
+// arenas. Signal 1 means face a blocker instead of pushing through it.
+// The WASI examples read only these compact engine fields, not arbitrary JSON.
+export const structuredExamples = {
+  typescript: `export default {
+  selectActivations(input) {
+    const scout = input.mySoldiers.find(s => s.status === "ACTIVE")
+    const objective = { targetX: 5, targetY: 5, signal: 1 }
+    return {
+      activationOrders: scout ? [{ soldierId: scout.id, objective }] : [],
+      strategyMemory: null
+    }
+  },
+  soldierBrain(input) {
+    const { x, y } = input.self.position
+    const { targetX, targetY, signal } = input.objective
+    const dx = y === targetY ? Math.sign(targetX - x) : 0
+    const dy = Math.sign(targetY - y)
+    const direction = dy < 0 ? "UP" : dy > 0 ? "DOWN" : dx < 0 ? "LEFT" : "RIGHT"
+    // Check again each Cycle. Signal 1 means face a new blocker.
+    const next = input.awarenessGrid.cells.find(c => c.dx === dx && c.dy === dy)
+    const wait = (!dx && !dy) || (signal === 1 && next.contents !== "EMPTY")
+    return { action: { type: wait ? "TURN" : "MOVE", direction }, soldierMemory: null }
+  }
+}`,
+  python: `def select_activations(input):
+    active = [s for s in input["mySoldiers"] if s["status"] == "ACTIVE"]
+    order = {"targetX": 5, "targetY": 5, "signal": 1}
+    orders = [{"soldierId": s["id"], "objective": order} for s in active[:1]]
+    return {"activationOrders": orders, "strategyMemory": None}
+
+
+def soldier_brain(input):
+    p, order = input["self"]["position"], input["objective"]
+    x = order["targetX"] - p["x"]
+    y = order["targetY"] - p["y"]
+    # Check again each Cycle. Signal 1 means face a new blocker.
+    if y:
+        direction, index = ("UP", 7) if y < 0 else ("DOWN", 17)
+    else:
+        direction, index = ("LEFT", 11) if x < 0 else ("RIGHT", 13)
+    blocked = input["awarenessGrid"]["cells"][index]["contents"] != "EMPTY"
+    wait = (not x and not y) or (order["signal"] == 1 and blocked)
+    action = {"type": "TURN" if wait else "MOVE", "direction": direction}
+    return {"action": action, "soldierMemory": None}`,
+  rust: String.raw`${rustIO}
+
+fn main() {
+    let mut input = String::new();
+    io::stdin().read_to_string(&mut input).unwrap();
+    let value = if input.contains(r#""methodName":"soldierBrain""#) {
+        let number = |key: &str| -> i32 {
+            let rest = input.split_once(key).unwrap().1;
+            rest.split([',','}']).next().unwrap().parse().unwrap()
+        };
+        let x = number(r#""targetX":"#) - number(r#""x":"#);
+        let y = number(r#""targetY":"#) - number(r#""y":"#);
+        let (direction, index) = if y < 0 { ("UP",7) } else if y > 0 { ("DOWN",17) }
+            else if x < 0 { ("LEFT",11) } else { ("RIGHT",13) };
+        // Grid cells are row-major. Signal 1 means face a new blocker.
+        let next = input.split(r#""contents":""#).nth(index+1).unwrap();
+        let wait = (x==0 && y==0) || (number(r#""signal":"#)==1 && !next.starts_with("EMPTY"));
+        let kind = if wait { "TURN" } else { "MOVE" };
+        format!(r#"{{"action":{{"type":"{}","direction":"{}"}},"soldierMemory":null}}"#,kind,direction)
+    } else {
+        let order = match first_active(&input) {
+            Some(id) => format!(r#"{{"soldierId":"{}","objective":{{"targetX":5,"targetY":5,"signal":1}}}}"#,id),
+            None => String::new(),
+        };
+        format!(r#"{{"activationOrders":[{}],"strategyMemory":null}}"#,order)
+    };
+    println!(r#"{{"ok":true,"abiVersion":"${STRATEGY_RUNTIME_ABI_VERSION}","value":{}}}"#,value);
+}`,
+  zig: String.raw`${zigIO}
+
+fn after(text: []const u8, key: []const u8) []const u8 {
+    return text[(find(text,key).? + key.len)..];
+}
+
+fn number(text: []const u8, key: []const u8) i32 {
+    var n: i32 = 0;
+    for (after(text,key)) |c| {
+        if (c < '0' or c > '9') break;
+        n = n*10 + (c-'0');
+    }
+    return n;
+}
+
+export fn _start() void {
+    var buf: [32768]u8 = undefined;
+    var size: usize = 0;
+    while (size < buf.len) {
+        const row = In{ .buf = buf[size..].ptr, .len = buf.len - size };
+        var n: usize = 0;
+        if (fd_read(0, &row, 1, &n) != 0 or n == 0) break;
+        size += n;
+    }
+    const input = buf[0..size];
+    write("{\"ok\":true,\"abiVersion\":\"${STRATEGY_RUNTIME_ABI_VERSION}\",\"value\":{");
+    if (find(input,"\"methodName\":\"soldierBrain\"") != null) {
+        const x = number(input,"\"targetX\":") - number(input,"\"x\":");
+        const y = number(input,"\"targetY\":") - number(input,"\"y\":");
+        const index: usize = if (y<0) 7 else if (y>0) 17 else if (x<0) 11 else 13;
+        const dir: []const u8 = if (y<0) "UP" else if (y>0) "DOWN" else if (x<0) "LEFT" else "RIGHT";
+        // Grid cells are row-major. Signal 1 means face a new blocker.
+        var next: []const u8 = input;
+        for (0..index+1) |_| next = after(next,"\"contents\":\"");
+        const blocked = (find(next,"EMPTY") orelse 1) != 0;
+        const wait = (x==0 and y==0) or (number(input,"\"signal\":")==1 and blocked);
+        write("\"action\":{\"type\":\"");
+        write(if (wait) "TURN" else "MOVE");
+        write("\",\"direction\":\"");
+        write(dir);
+        write("\"},\"soldierMemory\":null");
+    } else {
+        write("\"activationOrders\":[");
+        if (firstActive(input)) |id| {
+            write("{\"soldierId\":\"");
+            write(id);
+            write("\",\"objective\":{\"targetX\":5,\"targetY\":5,\"signal\":1}}");
+        }
+        write("],\"strategyMemory\":null");
+    }
+    write("}}\n");
+}`,
+}
