@@ -39,6 +39,10 @@ try {
           box.x + box.width <= width &&
           box.y + box.height <= height,
       )
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("canvas").getContext("2d").isContextLost(),
+      )
       const cells = await canvas.evaluate((el) => {
         const ctx = el.getContext("2d")
         const found = []
@@ -85,16 +89,16 @@ try {
       )
     }
     await page.goto(
-      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-gates@1633",
+      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-both@1524",
     )
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1633",
+      () => document.querySelector("#jump").value === "1524",
     )
     await page.locator("#skip").check()
     await page.locator("#speed").selectOption("720")
     await page.locator("#play").click()
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1841",
+      () => document.querySelector("#jump").value === "1573",
     )
     await page.locator("#play").click()
     assert.match(await page.locator("#event").textContent(), /NO ADVANCE/)

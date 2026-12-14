@@ -259,7 +259,9 @@
       </aside>
     </main>
     <script>
-      const { games, openings, sprites } = /*DATA*/ null
+      const { games, openings, sprites, passages } = /*DATA*/ null
+      if (passages)
+        document.querySelector("header small").textContent = "V2.2 · PASSAGES"
       const el = (id) => document.getElementById(id)
       const board = document.querySelector("canvas"),
         ctx = board.getContext("2d")
@@ -290,6 +292,7 @@
       }
       el("match").hidden = !groups.length
       let setup, game, frames, index, timer
+      board.addEventListener("contextrestored", () => show(index))
       function load(i, sequence = 0) {
         pause()
         setup = openings[i]
@@ -457,14 +460,24 @@
         pause()
         seek(+el("jump").value)
       }
-      const clips = [
-        ["scout-pincer-0-wings@294", "A costly Push"],
-        ["scout-pincer-0-both@252", "Crossing threats"],
-        ["scout-local-1-both@1987", "Two open backs"],
-        ["pincer-haven-0-both@1698", "The chase"],
-        ["local-haven-0-gates@1138", "One way out"],
-        ["scout-local-0-gates@1633", "A long wait"],
-      ]
+      const clips = passages
+        ? [
+            ["pincer-haven-1-center@1563", "Five against one"],
+            ["pincer-haven-1-flanks@1984", "Waiting for contraction"],
+            ["scout-local-0-center@1222", "Two backs, one Push"],
+            ["scout-local-2-center@352", "Down the middle"],
+            ["scout-local-2-flanks@584", "Turning the tables"],
+            ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+            ["scout-pincer-0-both@252", "Gates + Wings · Crossing threats"],
+          ]
+        : [
+            ["scout-pincer-0-wings@294", "A costly Push"],
+            ["scout-pincer-0-both@252", "Crossing threats"],
+            ["scout-local-1-both@1987", "Two open backs"],
+            ["pincer-haven-0-both@1698", "The chase"],
+            ["local-haven-0-gates@1138", "One way out"],
+            ["scout-local-0-gates@1633", "A long wait"],
+          ]
       for (const [target, name] of clips) {
         if (games.some((g) => target.startsWith(g.key + "@")))
           el("clips").add(new Option(name, target))

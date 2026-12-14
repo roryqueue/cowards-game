@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { resolveMove } from "@cowards/engine"
+import { findBackstabPairs, isWithinBounds, resolveMove } from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
 const { createCandidateInitialGameStateV119: create } = await import(
@@ -184,6 +184,42 @@ if (process.argv.includes("--recordings")) {
             Buffer.from(JSON.stringify(c)),
           ),
         )
+      },
+    )
+  const chase = matrix.find((r) => r.key === "pincer-haven-1-center")
+  if (chase)
+    test(
+      "Pincer's last Soldier could reach the next ring in the five remaining Cycles",
+      { skip: !existsSync(".strategy-lab/passages/" + chase.key + ".ok") },
+      () => {
+        const { c, replay } = verify(chase)
+        const actor = "bottom-soldier-7"
+        const choices = c.events
+          .slice(1738, 1771)
+          .filter((e) => e.type === "ACTION_EMITTED")
+        assert.equal(choices.length, 5)
+        for (const e of choices) {
+          assert.equal(e.context.soldierId, actor)
+          assert.equal(e.payload.action.type, "TURN")
+        }
+        assert.equal(c.events[1771].type, "CONTRACTION_RESOLVED")
+        assert.equal(c.events[1773].payload.soldierId, actor)
+        assert.equal(c.events[1773].payload.reason, "BOARD_CONTRACTION")
+        let board = replay.states[1737].board
+        assert.equal(
+          resolveMove(board, actor, "LEFT").events[0].payload.reason,
+          "IMMEDIATE_REVERSAL",
+        )
+        // Check only geometry and Backstabs. No new Strategy call or Match.
+        for (const direction of ["DOWN", "DOWN", "DOWN", "DOWN", "LEFT"]) {
+          const step = resolveMove(board, actor, direction)
+          assert(step.advanced)
+          board = step.state
+          assert.deepEqual(findBackstabPairs(board), [])
+        }
+        const end = board.soldiers.find((s) => s.id === actor)
+        assert.deepEqual(end.position, { x: 9, y: 6 })
+        assert(isWithinBounds(end.position, replay.states[1771].board.bounds))
       },
     )
   // Counterfactual for the report. No guest call, follow-on Cycle or payoff.
