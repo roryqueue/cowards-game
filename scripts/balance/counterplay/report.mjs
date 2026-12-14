@@ -63,18 +63,19 @@ for (const row of rows) {
       stamp: d.stamp,
       brief: trace(d),
       contact: d.contact,
+      repeatBlock: d.repeatBlock,
     })),
   }
   groups.set(group, series)
   for (const d of actions)
     if (
-      d.pushRevealed ||
+      d.rearAfterReveal ||
       d.screen ||
       d.type === "TURN_TO_STONE" ||
       d.landing === "UNKNOWN" ||
       d.reveal
     )
-      probes.push([key, d.reveal, d.pushRevealed, d.screen, ...trace(d)])
+      probes.push([key, d.reveal, d.rearAfterReveal, d.screen, ...trace(d)])
 }
 
 const complete = [...groups.values()].filter((g) => arms.every((a) => g[a]))
@@ -134,6 +135,7 @@ for (const a of arms) {
             contact: count(acts, (d) => d.contact),
             blind: count(acts, (d) => d.brief[11] === "UNKNOWN"),
             blocked: count(acts, (d) => d.brief[10] === "PUSH_BLOCKED"),
+            repeatBlock: count(acts, (d) => d.repeatBlock),
           },
         ]
       }),

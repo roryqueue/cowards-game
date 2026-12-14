@@ -166,7 +166,19 @@ export function decisions(c, row) {
       toX: x + dx,
       toY: y + dy,
       reveal: reveal.length,
-      pushRevealed: push && reveal.some((p) => p.dx === dx && p.dy === dy),
+      rearAfterReveal:
+        type === "MOVE" &&
+        (effect === "MOVE_ADVANCED" || effect === "PUSH_RESOLVED") &&
+        reveal.some((p) => {
+          const [u, v] = step[p.facing]
+          return p.dx - u === dx && p.dy - v === dy
+        }),
+      repeatBlock:
+        effect === "PUSH_BLOCKED" &&
+        prev?.effect === "PUSH_BLOCKED" &&
+        prev.direction === direction &&
+        prev.x === x &&
+        prev.y === y,
       screen: shadow.some((p) =>
         voluntary.has(
           coordinates(x + Math.trunc(p.dx / 2), y + Math.trunc(p.dy / 2)),
@@ -218,7 +230,8 @@ export function metrics(c, actions) {
     shadow: count((d) => d.shadow),
     screen: count((d) => d.screen),
     reveal: count((d) => d.reveal),
-    pushRevealed: count((d) => d.pushRevealed),
+    rearAfterReveal: count((d) => d.rearAfterReveal),
+    repeatBlock: count((d) => d.repeatBlock),
     sideStep: count((d) => d.sideStep),
   }
 }
