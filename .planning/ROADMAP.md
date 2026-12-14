@@ -20,6 +20,10 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 [Directional Arcade sprites and petrification](v2.2.2.md) are implemented locally. [Replay examples](../docs/replay-art.md) cover the two effects. The next spectator check can ask which way each Soldier faces on a phone.
 
+## v2.2.3 · Replay and rematch fixes
+
+[Implemented locally](v2.2.3.md). The [offline viewer](../docs/replay-art.md#offline-arena-viewer) shows four facings and neutral STONE. [Solo comparison](../docs/soldier-training.md#comparing-solo-matches) checks opponent versions and labels settings changes. The arena study remains paused.
+
 ## v2.2 · Arena and formation experiments
 
 The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wide Flanks trials](v2.2-flanks.md), [wall trials](v2.2-wall.md) and [Turning Pockets with Latch](v2.2-turns.md) are complete. Work is paused.
@@ -28,9 +32,8 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 ## Proposed next sessions
 
-1. [v2.2.3 · Replay and rematch fixes](v2.2.3.md) restores the research viewer’s STONE sprites, clarifies facing and checks opponent versions before offering comparisons.
-2. [v2.3 · Coach your team](v2.3.md) lets a human explain a decision, try one tactical change and choose a revision to field. Players can edit directly or review a pasted proposal.
-3. [v2.4 · Local exhibition rehearsal](v2.4-local.md) tests a fixed training budget and a final matchup with local files and labelled fixtures. It produces no public ranking.
+1. [v2.3 · Coach your team](v2.3.md) lets a human explain a decision, try one tactical change and choose a revision to field. Players can edit directly or review a pasted proposal.
+2. [v2.4 · Local exhibition rehearsal](v2.4-local.md) tests a fixed training budget and a final matchup with local files and labelled fixtures. It produces no public ranking.
 
 These are fresh-session prompts. The separate new-author trial and Latch revision remain paused.
 

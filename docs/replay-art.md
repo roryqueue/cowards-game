@@ -31,3 +31,19 @@ A Push and the mover’s subsequent Advance have separate frames. Confirmations 
 ## Story timing
 
 `match-story.ts` selects public changes. `exchanges.ts` links consecutive visible effects within the recorded Cycle or the same Soldier’s no-Advance cleanup at Activation close. It compares ACTIVE counts immediately around a contraction. A reversal requires a change in the sign of the lead. The cut favors different kinds of events and reserves a final reveal. It holds a lead-in for 1.1 seconds where available, a question for 2.4, intermediate effects for 1.55 each and the consequence for 3.15. The last position and result get another 4.5 seconds. These timings are independent of the full timeline speed.
+
+## Offline arena viewer
+
+The [study generator](../scripts/balance/arenas/view.mjs) embeds a separate set of still sprites. The packed square’s remainder modulo five selects UP, RIGHT, DOWN, LEFT or STONE, in that order. ACTIVE Soldiers also have a facing arrow. STONE uses all 16 frozen rows with no arrow. Number colour retains the team. The staged lesson uses its own arrows.
+
+Existing HTML keeps its embedded art. With the verified Turning Pockets recordings and pinned snapshot already present, rebuild into a temporary directory from the repository root. These commands read the saved Matches without playing new ones.
+
+```sh
+export ARENA_STUDY=turns ARENA_VIEW_DIR="$(mktemp -d)"
+node --import tsx scripts/balance/arenas/view.mjs preview
+node --import tsx scripts/balance/arenas/view.mjs
+node --import tsx scripts/balance/arenas/browser.mjs
+open "$ARENA_VIEW_DIR/watch.html"
+```
+
+Choose **Pockets · The reply to Haven**. Seek to #2039 and watch Blue 8 at (7,7). The next visible event, #2041, shows a grey statue with a blue number. Step back to see the downward facing again. These are study event numbers, separate from the public Smoke recordings.

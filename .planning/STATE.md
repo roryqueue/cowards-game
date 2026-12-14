@@ -8,6 +8,8 @@ last_updated: "2026-12-14"
 
 # Project state
 
+**[v2.2.3 implemented locally](v2.2.3.md#local-verification) · December 14, 2026.** The [offline study viewer](../docs/replay-art.md#offline-arena-viewer) shows directional ACTIVE Soldiers and grey STONE. [Solo rematches](../docs/soldier-training.md#comparing-solo-matches) warn about changed or unknown opponent versions. Comparison skips incompatible runs and prefers matching settings. No migration, opponent retuning or change to the fixed series. Publishing and release remain with the owner.
+
 **v2.2 paused after the wall trials · December 14, 2026.** [Report and commands](v2.2-turns.md) · [Manifest](v2.2-turns.json) · [Wall trials](v2.2-wall.md) · [Wide Flanks trials](v2.2-flanks.md) · [Wider passages](v2.2-passages.md) · [First round](v2.2-results.md). Turning Pockets is first on the [author-testing shortlist](v2.2-turns.md#next-author-trial). The original four-wide wall is the control. Local swept Haven, Haven swept Pincer and Pincer swept Local. [Latch](../scripts/balance/arenas/latch.ts) went 13–3 on the original four-wide wall and 5–9 with two draws on the revision. The new-author trial and Latch revision have not started. Keep empty Wings first for spectators and Split Posts as the second author-testing candidate.
 
 The 56 new starts and 24 verified controls formed 40 matched pairs of layouts. Execution took 18m 39s with two byte-identical repeats. No system failures or player violations. Run `open .strategy-lab/turns/watch.html` and choose **Watch examples → Pockets · One step too soon**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
