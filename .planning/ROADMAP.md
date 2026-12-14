@@ -16,6 +16,10 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 [Soldier training](../docs/soldier-training.md) is implemented locally. Cautious and Reckless use a shared, editable TypeScript helper in new solo Matches. The Workshop offers both examples and the helper separately. The original recording, previous revisions and fixed series retain their original decisions.
 
+## v2.2.2 · Facing and petrification
+
+[Directional Arcade sprites and petrification](v2.2.2.md) are implemented locally. [Replay examples](../docs/replay-art.md) cover the two effects. The next spectator check can ask which way each Soldier faces on a phone.
+
 ## v2.2 · Arena and formation experiments
 
 The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wide Flanks trials](v2.2-flanks.md), [wall trials](v2.2-wall.md) and [Turning Pockets with Latch](v2.2-turns.md) are complete. Work is paused.

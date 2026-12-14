@@ -12,6 +12,8 @@ last_updated: "2026-12-14"
 
 The 56 new starts and 24 verified controls formed 40 matched pairs of layouts. Execution took 18m 39s with two byte-identical repeats. No system failures or player violations. Run `open .strategy-lab/turns/watch.html` and choose **Watch examples → Pockets · One step too soon**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
 
+**[v2.2.2 implemented locally](v2.2.2.md) · December 14, 2026.** Arcade Soldiers now face four ways without arrows. [Compare a Backstab and a no-Advance petrification](../docs/replay-art.md) at #500 and #1199 in the trained recording. The original #478 shows a simultaneous Backstab. Classic keeps its arrows and timing. The arena study remains paused.
+
 ## Earlier local work
 
 **v2.2.1 implemented locally · December 14, 2026.** [Soldier training](../docs/soldier-training.md) gives Cautious and Reckless distinct priorities on top of shared movement checks. Open **Soldier training · TypeScript** in the local Workshop to load either opponent or append the helper to a draft. Players still control their own Actions. Only new solo opponents and the featured recording change. Existing Chronicles and the fixed series retain their original opponents.

@@ -41,7 +41,7 @@ function explain(
     if (event.type === "BACKSTAB_RESOLVED" || reason === "BACKSTAB")
       return [
         "Backstab",
-        `The circled Soldier faces ${facing?.toLowerCase() ?? "the arrow’s direction"}. Who stands behind it? The attacker can face any direction.`,
+        `${facing ? "The circled Soldier faces " + facing.toLowerCase() + "." : "Check the circled Soldier."} Who stands behind it? The attacker can face any direction.`,
         `An enemy stood directly behind the circled Soldier${facing ? " as it faced " + facing.toLowerCase() : ""}.`,
       ] as const
     if (reason === "NO_ADVANCE")

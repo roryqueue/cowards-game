@@ -59,7 +59,7 @@ export function caption(
     if (event.type === "MATCH_ENDED")
       return "Count the ACTIVE Soldiers. Who’s left?"
     if (event.type === "BACKSTAB_RESOLVED")
-      return "Check the arrows. Whose back is exposed?"
+      return "Which way are they facing? Whose back is exposed?"
     if (event.type === "PUSH_RESOLVED" || event.type === "PUSH_BLOCKED")
       return (
         actor +
@@ -78,10 +78,7 @@ export function caption(
     case "MOVE_ADVANCED": {
       const prior = data.timeline[index - 1]
       if (prior?.type === "PUSH_RESOLVED" && sameCycle(prior, event))
-        return (
-          actor +
-          " Advances into the gap. Check the arrows at the landing square."
-        )
+        return actor + " Advances into the gap. Whose back is exposed there?"
       const facing = data.states[index]!.board.soldiers.find(
         (s) => s.id === p.soldierId,
       )?.facing
@@ -188,7 +185,7 @@ export function caption(
     case "RUNTIME_VIOLATION":
       return "Runtime violation. Check the public event."
     case "MATCH_STARTED":
-      return "Match start · Arrows show facing. Keep an eye on the square behind each Soldier."
+      return "Match start · Keep an eye on the square behind each Soldier."
     default:
       return event.context.soldierId ? actor + " · " + event.label : event.label
   }

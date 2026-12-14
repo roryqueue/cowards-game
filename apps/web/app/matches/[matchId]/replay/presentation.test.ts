@@ -1,3 +1,5 @@
+import type { Direction } from "@cowards/spec"
+import { soldierFrame } from "./petrification.js"
 import { it, expect } from "vitest"
 import { firstRecording } from "../../../learn/recording.js"
 import { createReplayFixtureData } from "../../replay-fixture.js"
@@ -81,4 +83,82 @@ it("follows the public practice opponent across seats", () => {
     side: "Blue",
   })
   expect(look.top.art).toBe("rook")
+})
+
+it("shows four distinct poses for both costumes in either seat and rests on a neutral statue", () => {
+  for (const seats of [
+    { bottom: "a", top: "b" },
+    { bottom: "b", top: "a" },
+  ]) {
+    const look = presentation(data.metadata, false, seats)
+    for (const team of [look.bottom, look.top]) {
+      const draw = (facing: Direction, stoneRows = 0, shock = false) =>
+        pixels(team, { facing, shock, stoneRows })
+      const directions = ["UP", "RIGHT", "DOWN", "LEFT"] as const
+      expect(draw("DOWN")).toEqual(pixels(team))
+      expect(new Set(directions.map((d) => JSON.stringify(draw(d)))).size).toBe(
+        4,
+      )
+      for (const d of directions) {
+        expect(draw(d, 16, true)).toEqual(draw("DOWN", 16))
+        for (const shock of [true, false]) {
+          const sprite = draw(d, 0, shock)
+          expect(
+            sprite.every(({ x, y }) => x >= 0 && x < 16 && y >= 0 && y < 16),
+          ).toBe(true)
+          expect(sprite).toHaveLength(
+            new Set(sprite.map((p) => p.x + 16 * p.y)).size,
+          )
+        }
+      }
+      expect(draw("LEFT")).toEqual(
+        draw("RIGHT").map((p) => ({ ...p, x: 15 - p.x })),
+      )
+    }
+  }
+})
+
+it("strikes simultaneous victims from their previous facing and freezes them once", () => {
+  const pair = buildReplayBoardModel(data, 478, null)
+  expect(effectDuration(pair, "Arcade")).toBe(760)
+  expect(effectDuration(pair, "Classic")).toBe(460)
+  const victims = pair.soldiers.filter((s) => s.motion === "backstab")
+  expect(victims).toHaveLength(2)
+  for (const victim of victims) {
+    expect(soldierFrame({ ...victim, facing: null }, 0.2).pose).toEqual({
+      facing: victim.previousFacing,
+      shock: true,
+      stoneRows: 0,
+    })
+    expect(soldierFrame(victim, 0.56).pose.stoneRows).toBe(8)
+    expect(soldierFrame(victim, 1)).toMatchObject({
+      pose: { stoneRows: 16, shock: false },
+      jump: 0,
+      land: 0,
+    })
+  }
+  const next = buildReplayBoardModel(data, 479, null)
+  expect(
+    next.soldiers.some((s) => s.motion === "backstab" || s.motion === "stone"),
+  ).toBe(false)
+  for (const v of victims) {
+    const still = next.soldiers.find((s) => s.id === v.id)!
+    expect(soldierFrame(still, 0).pose.stoneRows).toBe(16)
+  }
+})
+
+it("petrifies without a strike on a recorded no-Advance change", () => {
+  const trained = firstRecording(undefined, "trained")
+  if (trained.status !== "ready") throw Error("missing trained recording")
+  const model = buildReplayBoardModel(trained, 1199, null)
+  const soldier = model.soldiers.find((s) => s.motion === "stone")!
+  expect(effectDuration(model, "Arcade")).toBe(620)
+  const rows = Array.from({ length: 101 }, (_, i) => {
+    const frame = soldierFrame(soldier, i / 100)
+    expect(frame.strike).toBe(1)
+    expect(frame.pose.shock).toBe(false)
+    return frame.pose.stoneRows
+  })
+  expect([...new Set(rows)]).toEqual(Array.from({ length: 17 }, (_, i) => i))
+  expect(rows).toEqual(rows.slice().sort((a, b) => a - b))
 })

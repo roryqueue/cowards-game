@@ -7,20 +7,24 @@ The [replay client](../apps/web/app/matches/%5BmatchId%5D/replay/replay-client.t
 In [the replay folder](../apps/web/app/matches/%5BmatchId%5D/replay/) start with these files.
 
 - `presentation.ts` assigns Smoke to the foundry and Standard Cross to the garden. `scenery.tsx` draws the distant landscape. `arcade.ts` paints the 24-pixel floor tiles, playable rim, void and terrain blocks from the recorded board bounds. Background art has no collision or visibility meaning.
-- `pixel-art.ts` contains two 16×16 masks. Edit the masks to change both the score portraits and Pixi sprites. In a duel the earlier public handle in string order wears the round helmet and the other wears fox ears. This keeps the costumes stable across the two seats of a pairing. A different opponent can change the costume. In solo practice the built-in opponent wears fox ears. The bottom side always has a Blue stripe, the top side two Orange studs. Large cells show every Soldier number. Compact cells reserve numbers for the selection and the current Action. A grey statue has no facing arrow. Classic uses numbered pieces and diamonds, with arrows taking priority on compact boards.
+- `pixel-art.ts` holds 16×16 front, back, profile and statue masks for each costume. Score portraits use the front. On the board, two eyes mean DOWN, a visible back means UP and the brim or muzzle points RIGHT or LEFT. LEFT mirrors the RIGHT profile. In a duel the earlier public handle in string order wears the round helmet and the other wears fox ears. This keeps the costumes stable across the two seats of a pairing. A different opponent can change the costume. In solo practice the built-in opponent wears fox ears. The bottom side always has a Blue stripe, the top side two Orange studs. Large cells show every Soldier number. Compact cells reserve numbers for the selection and the current Action. A grey statue uses the same pose for every facing. Classic uses numbered pieces and diamonds, with arrows taking priority on compact boards.
 - `presentation-controls.tsx` stores the viewer’s preset and motion choice on this browser. Missing arena art falls back to Classic. No server settings or external assets are needed.
 - `replay-board-model.ts` derives transitions from consecutive public positions. `presentation.ts` supplies durations. `replay-board.tsx` projects both looks into the same Pixi canvas, stops the automatic ticker and draws only on demand. The texture cache belongs to the mounted board.
 
 | Chronicle change             | Arcade frame sequence                                                                | Maximum |
 | ---------------------------- | ------------------------------------------------------------------------------------ | ------: |
 | MOVE_ADVANCED                | Hop from the prior square, leave a short trail, settle facing the recorded direction |  225 ms |
-| TURN_RESOLVED                | Update the arrow and mark the acting square                                          |  160 ms |
+| TURN_RESOLVED                | Change the pose and mark the acting square                                           |  160 ms |
 | MOVE_BLOCKED or PUSH_BLOCKED | Shake in place and mark with a red cross                                             |  205 ms |
 | PUSH_RESOLVED                | Mover leans and recoils, target tips and slides, chevrons mark the vacated square    |  310 ms |
-| BACKSTAB_RESOLVED            | Startled eyes, then all newly petrified Soldiers become statues together             |  460 ms |
-| SOLDIER_STONED               | Squash into a statue on an actual status change                                      |  380 ms |
+| BACKSTAB_RESOLVED            | Strike from behind, recoil, then petrify all new victims together                    |  760 ms |
+| SOLDIER_STONED               | Freeze from the feet up, scatter chips and settle onto a plinth                      |  620 ms |
 | FALLEN transition            | Tumble past the old edge, leaving a cross on the former square                       |  400 ms |
 | CONTRACTION_RESOLVED         | Crack the lost ring and show every fall together                                     |  530 ms |
+
+`petrification.ts` uses the last ACTIVE facing during the transition. Each frozen row replaces the corresponding costume row. Once all 16 rows are stone, both palettes share one statue texture per costume. The foot marks retain the side. Each Backstab uses its own victim’s back, regardless of the attacker’s facing. Classic keeps its original timing.
+
+To compare, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500. Blue 8 becomes STONE without an Advance at #1199.
 
 A Push and the mover’s subsequent Advance have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of one event interval and shows stills at 8× and above. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
 

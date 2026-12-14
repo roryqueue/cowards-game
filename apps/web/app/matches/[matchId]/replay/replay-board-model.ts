@@ -605,7 +605,7 @@ export const buildReplayBoardModel = (
 }
 
 // Describe only the recorded result. In particular, read the victim's facing
-// before the scan, while the arrow is still visible on the board.
+// from the last position before the scan.
 const replayMoments = [
   { type: "MOVE_ADVANCED", label: "Advance" },
   { type: "PUSH_RESOLVED", label: "Push" },
@@ -663,7 +663,7 @@ export function describeReplayMoment(
     case "PUSH_RESOLVED": {
       const target = findSoldier(previous, payload.targetSoldierId)
       if (before)
-        return "The circled Soldier is the target. Look at its arrow. The mover approaches from the side."
+        return "The circled Soldier is the target. Which way is it facing? The mover approaches from the side."
       const explanation = `The mover Advances into the vacated square. Being pushed does not count. ${movementRequirement}`
       if (!actor || !target?.facing) return explanation
       const result =
@@ -691,7 +691,7 @@ export function describeReplayMoment(
     case "PUSH_BLOCKED":
       return "Blocked. This Action used a Cycle without an Advance."
     case "TURN_RESOLVED":
-      return "A turn changes facing without an Advance. Check the square behind the new arrow."
+      return "A turn changes facing without an Advance. Check the square behind the Soldier now."
     case "RUNTIME_VIOLATION":
       return before
         ? "Inspect the position before the violation."
@@ -714,5 +714,5 @@ export function describeReplayMoment(
       if (payload.reason === "TURN_TO_STONE")
         return "The Strategy chose to turn this Soldier to STONE."
   }
-  return "Arrows show facing. Blue starts at the bottom and Orange at the top. A diamond marks STONE."
+  return "Blue starts at the bottom and Orange at the top. A diamond marks STONE."
 }

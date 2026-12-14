@@ -4,6 +4,7 @@ import type {
   ReplayBoardModel,
   BoardSoldierDescriptor,
 } from "./replay-board-model.js"
+import { soldierFrame, drawPetrification } from "./petrification.js"
 import { pixels } from "./pixel-art.js"
 import type { Presentation, Environment } from "./presentation.js"
 
@@ -274,10 +275,8 @@ export function drawArcade(
     const blocked = acting && model.callout?.variant === "blocked"
     const shove = acting && model.callout?.variant === "push"
     const startle = s.motion === "backstab"
-    const shock = (startle || s.motion === "pushed" || fall) && progress < 0.58
-    const stone = fall
-      ? s.previousStatus === "STONE"
-      : s.status === "STONE" && (s.motion === "steady" || progress >= 0.58)
+    const frame = soldierFrame(s, progress)
+    const { pose, jump, land } = frame
     const dx =
       shove && model.callout?.from
         ? (model.callout.from.x - pos.x) * pulse * 0.2
@@ -288,13 +287,13 @@ export function drawArcade(
       shove && model.callout?.from
         ? (model.callout.from.y - pos.y) * pulse * 0.2
         : startle
-          ? -pulse * 0.22
+          ? -jump * 0.18
           : s.motion === "move"
             ? -pulse * 0.13
             : 0
     const size = c * (fall ? 1 - progress * 0.75 : 1)
     const cx = q.x + dx * c,
-      cy = q.y + dy * c
+      cy = q.y + (dy + land * 0.055) * c
     const g = new Graphics()
     layer.addChild(g)
     const change = s.motion !== "steady" || blocked || shove
@@ -318,21 +317,23 @@ export function drawArcade(
         .stroke({ color: 0x151126, width: c * 0.113 })
         .circle(q.x, q.y, c * 0.46)
         .stroke({ color: 0xffec79, width: Math.max(2, c * 0.06) })
-    const tex = assets.get(
-      team.side + team.art + (stone ? "statue" : shock ? "shock" : "idle"),
-      16,
-      16,
-      (r) => {
-        for (const p of pixels(team, stone, shock)) r(p.x, p.y, 1, 1, p.fill!)
-      },
-    )
+    const key =
+      pose.stoneRows === 16
+        ? team.art + "/statue"
+        : [team.side, team.art, pose.facing, pose.shock, pose.stoneRows].join(
+            "/",
+          )
+    const tex = assets.get(key, 16, 16, (r) => {
+      for (const p of pixels(team, pose)) r(p.x, p.y, 1, 1, p.fill!)
+    })
+    const width = size * 0.84
     const body = sprite(
       layer,
       tex,
       cx,
       cy,
-      size * 0.72,
-      size * 0.72 * (1 + (s.motion === "stone" ? -0.22 : 0) * pulse),
+      width * (1 + land * 0.12 - jump * 0.08),
+      width * (1 - land * 0.14 + jump * 0.1),
     )
     body.rotation = fall
       ? progress * 4
@@ -348,7 +349,7 @@ export function drawArcade(
     const overlay = new Graphics()
     layer.addChild(overlay)
     // A continuous stripe for Blue, two studs for Orange, even on statues.
-    const by = cy + size * 0.29
+    const by = cy + size * 0.35 - land * size * 0.055
     if (blue)
       overlay.rect(cx - size * 0.17, by, size * 0.34, size * 0.07).fill(accent)
     else
@@ -361,25 +362,8 @@ export function drawArcade(
             size * 0.075,
           )
           .fill(accent)
-    if (!stone && s.facing) {
-      const arrow = assets.get("arrow", 11, 6, (r) => {
-        for (let row = 0; row < 6; row++)
-          r(5 - row, row, 1 + 2 * row, 1, "#100e23")
-        for (let row = 1; row < 5; row++)
-          r(6 - row, row, 2 * row - 1, 1, "#fffedf")
-      })
-      const angle =
-        ({ UP: 0, RIGHT: 1, DOWN: 2, LEFT: 3 }[s.facing] * Math.PI) / 2
-      const pointer = sprite(
-        layer,
-        arrow,
-        q.x + Math.sin(angle) * c * 0.37,
-        q.y - Math.cos(angle) * c * 0.37,
-        c * 0.49,
-        c * 0.27,
-      )
-      pointer.rotation = angle
-    }
+    if ((startle || s.motion === "stone") && progress < 1)
+      drawPetrification(overlay, cx, cy, width, frame)
     const rows = digits[s.badgeNumber]
     if (rows && (c >= 36 || s.selected || change)) {
       const badge = assets.get("number" + s.badgeNumber, 5, 7, (r) => {
@@ -394,12 +378,12 @@ export function drawArcade(
     }
     if (blocked)
       mark(overlay, q.x + c * 0.29, q.y - c * 0.26, c * 0.38, 0xff6662)
-    if (startle || s.motion === "stone" || s.motion === "pushed") {
+    if (s.motion === "pushed") {
       for (const sign of [-1, 1]) {
         const r = c * (0.32 + 0.1 * pulse)
         overlay
           .rect(q.x + sign * r - 1, q.y - r, c * 0.08, c * 0.1)
-          .fill(startle ? 0xff8291 : 0xffeb91)
+          .fill(0xffeb91)
       }
     }
   }

@@ -365,8 +365,11 @@ export function ReplayClient({
               <p className="replay-label">{look.arena} · Local · Unranked</p>
               <h2>Read the board</h2>
               <p>
-                Follow the arrows. An enemy directly behind a Soldier at a Cycle
-                check turns it to STONE.
+                {preset === "Arcade"
+                  ? "Two eyes mean down. If you see a back, the Soldier faces up. One eye means left or right."
+                  : "Arrows show facing."}{" "}
+                An ACTIVE enemy directly behind a Soldier at a Cycle check turns
+                it to STONE.
               </p>
               <p>
                 {preset === "Arcade"

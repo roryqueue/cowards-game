@@ -787,7 +787,7 @@ export function ReplayBoard({
     previous.current = { data, index }
     const duration = animate
       ? Math.min(
-          effectDuration(model),
+          effectDuration(model, preset),
           interval === undefined
             ? Infinity
             : interval < 100

@@ -84,10 +84,16 @@ export const effects = {
   blocked: 205,
   contraction: 530,
 }
-export function effectDuration(model: ReplayBoardModel) {
+const arcadeEffects = { ...effects, stone: 620, backstab: 760 }
+
+export function effectDuration(
+  model: ReplayBoardModel,
+  preset: Preset = "Classic",
+) {
+  const durations = preset === "Arcade" ? arcadeEffects : effects
   if (model.bounds.contractionActive) return effects.contraction
   if (model.callout?.variant === "blocked") return effects.blocked
-  return Math.max(0, ...model.soldiers.map((s) => effects[s.motion]))
+  return Math.max(0, ...model.soldiers.map((s) => durations[s.motion]))
 }
 
 export function canAnimate(

@@ -44,8 +44,9 @@ export default function LearnPage(): JSX.Element {
         <section className="app-panel" id="rules">
           <h2>Read the board</h2>
           <p>
-            <strong>Facing and Backstab.</strong> The arrow shows a Soldier’s
-            facing. An ACTIVE enemy directly behind it at the start or end of a
+            <strong>Facing and Backstab.</strong> In Arcade, look at the
+            Soldier’s face. A visible back means it faces up. Classic uses
+            arrows. An ACTIVE enemy directly behind it at the start or end of a
             Cycle makes it STONE. A push over the edge also makes a Soldier
             FALLEN.
           </p>
