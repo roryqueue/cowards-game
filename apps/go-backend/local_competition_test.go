@@ -181,6 +181,16 @@ func TestLocalWorkshopRoomContract(t *testing.T) {
 	if err != nil || len(events) != 1 || events[0].Orders != "structured-v1" || len(events[0].Players) != 1 || len(events[0].Matches) != 0 {
 		t.Fatal("mixed entry changed the room", events, err)
 	}
+	for _, mode := range []string{"stone-cover-v1", "full-cover-v1"} {
+		join.Revision = "revision:structured-v1:" + mode + ":2"
+		if _, err := w.pool.Exec(ctx, `insert into strategy_revisions(id,strategy_id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,locked_at)
+ select $1,strategy_id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,now() from strategy_revisions where id='rev2'`, join.Revision); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = w.enterLocal(ctx, "user:p2", join); !errors.Is(err, errLocalEntry) {
+			t.Fatalf("mixed visibility: %v", err)
+		}
+	}
 	join.Revision = "revision:structured-v1:2"
 	if _, err = w.enterLocal(ctx, "user:p2", join); err != nil {
 		t.Fatal(err)

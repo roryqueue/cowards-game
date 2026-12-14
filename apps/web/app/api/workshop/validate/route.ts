@@ -1,3 +1,7 @@
+import {
+  isLocalVisibility,
+  type LocalVisibility,
+} from "@cowards/spec/local-settings"
 import { readWriteBody } from "../../../../lib/local-write.js"
 import {
   allowLocalWorkshopWrite,
@@ -168,6 +172,7 @@ const runtimeServiceValidateStrategy = async (
   sourceFormat: WorkshopCheckerSourceFormat,
   source: string,
   structured = false,
+  visibility?: LocalVisibility,
 ): Promise<WorkshopValidateResponse> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -197,6 +202,7 @@ const runtimeServiceValidateStrategy = async (
         sourceFormat,
         source,
         ...(structured ? { orderContract: "structured-v1" } : {}),
+        visibility,
       }),
     })
   } catch {
@@ -290,6 +296,12 @@ export async function POST(request: Request): Promise<Response> {
       { status: 413 },
     )
   if (
+    body.visibility !== undefined &&
+    (!isLocalVisibility(body.visibility) ||
+      !(process.env.COWARDS_LOCAL_WORKSHOP === "1"))
+  )
+    return Response.json({ error: "Unsupported visibility." }, { status: 400 })
+  if (
     body.orderContract !== undefined &&
     body.orderContract !== "json-v1" &&
     !(
@@ -302,8 +314,14 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     )
   const response =
-    body.orderContract === "structured-v1"
-      ? await runtimeServiceValidateStrategy(sourceFormat, body.source, true)
+    body.orderContract === "structured-v1" ||
+    (body.visibility && body.visibility !== "clear-v1")
+      ? await runtimeServiceValidateStrategy(
+          sourceFormat,
+          body.source,
+          body.orderContract === "structured-v1",
+          body.visibility,
+        )
       : await validateWithCache(sourceFormat, body.source)
   return Response.json(response)
 }

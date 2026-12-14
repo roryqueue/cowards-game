@@ -16,14 +16,15 @@ import (
 
 // No deployment credentials or counted tables are used by this build.
 type localEvent struct {
-	Orders    string          `json:"orderContract"`
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Arena     string          `json:"arena"`
-	Capacity  int             `json:"capacity"`
-	Players   []localSeat     `json:"players"`
-	Matches   []localGame     `json:"matches"`
-	Standings []localStanding `json:"standings"`
+	Visibility string          `json:"visibility"`
+	Orders     string          `json:"orderContract"`
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
+	Arena      string          `json:"arena"`
+	Capacity   int             `json:"capacity"`
+	Players    []localSeat     `json:"players"`
+	Matches    []localGame     `json:"matches"`
+	Standings  []localStanding `json:"standings"`
 }
 type localSeat struct {
 	Handle   string `json:"handle"`
@@ -165,7 +166,9 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
     and r.runtime#>>'{language,id}' in ('typescript','python','rust','zig')
     and r.runtime->>'abiVersion'=$6
     and not exists (select 1 from local_entries x where x.event_id=$1
-      and (position(':structured-v1:' in x.revision_id)>0) <> (position(':structured-v1:' in r.id)>0))`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI)
+      and ((position(':structured-v1:' in x.revision_id)>0) <> (position(':structured-v1:' in r.id)>0)
+        or (position(':stone-cover-v1:' in x.revision_id)>0) <> (position(':stone-cover-v1:' in r.id)>0)
+        or (position(':full-cover-v1:' in x.revision_id)>0) <> (position(':full-cover-v1:' in r.id)>0)))`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI)
 		if e != nil {
 			return "", e
 		}
@@ -304,6 +307,7 @@ func (w *localWorkshop) competitions(ctx context.Context, id string) ([]localEve
 		}
 		if len(e.Players) > 0 {
 			e.Orders = localOrders(e.Players[0].Revision)
+			e.Visibility = localVisibility(e.Players[0].Revision)
 		}
 		if len(e.Players) == e.Capacity {
 			if err = e.results(ctx, tx); err != nil {

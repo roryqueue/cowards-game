@@ -1,4 +1,8 @@
 import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
+import {
+  isLocalVisibility,
+  type LocalVisibility,
+} from "@cowards/spec/local-settings"
 import { readWriteBody } from "../../../../lib/local-write.js"
 import { Buffer } from "node:buffer"
 import {
@@ -34,6 +38,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const runtimeServiceValidateStrategy = async (
   sourceFormat: "typescript" | "python" | "rust" | "zig",
   source: string,
+  visibility?: LocalVisibility,
+  structured = false,
 ): Promise<Partial<WorkshopSubmitRequest> | { error: string }> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -62,6 +68,12 @@ const runtimeServiceValidateStrategy = async (
         sourceFormat,
         source,
         includePrivateArtifact: true,
+        ...(visibility && visibility !== "clear-v1"
+          ? {
+              visibility,
+              orderContract: structured ? "structured-v1" : "json-v1",
+            }
+          : {}),
       }),
     })
   } catch {
@@ -159,6 +171,11 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (
+    body.visibility !== undefined &&
+    (!isLocalVisibility(body.visibility) || !localWorkshopEnabled())
+  )
+    return Response.json({ error: "Unsupported visibility." }, { status: 400 })
+  if (
     body.orderContract !== undefined &&
     body.orderContract !== "json-v1" &&
     !(body.orderContract === "structured-v1" && localWorkshopEnabled())
@@ -176,6 +193,8 @@ export async function POST(request: Request): Promise<Response> {
   const runtimeValidation = await runtimeServiceValidateStrategy(
     sourceFormat,
     body.source,
+    body.visibility,
+    body.orderContract === "structured-v1",
   )
   if ("error" in runtimeValidation) {
     return Response.json(
@@ -191,6 +210,7 @@ export async function POST(request: Request): Promise<Response> {
         source: body.source,
         sourceFormat,
         ...runtimeValidation,
+        visibility: body.visibility,
         ...(body.orderContract === "structured-v1"
           ? { orderContract: body.orderContract }
           : {}),

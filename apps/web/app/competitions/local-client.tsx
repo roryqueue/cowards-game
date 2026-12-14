@@ -1,5 +1,10 @@
 "use client"
 
+import {
+  revisionVisibility,
+  visibilityLabels,
+  type LocalVisibility,
+} from "@cowards/spec/local-settings"
 import { useEffect, useState } from "react"
 import { withRoom, roomHref as href, roomId } from "../room-invitation.js"
 import styles from "./local.module.css"
@@ -14,6 +19,7 @@ interface Game {
   attempt: number
 }
 interface Contest {
+  visibility: LocalVisibility
   orderContract: string
   id: string
   name: string
@@ -202,7 +208,8 @@ export function LocalContests({ handle, revisions }: Props) {
                       {r.label} ·{" "}
                       {r.id.includes(":structured-v1:")
                         ? "Structured orders"
-                        : "JSON"}
+                        : "JSON"}{" "}
+                      · {visibilityLabels[revisionVisibility(r.id)]}
                     </option>
                   ))}
                 </select>
@@ -294,7 +301,9 @@ export function LocalContests({ handle, revisions }: Props) {
         const complete = matches.filter((m) => m.status === "complete").length
         const member = event.players.some((p) => p.handle === handle)
         const structured = event.orderContract === "structured-v1"
-        const compatible = structured === revision.includes(":structured-v1:")
+        const compatible =
+          structured === revision.includes(":structured-v1:") &&
+          revisionVisibility(revision) === event.visibility
         const open = event.capacity > event.players.length
         return (
           <section className="app-panel" key={event.id}>
@@ -302,6 +311,7 @@ export function LocalContests({ handle, revisions }: Props) {
               <div>
                 <p className="workshop-muted">
                   {structured ? "Structured orders" : "JSON"} ·{" "}
+                  {visibilityLabels[event.visibility]} ·{" "}
                   {arenaName(event.arena)} ·{" "}
                   {event.capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
                   {event.players.length} / {event.capacity} players
@@ -315,7 +325,7 @@ export function LocalContests({ handle, revisions }: Props) {
                 {open && revision && !member && !compatible && (
                   <p>
                     Choose a {structured ? "Structured orders" : "JSON"}{" "}
-                    revision to join.
+                    revision with {visibilityLabels[event.visibility]} to join.
                   </p>
                 )}
                 {open && revision && !member && (

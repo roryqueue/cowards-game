@@ -159,6 +159,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
         {
           source: request.source,
           orderContract: request.orderContract,
+          visibility: request.visibility,
           sourceFormat,
           runtime: request.runtime,
           validation,

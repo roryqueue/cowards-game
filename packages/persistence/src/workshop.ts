@@ -24,6 +24,10 @@ import {
   PRACTICE_SERIES_SIZE,
   practiceRematchOffset,
   revisionOrders,
+  revisionVisibility,
+  localRevisionModifiers,
+  matchOrders,
+  type LocalVisibility,
   type LocalOrderContract,
   practiceSeriesSlot,
   STRATEGY_RUNTIME_ABI_VERSION,
@@ -1580,6 +1584,7 @@ const buildCurrentRuntimeServiceWorkshopRevision = (
 }
 
 interface WorkshopRevisionInput {
+  visibility?: LocalVisibility | undefined
   orderContract?: LocalOrderContract | undefined
   source: string
   sourceFormat?: StrategyArtifactSourceFormat | undefined
@@ -1615,7 +1620,7 @@ function buildPracticeRevision(
   // via a replay ID. Content checks use the separately persisted hashes.
   const nonce = createHash("sha256").update(randomUUID()).digest("hex")
   const parsed = StrategyRevisionSchema.safeParse({
-    id: `strategy-revision:workshop:${sourceFormat}:${input.orderContract === "structured-v1" ? "structured-v1:" : ""}${nonce}`,
+    id: `strategy-revision:workshop:${sourceFormat}:${localRevisionModifiers(input.orderContract, input.visibility)}${nonce}`,
     strategyId: workshopStrategyId(owner),
     source,
     sourceHash,
@@ -1692,6 +1697,8 @@ export const buildWorkshopRevision = (
   owner: string = WORKSHOP_USER_ID,
 ): StrategyRevision => {
   if (localWorkshopEnabled()) return buildPracticeRevision(input, owner)
+  if (input.visibility && input.visibility !== "clear-v1")
+    throw new WorkshopInputError("Cover requires local practice.")
   if (input.orderContract === "structured-v1")
     throw new WorkshopInputError("Structured orders require local practice.")
   const metadata = {
@@ -2156,22 +2163,23 @@ const preparePracticeOpponent = async (
   repositories: ReturnType<typeof createRepositories>,
   slug: string,
   contract: LocalOrderContract,
+  visibility: LocalVisibility,
 ): Promise<StrategyRevisionId> => {
   const opponent = WORKSHOP_OPPONENTS.find(
     ({ id }) => id === `opponent:${slug}`,
   )
-  if (contract === "structured-v1") {
+  if (contract === "structured-v1" || visibility !== "clear-v1") {
     // Both original opponents omit objectives. Freeze independent copies
     // so a historical series never acquires new selection semantics.
     if (!opponent)
       throw new WorkshopInputError(
-        "Choose Cautious or Reckless for Structured orders.",
+        "Choose Cautious or Reckless for this combination.",
       )
     const original =
       slug === "cautious" ? cautiousOpponentRevision : recklessOpponentRevision
     const id = original.id.replace(
       "strategy-revision:",
-      "strategy-revision:structured-v1:",
+      `strategy-revision:${localRevisionModifiers(contract, visibility)}`,
     ) as StrategyRevisionId
     await repositories.insertStrategyRevision({ ...original, id })
     return id
@@ -2302,6 +2310,11 @@ export const createLocalWorkshopPractice = async (
       )
     }
     const contract = revisionOrders(revision.id)
+    const visibility = revisionVisibility(revision.id)
+    if (series && visibility !== "clear-v1")
+      throw new WorkshopInputError(
+        "Cover supports single Matches and competitions. Practice series use Clear.",
+      )
     if (series && contract === "structured-v1")
       throw new WorkshopInputError(
         "Structured orders support single Matches and competitions. Practice series use JSON.",
@@ -2316,7 +2329,9 @@ export const createLocalWorkshopPractice = async (
           repositories,
           slug,
           contract,
+          visibility,
         )
+        matchOrders(revision.id, opponentRevisionId)
         await repositories.lockStrategyRevision(opponentRevisionId)
         opponents.set(slug, opponentRevisionId)
       }

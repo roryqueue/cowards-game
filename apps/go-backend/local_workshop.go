@@ -342,8 +342,17 @@ func localOrders(id string) string {
 	return "json-v1"
 }
 
+func localVisibility(id string) string {
+	for _, mode := range []string{"stone-cover-v1", "full-cover-v1"} {
+		if strings.Contains(id, ":"+mode+":") {
+			return mode
+		}
+	}
+	return "clear-v1"
+}
+
 func validPracticeMatch(m runtimeServiceMatch) bool {
-	if practiceInitialPlayer(m) == "" || localOrders(m.BottomStrategyRevisionID) != localOrders(m.TopStrategyRevisionID) ||
+	if practiceInitialPlayer(m) == "" || localVisibility(m.BottomStrategyRevisionID) != localVisibility(m.TopStrategyRevisionID) || localOrders(m.BottomStrategyRevisionID) != localOrders(m.TopStrategyRevisionID) ||
 		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || m.BottomStrategyRevisionID == m.TopStrategyRevisionID ||
 		!validateGoCanonicalArena(m.ArenaVariant).OK {
 		return false
@@ -380,7 +389,7 @@ func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s
      (($2 <> '' and strategy_id=$2 and $2 <> 'strategy:local-workshop') or
       (($2='' or strategy_id=$2) and
        (strategy_id='strategy:local-workshop' or strategy_id like 'strategy:workshop:user:%') and
-       id ~ '^strategy-revision:workshop:(typescript|python|rust|zig):(structured-v1:)?[0-9a-f]{64}$' and
+       id ~ '^strategy-revision:workshop:(typescript|python|rust|zig):(structured-v1:)?((stone|full)-cover-v1:)?[0-9a-f]{64}$' and
        split_part(id,':',3)=runtime#>>'{language,id}' and
        metadata->'tags' @> '["local-practice"]'::jsonb))`, id, strategy).
 		Scan(&s.ID, &s.Source, &s.SourceHash, &s.SourceBytes, &s.Runtime, &s.EngineCompatibility, &s.Validation, &s.Metadata)
