@@ -9,7 +9,7 @@ import {
   setups,
   stemFor,
   checkControls,
-  passages,
+  study,
 } from "./design.mjs"
 import { game, encode } from "./frames.mjs"
 import { verify } from "./verify.mjs"
@@ -29,7 +29,10 @@ if (chosen !== "preview")
       bottom: row.bottom,
       top: row.top,
     })
-    games.push({ ...game(row, replay), art: [look.bottom.art, look.top.art] })
+    games.push({
+      ...game(row, replay, study === "flanks"),
+      art: [look.bottom.art, look.top.art],
+    })
   }
 if (demo) assert.equal(games.length, 1, "Run play KEY first")
 const openings = setups.map((s) => ({
@@ -43,7 +46,7 @@ for (const side of ["Blue", "Orange"])
   for (const art of ["rook", "fox"])
     for (const stone of [true, false])
       sprites[side + art + stone] = pixels({ side, art }, stone)
-const data = JSON.stringify({ games, openings, sprites, passages })
+const data = JSON.stringify({ games, openings, sprites, study })
 assert.doesNotMatch(data, /objective|memory|awareness|private|source|unknown/i)
 const target = dir + "/" + (chosen || "watch") + ".html"
 writeFileSync(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
 import { chromium } from "@playwright/test"
-import { dir, setups } from "./design.mjs"
+import { dir, setups, study } from "./design.mjs"
 
 const browser = await chromium.launch()
 try {
@@ -73,7 +73,18 @@ try {
         path: dir + "/" + setup.key + "-" + width + ".png",
         fullPage: true,
       })
+      if (study === "flanks" && ["flanks", "split"].includes(setup.key)) {
+        const switches = page.locator("#moments optgroup option")
+        assert.equal(await switches.count(), setup.key === "flanks" ? 0 : 6)
+      }
       await page.locator("#moments").selectOption({ index: 1 })
+      if (study === "flanks" && setup.key === "split") {
+        assert.equal(await page.locator("#jump").inputValue(), "59")
+        assert.equal(
+          await page.locator("#event").textContent(),
+          "Blue 4 enters the center at (4,6)",
+        )
+      }
       assert.match(await page.locator("#stamp").textContent(), /^#[1-9]/)
       await page.locator("#start").click()
       await page.locator("#play").click()
@@ -89,16 +100,16 @@ try {
       )
     }
     await page.goto(
-      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-both@1524",
+      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-wings@1264",
     )
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1524",
+      () => document.querySelector("#jump").value === "1264",
     )
     await page.locator("#skip").check()
     await page.locator("#speed").selectOption("720")
     await page.locator("#play").click()
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1573",
+      () => document.querySelector("#jump").value === "1385",
     )
     await page.locator("#play").click()
     assert.match(await page.locator("#event").textContent(), /NO ADVANCE/)

@@ -1,6 +1,7 @@
 // Allowlist display data from the public replay only. Store one compact board
 // per visible event so seeking is independent of the previous playhead.
 import assert from "node:assert/strict"
+import { laneChange } from "./lanes.mjs"
 const label = (id) =>
   id.replace("bottom-soldier-", "Blue ").replace("top-soldier-", "Orange ")
 function description({ type, payload: p }, row) {
@@ -66,14 +67,28 @@ export function encode(board, row) {
     }),
   ]
 }
-export function game(row, replay) {
+export function game(row, replay, markLanes = false) {
   const { bottom, top, slot, setup, key, match } = row
   const frames = []
+  const switched = new Set()
   for (const event of replay.projection.events) {
-    const text = description(event, row)
+    let text = description(event, row)
     if (!text) continue
     const { sequence, context: c, type, payload: p } = event
     const [inset, pieces] = encode(replay.states[sequence].board, row)
+    let lane
+    if (markLanes && type === "MOVE_ADVANCED" && !switched.has(p.soldierId)) {
+      const position = (n) =>
+        replay.states[n].board.soldiers.find((s) => s.id === p.soldierId)
+          .position
+      const { x, y } = position(sequence - 1)
+      const toX = position(sequence).x
+      lane = laneChange(c.phaseNumber, x, y, toX)
+      if (lane) {
+        switched.add(p.soldierId)
+        text = `${label(p.soldierId)} enters the ${lane} at (${toX},${y})`
+      }
+    }
     const highlight = [
       "PUSH_RESOLVED",
       "PUSH_BLOCKED",
@@ -98,7 +113,7 @@ export function game(row, replay) {
       inset,
       pieces,
       setup.soldiers.findIndex((s) => s.id === p.soldierId),
-      highlight ? 1 : hold ? -1 : 0,
+      lane ? 2 : highlight ? 1 : hold ? -1 : 0,
     ])
   }
   return {

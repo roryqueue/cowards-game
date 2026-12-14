@@ -24,6 +24,7 @@ import { checkOpening, verify } from "./verify.mjs"
 import { readFileSync, existsSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { game } from "./frames.mjs"
+import { laneChange } from "./lanes.mjs"
 import { parsePracticeChronicle } from "../../../apps/web/app/matches/replay-ready.ts"
 import { publicReplay } from "../counterplay/evidence.mjs"
 import { digest } from "../counterplay/schedule.mjs"
@@ -185,14 +186,48 @@ for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
       assert.equal(state.terrainStones.length, count)
     }
   })
+if (study === "flanks") {
+  test("lane switches require an adjacent lateral Advance through the midline opening", () => {
+    for (const y of [5, 6]) {
+      for (const [outer, inner] of [
+        [3, 4],
+        [8, 7],
+      ]) {
+        assert.equal(laneChange(1, outer, y, inner), "center")
+        assert.equal(laneChange(1, inner, y, outer), "flank")
+        assert.equal(laneChange(2, outer, y, inner), null)
+      }
+    }
+    for (const [x, y, to] of [
+      [3, 4, 4],
+      [8, 7, 7],
+      [3, 5, 3],
+      [3, 5, 5],
+      [4, 6, 5],
+    ]) {
+      assert.equal(laneChange(1, x, y, to), null)
+    }
+  })
+}
 if (process.argv.includes("--recordings")) {
   for (const row of groups[0])
     test(
       row.key + " reconstructs identically and keeps observations private",
       () => {
         const { c, replay } = verify(row)
-        const first = game(row, replay)
-        assert.deepEqual(first, game(row, verify(row).replay))
+        const mark = study === "flanks"
+        const first = game(row, replay, mark)
+        assert.deepEqual(first, game(row, verify(row).replay, mark))
+        if (mark) {
+          const lanes = first.frames.filter((frame) => frame[8] === 2)
+          assert.equal(new Set(lanes.map((f) => f[7])).size, lanes.length)
+          if (row.setup.key === "flanks") assert.equal(lanes.length, 0)
+          if (row.setup.key === "split")
+            assert.deepEqual(
+              lanes.map((f) => f[0]),
+              [59, 419, 657, 675, 752, 1053],
+            )
+        }
         assert.doesNotMatch(
           JSON.stringify(first),
           /objective|memory|awareness|private|source|unknown/i,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
+import { laneChange } from "./lanes.mjs"
 import { decisions, metrics } from "../counterplay/evidence.mjs"
 import { digest } from "../counterplay/schedule.mjs"
 import {
@@ -10,7 +11,8 @@ import {
   orders,
   setups,
   stemFor,
-  passages,
+  study,
+  followup,
   checkControls,
 } from "./design.mjs"
 
@@ -29,7 +31,7 @@ function median(values) {
 function inspect(row) {
   const { key, match, setup, slot } = row
   const stem = stemFor(row)
-  const record = { key, matchId: match.matchId }
+  const record = { key, matchId: match.matchId, reused: row.reused }
   attempts.push(record)
   if (!existsSync(stem + ".json")) {
     record.status = "missing"
@@ -75,6 +77,7 @@ function inspect(row) {
     edgeLoss = 0
   const prior = new Map(),
     routes = new Map(),
+    switches = new Set(),
     exits = new Set(),
     unchanged = new Set()
   for (const d of calls) {
@@ -98,10 +101,13 @@ function inspect(row) {
       holds++
       unchanged.add(d.seq)
     }
+    if (d.phase !== 1 || !["MOVE_ADVANCED", "PUSH_RESOLVED"].includes(d.effect))
+      continue
+    // Only the acting Soldier counts. A sideways Push can open a route for
+    // the pusher, but a displaced target did not choose to switch lanes.
+    if (laneChange(d.phase, d.x, d.y, d.toX)) switches.add(d.soldier)
     if (
-      d.phase === 1 &&
       !routes.has(d.soldier) &&
-      ["MOVE_ADVANCED", "PUSH_RESOLVED"].includes(d.effect) &&
       (d.soldier.startsWith("bottom")
         ? d.y === 6 && d.toY === 5
         : d.y === 5 && d.toY === 6)
@@ -164,7 +170,13 @@ function inspect(row) {
     first,
     longest,
     stats: {
-      ...(passages ? widened : {}),
+      ...(followup ? widened : {}),
+      ...(study === "flanks"
+        ? {
+            switches: switches.size,
+            switchStarts: Number(switches.size > 0),
+          }
+        : {}),
       bottom: Number(o.winnerPlayerId === slot.bottomPlayerId),
       initiative: Number(o.winnerPlayerId === slot.initialInitiativePlayerId),
       draws: Number(result === "D"),
@@ -211,7 +223,7 @@ for (const [i, s] of setups.entries()) {
     ...stats,
     contactStarts: contacts.length,
     median: median(contacts),
-    ...(passages
+    ...(followup
       ? { medianLongestHold: median(games.map((g) => g.longest)) }
       : {}),
     series: Object.fromEntries(
@@ -226,7 +238,7 @@ for (const [i, j] of [
   [0, 2],
   [1, 3],
   [0, 3],
-  ...(passages ? [[1, 2]] : []),
+  ...(followup ? [[1, 2]] : []),
 ]) {
   let changed = 0,
     reversals = 0,
@@ -252,7 +264,7 @@ for (const [i, j] of [
     different,
     changed,
     reversals,
-    ...(passages ? { morePairs, fewerNoAdvance } : {}),
+    ...(followup ? { morePairs, fewerNoAdvance } : {}),
   }
 }
 const repeats = []
@@ -268,13 +280,12 @@ const counts = {}
 for (const a of attempts) counts[a.status] = (counts[a.status] ?? 0) + 1
 const results = {
   counts,
-  ...(passages
+  ...(followup
     ? {
-        reused: ["wings", "both"],
-        newLayouts: ["center", "flanks"],
-        newStarts: attempts.filter(
-          (a) => /-(center|flanks)$/.test(a.key) && a.status !== "missing",
-        ).length,
+        reused: groups[0].filter((r) => r.reused).map((r) => r.setup.key),
+        newLayouts: groups[0].filter((r) => !r.reused).map((r) => r.setup.key),
+        newStarts: attempts.filter((a) => !a.reused && a.status !== "missing")
+          .length,
       }
     : {}),
   completeGroups: complete.length,
