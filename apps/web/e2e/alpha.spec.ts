@@ -574,3 +574,133 @@ test("a delayed room form preserves choices and the invitation survives sign-up 
     await guest.close()
   }
 })
+
+test("from prediction to a matched second Strategy, with private recovery", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.COWARDS_REQUIRE_ACCOUNT !== "1",
+    "Requires friends mode",
+  )
+  test.setTimeout(420000)
+  page.setDefaultTimeout(45000)
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click()
+  let launches = 0
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/workshop/tests"))
+      launches++
+  })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+  await click("Blue blocks")
+  await expect(page.getByText("A sideways Push", { exact: true })).toBeVisible()
+  await click("↶ Rewind")
+  await click("Blue slides left")
+  await click("Next move →")
+  await click("Orange")
+  await click("Next move →")
+  await click("No, Blue falls")
+  await page.getByText("Watch the Match →").click()
+  await expectFullStart(page)
+  await click("Play highlights")
+  await expect(page.getByText(/Highlight 1 \/ /)).toBeVisible()
+  await click("Stop highlights")
+  await click("First Push")
+  await page.getByRole("link", { name: "Link to #476" }).click()
+  await expect(page.getByRole("slider")).toHaveValue("476")
+  await click("See before")
+  await expect(page.getByRole("slider")).toHaveValue("475")
+  await click("Show result")
+  await page.goto("/matches/vanguard/replay?sequence=999999")
+  await expect(page.getByRole("slider")).toHaveValue("0")
+  expect(launches).toBe(0)
+  await page.getByText("Play this Strategy →").click()
+  await page.getByRole("link", { name: "Create account", exact: true }).click()
+  const name = "play" + randomUUID().slice(0, 8),
+    password = "T4" + randomUUID()
+  for (const id of ["username", "handle", "displayName", "password"])
+    await page.locator("#" + id).fill(id === "password" ? password : name)
+  await click("Create account")
+  await page.waitForURL("**/workshop?starter=1")
+  const editor = page.locator("#strategy-source")
+  await expect(editor).toHaveValue(/"centerBias": 1/)
+  const started = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await page
+    .getByRole("button", { name: "Run Vanguard vs Reckless" })
+    .dblclick()
+  const response = await started
+  expect(response.status()).toBe(201)
+  const { matchIds } = await response.json()
+  const latest = page.getByRole("link", { name: "Watch latest Match →" })
+  await expect(latest).toBeVisible({ timeout: 180000 })
+  expect(launches).toBe(1)
+  await latest.click()
+  await expectFullStart(page)
+  await page.getByText("Final result", { exact: true }).click()
+  await page.getByRole("link", { name: "Rematch", exact: true }).click()
+  await expect(editor).toHaveValue(/"centerBias": 1/)
+  await click("Change centerBias to 8")
+  await expect(editor).toHaveValue(/"centerBias": 8/)
+  await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
+  await page.reload()
+  await click("Recover draft")
+  await expect(editor).toHaveValue(/"centerBias": 8/)
+  await page.getByRole("button", { name: /Save & run · Reckless/ }).click()
+  await expect(
+    page.getByRole("button", { name: "Compare revisions", exact: true }),
+  ).toBeVisible({ timeout: 180000 })
+  expect(launches).toBe(2)
+  await click("Compare revisions")
+  await expect(page.getByText(/First different Soldier/)).toBeVisible({
+    timeout: 30000,
+  })
+  await expect(page.getByLabel("Recorded perception")).toHaveCount(2)
+  await expect(page.getByText(/Source diff/).first()).toBeVisible()
+  expect(
+    await page.evaluate(() => document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const endpoint =
+    "/api/workshop/inspect?match=" + encodeURIComponent(matchIds[0])
+  const result = await page.request.get(endpoint)
+  expect(result.ok()).toBe(true)
+  expect(result.headers()["cache-control"]).toContain("no-store")
+  expect(await result.text()).not.toMatch(
+    /strategyMemory|soldierMemory|objectivePayload|strategySource/,
+  )
+  await editor.focus()
+  await page.keyboard.press("Control+Space")
+  await page.getByLabel("Filter API completions").fill("mySoldiers")
+  await page.keyboard.press("Enter")
+  await expect(editor).toBeFocused()
+  const marker = "draft-" + randomUUID()
+  await editor.fill(marker)
+  await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    marker,
+  )
+  await page.goto("/account")
+  await click("Sign out")
+  await page.waitForSelector('a[href="/auth/sign-in"]')
+  expect((await page.request.get(endpoint)).status()).toBe(404)
+  await register(page)
+  await page.goto("/workshop")
+  await expect(editor).toBeEditable()
+  await expect(page.getByText("Recover draft")).toHaveCount(0)
+  expect(await editor.inputValue()).not.toContain(marker)
+  expect((await page.request.get(endpoint)).status()).toBe(404)
+  expect(
+    (
+      await page.request.post("/api/workshop/revisions", {
+        headers: { "x-workshop-account": name },
+        data: { source: marker },
+      })
+    ).status(),
+  ).toBe(401)
+})

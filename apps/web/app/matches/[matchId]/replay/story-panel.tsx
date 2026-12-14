@@ -1,3 +1,4 @@
+import { parsePracticeSeriesMatchId, isDuelMatchId } from "@cowards/spec"
 import { stats, type Story, type Moment } from "./match-story.js"
 import type { ReplayReadyDto } from "../../types.js"
 import styles from "./practice-review.module.css"
@@ -28,10 +29,18 @@ export function StoryPanel({
       <button onClick={() => jump(end, false)}>Last position</button>{" "}
       <button onClick={() => jump(end, true)}>Before result</button>
       <div className={styles.actions}>
-        <a href={edit}>Edit Strategy</a>
-        <a href={edit + (sample ? "" : "&rematch=1")}>
-          {sample ? "Run starter" : "Rematch"}
-        </a>
+        {sample ? (
+          <a href={edit}>Play this Strategy in the Workshop</a>
+        ) : isDuelMatchId(data.metadata.matchId) ? (
+          <a href="/competitions">Return to competitions</a>
+        ) : parsePracticeSeriesMatchId(data.metadata.matchId) !== null ? (
+          <a href="/workshop#practice-series">Set up a series rematch</a>
+        ) : (
+          <>
+            <a href={edit}>Edit Strategy</a>
+            <a href={edit + "&rematch=1"}>Rematch</a>
+          </>
+        )}
       </div>
       <p>Recorded changes · Both teams</p>
       {stats.map((key) => {

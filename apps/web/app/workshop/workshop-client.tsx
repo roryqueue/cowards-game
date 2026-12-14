@@ -173,11 +173,13 @@ export function WorkshopClient({
   }, [isDirty, localPractice])
   const [validation, setValidation] =
     useState<StrategyRevisionValidationReport | null>(
-      firstTemplate?.validation ?? initialData.templateValidation,
+      starting
+        ? null
+        : (firstTemplate?.validation ?? initialData.templateValidation),
     )
   const [checker, setChecker] = useState<WorkshopCheckerResponse | null>(null)
   const [validationSource, setValidationSource] = useState(
-    firstTemplate?.source ?? initialData.templateSource,
+    starting?.source ?? firstTemplate?.source ?? initialData.templateSource,
   )
   const [validationSourceFormat, setValidationSourceFormat] =
     useState<WorkshopEditorSourceFormat>(
@@ -1358,7 +1360,8 @@ export function WorkshopClient({
             {localPractice &&
               sourceFormat === "typescript" &&
               contactExample &&
-              (!accountHandle || source !== contactExample.source) && (
+              source !== contactExample.source &&
+              !source.includes('"doctrine": "vanguard-pressure"') && (
                 <div className="workshop-row">
                   <p className="workshop-muted">
                     {source === firstTemplate?.source

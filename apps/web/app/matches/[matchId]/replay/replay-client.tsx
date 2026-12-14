@@ -290,7 +290,9 @@ export function ReplayClient({
               {countedState.publicLabel}
             </span>
           ) : null}
-          <span className="replay-muted">Public-safe projection</span>
+          {!localMatch && (
+            <span className="replay-muted">Public-safe projection</span>
+          )}
           <div className="app-actions">
             {seats ? (
               <a href={"/competitions?id=" + seats.id}>Back to competition</a>
@@ -310,14 +312,7 @@ export function ReplayClient({
             <>
               <p className="replay-label">At this position</p>
               <p>{displaySeats(summary.outcome)}</p>
-              {story ? (
-                <StoryPanel
-                  story={story}
-                  sample={sample}
-                  data={data}
-                  jump={jump}
-                />
-              ) : (
+              {!story && (
                 <details>
                   <summary>Final result</summary>
                   <p>{finalOutcome}</p>
@@ -401,7 +396,7 @@ export function ReplayClient({
             </div>
           )}
           <div
-            className={`replay-arena-placeholder ${practiceReview ? practiceStyles.board : ""}`}
+            className={`replay-arena-placeholder ${localMatch ? practiceStyles.board : ""}`}
             aria-label="Replay board"
             ref={boardRef}
           >
@@ -500,6 +495,9 @@ export function ReplayClient({
             </div>
           </div>
 
+          {story && (
+            <StoryPanel story={story} sample={sample} data={data} jump={jump} />
+          )}
           <section className="replay-moments" aria-label="Read the board">
             <div className="replay-jumps">
               {moments.map(({ label, index }) => (
@@ -743,7 +741,7 @@ export function ReplayClient({
               <dt>Event</dt>
               <dd>{summary.currentEvent}</dd>
               <dt>Side</dt>
-              <dd>{summary.activeSide}</dd>
+              <dd>{displaySeats(summary.activeSide)}</dd>
             </dl>
           </section>
 
@@ -758,7 +756,7 @@ export function ReplayClient({
                   {soldierInspector.fullId}
                 </dd>
                 <dt>Owner</dt>
-                <dd>{soldierInspector.owner}</dd>
+                <dd>{displaySeats(soldierInspector.owner)}</dd>
                 <dt>Status</dt>
                 <dd>{soldierInspector.status}</dd>
                 <dt>Position</dt>
@@ -866,7 +864,14 @@ export function ReplayClient({
                 aria-pressed={soldier.id === selectedSoldierId}
                 onClick={() => setSelectedSoldierId(soldier.id)}
               >
-                Soldier {soldier.ownerPlayerId}:{soldier.id.split(":").at(-1)}
+                {localMatch
+                  ? displaySeats(soldier.ownerPlayerId) +
+                    " Soldier " +
+                    soldier.id.split("-").at(-1)
+                  : "Soldier " +
+                    soldier.ownerPlayerId +
+                    ":" +
+                    soldier.id.split(":").at(-1)}
               </button>
             ))}
           </div>

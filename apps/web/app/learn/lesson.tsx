@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { frames } from "./frames.js"
 import styles from "./lesson.module.css"
 
@@ -31,6 +31,7 @@ const plays = [
 export function Lesson() {
   const [step, setStep] = useState(0)
   const [choice, setChoice] = useState<number | null>(null)
+  const board = useRef<HTMLElement>(null)
   const play = plays[step]!
   const revealed = choice !== null
   const row = frames[step]![revealed ? 1 : 0]!
@@ -40,8 +41,8 @@ export function Lesson() {
         <small>Local play · Unranked</small>
         <h1>Coward’s Game</h1>
         <p>
-          Write the orders. Then hands off. Keep your Soldiers ACTIVE while the
-          board shrinks and the other team tries to catch you facing the wrong
+          Code a Strategy, then watch your Soldiers play on their own. Keep one
+          ACTIVE as the board shrinks. Catch the other team facing the wrong
           way.
         </p>
         <a className={styles.watch} href="/matches/vanguard/replay">
@@ -59,7 +60,7 @@ export function Lesson() {
           <a href="/auth/sign-in">Sign in</a>
         </div>
       </section>
-      <section className={styles.table} aria-label="Predict a move">
+      <section ref={board} className={styles.table} aria-label="Predict a move">
         <small>Staged lesson &nbsp; / &nbsp; {step + 1} of 3</small>
         <div
           className={styles.grid}
@@ -124,7 +125,14 @@ export function Lesson() {
             </>
           ) : (
             play.choices.map((label, i) => (
-              <button key={label} onClick={() => setChoice(i)}>
+              <button
+                key={label}
+                onClick={() => {
+                  setChoice(i)
+                  if (window.innerWidth <= 760)
+                    board.current?.scrollIntoView({ block: "start" })
+                }}
+              >
                 {label}
               </button>
             ))
