@@ -4,7 +4,7 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 ## Play before registering
 
-On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against Reckless without an account or a queue wait. Try **Play highlights**. Then choose **Play this Strategy**, sign in and run your own copy. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
+On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against Reckless without an account or a queue wait. Try **Play highlights**. The recording and **Play this Strategy** keep the original JSON / Clear matchup. For your first new Strategy, choose **Play Scout with Stone cover** on Home and sign in. **Run Scout vs Cautious** starts a Standard Cross Match. Inspect Blue’s eighth choice, change signal 1 to 2 and compare the routes. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
 
 ## Play with friends locally
 
@@ -32,9 +32,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [Strategy Workshop](http://127.0.0.1:3000/workshop). Select a language and edit its starter, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
+Open [Strategy Workshop](http://127.0.0.1:3000/workshop). New local drafts start with **Structured orders · Stone cover**. The Commander can send a target and a signal from 0 to 15. Each Soldier gets a fresh 5×5 view each Cycle. A hidden square may be occupied. Select a language and edit its starter, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
 
-For a Match with early contact, choose **Load Vanguard Pressure** before validating and select **Reckless** as the opponent. In replay, jump to **First Advance**, **First Push** or **First Backstab**. Choose **See before** to study the circled Soldier’s facing, then **Show result** to check your prediction. A disabled jump means that event never occurred.
+For a Match with early contact, open [Vanguard Pressure vs Reckless](http://127.0.0.1:3000/workshop?starter=1) on Smoke. In replay, jump to **First Advance**, **First Push** or **First Backstab**. Choose **See before** to study the circled Soldier’s facing, then **Show result** to check your prediction. A disabled jump means that event never occurred.
 
 The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
@@ -44,7 +44,11 @@ The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. It
 
 ### Compare Strategy Revisions
 
-1. Submit a Strategy or select a saved revision. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
+For two solo Matches, sign in, run a Strategy, open **Edit latest Strategy**, change the code and use **Save & run** with the same setup. **Compare revisions** shows the first different Blue choice and the recorded views. [Port a copy or start future drafts with JSON / Clear](docs/local-alpha.md#keep-or-port-an-existing-strategy).
+
+The fixed practice series uses **JSON · Clear** throughout.
+
+1. Select a compatible saved revision or choose **Load JSON / Clear starter**, validate and submit. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
 2. Keep local services running. The queue plays one Match at a time. You can edit during a run or return to **Recent series** after closing the tab. Signed-in drafts are encrypted in the same browser while that launcher is running. Submit before a restart. Guest edits live only in that tab.
 3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
 4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.

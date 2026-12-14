@@ -19,18 +19,27 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 ## Your first two Strategies
 
 1. Open [Home](http://127.0.0.1:3000/). Choose a prediction in the staged lesson, then rewind. The arrow shows facing. A sideways Push can displace a Soldier. An ACTIVE enemy directly behind it at a Cycle check turns it to STONE. Contraction removes the outer ring.
-2. Choose **Watch a recorded Match**. This is a real unranked Smoke Match. Try **Play highlights**, then **First Backstab** and **See before**. Who left their back exposed? **Show result** reveals the change. **Skip idle events** affects playback only. Steps and the slider still visit every event. Copy **Link to #…** to share that public position on this installation.
-3. Choose **Play this Strategy**, then sign in or register. **Run Vanguard vs Reckless** validates, saves an immutable TypeScript revision and starts one Match. You’re Blue. While it runs you can read the code. **Watch latest Match** opens the replay. Expand **Final result** for both teams’ totals, before and after positions and a suggestion.
-4. Choose **Edit Strategy** or **Rematch** on a recent solo replay. The Workshop loads a copy and selects the same setup. Try **Change centerBias to 8** or edit the number yourself. A higher value favors the center. Will Orange get caught in the first Backstab instead of Blue? Choose **Save & run**, then **Compare revisions**. Compare the first different Soldier or Action, the two outcomes, the linked events and the source diff. A win can stay a win even if the route changes.
-5. **Inspect my decisions** shows recorded observations for your side. **Test draft from this start** runs a new Match from the same opening. A later position is not guaranteed to recur. The inspection and comparison tools use your last 12 solo Matches. A comparison needs another revision on the same arena, side and initiative against the same opponent revision or its identical cross-format copy. For all four starts, try the **Challenge trail** in Practice series.
+2. Choose **Play Scout with Stone cover** and sign in or register. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. You’re Blue. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
+3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the same opponent, arena, orders and visibility. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
+4. Choose **Change signal to 2**, then **Save & run**. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
+5. **Rematch** selects a recent solo setup. **Test draft from this start** runs the current draft from the opening. Later positions can change. Inspection covers the latest 12 solo Matches. Comparison prefers matching settings on the same arena, side, initiative and opponent. A separate settings comparison is labeled when the built-in opponent has identical code under both formats. Public replay links show the board and keep the Soldier’s view private.
+
+**Watch a recorded Match** on Home opens the original Vanguard Pressure vs Reckless on Smoke without an account. **Play highlights**, **First Backstab** and **See before** let you study facing. **Play this Strategy** preserves JSON / Clear. Run Vanguard, then change centerBias from 1 to 8 and compare the first Backstab.
 
 Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels completion. To resume after a reload choose **Recover draft**. A signed-in browser keeps one encrypted recovery copy per account, including the label and notes. Editing a new draft replaces it. Recovery requires browser storage and the same running server. Only submitted revisions survive a server restart. Guest practice has no private recovery. Use separate profiles for different players.
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
 
+## Keep or port an existing Strategy
+
+- **Load source** or **Rematch** opens an editable copy under the revision’s own settings. Recover a private draft before editing. Drafts and revision IDs without settings retain JSON / Clear. No saved Strategy, Match or Chronicle needs migration.
+- To port a JSON Strategy, choose **Keep code and switch to Structured orders**, then **Visibility → Stone cover**. For example, replace `objective: { rally: [5, 5], hurry: true }` with `objective: { targetX: 5, targetY: 5, signal: 1 }`. Read the new fields in SoldierBrain, interpret 1 as hurry and handle `UNKNOWN` separately from `EMPTY`. Or omit the objective and guard its absence. Validate, label and submit a new revision. The original stays available.
+- **Order format** and **Strategy language** load fresh code. Language changes keep both settings. Changing visibility keeps the source. **New Scout** resets the current language to Structured / Stone cover. The Strategy library loads older JSON / Clear examples.
+- Bookmark [classic Workshop](http://127.0.0.1:3000/workshop?starter=classic) to start future drafts with JSON / Clear. The ordinary Workshop link returns to the new defaults. Neither link changes stored data. For the fixed four- or twenty-Match series, choose a JSON / Clear revision or **Load JSON / Clear starter**, validate and submit.
+
 ## Try cover
 
-The [Workshop](http://127.0.0.1:3000/workshop) starts with **JSON** and **Clear**. Select **Order format** first, then **Visibility**. The latter keeps your code. All four languages can use either order format with any of the three settings. Submitted revisions keep both settings.
+New [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
 
 | Visibility  | What an adjacent blocker hides                                 |
 | ----------- | -------------------------------------------------------------- |
@@ -38,9 +47,9 @@ The [Workshop](http://127.0.0.1:3000/workshop) starts with **JSON** and **Clear*
 | Stone cover | Terrain stones and STONE Soldiers of either side cast shadows. |
 | Full cover  | ACTIVE Soldiers on either side cast the same shadows too.      |
 
-The commander still sees the whole board at Round selection. Every applicable Cycle, the Soldier gets 25 cells in row order. Only the outer ring can change. A straight blocker hides the three squares behind it, a diagonal hides the corner. Shadows combine. WALL always wins and FALLEN never blocks. A cell with `contents: "UNKNOWN"` has the usual coordinates and no facing. Ground, terrain and Soldiers look identical there. Your orders and memory may still give you clues.
+The Commander still sees the whole board at Round selection. Every applicable Cycle, the Soldier gets 25 cells in row order. Only the outer ring can change. A straight blocker hides the three squares behind it, a diagonal hides the corner. Shadows combine. WALL always wins and FALLEN never blocks. A cell with `contents: "UNKNOWN"` has the usual coordinates and no facing. Ground, terrain and Soldiers look identical there. Your orders and memory may still give you clues.
 
-1. Sign in to inspect your decisions. Choose **Stone cover → Load Peek · TypeScript**, confirming replacement if prompted. Peek needs no objective, so it works with either format. Set **Arena** to Standard Cross and **Opponent** to Cautious. Choose **Save & run**. Guest practice uses **Validate source → Submit revision → Launch test** and public replay only.
+1. Sign in to inspect your decisions. Choose **Orders and sight → Load Peek · TypeScript** with Stone cover selected, confirming replacement if prompted. Peek needs no objective, so it works with either format. Set **Arena** to Standard Cross and **Opponent** to Cautious. Choose **Save & run**. Guest practice uses **Validate source → Submit revision → Launch test** and public replay only.
 2. Watch Blue approach the cross. Peek tries to step sideways when the square two ahead disappears. Open **Inspect my decisions** or **Compare revisions** in the Workshop. Use **Next obscured view** or the **Blue choice** menu. Compare the same 5×5 area on the actual board and in the recorded view. `?` is obscured, `·` empty and `×` a wall. The center is your Soldier. **Before #** and **View Action #** open the corresponding public replay events without private observations.
 3. Change only visibility and run again. With Clear, the same code sees the stone and everything behind it. With Full cover, even the opening friendly line can hide cells. Try Smoke against Reckless. When a potential Push destination is unknown, would you risk a blocked Cycle or look around first?
 
@@ -50,7 +59,7 @@ See the [experiment notes](../.planning/v1.42.md) for staged positions and a rep
 
 ## Try Structured orders
 
-JSON stays selected by default. In the local Workshop, **Order format → Structured orders** loads a Scout in your chosen language. The format menu replaces the draft. **Keep code and switch to …** retains it for editing. A saved Strategy Revision keeps its original format.
+Structured orders are the starting format. A signal is a private convention between your Commander and SoldierBrain. The engine gives the number no special meaning.
 
 The Strategy sees the whole board when choosing Soldiers for the Round. Give each selected Soldier a `soldierId` and optionally one objective.
 
@@ -63,7 +72,7 @@ The Strategy sees the whole board when choosing Soldiers for the Round. Give eac
 
 Use exactly these three integer fields. Check each coordinate against the current board’s inclusive minimum and maximum after contraction. Occupied squares and terrain are fine. Signals range from 0 to 15. You decide what they mean. Omit `objective` for no advice. Zero is a signal. Null, extra fields and strings are invalid. Only the first Round quota of orders counts, within the usual transport limits.
 
-The Scout heads for (5,5). With signal 1 it turns to face a blocker instead of advancing. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
+The Scout heads for (5,5). When sight two squares up or down the route is obscured, signal 1 tries a step right into a visible empty square if that would avoid an immediate reversal. Signal 2 turns toward the blocker. With Clear this branch never fires. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
 
 **Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON and Clear.
 
@@ -71,7 +80,7 @@ A 12×12 board allows 2,304 messages plus omission per selected Soldier. That sh
 
 ### Compare the formats
 
-Use the [disposable playtest setup](playtest.md#prepare-and-reset) and a fresh account. Allow 10 minutes per format and swap which goes first between players. Load the Scout, then use **Keep code and switch to JSON** if JSON goes first. Use Smoke and Reckless both times.
+Use the [disposable playtest setup](playtest.md#prepare-and-reset) and a fresh account. Allow 10 minutes per format and swap which goes first between players. Load Scout, select **Clear** for both runs, then use **Keep code and switch to JSON** if JSON goes first. Use Smoke and Reckless both times.
 
 1. Ask “Can you get two Soldiers to approach the same enemy from different directions? What should they do if one route closes?” Give equal time to edit and play. Note time to first working attempt, queue delays and where help was needed.
 2. Watch the replay. Ask “What surprised you? Show me the decision that explains it.” Use **Rematch**, keep the code and switch formats. Adapt the objective if necessary. Run again, then **Compare revisions**. These two built-in opponents use identical code in either format.
@@ -93,8 +102,8 @@ For a pre-existing native cluster, including the old temporary-directory setup, 
 
 ## Enter a competition
 
-1. In the [Workshop](http://127.0.0.1:3000/workshop), select a language and edit the starter. Give the revision a label, select **Validate source**, then **Submit revision**. Use **Load source** on a saved revision to edit a copy. Only submissions are permanent. The browser warns before leaving an edited draft. For a moving example, load **Vanguard Pressure** in TypeScript and try Reckless. On phones, **Wrap lines** changes the display while preserving indentation and the submitted text.
-2. Choose **Smoke** or **Standard Cross**, an opponent and **Launch test**. The latest solo Match and up to 11 earlier ones remain available in the Workshop. If a status read fails, the page retries with increasing delays up to 15 seconds. It never automatically resubmits a launch. Review the public replay. **Final result** and **Match-end statistics** reveal the outcome and totals when you want them. For more practice, choose one opponent under **Practice format** for four Matches or the full roster for 20. Compare finished runs with matching arenas and opponent revisions.
+1. In the [Workshop](http://127.0.0.1:3000/workshop), select a language and edit the starter. Give the revision a label, select **Validate source**, then **Submit revision**. Use **Load source** on a saved revision to edit a copy. Only submissions are permanent. The browser warns before leaving an edited draft. Agree on both settings before submitting. Everyone in a room needs the same order format and visibility. On phones, **Wrap lines** changes the display while preserving indentation and the submitted text.
+2. Choose **Smoke** or **Standard Cross**, an opponent and **Launch test**. The latest solo Match and up to 11 earlier ones remain available in the Workshop. If a status read fails, the page retries with increasing delays up to 15 seconds. It never automatically resubmits a launch. Review the public replay. **Final result** and **Match-end statistics** reveal the outcome and totals when you want them. With a JSON / Clear revision, choose one opponent under **Practice format** for four Matches or the full roster for 20. Compare finished runs with matching arenas and opponent revisions.
 3. The host opens [Competitions](http://127.0.0.1:3000/competitions), selects a revision, names the competition, picks the arena and number of players, then selects **Create and enter**. Two seats make an exhibition. Three to six seats make a round robin.
 4. Choose **Copy room link**. Each other player opens the link on the same computer in their profile, selects their own revision and chooses **Join competition**. The link follows a player through sign-in or registration. New players can submit a revision and choose **Return to room**. Anyone with a local account can fill an open seat. A player can enter once per room. Entries cannot be changed. Use a new room for a rematch.
 5. When the room fills, Go queues every pair in both side assignments with both initiative orders. The total is four Matches for two players, 12 for three, 24 for four, 40 for five or 60 for six. The local worker runs one Match at a time by default. You can leave the page and return using the room URL.

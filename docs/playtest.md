@@ -7,6 +7,8 @@ Run one build with 10–15 people who have never played. Aim for a mix of first-
 Use a separate checkout with the pinned Node, pnpm, Go and Docker versions in the [local guide](local-alpha.md). Run `pnpm install --frozen-lockfile`. If the v1.39.2 practice images aren’t installed, run `bash scripts/build-practice-images.sh` when no other launcher is using them.
 
 Run `pnpm playtest` and open [the starting page](http://127.0.0.1:3187/) in a new profile. It builds the account-required app and uses ports 3187, 8088 and 3108 plus a disposable loopback PostgreSQL container. Ctrl+C removes that test database, including all test accounts. Leave the launcher running between participants. Avoid concurrent test suites and keep the browser profile separate from other localhost accounts, because cookies can span ports.
+For v2.0, record which path the player takes. Scout on Standard Cross uses Structured orders and Stone cover. Vanguard on Smoke keeps the recorded JSON / Clear setup. Both can lead to an owned Match. Changing Scout’s signal or Vanguard’s centerBias counts as an edit if it changes the Strategy’s behavior. Keep the [voluntary cover check](cover-check.md) and order comparison separate from onboarding.
+
 Keep one participant at a time on this computer. Verify the sample loads, the queue is idle and validation works with a throwaway account, then close that profile. Never use an existing player's account. Don't reset the friends database.
 
 1. For each person open a fresh temporary browser profile, with no tabs from earlier sessions, saved passwords, autofill, extensions or developer tools. Use the root URL. Note desktop or phone-sized view and the build. Use an arbitrary code like P04.
