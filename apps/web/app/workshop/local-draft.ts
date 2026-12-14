@@ -42,7 +42,10 @@ export function revisionLabel(id: string) {
 }
 
 export function localExample(
-  template: WorkshopTemplateSummary,
+  template: Pick<
+    WorkshopTemplateSummary,
+    "source" | "structuredSource" | "label" | "sourceFormat"
+  >,
   settings: DraftSettings,
 ) {
   const structured = settings.orderContract === "structured-v1"

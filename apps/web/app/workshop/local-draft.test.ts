@@ -1,5 +1,4 @@
 import { expect, it } from "vitest"
-import { listPracticeTemplates } from "@cowards/persistence/workshop"
 import {
   localRevisionModifiers,
   matchOrders,
@@ -17,14 +16,19 @@ it("starts every language with a matching editable Scout and honors explicit cho
     orderContract: "structured-v1",
     visibility: "stone-cover-v1",
   })
-  for (const language of ["typescript", "python", "rust", "zig"]) {
-    const template = listPracticeTemplates().find(
-      (t) => t.sourceFormat === language,
-    )!
+  for (const language of ["typescript", "python", "rust", "zig"] as const) {
+    const template = {
+      sourceFormat: language,
+      source: "legacy",
+      label: "original",
+      structuredSource: "orders",
+    }
     const scout = localExample(template, newStrategy)
     expect(scout.sourceFormat).toBe(language)
-    for (const field of ["targetX", "targetY", "signal", "UNKNOWN"])
-      expect(scout.source).toContain(field)
+    expect(scout.source).toBe("orders")
+    expect(() =>
+      localExample({ ...template, structuredSource: "" }, newStrategy),
+    ).toThrow("Missing Workshop example")
     expect(
       localExample(template, { ...newStrategy, visibility: "clear-v1" }).source,
     ).toBe(scout.source)

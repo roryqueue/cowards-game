@@ -334,3 +334,68 @@
   display: grid;
   gap: 10px;
 }
+
+.intro {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 1 1 430px;
+}
+.intro > div {
+  max-width: 64ch;
+}
+.first .links {
+  max-width: 340px;
+  gap: 8px 16px;
+}
+.first .links small {
+  color: #364b46;
+}
+.settingLine {
+  display: block;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.example {
+  margin: 0;
+  flex: none;
+  text-align: center;
+  font-size: 11px;
+  color: #364b46;
+}
+.example div {
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.example span {
+  background: #fff;
+  line-height: 18px;
+  border-radius: 3px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.example [data-symbol="?"] {
+  background: #fff0c0;
+  color: #543702;
+  outline: 1px dashed #76590b;
+  outline-offset: -1px;
+}
+.example [data-symbol="◆"] {
+  background: #5b6560;
+  color: white;
+}
+.example [data-symbol="→"] {
+  background: #116a8a;
+  color: white;
+}
+@media (max-width: 480px) {
+  .intro {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .intro > div {
+    flex: 1 1 175px;
+  }
+}

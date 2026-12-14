@@ -135,6 +135,25 @@ function StrategyLibrary({
   )
 }
 
+// Staged illustration of Blue choice 8 on Standard Cross. Never used in owner review.
+function ScoutExample() {
+  return (
+    <figure className={styles.example}>
+      <div
+        role="img"
+        aria-label="Scout at (3,5), with a stone above it hiding the three middle squares of the top row."
+      >
+        {Array.from("·???···◆····→············", (symbol, i) => (
+          <span key={i} data-symbol={symbol}>
+            {symbol}
+          </span>
+        ))}
+      </div>
+      <figcaption>Example · Cycle 8</figcaption>
+    </figure>
+  )
+}
+
 export function WorkshopClient({
   initialData,
   starter = false,
@@ -1153,11 +1172,14 @@ export function WorkshopClient({
     )
   // Prefer a matched revision even if a different experiment ran more recently.
   const previousSolo =
-    candidates.find(
-      (run) =>
-        latest &&
-        revisionLabel(run.revisionId) === revisionLabel(latest.revisionId),
-    ) ?? candidates[0]
+    candidates.find((run) => {
+      if (!latest) return false
+      const a = settingsForRevision(run.revisionId)
+      const b = settingsForRevision(latest.revisionId)
+      return (
+        a.visibility === b.visibility && a.orderContract === b.orderContract
+      )
+    }) ?? candidates[0]
   const configure = (run: SoloRun) => {
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
     setSelectedOpponentId(
@@ -1273,39 +1295,44 @@ export function WorkshopClient({
           className={styles.first}
           aria-label="Solo practice"
         >
-          <div>
-            <strong>
-              {inFlight
-                ? "Soldiers in play"
-                : recentMatch
-                  ? soloOutcome(recentMatch) + " · " + latest?.arena
-                  : "Your first Match"}
-            </strong>
-            {recentMatch && latest ? (
-              <p>
-                {recentMatch.topPlayerId.endsWith("reckless")
-                  ? "Reckless"
-                  : "Cautious"}{" "}
-                · {revisionLabel(latest.revisionId)} · Blue starts at the bottom
-                and acts first.{" "}
+          <div className={styles.intro}>
+            {!recentMatch && isScoutOpening && <ScoutExample />}
+            <div>
+              <strong>
                 {inFlight
-                  ? "This can take a minute. The replay will appear here."
-                  : recentMatch.status === "failed_system"
-                    ? "System failure. No result. Try again when the service recovers."
-                    : ""}
-              </p>
-            ) : (
-              <p>
-                {isScoutOpening
-                  ? "Run Blue toward (5,5) on Standard Cross. When a stone blocks sight, Scout tries a step right. This saves your TypeScript revision and starts one Match."
-                  : isVanguard
-                    ? "Play the recorded Vanguard Pressure Strategy on Smoke against Reckless."
-                    : "Save & run plays the code in your editor against the selected opponent."}{" "}
-                {settingsLabel({ orderContract, visibility })} · Unranked
-              </p>
-            )}
-            {quickMessage && <p role="status">{quickMessage}</p>}
-            {draft.status && <p>{draft.status}</p>}
+                  ? "Soldiers in play"
+                  : recentMatch
+                    ? soloOutcome(recentMatch) + " · " + latest?.arena
+                    : "Your first Match"}
+              </strong>
+              {recentMatch && latest ? (
+                <p>
+                  {recentMatch.topPlayerId.endsWith("reckless")
+                    ? "Reckless"
+                    : "Cautious"}{" "}
+                  · {revisionLabel(latest.revisionId)} · Blue starts at the
+                  bottom and acts first.{" "}
+                  {inFlight
+                    ? "This can take a minute. The replay will appear here."
+                    : recentMatch.status === "failed_system"
+                      ? "System failure. No result. Try again when the service recovers."
+                      : ""}
+                </p>
+              ) : (
+                <p>
+                  {isScoutOpening
+                    ? "Blue is heading for (5,5) on Standard Cross. The stone hides three squares. What will Scout see after stepping right?"
+                    : isVanguard
+                      ? "Play the recorded Vanguard Pressure Strategy on Smoke against Reckless."
+                      : "Save & run plays the code in your editor against the selected opponent."}{" "}
+                  <span className={styles.settingLine}>
+                    {settingsLabel({ orderContract, visibility })} · Unranked
+                  </span>
+                </p>
+              )}
+              {quickMessage && <p role="status">{quickMessage}</p>}
+              {draft.status && <p>{draft.status}</p>}
+            </div>
           </div>
           <div className={styles.links}>
             {draft.saved && !isDirty && (
@@ -1369,6 +1396,11 @@ export function WorkshopClient({
               </button>
             )}
             <a href="#strategy-source">Go to code</a>
+            {isScoutOpening && !recentMatch && !isDirty && (
+              <small>
+                Saves your TypeScript revision and starts one Match.
+              </small>
+            )}
           </div>
           {latest && recentMatch && canOpenReplay(recentMatch) && (
             <Inspect
@@ -1855,7 +1887,10 @@ export function WorkshopClient({
 
           {localPractice &&
             (!canCompareSeries ? (
-              <section className="workshop-panel" id="practice-series">
+              <section
+                className="workshop-panel series-panel"
+                id="practice-series"
+              >
                 <h2 className="workshop-heading">
                   {settingsLabel(practiceSettings)}
                 </h2>
