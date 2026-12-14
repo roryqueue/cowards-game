@@ -1,18 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.42
-milestone_name: Obstructed vision and concealment
+milestone: v1.43
+milestone_name: Counterplay and the v2.0 decision
 status: local_experiment
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-[Cover](v1.42.md) is opt-in for local single Matches and competitions. JSON and Clear remain the defaults. [Try Peek and inspect a Cycle](../docs/local-alpha.md#try-cover). Leave the full six-combination comparison to v1.43.
+The [v1.43 comparison](v1.43.md) completed all 288 local Matches and one 32-Match follow-up. **JSON and Clear remain the defaults.** The provisional recommendation is to revise and retest Structured orders with Clear. The [v1.41 plan](v1.41.md) favored Structured orders for v2.0. Adoption and release remain with the owner. [Cover](v1.42.md) stays opt-in.
 
-**Structured orders are the planned v2.0 default.** The goal is to keep high-level play focused on coordination and local Soldier decisions while limiting the payoff from compressing board snapshots. In v1.41, JSON remains the default and Structured orders are opt-in.
-
-The [v1.41 comparison](v1.41.md) covered 96 attempts, two unscored system failures and 23 fully matched starts. The simple policies demonstrated coordination but tell us little about expert play. Human preference is unknown. See the [two-format maneuver trial](../docs/local-alpha.md#compare-the-formats).
+No independent players participated. Use the [rules comparison](../docs/counterplay-trial.md) with 4–6 players familiar with the Workshop. Keep those observations separate from first-time onboarding.
 
 **v1.40 still awaits independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
 

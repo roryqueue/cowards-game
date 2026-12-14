@@ -18,6 +18,8 @@ Against Press, changing Activation priority alone reproduced all eight original 
 
 ## Counterplay
 
+The [v1.43 matched study](../v1.43.md) found 4, 10 and 24 different Action traces across 48 starts when switching orders under Clear, Stone cover and Full cover respectively. Only Scout used the extra JSON capacity. Under Structured orders with Full cover, 928 of 1,414 blocked Pushes immediately repeated a blocked direction from the same square. Human preference is unknown.
+
 In the [224-Match round robin](../../scripts/balance/README.md#dominance-results-on-december-12-2026), Relay led 45–11. Flanker swept Relay on Smoke, Relay swept Pincer there and Pincer beat Flanker 3–1. Relay swept Flanker on Standard Cross. Equal arena weighting matters.
 
 Each of the 64 ways to choose one of eight Strategies per arena has a counter worth at least five wins in eight starts. A single revision using Flanker on Smoke and Pincer on Standard Cross beat Relay 6–2. For each tested pair representing position, pursuit or pressure, an outside opponent can hold any mix below half in expectation even if both sides adapt by arena. This leaves larger mixtures, shared tactics and other legal programs open. No rules changed.

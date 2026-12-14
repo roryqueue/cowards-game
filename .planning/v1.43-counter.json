@@ -1,0 +1,104 @@
+{
+  "modes": {
+    "C": {
+      "orders": "json-v1",
+      "visibility": "full-cover-v1"
+    },
+    "F": {
+      "orders": "structured-v1",
+      "visibility": "full-cover-v1"
+    }
+  },
+  "versions": {
+    "spec": "cowards-rules-v1.4",
+    "engine": "engine-kernel-v1.37-candidate-1",
+    "runtimeJs": "0.1.0",
+    "chronicle": "chronicle-recorder-current-events-v1.37-candidate-1",
+    "strategyRevision": "0.1.4",
+    "arenaVariant": "semantic-arena-catalog-v1.37-candidate-1"
+  },
+  "hashes": {
+    "json-v1": {
+      "scout": "300990ccdf82dc75d730d5ed3925a0928e7b9d131a9f0d742c1aec74aae0c334",
+      "pincer": "a07385288b56c4db8c27915f0d820d45ed9e30934422a4f71e067b2bcdb84dab",
+      "local": "31d6c15e79fad75f03ad18ad0ed280f695c559d2d94e045f519c0ce3dd1a0cb4"
+    },
+    "structured-v1": {
+      "scout": "37b54434428c0ee5ba87619f0268f0760352aecc54e9aae2c393a5f77ff44706",
+      "pincer": "a07385288b56c4db8c27915f0d820d45ed9e30934422a4f71e067b2bcdb84dab",
+      "local": "31d6c15e79fad75f03ad18ad0ed280f695c559d2d94e045f519c0ce3dd1a0cb4"
+    }
+  },
+  "starts": [
+    {
+      "ordinal": 0,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 1,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:b"
+    },
+    {
+      "ordinal": 2,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 3,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:b"
+    }
+  ],
+  "columns": [
+    "setting-pair-arena-start",
+    "matchId",
+    "status",
+    "firstNamedResult",
+    "violations",
+    "chronicleSha256"
+  ],
+  "attempts": [
+    ["C-scout-pincer-smoke-0","match:match-set:workshop:practice:duel-v1:5630f949-e09c-b617-907f-514c5d4ad5ed:0","ok","L",0,"26cc5fcb1ddeef971fb8424ac7ac97d188ee56889de5d6df8278be339ef4cf2e"],
+    ["F-scout-pincer-smoke-0","match:match-set:workshop:practice:duel-v1:4460c29f-e4df-c1d3-e363-2046894078c9:0","ok","L",0,"1ab0c4edaa15e9db513c96f3c2a007d56c1a5c8b047bd690e172ed511f501d74"],
+    ["C-scout-pincer-smoke-1","match:match-set:workshop:practice:duel-v1:5630f949-e09c-b617-907f-514c5d4ad5ed:1","ok","L",0,"a99d716fdfd714c25a1a0c99091afd18d9f49908c5593892f0f00c18f6aa599a"],
+    ["F-scout-pincer-smoke-1","match:match-set:workshop:practice:duel-v1:4460c29f-e4df-c1d3-e363-2046894078c9:1","ok","L",0,"5c8ab3cd1224ef46c5205f1741c196086a99dba878c20be840c2ff29529a32f3"],
+    ["C-scout-pincer-smoke-2","match:match-set:workshop:practice:duel-v1:44208eb6-9a5a-f962-fad0-ab424a41c123:2","ok","L",0,"6f21ee931ab8ae9a0398d73bd215169452137a0b6019926bd214eaf922d54ca6"],
+    ["F-scout-pincer-smoke-2","match:match-set:workshop:practice:duel-v1:a284d82d-95c1-4a8e-79a4-8887ce82d1a8:2","ok","L",0,"7aa1af2dbc64d57a412f7170b87c45a8b96d832f2fc45164127f3e3f708ff651"],
+    ["C-scout-pincer-smoke-3","match:match-set:workshop:practice:duel-v1:44208eb6-9a5a-f962-fad0-ab424a41c123:3","ok","L",0,"84f46889bf9e8aca897f75e100ed75242b2d4fcb991a2c998c75f4b6700e55a7"],
+    ["F-scout-pincer-smoke-3","match:match-set:workshop:practice:duel-v1:a284d82d-95c1-4a8e-79a4-8887ce82d1a8:3","ok","L",0,"35ee436bcef3e5b1e894dd8f27a71b2ffe27978f73bad48376b457e5ebd0affc"],
+    ["C-scout-pincer-standard-cross-0","match:match-set:workshop:practice:duel-v1:310891d8-3aca-6038-7ca2-9f2c4c333efe:0","ok","L",0,"10cd534cbf0fce319d7046ffed4c190a7283700e91bc52230de0daf6d214f2c0"],
+    ["F-scout-pincer-standard-cross-0","match:match-set:workshop:practice:duel-v1:4e449670-6937-17c0-c0d9-ae5776f36731:0","ok","L",0,"b044e1966f65a99639d6b3069bc93e60b0262125be047529b01784e7ab05f009"],
+    ["C-scout-pincer-standard-cross-1","match:match-set:workshop:practice:duel-v1:310891d8-3aca-6038-7ca2-9f2c4c333efe:1","ok","L",0,"468d55b66b97a5cdc909d33d72fd2cdb7aaeec525201f613024d67a1f343ed3e"],
+    ["F-scout-pincer-standard-cross-1","match:match-set:workshop:practice:duel-v1:4e449670-6937-17c0-c0d9-ae5776f36731:1","ok","W",0,"3c08905c75395f00aa5c6870f4eb01f55ba3fea292def4429b1e98223073769e"],
+    ["C-scout-pincer-standard-cross-2","match:match-set:workshop:practice:duel-v1:6cb04a7d-5245-e965-6320-d3fd121882aa:2","ok","L",0,"bd2e66455f4a51eac13a75f8542c051eb235d982e99cd27e075b0741df6d32f9"],
+    ["F-scout-pincer-standard-cross-2","match:match-set:workshop:practice:duel-v1:2009e147-ed5d-46ec-10fa-c48588fca2d6:2","ok","L",0,"77b3ad508be4eeb9545654a2fc851d25a438a16e8035789b57b0e635986a577b"],
+    ["C-scout-pincer-standard-cross-3","match:match-set:workshop:practice:duel-v1:6cb04a7d-5245-e965-6320-d3fd121882aa:3","ok","L",0,"148b1fe6d4e54ee79be13fac31555398d933460081be28bb31507c7584a15c42"],
+    ["F-scout-pincer-standard-cross-3","match:match-set:workshop:practice:duel-v1:2009e147-ed5d-46ec-10fa-c48588fca2d6:3","ok","L",0,"0ec97e25644e003bea20bfaa8d2893d2346a0df0aa50de2bbe15363a7e9e9812"],
+    ["C-scout-local-smoke-0","match:match-set:workshop:practice:duel-v1:970e01b4-390e-e75f-568c-0bc2469808ea:0","ok","W",0,"d53c8a227c391154a7c173180079dc409f6e287dcca779fe9509a658e9626679"],
+    ["F-scout-local-smoke-0","match:match-set:workshop:practice:duel-v1:37b2f4b0-7e4c-3b26-7c56-dddf60a346e4:0","ok","L",0,"5ba266a1993b8cd34e876db5e1c9ae8002c89ee1363b9f613a627852280af280"],
+    ["C-scout-local-smoke-1","match:match-set:workshop:practice:duel-v1:970e01b4-390e-e75f-568c-0bc2469808ea:1","ok","W",0,"f27fb422d7c218e29b019e2d0207e02c305826bce09d00e553287635b3039904"],
+    ["F-scout-local-smoke-1","match:match-set:workshop:practice:duel-v1:37b2f4b0-7e4c-3b26-7c56-dddf60a346e4:1","ok","W",0,"dd8372d22fc9aee0292e77848daad09c83526cff703954dfb417d34a5e8bbda7"],
+    ["C-scout-local-smoke-2","match:match-set:workshop:practice:duel-v1:378dd2c9-74aa-5a0b-0a04-80052a1c0c5c:2","ok","L",0,"f463cd84946777f6f88891db06d42209ea79e5f9546ed436f5d77e10aa7edda5"],
+    ["F-scout-local-smoke-2","match:match-set:workshop:practice:duel-v1:151c83a7-c5d3-900e-7489-a9396ddcd8b8:2","ok","L",0,"f939b68648e5663440376f453993f21e07bf7ec51045e9944803c0dd028d5bc4"],
+    ["C-scout-local-smoke-3","match:match-set:workshop:practice:duel-v1:378dd2c9-74aa-5a0b-0a04-80052a1c0c5c:3","ok","L",0,"daa46b0ca2b96969276d415f540ef1b4f2aad4f8276ce82d6d15fbed44d75f0e"],
+    ["F-scout-local-smoke-3","match:match-set:workshop:practice:duel-v1:151c83a7-c5d3-900e-7489-a9396ddcd8b8:3","ok","W",0,"e89a38b36355af6639c4ca31ce18155acf2b86afce5fef7f4ebf9dc787312dda"],
+    ["C-scout-local-standard-cross-0","match:match-set:workshop:practice:duel-v1:d2e9d02e-17d4-3495-72c2-40cfe0d2871e:0","ok","W",0,"fd95875d161bb3a33e538b73257f17a3b2569ad9c92f7d47f0168a6ca7fb392a"],
+    ["F-scout-local-standard-cross-0","match:match-set:workshop:practice:duel-v1:dfd0f7b9-8f83-4208-2704-33c047f76d28:0","ok","W",0,"07db1e9cdecb9a00d6a7421bbd4cf2c62a3aa37b5d53c47dada61ab49d0863e0"],
+    ["C-scout-local-standard-cross-1","match:match-set:workshop:practice:duel-v1:d2e9d02e-17d4-3495-72c2-40cfe0d2871e:1","ok","W",0,"5bfa585a8bfae1e1dae331615ded0cc3b28271d63cdf57316931c627aca250ed"],
+    ["F-scout-local-standard-cross-1","match:match-set:workshop:practice:duel-v1:dfd0f7b9-8f83-4208-2704-33c047f76d28:1","ok","W",0,"d48e44be41be76d0cc10d0a9ac7e66fe5e3c4d30a6741fd82ef58d0e95404faf"],
+    ["C-scout-local-standard-cross-2","match:match-set:workshop:practice:duel-v1:754e5ae7-57c5-b5dd-334b-c0b5a2c26d4a:2","ok","W",0,"f06347868b44ddbc5848b68c4b77455f69a28a48eef326a68179c15f92bbf6d1"],
+    ["F-scout-local-standard-cross-2","match:match-set:workshop:practice:duel-v1:03925798-bc57-f0c4-a830-578fef0126dc:2","ok","L",0,"4339ebd54789aa20809ff680936d93730a8cbd0c3621159844f8fcf757a9b84c"],
+    ["C-scout-local-standard-cross-3","match:match-set:workshop:practice:duel-v1:754e5ae7-57c5-b5dd-334b-c0b5a2c26d4a:3","ok","W",0,"4aea293ca56912b6238f51f7e7500ee6760f3bea6d0949e36c4b4a9c76cd3fc9"],
+    ["F-scout-local-standard-cross-3","match:match-set:workshop:practice:duel-v1:03925798-bc57-f0c4-a830-578fef0126dc:3","ok","W",0,"285a76301c9dc57e426bdbb7c351b0583815aef489ef3bb994becb8a0a86fde2"]
+  ]
+}
