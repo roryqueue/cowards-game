@@ -7,7 +7,10 @@ import { roster } from "../counterplay/roster.mjs"
 export const study =
   process.env.ARENA_STUDY ??
   (process.env.ARENA_PASSAGES === "1" ? "passages" : "arenas")
-assert(["arenas", "passages", "flanks"].includes(study), "Unknown arena study")
+assert(
+  ["arenas", "passages", "flanks", "wall"].includes(study),
+  "Unknown arena study",
+)
 export const followup = study !== "arenas"
 export const dir = ".strategy-lab/" + study
 export const snapshot = "../../../" + dir + "/snapshot/"
@@ -71,7 +74,27 @@ const posts = (key, name, y) =>
     [y, 11 - y].flatMap((row) => [4, 7].map((x) => ({ x, y: row }))),
   )
 const flanks = posts("flanks", "Wide Flanks", 5)
+// Two middle rows keep both seats equally far from the single passage.
+// Filling through the outer edges prevents bypasses as the board contracts.
+const wall = (key, name, width) => {
+  const first = (12 - width) / 2
+  const columns = Array.from({ length: 12 }, (_, x) => x).filter(
+    (x) => x < first || x >= first + width,
+  )
+  return setup(
+    key,
+    name,
+    wings,
+    [5, 6].flatMap((y) => columns.map((x) => ({ x, y }))),
+  )
+}
 const layouts = {
+  wall: [
+    baseline[2],
+    flanks,
+    wall("gap2", "Two-wide wall", 2),
+    wall("gap4", "Four-wide wall", 4),
+  ],
   arenas: baseline,
   passages: [
     baseline[2],
@@ -96,6 +119,7 @@ const controlsFrom = {
   arenas: {},
   passages: { wings: "arenas", both: "arenas" },
   flanks: { wings: "arenas", flanks: "passages" },
+  wall: { wings: "arenas", flanks: "passages" },
 }[study]
 export const groups = controls.map((control) =>
   setups.map((setup) => {
@@ -120,7 +144,7 @@ export function checkControls() {
   if (!followup) return
   const manifest = JSON.parse(
     readFileSync(
-      study === "flanks"
+      controlsFrom.flanks
         ? ".planning/v2.2-passages.json"
         : ".planning/v2.2-manifest.json",
     ),

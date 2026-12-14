@@ -70,6 +70,36 @@ test("matched conditions, identities and geometry", () => {
       }
     }
   }
+  if (study === "wall") {
+    const [empty, posts, two, four] = setups
+    for (const arm of setups) assert.deepEqual(arm.soldiers, empty.soldiers)
+    for (const [arm, open] of [
+      [two, [5, 6]],
+      [four, [4, 5, 6, 7]],
+    ]) {
+      assert.equal(arm.terrainStones.length, 2 * (12 - open.length))
+      for (const y of [5, 6]) {
+        const blocked = arm.terrainStones
+          .filter((p) => p.y === y)
+          .map((p) => p.x)
+        assert.deepEqual(
+          Array.from({ length: 12 }, (_, x) => x).filter(
+            (x) => !blocked.includes(x),
+          ),
+          open,
+        )
+      }
+    }
+    assert.deepEqual(
+      two.terrainStones.filter((p) => p.x === 4 || p.x === 7),
+      posts.terrainStones,
+    )
+    assert.deepEqual(
+      groups[0].map((row) => row.reused),
+      ["arenas", "passages", undefined, undefined],
+    )
+    return
+  }
   if (study === "flanks") {
     const [empty, originalPosts, split, deep] = setups
     assert.deepEqual(empty.terrainStones, [])
@@ -174,6 +204,8 @@ for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
       flanks: [4, 4, 4, 4, 0],
       split: [4, 4, 4, 4, 0],
       deep: [4, 4, 4, 0, 0],
+      gap2: [16, 12, 8, 4, 0],
+      gap4: [12, 8, 4, 0, 0],
     }
     let { state } = create({
       ...row.match,
