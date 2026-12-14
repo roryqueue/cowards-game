@@ -1,5 +1,13 @@
 "use client"
 
+import { ArcadeAssets, drawArcade } from "./arcade.js"
+import {
+  canAnimate,
+  effectDuration,
+  type Presentation,
+  type Preset,
+  type Motion,
+} from "./presentation.js"
 import { useEffect, useRef } from "react"
 import {
   Application,
@@ -19,6 +27,11 @@ import {
 } from "./replay-board-model.js"
 
 export interface ReplayBoardProps {
+  look: Presentation
+  preset: Preset
+  index: number
+  motion: Motion
+  interval: number | undefined
   data: ReplayReadyDto
   selectedSequence: number
   selectedSoldierId: string | null
@@ -28,7 +41,6 @@ export interface ReplayBoardProps {
   onSelectSoldier: (soldierId: string) => void
 }
 
-const animationDurationMs = 240
 const boardPadding = 18
 
 const colorValue = (color: string): number =>
@@ -311,27 +323,29 @@ const drawFacing = (
 }
 
 const fallTarget = (model: ReplayBoardModel, position: Position): Position => {
-  const centerX = (model.arenaBounds.minX + model.arenaBounds.maxX) / 2
-  const centerY = (model.arenaBounds.minY + model.arenaBounds.maxY) / 2
+  const { previousMinX, previousMaxX, previousMinY, previousMaxY } =
+    model.bounds
+  const edge = {
+    minX: previousMinX,
+    maxX: previousMaxX,
+    minY: previousMinY,
+    maxY: previousMaxY,
+  }
+  const centerX = (edge.minX + edge.maxX) / 2
+  const centerY = (edge.minY + edge.maxY) / 2
   const dx = Math.abs(position.x - centerX)
   const dy = Math.abs(position.y - centerY)
 
   if (dx > dy) {
     return {
-      x:
-        position.x < centerX
-          ? model.arenaBounds.minX - 0.8
-          : model.arenaBounds.maxX + 0.8,
+      x: position.x < centerX ? edge.minX - 0.72 : edge.maxX + 0.72,
       y: position.y,
     }
   }
 
   return {
     x: position.x,
-    y:
-      position.y < centerY
-        ? model.arenaBounds.minY - 0.8
-        : model.arenaBounds.maxY + 0.8,
+    y: position.y < centerY ? edge.minY - 0.72 : edge.maxY + 0.72,
   }
 }
 
@@ -598,6 +612,8 @@ const drawCallout = (
 
 const renderBoard = (
   app: Application,
+  assets: ArcadeAssets,
+  options: Pick<ReplayBoardProps, "preset" | "look" | "data" | "selectedEvent">,
   model: ReplayBoardModel,
   onSelectSoldier: (soldierId: string) => void,
   progress: number,
@@ -605,36 +621,57 @@ const renderBoard = (
   const width = app.renderer.width
   const height = app.renderer.height
   const root = new PixiContainer()
-  const graphics = new Graphics()
-
-  drawGrid(graphics, model, width, height, progress)
-  drawTerrain(graphics, model, width, height)
-  root.addChild(graphics)
-
-  const soldierLayer = new PixiContainer()
-  for (const soldier of model.soldiers) {
-    drawSoldier(
-      soldierLayer,
-      soldier,
+  if (options.preset === "Arcade") {
+    drawArcade(
+      root,
+      assets,
       model,
-      width,
-      height,
-      onSelectSoldier,
+      options.look,
+      options.data.metadata.bottomPlayerId,
+      options.selectedEvent.context.soldierId,
+      createProjector(model, width, height),
       progress,
+      (s) => renderSoldierPosition(s, model, progress),
+      onSelectSoldier,
     )
+  } else {
+    const graphics = new Graphics()
+
+    drawGrid(graphics, model, width, height, progress)
+    drawTerrain(graphics, model, width, height)
+    root.addChild(graphics)
+
+    const soldierLayer = new PixiContainer()
+    for (const soldier of model.soldiers) {
+      drawSoldier(
+        soldierLayer,
+        soldier,
+        model,
+        width,
+        height,
+        onSelectSoldier,
+        progress,
+      )
+    }
+    const callout = new PixiContainer()
+    drawCallout(callout, model.callout, model, width, height, progress)
+    root.addChild(callout)
+    root.addChild(soldierLayer)
   }
-  const callout = new PixiContainer()
-  drawCallout(callout, model.callout, model, width, height, progress)
-  root.addChild(callout)
-  root.addChild(soldierLayer)
 
   for (const child of app.stage.removeChildren()) {
     child.destroy({ children: true })
   }
   app.stage.addChild(root)
+  app.render()
 }
 
 export function ReplayBoard({
+  preset,
+  look,
+  index,
+  motion,
+  interval,
   data,
   selectedSequence,
   selectedSoldierId,
@@ -646,6 +683,8 @@ export function ReplayBoard({
   const hostRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const appRef = useRef<Application | null>(null)
+  const previous = useRef<{ data: ReplayReadyDto; index: number } | null>(null)
+  const assets = useRef<ArcadeAssets | null>(null)
   const frameRef = useRef(0)
   const renderLatestRef = useRef<(() => void) | null>(null)
   const proofModel = buildReplayBoardModel(
@@ -685,6 +724,7 @@ export function ReplayBoard({
       await Promise.resolve()
       if (destroyed) return
       await app.init({
+        autoStart: false,
         antialias: true,
         autoDensity: false,
         backgroundAlpha: 0,
@@ -697,6 +737,7 @@ export function ReplayBoard({
         app.destroy({ removeView: false }, { children: true })
         return
       }
+      assets.current = new ArcadeAssets()
       appRef.current = app
       app.canvas.setAttribute("aria-label", "Replay board canvas")
       observer.observe(host)
@@ -711,6 +752,8 @@ export function ReplayBoard({
       observer.disconnect()
       if (appRef.current === app) {
         appRef.current = null
+        assets.current?.destroy()
+        assets.current = null
         app.destroy({ removeView: false }, { children: true })
       }
       renderLatestRef.current = null
@@ -724,31 +767,66 @@ export function ReplayBoard({
       selectedSoldierId,
       preferredVictimId,
     )
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const animate = canAnimate(
+      data,
+      previous.current?.data === data ? previous.current.index : null,
+      index,
+      motion,
+      media.matches,
+      scrubbing,
+    )
+    previous.current = { data, index }
+    const duration = animate
+      ? Math.min(
+          effectDuration(model),
+          interval === undefined
+            ? Infinity
+            : interval < 100
+              ? 0
+              : interval * 0.85,
+        )
+      : 0
     const start = window.performance.now()
-    const duration =
-      scrubbing || window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 0
-        : animationDurationMs
-
-    const draw = () => {
+    const draw = (finish = false) => {
       const app = appRef.current
-      if (!app) {
-        return
-      }
-      const elapsed = window.performance.now() - start
-      const progress = duration === 0 ? 1 : Math.min(elapsed / duration, 1)
-      renderBoard(app, model, onSelectSoldier, progress)
-      if (progress < 1) {
-        frameRef.current = window.requestAnimationFrame(draw)
-      }
+      if (!app || !assets.current) return
+      const progress =
+        finish || !duration
+          ? 1
+          : Math.min(1, (window.performance.now() - start) / duration)
+      renderBoard(
+        app,
+        assets.current,
+        { preset, look, data, selectedEvent },
+        model,
+        onSelectSoldier,
+        progress,
+      )
+      app.canvas.dataset.animating = String(progress < 1)
+      if (progress < 1)
+        frameRef.current = window.requestAnimationFrame(() => draw())
     }
-
-    renderLatestRef.current = draw
-    window.cancelAnimationFrame(frameRef.current)
+    const settle = () => {
+      window.cancelAnimationFrame(frameRef.current)
+      draw(true)
+    }
+    renderLatestRef.current = settle
+    window.document.addEventListener("visibilitychange", settle)
+    if (motion === "System") media.addEventListener("change", settle)
     draw()
-
-    return () => window.cancelAnimationFrame(frameRef.current)
+    return () => {
+      window.cancelAnimationFrame(frameRef.current)
+      window.document.removeEventListener("visibilitychange", settle)
+      media.removeEventListener("change", settle)
+    }
   }, [
+    preset,
+    motion,
+    look,
+    interval,
+    index,
+    selectedEvent,
     data,
     onSelectSoldier,
     scrubbing,

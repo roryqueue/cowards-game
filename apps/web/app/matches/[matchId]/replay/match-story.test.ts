@@ -46,15 +46,16 @@ it("keeps the Push, Advance and both Backstabs together, then reveals the result
 })
 
 it("doesn't use private entries or name the result of an upcoming exchange", () => {
-  expect(
-    matchStory({
-      ...data,
-      timeline: [
-        { ...data.timeline[0]!, privacy: "owner" },
-        ...data.timeline.slice(1),
-      ],
-    }),
-  ).toBeNull()
+  const mixed = {
+    ...data,
+    timeline: data.timeline.map((e, i) =>
+      i === 7
+        ? { ...e, privacy: "owner" as const, payload: { reason: "SECRET" } }
+        : e,
+    ),
+  }
+  expect(matchStory(mixed)?.clips).toEqual(matchStory(data)?.clips)
+  expect(caption(mixed, 7)).not.toContain("SECRET")
   expect(caption(data, 476, true)).not.toMatch(/push|stone|backstab/i)
   expect(caption(data, 478)).toContain("Blue 5 and Orange 4")
   expect(caption(data, 478)).toContain("together")

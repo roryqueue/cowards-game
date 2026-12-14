@@ -57,10 +57,22 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
     page.viewportSize()!.width,
   )
   // Inspect the actual Pixi render too. Compressed PNG size varies by viewport.
+  const arcade =
+    (await page.locator(".replay-page").getAttribute("data-preset")) ===
+    "Arcade"
   const cells = [
-    ...BOTTOM_STARTING_POSITIONS.map((p) => ({ ...p, rgb: [37, 109, 133] })),
-    ...TOP_STARTING_POSITIONS.map((p) => ({ ...p, rgb: [182, 90, 58] })),
-    ...arena.terrainStones.map((p) => ({ ...p, rgb: [91, 101, 96] })),
+    ...BOTTOM_STARTING_POSITIONS.map((p) => ({
+      ...p,
+      rgb: arcade ? [36, 156, 255] : [37, 109, 133],
+    })),
+    ...TOP_STARTING_POSITIONS.map((p) => ({
+      ...p,
+      rgb: arcade ? [255, 133, 56] : [182, 90, 58],
+    })),
+    ...arena.terrainStones.map((p) => ({
+      ...p,
+      rgb: arcade ? [185, 184, 182] : [91, 101, 96],
+    })),
   ]
   await expect
     .poll(

@@ -1,7 +1,15 @@
 "use client"
 
 import { revisionLabel } from "../../../workshop/local-draft.js"
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import {
+  memo,
+  useCallback,
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type { ReplayReadyDto } from "../../types.js"
 import { buildReplayIntelligenceViewModel } from "../../../match-intelligence.js"
 import { replayEvidenceRows } from "../../../matchsets/evidence-copy.js"
@@ -25,7 +33,10 @@ import {
 } from "./replay-board-model.js"
 import practiceStyles from "./practice-review.module.css"
 import { matchStory, type Moment } from "./match-story.js"
-import { caption, type Exchange } from "./exchanges.js"
+import { Scenery } from "./scenery.js"
+import { presentation } from "./presentation.js"
+import { usePresentation, Scoreboard } from "./presentation-controls.js"
+import { activeCounts, caption, type Exchange } from "./exchanges.js"
 import { StoryPanel } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
 import type { PracticeReview } from "./practice-review.js"
@@ -60,6 +71,11 @@ export function ReplayClient({
   practiceReview,
   seats,
 }: ReplayClientProps) {
+  const look = useMemo(
+    () => presentation(data.metadata, sample, seats),
+    [data.metadata, sample, seats],
+  )
+  const { preset, motion, controls } = usePresentation(localMatch, look)
   const boardRef = useRef<HTMLDivElement>(null)
   const changeAt = (index: number) =>
     practiceReview?.changes.find(
@@ -155,7 +171,12 @@ export function ReplayClient({
     ? comparing
       ? activeChange.before
       : activeChange.after
-    : describeReplayMoment(data, highlighted, comparing)
+    : describeReplayMoment(data, highlighted, comparing).replace(
+        "A diamond marks STONE.",
+        preset === "Arcade"
+          ? "A grey statue marks STONE."
+          : "A diamond marks STONE.",
+      )
   const canCompare =
     comparing ||
     (story !== null && selectedIndex > 0) ||
@@ -272,19 +293,27 @@ export function ReplayClient({
     )
   }
 
-  const selectSequence = (sequence: number) => {
-    const index = data.timeline.findIndex(
-      (entry) => entry.sequence === sequence,
-    )
-    if (index >= 0) {
-      setPlaying(false)
-      setPreview(null)
-      setSelectedIndex(index)
-    }
-  }
+  const selectSequence = useCallback(
+    (sequence: number) => {
+      const index = data.timeline.findIndex(
+        (entry) => entry.sequence === sequence,
+      )
+      if (index >= 0) {
+        setTour(null)
+        setPlayback(false)
+        setPreview(null)
+        setSelectedIndex(index)
+      }
+    },
+    [data.timeline],
+  )
 
   return (
-    <main className="replay-page" data-local={localMatch || undefined}>
+    <main
+      className="replay-page"
+      data-local={localMatch || undefined}
+      data-preset={preset}
+    >
       <header className="replay-header">
         <div>
           <p className="replay-product-label">Coward&apos;s Game</p>
@@ -294,14 +323,6 @@ export function ReplayClient({
               {revisionLabel(
                 data.projection.reproducibility.strategyRevisionIds[0] ?? "",
               )}
-            </p>
-          )}
-          {sample && (
-            <p>
-              <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
-              Pressure. Orange is Reckless.{" "}
-              <a href="/workshop?starter=1">Play this Strategy →</a>{" "}
-              <a href="/workshop?starter=new">Start Scout with Stone cover →</a>
             </p>
           )}
           {seats && (
@@ -315,6 +336,7 @@ export function ReplayClient({
             </p>
           )}
         </div>
+        {localMatch && controls}
         <div className="replay-header-status">
           <span className="replay-status-chip">{statusLabel}</span>
           {countedState ? (
@@ -340,6 +362,30 @@ export function ReplayClient({
 
       <section className="replay-shell" aria-label="Match replay">
         <aside className="replay-rail" aria-label="Match metadata">
+          {story && (
+            <div className="replay-guide">
+              <p className="replay-label">{look.arena} · Local · Unranked</p>
+              <h2>Read the board</h2>
+              <p>
+                Follow the arrows. An enemy directly behind a Soldier at a Cycle
+                check turns it to STONE.
+              </p>
+              <p>
+                {preset === "Arcade"
+                  ? "Grey statues are STONE. A gold ring marks your selection."
+                  : "Diamonds are STONE. A dark ring marks your selection."}
+              </p>
+              <p>Select a Soldier to inspect its position and facing.</p>
+            </div>
+          )}
+          {sample && (
+            <p>
+              <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
+              Pressure. Orange is Reckless.{" "}
+              <a href="/workshop?starter=1">Play this Strategy →</a>{" "}
+              <a href="/workshop?starter=new">Start Scout with Stone cover →</a>
+            </p>
+          )}
           {localMatch && (
             <>
               <p className="replay-label">At this position</p>
@@ -399,6 +445,7 @@ export function ReplayClient({
             </div>
           ) : null}
 
+          {!localMatch && controls}
           {story && (
             <div className={practiceStyles.tour}>
               <button
@@ -436,7 +483,14 @@ export function ReplayClient({
             ref={boardRef}
           >
             {story && (
-              <div className={practiceStyles.cue}>
+              <Scoreboard
+                look={look}
+                preset={preset}
+                counts={activeCounts(data, selectedIndex)}
+              />
+            )}
+            {story && (
+              <div className={practiceStyles.cue} data-caption="">
                 <strong>
                   {tour
                     ? tour.clips.length === 1
@@ -458,15 +512,25 @@ export function ReplayClient({
                 </span>
               </div>
             )}
-            <ReplayBoard
-              data={data}
-              selectedSequence={selectedEntry.sequence}
-              selectedSoldierId={selectedSoldierId}
-              selectedEvent={selectedEntry}
-              preferredVictimId={activeChange?.soldierId}
-              scrubbing={scrubbing}
-              onSelectSoldier={setSelectedSoldierId}
-            />
+            <div className="replay-stage">
+              {preset === "Arcade" && look.environment && (
+                <Scenery environment={look.environment} />
+              )}
+              <ReplayBoard
+                look={look}
+                motion={motion}
+                preset={preset}
+                index={selectedIndex}
+                interval={playing ? playbackIntervalMs : undefined}
+                data={data}
+                selectedSequence={selectedEntry.sequence}
+                selectedSoldierId={selectedSoldierId}
+                selectedEvent={selectedEntry}
+                preferredVictimId={activeChange?.soldierId}
+                scrubbing={scrubbing}
+                onSelectSoldier={setSelectedSoldierId}
+              />
+            </div>
           </div>
 
           <div className="replay-timeline" aria-label="Replay timeline panel">
@@ -686,31 +750,19 @@ export function ReplayClient({
               <div key={round.label} className="replay-event-group">
                 <p className="replay-label">{round.label}</p>
                 {round.activations.map((activation) => (
-                  <div key={`${round.label}:${activation.label}`}>
-                    <p className="replay-muted">{activation.label}</p>
-                    {activation.events.map((event) => {
-                      const timelineEntry = timelineEntryBySequence.get(
-                        event.sequence,
+                  <ActivationEvents
+                    key={`${round.label}:${activation.label}`}
+                    activation={activation}
+                    timelineEntryBySequence={timelineEntryBySequence}
+                    current={
+                      activation.events.some(
+                        (e) => e.sequence === selectedEntry.sequence,
                       )
-                      return (
-                        <button
-                          key={event.sequence}
-                          type="button"
-                          aria-label={`Timeline event ${event.sequence}: ${timelineEntry?.type ?? "UNKNOWN"}`}
-                          aria-current={
-                            event.sequence === selectedEntry.sequence
-                              ? "step"
-                              : undefined
-                          }
-                          className="replay-event-row"
-                          onClick={() => selectSequence(event.sequence)}
-                        >
-                          <span>{event.label}</span>
-                          <span>#{event.sequence}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
+                        ? selectedEntry.sequence
+                        : null
+                    }
+                    selectSequence={selectSequence}
+                  />
                 ))}
               </div>
             ))}
@@ -932,3 +984,41 @@ export function ReplayClient({
     </main>
   )
 }
+
+// Long local recordings can have thousands of buttons. Only the old and
+// new Activation need a different aria-current on a playback tick.
+const ActivationEvents = memo(function ActivationEvents({
+  activation,
+  timelineEntryBySequence,
+  current,
+  selectSequence,
+}: {
+  activation: ReturnType<
+    typeof groupTimelineEntries
+  >[number]["activations"][number]
+  timelineEntryBySequence: Map<number, ReplayReadyDto["timeline"][number]>
+  current: number | null
+  selectSequence: (sequence: number) => void
+}) {
+  return (
+    <div>
+      <p className="replay-muted">{activation.label}</p>
+      {activation.events.map((event) => {
+        const timelineEntry = timelineEntryBySequence.get(event.sequence)
+        return (
+          <button
+            key={event.sequence}
+            type="button"
+            aria-label={`Timeline event ${event.sequence}: ${timelineEntry?.type ?? "UNKNOWN"}`}
+            aria-current={event.sequence === current ? "step" : undefined}
+            className="replay-event-row"
+            onClick={() => selectSequence(event.sequence)}
+          >
+            <span>{event.label}</span>
+            <span>#{event.sequence}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+})

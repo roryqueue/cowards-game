@@ -1,0 +1,137 @@
+import type { ReplayReadyDto } from "../../types.js"
+import type { ReplayBoardModel } from "./replay-board-model.js"
+
+export type Preset = "Classic" | "Arcade"
+export type Motion = "System" | "On" | "Off"
+export type TeamArt = "rook" | "fox"
+export type Environment = "foundry" | "garden"
+export interface Team {
+  name: string
+  art: TeamArt
+  side: "Blue" | "Orange"
+}
+export interface Presentation {
+  arena: string
+  environment: Environment | null
+  bottom: Team
+  top: Team
+}
+
+export function presentation(
+  metadata: ReplayReadyDto["metadata"],
+  sample: boolean,
+  seats?: { bottom: string; top: string } | null,
+): Presentation {
+  const id = metadata.arenaVariantId
+  const environment =
+    id === "arena:smoke:v1"
+      ? "foundry"
+      : id === "arena:standard-cross:v1"
+        ? "garden"
+        : null
+  const name = (player: string) =>
+    player === "player:opponent:cautious"
+      ? "Cautious"
+      : player === "player:opponent:reckless"
+        ? "Reckless"
+        : null
+  // Keep the same costume when a pair changes seats. Side always determines
+  // the palette and foot marker. Practice has no public author label.
+  const swap = seats
+    ? seats.bottom > seats.top
+    : !!name(metadata.bottomPlayerId)
+  return {
+    environment,
+    arena:
+      environment === "foundry"
+        ? "Smoke"
+        : environment === "garden"
+          ? "Standard Cross"
+          : "Arena",
+    bottom: {
+      side: "Blue",
+      name: seats
+        ? "@" + seats.bottom
+        : sample
+          ? "Vanguard Pressure"
+          : (name(metadata.bottomPlayerId) ?? "Blue squad"),
+      art: swap ? "fox" : "rook",
+    },
+    top: {
+      side: "Orange",
+      name: seats
+        ? "@" + seats.top
+        : (name(metadata.topPlayerId) ?? "Orange squad"),
+      art: swap ? "rook" : "fox",
+    },
+  }
+}
+export function resolvePreset(value: unknown, look: Presentation): Preset {
+  return value === "Arcade" &&
+    look.environment &&
+    look.bottom.art &&
+    look.top.art
+    ? "Arcade"
+    : "Classic"
+}
+
+export const effects = {
+  steady: 0,
+  move: 225,
+  turn: 160,
+  pushed: 310,
+  fall: 400,
+  stone: 380,
+  backstab: 460,
+  blocked: 205,
+  contraction: 530,
+}
+export function effectDuration(model: ReplayBoardModel) {
+  if (model.bounds.contractionActive) return effects.contraction
+  if (model.callout?.variant === "blocked") return effects.blocked
+  return Math.max(0, ...model.soldiers.map((s) => effects[s.motion]))
+}
+
+export function canAnimate(
+  data: ReplayReadyDto,
+  from: number | null,
+  to: number,
+  motion: Motion,
+  reduced: boolean,
+  scrubbing: boolean,
+) {
+  if (
+    from === null ||
+    to <= from ||
+    scrubbing ||
+    motion === "Off" ||
+    (motion === "System" && reduced)
+  )
+    return false
+  // Skip idle lifecycle entries only. A seek across a board change is a cut.
+  if (to === from + 1) return true
+  const a = data.states[from]?.board
+  if (!a || to - from > 16) return false
+  for (let i = from + 1; i < to; i++) {
+    const b = data.states[i]!.board
+    if (
+      b !== a &&
+      (b.bounds.minX !== a.bounds.minX ||
+        b.bounds.maxX !== a.bounds.maxX ||
+        b.bounds.minY !== a.bounds.minY ||
+        b.bounds.maxY !== a.bounds.maxY ||
+        b.soldiers.some((s, j) => {
+          const p = a.soldiers[j]
+          return (
+            s.id !== p?.id ||
+            s.status !== p.status ||
+            s.facing !== p.facing ||
+            s.position?.x !== p.position?.x ||
+            s.position?.y !== p.position?.y
+          )
+        }))
+    )
+      return false
+  }
+  return true
+}

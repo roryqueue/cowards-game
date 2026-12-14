@@ -21,7 +21,6 @@ export function matchStory(
     !last?.outcome ||
     last.outcome.type === "FAILED" ||
     !timeline.length ||
-    timeline.some((e) => e.privacy !== "public") ||
     timeline.length !== states.length
   )
     return null
@@ -48,7 +47,7 @@ export function matchStory(
     const current = states[index]!
     if (current.sequence !== event.sequence) return null
     const prev = states[index - 1]?.board
-    if (!prev) continue
+    if (!prev || event.privacy !== "public") continue
     const payload =
       event.payload &&
       typeof event.payload === "object" &&

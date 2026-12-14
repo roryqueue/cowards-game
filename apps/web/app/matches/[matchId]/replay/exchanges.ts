@@ -50,6 +50,7 @@ export function caption(
   before = false,
 ): string {
   const event = data.timeline[index]!
+  if (event.privacy !== "public") return "Private detail omitted."
   const p = payload(event)
   const actor = label(data, p.soldierId ?? event.context.soldierId)
   if (before) {
@@ -60,11 +61,27 @@ export function caption(
     if (event.type === "BACKSTAB_RESOLVED")
       return "Check the arrows. Whose back is exposed?"
     if (event.type === "PUSH_RESOLVED" || event.type === "PUSH_BLOCKED")
-      return actor + " is at the flank. Is there room on the other side?"
+      return (
+        actor +
+        " approaches from the side. Is there room beyond " +
+        label(data, p.targetSoldierId) +
+        "?"
+      )
+    if (event.type === "SOLDIER_FELL")
+      return actor + " is near the edge. Where is the next square?"
+    if (event.type === "SOLDIER_STONED")
+      return "Watch " + actor + ". Will this Soldier stay ACTIVE?"
+    if (!event.context.soldierId) return "Watch how the position changes."
     return actor + " is up. Can this Soldier Advance?"
   }
   switch (event.type) {
     case "MOVE_ADVANCED": {
+      const prior = data.timeline[index - 1]
+      if (prior?.type === "PUSH_RESOLVED" && sameCycle(prior, event))
+        return (
+          actor +
+          " Advances into the gap. Check the arrows at the landing square."
+        )
       const facing = data.states[index]!.board.soldiers.find(
         (s) => s.id === p.soldierId,
       )?.facing
