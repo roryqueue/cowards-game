@@ -22,9 +22,12 @@ async function register(page: Page, password = "Alpha1" + randomUUID()) {
 
 async function submit(page: Page, language: string, fromInvite = false) {
   if (!fromInvite) await page.goto("/workshop")
-  await page
-    .getByRole("combobox", { name: "Strategy language", exact: true })
-    .selectOption(language)
+  const languageChoice = page.getByRole("combobox", {
+    name: "Strategy language",
+    exact: true,
+  })
+  if ((await languageChoice.inputValue()) !== language)
+    await languageChoice.selectOption(language)
   const editor = page.getByLabel("Strategy source", { exact: true })
   await expect(editor).toHaveAttribute("data-language", language)
   const secret = randomUUID()
@@ -710,4 +713,101 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
       })
     ).status(),
   ).toBe(401)
+})
+
+test("Structured orders survive editing, private recovery, practice and a matching exhibition", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(1200000)
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    await register(page)
+    await register(phone)
+    const old = await submit(phone, "typescript")
+    await page.goto("/workshop")
+    const format = page.getByLabel("Order format", { exact: true })
+    await expect(format).toHaveValue("json-v1")
+    await format.selectOption("structured-v1")
+    const editor = page.getByLabel("Strategy source", { exact: true })
+    const example = await editor.inputValue()
+    expect(example).toContain("targetX")
+    await editor.fill(example.replace("signal: 1", "signal: 16"))
+    await page.getByRole("button", { name: "Validate source" }).click()
+    await expect(
+      page.getByText(/Smoke opening rejected.*signal/).first(),
+    ).toBeVisible({ timeout: 60000 })
+    await expect(
+      page.getByRole("button", { name: "Submit revision" }),
+    ).toBeDisabled()
+    await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
+    await page.reload()
+    await page.getByRole("button", { name: "Recover draft" }).click()
+    await expect(format).toHaveValue("structured-v1")
+    await editor.fill(example)
+    const blue = await submit(page, "typescript", true)
+    expect(blue.id).toContain(":structured-v1:")
+    await practice(page, true)
+    await page.goto("/competitions")
+    await page
+      .getByLabel("Competition name")
+      .fill("Scout " + randomUUID().slice(0, 8))
+    await page.getByRole("button", { name: "Create and enter" }).click()
+    await page.waitForURL(/competitions\?id=/)
+    const room = page.url()
+    const id = new URL(room).searchParams.get("id")
+    await phone.goto(room)
+    const join = phone.getByRole("button", { name: "Join competition" })
+    await expect(join).toBeDisabled()
+    await expect(phone.getByText(/Choose a Structured orders/)).toBeVisible()
+    expect(
+      (
+        await phone.request.post("/api/local-competitions", {
+          data: { action: "join", id, revision: old.id },
+        })
+      ).status(),
+    ).toBe(409)
+    await phone.goto("/workshop")
+    await phone
+      .getByLabel("Order format", { exact: true })
+      .selectOption("structured-v1")
+    const orange = await submit(phone, "python", true)
+    expect(orange.id).toContain(":structured-v1:")
+    await expect(phone.getByLabel("Order format", { exact: true })).toHaveValue(
+      "structured-v1",
+    )
+    await practice(phone, false)
+    await phone.goto(room)
+    await phone.getByLabel("Your revision").selectOption(orange.id)
+    await join.click()
+    await expect(
+      page.getByRole("heading", { name: "Final standings" }),
+    ).toBeVisible({ timeout: 850000 })
+    const [event] = await (
+      await page.request.get("/api/local-competitions?id=" + id)
+    ).json()
+    expect(event.orderContract).toBe("structured-v1")
+    expect(event.matches).toHaveLength(4)
+    await page
+      .getByRole("link", { name: "Replay", exact: true })
+      .first()
+      .click()
+    await expectFullStart(page)
+    const html = await page.content()
+    for (const secret of [
+      blue.secret,
+      orange.secret,
+      "targetX",
+      "objectivePayload",
+      "soldierMemory",
+      "strategyMemory",
+    ])
+      expect(html).not.toContain(secret)
+  } finally {
+    await phone.close()
+  }
 })

@@ -10,15 +10,18 @@ test.skip(
 )
 test.use({ trace: "off" })
 
-for (const scenario of ["edit", "exception", "contact"]) {
+for (const scenario of ["edit", "exception", "contact", "structured"]) {
+  const structured = scenario === "structured"
   const failure = scenario === "exception"
   const contact = scenario === "contact"
   test(
-    failure
-      ? "Thrown Strategy exception yields a public violation replay"
-      : contact
-        ? "Vanguard Pressure and Reckless provide all three contact examples"
-        : "Edited revision completes a Go-owned practice Match and replays after reload",
+    structured
+      ? "Guest Structured orders play against a compatible opponent"
+      : failure
+        ? "Thrown Strategy exception yields a public violation replay"
+        : contact
+          ? "Vanguard Pressure and Reckless provide all three contact examples"
+          : "Edited revision completes a Go-owned practice Match and replays after reload",
     async ({ page }) => {
       test.setTimeout(300_000)
       const marker = "private-editor-" + randomUUID()
@@ -31,6 +34,15 @@ for (const scenario of ["edit", "exception", "contact"]) {
       await expect(
         page.getByText("Ready to submit", { exact: true }),
       ).toHaveCount(0)
+      if (structured) {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page
+          .getByLabel("Order format", { exact: true })
+          .selectOption("structured-v1")
+        await page
+          .getByRole("combobox", { name: /Opponent/ })
+          .selectOption({ label: "Reckless" })
+      }
       if (contact) {
         await page
           .getByRole("button", { name: "Load Vanguard Pressure" })
@@ -51,7 +63,7 @@ for (const scenario of ["edit", "exception", "contact"]) {
       })
       const draft = await editor.inputValue()
       const source =
-        failure || contact
+        failure || contact || structured
           ? draft + "\n// " + marker
           : draft.replace(
               "input.soldierMemory",
@@ -72,6 +84,7 @@ for (const scenario of ["edit", "exception", "contact"]) {
       const revision = await revisionResponse
       expect(revision.status()).toBe(201)
       const revisionId = (await revision.json()).revision.id
+      expect(revisionId.includes(":structured-v1:")).toBe(structured)
       await expect(page.getByText("Revision submitted")).toBeVisible()
       const launchResponse = page.waitForResponse(
         (r) =>
@@ -131,6 +144,8 @@ for (const scenario of ["edit", "exception", "contact"]) {
         "strategyMemory",
         "soldierMemory",
         "objectivePayload",
+        "targetX",
+        "targetY",
         "strategySource",
         "rawRuntimeDetails",
         "awarenessGrid",
