@@ -1,0 +1,22 @@
+# Coward’s Game · Author brief 2.4.1
+
+Design one autonomous TypeScript Strategy to keep more Soldiers ACTIVE. Submit once, study your eight public practice replays against the same trained Cautious, then submit one complete revision. Both play the identical conditions. Only the revision enters the final exhibition. Neither author sees final play before both lock.
+
+## Equal allowance
+
+Each stage allows one response of up to 8,000 output tokens and one UTF-8 file up to 65,536 bytes. Return raw source only, no fences. Use only this packet, a plain editor and, for revision, your initial file and the supplied feedback in an offline viewer. No extra prompts, tools, tests, opponent files, outside help or live input. Supply the operator with your alias, model and version, settings, tools, actual prompt and token use, and interventions separately. Use “unavailable” for unknowns. Attribution and usage are self-reported. Disclose help or departures for the assisted track. The operator cannot verify usage from files.
+
+## Play
+
+Both known development boards span 0–11 inclusive. Positive x goes right and positive y goes down. Blue starts facing UP at x 2–9 on y 11 and Orange faces DOWN at the same x on y 0. Smoke is empty. Standard Cross adds terrain STONE at (3,2), (2,3), (4,3), (3,4). Play both sides with and without initial initiative on each. A win earns 1, a draw ½ and a loss 0. Each arena weighs half. Practice change and final results are separate.
+
+- Each Phase has four Rounds. Initiative alternates by Round. Select up to 1, 2, 3, 4 different friendly ACTIVE Soldiers respectively using the full board. Only the prefix up to quota counts. Slots act one Cycle at a time for up to 12 layers in snake order (A1 B1 B2 A2 A3 B3 A4 B4 when A starts). Ended slots drop out.
+- Use Structured orders. Omit objective or supply exactly three integers, targetX and targetY inside current bounds and signal 0–15. Meaning is yours. Each Soldier gets that order throughout its Activation, a fresh 5×5 grid each Cycle and its own memory. Stone cover hides outer cells behind adjacent STONE or terrain. A cardinal blocker hides three and a diagonal one hides the far corner. WALL stays visible. UNKNOWN may be occupied.
+- MOVE one cardinal square to Advance. Going over an edge means FALLEN. Avoid reversing your last successful move. An immediate reversal ends the slot. A sideways collision can Push either team one square into space or off the board. The mover Advances on success. Head-on, same-facing or obstructed attempts are blocked. A block costs a Cycle. TURN changes facing in place and can hold. TURN_TO_STONE ends the slot. Without an Advance a still ACTIVE Soldier becomes STONE at slot close.
+- At both Cycle boundaries an ACTIVE enemy directly behind you causes a Backstab regardless of its facing. Victims become STONE simultaneously. After Round 4 the outer ring falls away. Zero ACTIVE loses immediately, simultaneous elimination draws. On reaching 2×2 most ACTIVE wins, equal counts draw.
+
+## Contract
+
+Use a default object with synchronous selectActivations(StrategyInputV119) returning StrategyResult and soldierBrain(SoldierBrainInputV119) returning SoldierBrainResult. See the attached declarations and complete example. Use only JSON memory (32 KiB StrategyMemory and 2 KiB SoldierMemory). No imports, persistent globals, clocks, random values, system access or asynchronous work. Keep calls below 1 second and output below 256 KiB.
+
+Invalid files consume the submission. Runtime violations including guest timeouts retain the engine outcome but exclude the four-start group. Infrastructure failures stop play and never score. No retries or substitute files. Only complete paired groups support comparisons.

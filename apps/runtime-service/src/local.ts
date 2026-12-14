@@ -286,7 +286,7 @@ function practiceRuntime(
 export function checkStructuredOpening(checked: StrategyRevision) {
   return checkOpening(checked, "structured-v1", "clear-v1")
 }
-function checkOpening(
+export function checkOpening(
   checked: StrategyRevision,
   orders: LocalOrderContract,
   visibility: LocalVisibility,
