@@ -18,7 +18,7 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 ## v2.2 · Arena and formation experiments
 
-The [first comparison](v2.2-results.md) and [wider passage follow-up](v2.2-passages.md) are complete locally. Prioritize empty Wings for a spectator trial and Wide Flanks for author counterplay. Revisit Wide Center with an edge escape policy. Keep the original Gates layouts as routing tests and reserve separate unseen layouts for evaluation. No promotion is scheduled.
+The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md) and [Wide Flanks trials](v2.2-flanks.md) are complete. Prioritize empty Wings for spectators and Split Posts for an author trial against Local. Retain Wide Flanks as a counterplay challenge. Drop Deep Posts and keep the original Gates layouts as routing tests. Reserve separate unseen layouts for evaluation. No promotion is scheduled.
 
 ## 1. Test the first two revisions
 
