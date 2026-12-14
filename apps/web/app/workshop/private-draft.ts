@@ -6,21 +6,25 @@ type Draft = {
   label: string
   notes: string
 }
-const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+const bytes = (s: string) =>
+  Uint8Array.from(globalThis.atob(s), (c) => c.charCodeAt(0))
 function encode(bytes: Uint8Array) {
   let s = ""
   for (const byte of bytes) s += String.fromCharCode(byte)
-  return btoa(s)
+  return globalThis.btoa(s)
 }
 async function cipher(secret: string) {
-  return crypto.subtle.importKey("raw", bytes(secret), "AES-GCM", false, [
-    "encrypt",
-    "decrypt",
-  ])
+  return globalThis.crypto.subtle.importKey(
+    "raw",
+    bytes(secret),
+    "AES-GCM",
+    false,
+    ["encrypt", "decrypt"],
+  )
 }
 export async function seal(secret: string, draft: Draft) {
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const encrypted = await crypto.subtle.encrypt(
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
+  const encrypted = await globalThis.crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     await cipher(secret),
     new TextEncoder().encode(JSON.stringify(draft)),
@@ -29,7 +33,7 @@ export async function seal(secret: string, draft: Draft) {
 }
 export async function openDraft(secret: string, value: string): Promise<Draft> {
   const [iv, encrypted] = value.split(".")
-  const decrypted = await crypto.subtle.decrypt(
+  const decrypted = await globalThis.crypto.subtle.decrypt(
     { name: "AES-GCM", iv: bytes(iv!) },
     await cipher(secret),
     bytes(encrypted!),
@@ -61,7 +65,7 @@ export function usePrivateDraft(
     let cancelled = false
     async function restore(secret: string) {
       try {
-        const value = localStorage.getItem(slot)
+        const value = window.localStorage.getItem(slot)
         if (!value) return
         const draft = await openDraft(secret, value)
         if (!cancelled) {
@@ -88,7 +92,7 @@ export function usePrivateDraft(
     void seal(key, draft)
       .then((value) => {
         if (cancelled) return
-        localStorage.setItem(slot, value)
+        window.localStorage.setItem(slot, value)
         setSaved(draft)
         setStatus("Encrypted draft saved in this browser until server restart.")
       })
@@ -101,7 +105,7 @@ export function usePrivateDraft(
   }, [dirty, source, sourceFormat, label, notes, key, slot, serial])
   const clear = () => {
     try {
-      localStorage.removeItem(slot)
+      window.localStorage.removeItem(slot)
       setSaved(null)
       setStatus("")
       setSerial((n) => n + 1)

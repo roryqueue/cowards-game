@@ -184,7 +184,7 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
         const board = globalThis.document
           .querySelector("canvas")!
           .getBoundingClientRect()
-        const header = globalThis.document.querySelector(".site-header")!
+        const header = globalThis.window.document.querySelector(".site-header")!
         return (
           timeline.bottom -
           board.top +
@@ -663,7 +663,7 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await expect(page.getByLabel("Recorded perception")).toHaveCount(2)
   await expect(page.getByText(/Source diff/).first()).toBeVisible()
   expect(
-    await page.evaluate(() => document.body.scrollWidth),
+    await page.evaluate(() => window.document.body.scrollWidth),
   ).toBeLessThanOrEqual(390)
   await page.setViewportSize({ width: 1440, height: 900 })
   const endpoint =
@@ -682,9 +682,9 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   const marker = "draft-" + randomUUID()
   await editor.fill(marker)
   await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
-    marker,
-  )
+  expect(
+    await page.evaluate(() => JSON.stringify(window.localStorage)),
+  ).not.toContain(marker)
   await page.goto("/account")
   await click("Sign out")
   await page.waitForSelector('a[href="/auth/sign-in"]')

@@ -196,12 +196,12 @@ export function WorkshopClient({
   })
   useEffect(() => {
     if (!localPractice) return
-    const element = document.getElementById("private-workshop")!
+    const element = window.document.getElementById("private-workshop")!
     const hide = () => {
       element.hidden = true
     }
     const verify = async () => {
-      if (document.hidden) {
+      if (window.document.hidden) {
         hide()
         return
       }
@@ -212,11 +212,11 @@ export function WorkshopClient({
         response?.ok &&
         response.headers.get("x-workshop-account") === (accountHandle ?? "")
       ) {
-        if (!document.hidden) element.hidden = false
+        if (!window.document.hidden) element.hidden = false
       } else if (response?.ok || response?.status === 401) {
         switching.current = true
         window.location.reload()
-      } else if (!document.hidden) {
+      } else if (!window.document.hidden) {
         window.setTimeout(() => void verify(), 2000)
       }
     }
@@ -225,7 +225,7 @@ export function WorkshopClient({
       hide()
       void verify()
     }
-    document.addEventListener("visibilitychange", verify)
+    window.document.addEventListener("visibilitychange", verify)
     window.addEventListener("pagehide", hide)
     const restore = (e: PageTransitionEvent) => {
       if (e.persisted) void verify()
@@ -234,7 +234,7 @@ export function WorkshopClient({
     return () => {
       window.removeEventListener("pageshow", restore)
       session.close()
-      document.removeEventListener("visibilitychange", verify)
+      window.document.removeEventListener("visibilitychange", verify)
       window.removeEventListener("pagehide", hide)
     }
   }, [localPractice, accountHandle])
