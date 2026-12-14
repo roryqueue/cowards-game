@@ -166,6 +166,71 @@ describe("loopback practice runtime", () => {
     },
     180000,
   )
+  it.runIf(docker)(
+    "ignores surplus fields until retained, then records a private-safe player violation",
+    () => {
+      // The quota grows after Round 1. A generic record parser can strip
+      // __proto__, which would silently admit the second order.
+      const python = `def select_activations(data):
+    soldiers = [s for s in data["mySoldiers"] if s["status"] == "ACTIVE"]
+    orders = [{"soldierId": s["id"]} for s in soldiers[:2]]
+    if len(orders) == 2:
+        orders[1]["objective"] = {"targetX":5,"targetY":5,"signal":0,"__proto__":"private-value"}
+    return {"activationOrders": orders, "strategyMemory": None}
+
+def soldier_brain(data):
+    return {"action": {"type":"TURN_TO_STONE"}, "soldierMemory": None}`
+      const result = validatePracticeSource(
+        {
+          sourceFormat: "python",
+          source: python,
+          includePrivateArtifact: true,
+        },
+        checkStructuredOpening,
+      )
+      expect(result.ok).toBe(true)
+      const blue = {
+        ...result,
+        id: "revision:structured-v1:blue",
+        source: python,
+      }
+      const orange = { ...top, id: "revision:structured-v1:orange" }
+      const { chronicle } = executePractice(
+        verifyPractice(
+          admitPractice({
+            ...request,
+            match: {
+              ...match,
+              bottomStrategyRevisionId: blue.id,
+              topStrategyRevisionId: orange.id,
+            },
+            strategies: { bottom: blue, top: orange },
+          }),
+        ),
+      )
+      const projection = projectPublicChronicle(chronicle)
+      const first = projection.events.find(
+        (e) => e.type === "RUNTIME_VIOLATION",
+      )
+      expect(first?.payload).toMatchObject({
+        type: "INVALID_OUTPUT",
+        playerId: match.bottomPlayerId,
+      })
+      expect(
+        projection.events
+          .slice(0, first!.sequence)
+          .some(
+            (e) =>
+              e.type === "ACTION_EMITTED" &&
+              e.context.actingPlayerId === match.bottomPlayerId,
+          ),
+      ).toBe(true)
+      expect(JSON.stringify(projection)).not.toMatch(
+        /private-value|targetX|objectivePayload|soldierMemory|strategyMemory/,
+      )
+    },
+    90000,
+  )
   it("rejects unsupported local capacity", () => {
     vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "3")
     expect(createPracticeServer).toThrow("COWARDS_LOCAL_MATCH_SLOTS")
