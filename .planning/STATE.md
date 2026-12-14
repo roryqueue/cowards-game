@@ -8,9 +8,9 @@ last_updated: "2026-12-14"
 
 # Project state
 
-**v2.2 Wide Flanks trials complete · December 14, 2026.** [Results and commands](v2.2-flanks.md) · [Manifest](v2.2-flanks.json) · [Wider passages](v2.2-passages.md) · [First round](v2.2-results.md). Keep Split Posts for an author trial against Local. Both Wide Flanks sweeps broke. Split Posts retained 92 flank crossings against 93 on Wide Flanks. Initial initiative won 17 of 24. Retain Wide Flanks as a specialist challenge, drop Deep Posts and prioritize empty Wings for spectators.
+**v2.2 wall trials complete · December 14, 2026.** [Results and commands](v2.2-wall.md) · [Manifest](v2.2-wall.json) · [Wide Flanks trials](v2.2-flanks.md) · [Wider passages](v2.2-passages.md) · [First round](v2.2-results.md). Two-wide sealed with play remaining in 19 of 24 Matches. Keep it for routing tests only. Revise four-wide, which sealed in eight and gave Haven a 10–2 record. Keep empty Wings first for spectators, Split Posts for an author trial against Local and Wide Flanks as a specialist challenge.
 
-All 48 new starts and 48 verified controls formed 24 complete groups. Execution took 13m 29s including two byte-identical unscored repeats. No system failures or player violations. Run `open .strategy-lab/flanks/watch.html` and choose **Watch examples → Split · The return Push**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
+All 48 new starts and 48 verified controls formed 24 complete groups. Execution took 18m 40s including two byte-identical unscored repeats. No system failures or player violations. Run `open .strategy-lab/wall/watch.html` and choose **Watch examples → Four · The extra lane**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
 
 ## Earlier local work
 
