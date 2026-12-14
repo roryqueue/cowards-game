@@ -83,13 +83,32 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
   }
 }
 export type SoloReview = NonNullable<ReturnType<typeof summarizeSolo>>
+// Cautious and Reckless omit objectives. Their new IDs retain the exact
+// original revision digest so only those clones can cross formats in review.
+function sameOpponent(a: SoloReview, b: SoloReview) {
+  if (!a.opponentRevision || a.opponent !== b.opponent) return false
+  if (a.opponentRevision === b.opponentRevision) return true
+  if (
+    !["player:opponent:cautious", "player:opponent:reckless"].includes(
+      a.opponent,
+    )
+  )
+    return false
+  const base = (r: SoloReview) => {
+    const match = /^strategy-revision:(structured-v1:)?([0-9a-f]{64})$/.exec(
+      r.opponentRevision,
+    )
+    return match && Boolean(match[1]) === r.revision.includes(":structured-v1:")
+      ? match[2]
+      : null
+  }
+  return !!base(a) && base(a) === base(b)
+}
 export function samePosition(a: SoloReview, b: SoloReview) {
   return (
     a.revision !== b.revision &&
     a.arena === b.arena &&
-    a.opponent === b.opponent &&
-    !!a.opponentRevision &&
-    a.opponentRevision === b.opponentRevision &&
+    sameOpponent(a, b) &&
     a.side === b.side &&
     a.seed === b.seed
   )

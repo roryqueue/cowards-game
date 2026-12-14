@@ -1,4 +1,3 @@
-import type { LocalOrderContract } from "@cowards/spec"
 import {
   CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE,
   CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE_ID,
@@ -8,6 +7,7 @@ import {
   type CanonicalCompatibilityTuple,
 } from "@cowards/spec"
 import type {
+  LocalOrderContract,
   ActivationOrder,
   AuthenticatedRuntimeInvocationRequestV117,
   MatchOutcome,

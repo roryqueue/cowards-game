@@ -1,5 +1,5 @@
-import type { LocalOrderContract } from "@cowards/spec"
 import type {
+  LocalOrderContract,
   MatchSetId,
   RuntimeViolationType,
   StrategyRevision,

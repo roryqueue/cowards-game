@@ -2169,8 +2169,10 @@ const preparePracticeOpponent = async (
       )
     const original =
       slug === "cautious" ? cautiousOpponentRevision : recklessOpponentRevision
-    const id =
-      `strategy-revision:structured-v1:${original.sourceHash}` as StrategyRevisionId
+    const id = original.id.replace(
+      "strategy-revision:",
+      "strategy-revision:structured-v1:",
+    ) as StrategyRevisionId
     await repositories.insertStrategyRevision({ ...original, id })
     return id
   }

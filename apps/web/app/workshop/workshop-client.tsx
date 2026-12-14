@@ -1081,8 +1081,6 @@ export function WorkshopClient({
       (run) =>
         run.arena === latest?.arena &&
         run.revisionId !== latest.revisionId &&
-        run.revisionId.includes(":structured-v1:") ===
-          latest.revisionId.includes(":structured-v1:") &&
         run.summary.status === "complete" &&
         run.summary.matches[0]?.topPlayerId === recentMatch?.topPlayerId,
     )
@@ -1416,13 +1414,13 @@ export function WorkshopClient({
                 </label>
                 {structured ? (
                   <div className={styles.hint}>
-                    <strong>Scout · Approach (5, 5) and face a blocker</strong>
+                    <strong>Structured orders</strong>
                     <span>
                       Choose each soldierId with an optional objective. Give
                       exactly three integers. targetX and targetY must lie
                       inside the current board, including its edges. signal is
                       0–15. Omit objective for no order. Null, extra fields,
-                      decimals and strings fail.
+                      fractions and strings fail.
                     </span>
                     <span>
                       You define the signal. The target stays fixed while the
@@ -1433,10 +1431,26 @@ export function WorkshopClient({
                   </div>
                 ) : (
                   <p className="workshop-muted">
-                    An optional JSON objective can use up to 1,024 bytes.
-                    Switching format loads a fresh example.
+                    An optional JSON objective can use up to 1,024 bytes. The
+                    format menu loads a fresh example.
                   </p>
                 )}
+                <div className="workshop-row">
+                  <button
+                    type="button"
+                    disabled={!editorReady || quick || submitting || checking}
+                    onClick={() => {
+                      onSourceChange(source)
+                      setOrderContract(structured ? "json-v1" : "structured-v1")
+                      setSelectedTemplateId("")
+                      setValidation(null)
+                      setValidationSource("")
+                    }}
+                  >
+                    Keep code and switch to{" "}
+                    {structured ? "JSON" : "Structured orders"}
+                  </button>
+                </div>
                 <label>
                   <span className="workshop-label">Strategy language</span>
                   <select

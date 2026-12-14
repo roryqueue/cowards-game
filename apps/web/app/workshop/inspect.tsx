@@ -38,7 +38,11 @@ function Position({
   return (
     <article className={styles.position}>
       <strong>
-        {title} · {review.revision.slice(-8)}
+        {title} ·{" "}
+        {review.revision.includes(":structured-v1:")
+          ? "Structured orders"
+          : "JSON"}{" "}
+        · {review.revision.slice(-8)}
       </strong>
       <h3>
         {review.result} · {review.active} ACTIVE left for Blue
@@ -172,7 +176,9 @@ export function Inspect({
           </strong>
           <p>
             {pair.length === 2
-              ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
+              ? pair[0]?.opponentRevision === pair[1]?.opponentRevision
+                ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
+                : "Different order formats. Same arena, side, initiative and opponent code. The same choice number may show different positions."
               : ""}
           </p>
           <p>

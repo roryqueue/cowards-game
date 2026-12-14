@@ -25,6 +25,21 @@ it("rejects public inspection, never synthesizes private cells and matches condi
     revision: "another",
     actions: before.actions.slice(0, -1),
   }
+  const clone = {
+    ...after,
+    revision: "revision:structured-v1:one",
+    opponentRevision: before.opponentRevision.replace(
+      "strategy-revision:",
+      "strategy-revision:structured-v1:",
+    ),
+  }
+  expect(samePosition(before, clone)).toBe(true)
+  expect(
+    samePosition(before, {
+      ...clone,
+      opponentRevision: "strategy-revision:structured-v1:" + "f".repeat(64),
+    }),
+  ).toBe(false)
   expect(firstDifference(before, after)).toBe(after.actions.length)
   for (const key of ["side", "arena", "opponent", "opponentRevision", "seed"]) {
     expect(samePosition(before, { ...after, [key]: "changed" })).toBe(false)
