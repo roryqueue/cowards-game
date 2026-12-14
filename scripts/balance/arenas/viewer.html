@@ -105,6 +105,7 @@
         font-size: clamp(22px, 3vw, 32px);
         margin: 6px 0 12px;
       }
+      #clips,
       #match,
       #moments,
       #range {
@@ -167,6 +168,15 @@
         p {
           font-size: 13px;
         }
+        #clips {
+          width: 42%;
+          flex-shrink: 0;
+        }
+        #match,
+        #clips {
+          font-size: 14px;
+          padding: 8px 5px;
+        }
         #match {
           margin: 3px 0;
         }
@@ -190,7 +200,12 @@
     <header>
       <strong>Coward’s Game</strong><small>ARENA STUDY · V2.2</small>
     </header>
-    <select id="match" aria-label="Pairing and starting condition"></select>
+    <div class="row">
+      <select id="match" aria-label="Pairing and starting condition"></select>
+      <select id="clips" aria-label="Report examples">
+        <option value="">Watch examples</option>
+      </select>
+    </div>
     <nav aria-label="Opening layout"></nav>
     <main>
       <section>
@@ -267,7 +282,7 @@
               " vs " +
               b[0].toUpperCase() +
               b.slice(1) +
-              " · start " +
+              " · " +
               n,
             key,
           ),
@@ -442,8 +457,25 @@
         pause()
         seek(+el("jump").value)
       }
-      function openLink() {
-        const [key, sequence] = location.hash.slice(1).split("@")
+      const clips = [
+        ["scout-pincer-0-wings@294", "A costly Push"],
+        ["scout-pincer-0-both@252", "Crossing threats"],
+        ["scout-local-1-both@1987", "Two open backs"],
+        ["pincer-haven-0-both@1698", "The chase"],
+        ["local-haven-0-gates@1138", "One way out"],
+        ["scout-local-0-gates@1633", "A long wait"],
+      ]
+      for (const [target, name] of clips) {
+        if (games.some((g) => target.startsWith(g.key + "@")))
+          el("clips").add(new Option(name, target))
+      }
+      el("clips").hidden = el("clips").length === 1
+      el("clips").onchange = (e) => {
+        if (e.target.value) jump(e.target.value)
+        e.target.value = ""
+      }
+      function jump(target) {
+        const [key, sequence] = target.split("@")
         const g = games.find((g) => g.key === key) ?? games[0]
         if (g) el("match").value = g.key.split("-").slice(0, 3).join("-")
         load(
@@ -451,8 +483,8 @@
           Number(sequence) || 0,
         )
       }
-      window.onhashchange = openLink
-      openLink()
+      window.onhashchange = () => jump(location.hash.slice(1))
+      window.onhashchange()
     </script>
   </body>
 </html>

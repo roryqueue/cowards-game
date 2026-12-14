@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { resolveMove } from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
 import { createCandidateInitialGameStateV119 as create } from "../../../.strategy-lab/arenas/snapshot/packages/engine/src/kernel/create-initial-state.ts"
@@ -143,6 +144,25 @@ if (process.argv.includes("--recordings")) {
         )
       },
     )
+  // Counterfactual for the report. No guest call, follow-on Cycle or payoff.
+  const pin = matrix.find((r) => r.key === "local-haven-0-gates")
+  test(
+    "Local can Advance only by pushing Blue 4 at #1138",
+    { skip: !existsSync(".strategy-lab/arenas/" + pin.key + ".ok") },
+    () => {
+      const { replay } = verify(pin)
+      const board = replay.states[1137].board
+      const tryMove = (dir) => resolveMove(board, "bottom-soldier-1", dir)
+      const up = tryMove("UP")
+      assert(up.advanced)
+      assert.equal(up.events[0].payload.targetSoldierId, "bottom-soldier-4")
+      for (const dir of ["LEFT", "RIGHT", "DOWN"])
+        assert(!tryMove(dir).advanced)
+      const loss = replay.projection.events[1250]
+      assert.equal(loss.payload.reason, "NO_ADVANCE")
+      assert.equal(loss.payload.soldierId, "bottom-soldier-1")
+    },
+  )
   for (const key of ["smoke", "standard-cross"]) {
     const file = ".strategy-lab/counterplay/E-scout-local-" + key + "-0.gz"
     test(

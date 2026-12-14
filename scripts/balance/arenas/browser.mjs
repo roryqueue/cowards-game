@@ -98,6 +98,19 @@ try {
     )
     await page.locator("#play").click()
     assert.match(await page.locator("#event").textContent(), /NO ADVANCE/)
+    for (const clip of await page.locator("#clips option").all()) {
+      const target = await clip.getAttribute("value")
+      if (!target) continue
+      await page.locator("#clips").selectOption(target)
+      assert.equal(
+        await page.locator("#jump").inputValue(),
+        target.split("@")[1],
+      )
+      assert.equal(
+        await page.locator("#match").inputValue(),
+        target.split("-").slice(0, 3).join("-"),
+      )
+    }
     assert.deepEqual(errors, [])
     console.log(width, "all starts and controls passed")
     await page.close()
