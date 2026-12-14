@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.40
-milestone_name: From first Match to second Strategy
-status: awaiting_independent_playtest
+milestone: v1.41
+milestone_name: Structured orders
+status: awaiting_player_preference
 last_updated: "2026-12-13"
 ---
 
 # Project state
 
-**v1.40 is ready for independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
+**v1.41 completed one local unranked comparison.** [Results and replay positions](v1.41.md) cover 96 attempts, two unscored system failures and 23 fully matched starts. Keep JSON as the default pending the owner’s v2.0 decision. Players can opt into Structured orders. Coordination survived, but matched Action variety and observed detours changed little. Human preference is unknown. Use the [two-format maneuver trial](../docs/local-alpha.md#compare-the-formats) on a disposable stack. No release or live rollout.
+
+**v1.40 still awaits independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
 
 See [v1.40 scope and checks](v1.40.md), [v1.39 local alpha](v1.39.md) and the [remaining counted requirements](../docs/alpha-counted.md). Play stays local and unranked. The Go queue owns execution, the old worker rejects execution and no hosted deployment authority is installed.
 
