@@ -1,7 +1,7 @@
 // The local practice service compiles, admits, isolates and reconstructs each Match.
 import assert from "node:assert/strict"
 import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs"
-import { gzipSync } from "node:zlib"
+import { gzipSync, gunzipSync } from "node:zlib"
 import {
   admitPractice,
   executePractice,
@@ -14,10 +14,21 @@ import { roster } from "./roster.mjs"
 const write = (file, data) =>
   writeFileSync(file, data, { flag: "wx", mode: 0o600 })
 mkdirSync(dir, { recursive: true, mode: 0o700 })
-const [lane = "0", lanes = "1", limit = "288"] = process.argv
-  .slice(2)
-  .map(Number)
+const repeat = process.argv[2] === "--repeat" ? process.argv.slice(3) : []
+const [lane = 0, lanes = 1, limit = 288] = repeat.length
+  ? []
+  : process.argv.slice(2).map(Number)
+assert(
+  Number.isInteger(lane) &&
+    lane >= 0 &&
+    Number.isInteger(lanes) &&
+    lane < lanes &&
+    Number.isInteger(limit) &&
+    limit > 0 &&
+    limit <= 288,
+)
 const rows = schedule()
+assert(repeat.every((key) => rows.some((row) => row.key === key)))
 const startFile = dir + "/start"
 if (!existsSync(startFile)) {
   try {
@@ -53,9 +64,10 @@ assert.deepEqual(hashes, JSON.parse(readFileSync(lock)))
 for (const [i, row] of rows.entries()) {
   if (i >= limit || Math.floor(i / 6) % lanes !== Number(lane)) continue
   const file = dir + "/" + row.key
-  if (existsSync(file + ".json")) continue
+  if (repeat.length ? !repeat.includes(row.key) : existsSync(file + ".json"))
+    continue
   const now = Date.now()
-  if (now + 60000 > cutoff) break
+  if (!repeat.length && now + 60000 > cutoff) break
   const match = identity(row, hashes)
   const rev = revisions[modes[row.arm].orders]
   const strategies = {
@@ -72,6 +84,16 @@ for (const [i, row] of rows.entries()) {
     request.match.initialInitiativePlayerId,
     row.slot.initialInitiativePlayerId,
   )
+  if (repeat.length) {
+    const saved = gunzipSync(readFileSync(file + ".gz"))
+    const { chronicle } = executePractice(verifyPractice(request))
+    assert(
+      saved.equals(Buffer.from(JSON.stringify(chronicle))),
+      "Chronicle changed: " + row.key,
+    )
+    console.log("Byte-identical Chronicle", row.key)
+    continue
+  }
   write(file + ".json", JSON.stringify(match))
   try {
     const { chronicle, finalState } = executePractice(verifyPractice(request))
