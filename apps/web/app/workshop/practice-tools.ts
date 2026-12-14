@@ -3,9 +3,9 @@ export const fields = [
   ["enemySoldiers", "Enemy Soldiers at selection. Check facing and position."],
   [
     "objective",
-    "Optional order for this Activation. Check for omission before reading its fields.",
+    "Optional advice for this Activation. Structured orders use targetX, targetY and signal (0–15). Check for omission first.",
   ],
-  ["activationCount", "Number of orders to return for this Round."],
+  ["activationCount", "Maximum number of orders retained this Round."],
   [
     "board.bounds",
     "Current edges at selection. Check minX, maxX, minY and maxY.",
@@ -13,11 +13,11 @@ export const fields = [
   ["self.facing", "Current Soldier’s direction in the brain."],
   [
     "awarenessGrid.cells",
-    "Local observations in the brain. Each cell has dx, dy and contents.",
+    "Fresh 5×5 view each Cycle. A cell with UNKNOWN contents may be occupied.",
   ],
   [
     "self.lastSuccessfulMoveDirection",
-    "Last successful move. An immediate reversal is blocked.",
+    "Last successful move. An immediate reversal ends this Activation.",
   ],
 ] as const
 export function suggestions(language: string) {

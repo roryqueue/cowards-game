@@ -39,7 +39,7 @@ For independent sessions on a disposable stack see the [facilitator guide](playt
 
 ## Try cover
 
-New [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
+Under the [v2.0 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
 
 | Visibility  | What an adjacent blocker hides                                 |
 | ----------- | -------------------------------------------------------------- |
@@ -47,7 +47,7 @@ New [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders ·
 | Stone cover | Terrain stones and STONE Soldiers of either side cast shadows. |
 | Full cover  | ACTIVE Soldiers on either side cast the same shadows too.      |
 
-The Commander still sees the whole board at Round selection. Every applicable Cycle, the Soldier gets 25 cells in row order. Only the outer ring can change. A straight blocker hides the three squares behind it, a diagonal hides the corner. Shadows combine. WALL always wins and FALLEN never blocks. A cell with `contents: "UNKNOWN"` has the usual coordinates and no facing. Ground, terrain and Soldiers look identical there. Your orders and memory may still give you clues.
+The Commander still sees the whole board at Round selection. Every applicable Cycle, the Soldier gets 25 cells in row order. Only the outer ring can be obscured. A straight blocker hides up to three squares behind it. A diagonal blocker hides the far corner. With Stone cover an ACTIVE Soldier leaves its potential Push landing visible. Full cover can hide it. Shadows combine. WALL always wins and FALLEN never blocks. A cell with `contents: "UNKNOWN"` has the usual coordinates and no facing. Ground, terrain and Soldiers look identical there. Your orders and memory may still give you clues.
 
 1. Sign in to inspect your decisions. Choose **Orders and sight → Load Peek · TypeScript** with Stone cover selected, confirming replacement if prompted. Peek needs no objective, so it works with either format. Set **Arena** to Standard Cross and **Opponent** to Cautious. Choose **Save & run**. Guest practice uses **Validate source → Submit revision → Launch test** and public replay only.
 2. Watch Blue approach the cross. Peek tries to step sideways when the square two ahead disappears. Open **Inspect my decisions** or **Compare revisions** in the Workshop. Use **Next obscured view** or the **Blue choice** menu. Compare the same 5×5 area on the actual board and in the recorded view. `?` is obscured, `·` empty and `×` a wall. The center is your Soldier. **Before #** and **View Action #** open the corresponding public replay events without private observations.
@@ -160,7 +160,7 @@ Each side has a separate Docker container and a fresh process per call. The comp
 | Rust       | Rust 1.95.0 to WASI, Wasmtime 45           | Yes             | Yes                                | Yes                        | Yes           | No      |
 | Zig        | Zig 0.16.0 to WASI, Wasmtime 45            | Yes             | Yes                                | Yes                        | Yes           | No      |
 
-The table covers JSON with Clear visibility. Structured orders and cover support all four languages for single practice Matches and competitions. See [verification results](../.planning/v1.39.md) for the combinations exercised. Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
+Single Matches and competitions support all six settings combinations in every language. The four- and twenty-Match series require JSON / Clear. See the [v2.0 checks](../.planning/STATE.md#project-state) and [original alpha verification](../.planning/v1.39.md). Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
 
 ## Measure player wait
 

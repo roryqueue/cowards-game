@@ -1,6 +1,6 @@
 # Which Strategy would you revise again?
 
-A voluntary 18-minute comparison for 4–6 independent players already familiar with one edit and replay. Keep these observations separate from the [first-time onboarding study](playtest.md). No players have participated yet. The purpose is to compare **JSON / Clear** with **Structured orders / Clear**. The JSON starter has a backup from the Commander. The revised Structured starter chooses a fallback from local sight. The trial compares these two ways of programming a contingency. It cannot separate the channel from the starter or establish a preference about cover.
+A voluntary 18-minute comparison for 4–6 independent players already familiar with one edit and replay. Keep these observations separate from the [first-time onboarding study](playtest.md). No players have participated yet. The purpose is to compare **JSON / Clear** with **Structured orders / Clear**. Both starters come from the v1.43 trial pack. The v2.0 Workshop opens with a different Scout and Stone cover. The JSON starter has a backup from the Commander. The revised Structured starter chooses a fallback from local sight. The trial compares these two ways of programming a contingency. It cannot separate the channel from the starter or establish a preference about cover.
 
 ## Prepare
 

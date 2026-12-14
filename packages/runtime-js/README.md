@@ -8,26 +8,26 @@ The default `@cowards/runtime-js` entrypoint is safe-only. It exports package me
 
 It does not export executable runtime APIs, worker-thread helpers, filesystem access, network access, or engine execution hooks.
 
-## Worker-Only Execution API
+## Local execution
 
-Executable APIs are available only from `@cowards/runtime-js/worker`.
+The [local runtime service](../../apps/runtime-service/src/local.ts) uses `openPracticeContainer` from `@cowards/runtime-js/worker` for each side. It checks the submitted revision and its settings before dispatch. The web app and Go queue never execute player source. See [local execution and limits](../../docs/local-alpha.md) and the [v2.0 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md).
 
-That path exports `createRuntimeFromRevision`, which adapts a validated Strategy Revision to the engine's synchronous `StrategyRuntime` interface, plus `RUNTIME_TIMEOUT_MS` for the worker bridge default timeout.
+## Worker adapters
+
+The worker entry point exports `createRuntimeFromRevision`, which adapts a validated Strategy Revision to the engine's synchronous `StrategyRuntime` interface, plus `RUNTIME_TIMEOUT_MS` for the worker bridge default timeout.
 
 ## Strategy Authoring Contract
 
-A strategy source file must use `export default` with two synchronous methods:
+A TypeScript Strategy exports a default object with two synchronous methods.
 
 - `selectActivations(input)` returns activation orders and StrategyMemory.
 - `soldierBrain(input)` returns exactly one Action and SoldierMemory.
 
 The authoring API accepts TypeScript syntax, but support is transpile-only. It does not perform full typechecking or inject helper libraries.
 
-## Prototype Boundary
+## Historical worker-thread prototype
 
-Phase 4 guardrails are not production-grade hostile-code isolation. The current boundary blocks obvious forbidden capabilities, executes strategy methods in one-shot Node worker threads, validates outputs before returning success, and maps failures to typed runtime violations.
-
-The boundary is designed to be replaced by subprocess/container/WASM/WASI isolation later without changing the engine-facing `StrategyRuntime` contract.
+The Phase 4 prototype used one-shot Node worker threads. Its checks alone cannot isolate hostile code. Current local Matches use the container path above.
 
 ## Forbidden Capabilities
 

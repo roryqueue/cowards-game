@@ -7,16 +7,15 @@ projects public or owner-scoped replay views.
 
 ## Chronicle Construction
 
-Use `buildChronicleFromMatch(input)` to execute a deterministic Match through
-the engine runtime boundary and capture a versioned Chronicle. The builder
-records the reproducibility envelope, semantic event stream, boundary snapshots,
-and owner-only private sections without storing Chronicle state in `GameState`.
+The [local runtime service](../../apps/runtime-service/src/local.ts) calls
+`runUnrankedMatchV119` and passes the completed execution, version metadata and
+candidate Match to `recordChronicleFromExecution`. It checks the recording with
+`validateCandidateReplayV119`. Preserve the recorded version and revision IDs
+when loading historical Matches. The [v2.0 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md)
+apply the new settings at draft creation.
 
-Use `buildChronicleFromResult({ input, result })` only when adapting an existing
-engine result. Existing `runMatch` results do not carry the intermediate
-boundary snapshots required for replay, so this adapter returns a typed failure
-until a result shape can provide those snapshots. Use `buildChronicleFromMatch`
-for replayable Chronicles.
+A final state alone lacks transition boundaries. The legacy
+`buildChronicleFromResult` adapter returns `SNAPSHOT_MISSING` for that reason.
 
 ## Validation and Integrity
 
@@ -54,17 +53,14 @@ private refs, exact Awareness Grids, objective payloads, StrategyMemory,
 SoldierMemory, strategy source, and raw runtime details. Full Chronicle
 integrity hashes cover private content and stay out of public projections.
 
-Use `projectOwnerChronicle(chronicle, playerId)` for owner debug views. Owner
+Verify ownership before using `projectOwnerChronicle(chronicle, playerId)` for owner debug views. Owner
 projection includes the public projection plus only that player's private debug
 section.
 
 Use `projectChronicle(chronicle, viewer)` when dispatching from a
 `ChronicleViewer` descriptor.
 
-## Phase 3 Non-Goals
-
-- No visual replay viewer.
-- No persistence schema or Chronicle blob storage.
-- No worker orchestration or queue integration.
-- No real Strategy runtime sandbox implementation.
-- No strict exhaustive Chronicle grammar or migration implementation.
+The local Workshop’s **Inspect my decisions** view compares the actual board
+with the owner’s recorded pre-Action cells. A hidden cell remains `UNKNOWN`
+in that view even when the public board reveals its occupant. Public replay
+links carry no private observation.

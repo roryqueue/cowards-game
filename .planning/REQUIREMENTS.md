@@ -15,6 +15,8 @@
 
 ## Local play
 
+Follow the [v2.0 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md). New drafts use Structured orders and Stone cover. Both seats must agree on both settings. Preserve missing settings as JSON and Clear respectively, and keep the fixed practice series on JSON / Clear.
+
 Practice and unranked competitions use the same ABI, providers, limits, arena catalog, Go worker and Chronicle checks. Resolve each owner from the account session. Allow a single entry per account, freeze the entrants, and score only complete side and initiative matrices. Compare practice runs only when the opponents and arena match. Public results contain handles, languages and outcomes. A local result never supplies a counted admission.
 
 ## Scope

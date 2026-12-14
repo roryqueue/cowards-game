@@ -14,6 +14,7 @@ Read these planning files before implementation work:
 
 Current rules and architecture:
 
+- `./CowardsGameSpec_LocalPlay_v2.0.md` for local orders, visibility and compatibility
 - `./CowardsGameSpec_CycleInterleaved_v1.4.md`
 - `./CowardsGame_Technical_Architecture_Spec_v1.4.md`
 - `./CowardsGameSpec_RulesIntegrityAddendum_v1.37.md`
