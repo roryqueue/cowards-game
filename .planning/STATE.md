@@ -8,9 +8,9 @@ last_updated: "2026-12-14"
 
 # Project state
 
-**v2.2 study complete locally · December 14, 2026.** [Results, examples and commands](v2.2-results.md) · [Manifest](v2.2-manifest.json). Keep The Wings for development, drop standalone Gates and revise the combination. On Wings, Pincer beat Scout, Scout beat Haven and Haven beat Pincer. First-phase outside crossings rose from 24 on Smoke to 51 on Wings. Contraction losses fell from 37 to 23. These four Strategies do not establish general balance or spectator preference.
+**v2.2 follow-up complete locally · December 14, 2026.** [Wider passages](v2.2-passages.md) · [Results and hashes](v2.2-passages.json) · [First round](v2.2-results.md). Try empty Wings with spectators first. Keep Wide Flanks for counterplay challenges, revisit Wide Center with an edge escape policy, and retire both original Gates layouts from consideration. Wide Flanks sharpened the Local → Haven → Pincer → Local cycle. Both revisions cut no-Advance losses from 83 to 58, compared with 30 on Wings.
 
-All 96 scored starts and two unscored byte-identical repeats finished in 28m 35s. No system failures or player violations. Every Match reconstructed publicly. On this computer run `open .strategy-lab/arenas/watch.html` and select **Watch examples → A costly Push**. All layouts are development cases. Keep future unseen evaluation layouts separate. Branch `codex/v22-arenas` contains only local research and documentation. No live stack, defaults or catalog changes. Promotion and release remain with the owner.
+The 48 new starts and 48 verified controls formed 24 complete groups. Execution took 15m 57s including two byte-identical unscored repeats, with no system failures or player violations. Run `open .strategy-lab/passages/watch.html` and select **Watch examples → Five against one**. Enjoyment and model generalisation remain untested. Keep all development layouts separate from unseen evaluation cases. Local research only on `codex/v22-arenas`. Promotion and release remain with the owner.
 
 ## Earlier local work
 

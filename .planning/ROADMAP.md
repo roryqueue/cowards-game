@@ -18,7 +18,7 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 ## v2.2 · Arena and formation experiments
 
-The [local comparison](v2.2-results.md) is complete. Prioritize The Wings for a spectator and author trial. Retain Gates as a routing test and consider a wider passage on the split start. Keep these development layouts separate from unseen model evaluations. No promotion is scheduled.
+The [first comparison](v2.2-results.md) and [wider passage follow-up](v2.2-passages.md) are complete locally. Prioritize empty Wings for a spectator trial and Wide Flanks for author counterplay. Revisit Wide Center with an edge escape policy. Keep the original Gates layouts as routing tests and reserve separate unseen layouts for evaluation. No promotion is scheduled.
 
 ## 1. Test the first two revisions
 
