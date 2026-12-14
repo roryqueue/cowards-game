@@ -128,6 +128,30 @@ function practice(before, after, seat, alias) {
     b = sets(after)
   const first = total(a),
     last = total(b)
+  const changes = arenas.flatMap((arena) => {
+    const first = group(
+      before.filter((r) => r.a === seat),
+      arena,
+    )
+    const last = group(
+      after.filter((r) => r.a === seat),
+      arena,
+    )
+    if (!score(first) || !score(last)) return []
+    return first.flatMap((r, i) =>
+      r.result === last[i].result
+        ? []
+        : [
+            arenaName(arena) +
+              " · " +
+              condition(r) +
+              " · " +
+              r.result +
+              " → " +
+              last[i].result,
+          ],
+    )
+  })
   const details = before
     .filter((r) => r.a === seat)
     .map((r) => {
@@ -150,7 +174,7 @@ function practice(before, after, seat, alias) {
         delta(a[i]?.points ?? null, b[i]?.points ?? null),
       ]),
     ) +
-    `<p>Share of available points · ${rate(first)} → ${rate(last)}${first !== null && last !== null ? " (" + delta(first * 100, last * 100) + " percentage points)" : ""}</p><details><summary>Compare all eight starts</summary>${grid(["Arena", "Side", "Initial", "Revised"], details)}</details>`
+    `<p>Share of available points · ${rate(first)} → ${rate(last)}${first !== null && last !== null ? " (" + delta(first * 100, last * 100) + " percentage points)" : ""}</p>${changes.length ? "<p>Changed outcomes<br>" + changes.join("<br>") + "</p>" : first !== null && last !== null ? "<p>All eight outcomes stayed the same.</p>" : ""}<details><summary>Compare all eight starts</summary>${grid(["Arena", "Side", "Initial", "Revised"], details)}</details>`
   )
 }
 function exchange(before, after, seat, alias) {
@@ -176,10 +200,14 @@ function exchange(before, after, seat, alias) {
       return { r, next, i }
     })
     .filter(Boolean)
+  // Prefer the first changed result in schedule order. Otherwise show a
+  // different decision with the same result on the terrain board.
   const choice =
+    choices.find(({ r, next }) => r.result !== next.result) ??
     choices.find(
       ({ r, next }) => r.arena === "standard-cross" && r.result === next.result,
-    ) ?? choices[0]
+    ) ??
+    choices[0]
   if (!choice) return ""
   const { r, next, i } = choice
   const jump = (row) => {

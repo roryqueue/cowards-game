@@ -60,7 +60,7 @@ open "$d/report/index.html"
 ## Verification
 
 ```sh
-node --import tsx --test scripts/exhibition/check.test.mjs
+EXHIBITION_AUDIT=rehearsal node --import tsx --test scripts/exhibition/check.test.mjs
 node --import tsx scripts/exhibition/browser.mjs rehearsal
 node --import tsx scripts/exhibition/browser.mjs rehearsal feedback/alpha
 node --import tsx scripts/exhibition/browser.mjs rehearsal feedback/beta

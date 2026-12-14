@@ -2,11 +2,18 @@
 // None of these tests launches a Match.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs"
+import {
+  cpSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { digest } from "../balance/counterplay/schedule.mjs"
 import {
   fixture,
+  hash,
   limit,
   opponent,
   plan,
@@ -25,7 +32,7 @@ import {
   locked,
   sourcePath,
 } from "./session.mjs"
-import { condition, score, total, results } from "./results.mjs"
+import { condition, score, total, results, repeats } from "./results.mjs"
 import { verdict, checkStart } from "./evidence.mjs"
 import { report, feedback } from "./report.mjs"
 import { run } from "./run.mjs"
@@ -200,3 +207,52 @@ test("two file imports, idempotent re-import, locks, budget and frozen file subs
   writeFileSync(sourcePath(dir, "alpha", "initial"), "changed")
   assert.throws(() => load(dir), /Changed submission/)
 })
+
+// Optional read-only proof against this operator's own completed rehearsal.
+// The exhausted budget also prevents a test regression from launching a Match.
+test(
+  "reconstruct the pilot, resume without launches and verify every recording",
+  { skip: !process.env.EXHIBITION_AUDIT },
+  (t) => {
+    const name = process.env.EXHIBITION_AUDIT
+    assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
+    const src = ".strategy-lab/exhibition/" + name
+    const dir = mkdtempSync(tmpdir() + "/replay-audit-")
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    for (const path of [
+      "brief",
+      "private",
+      "raw",
+      "protocol.json",
+      "initial.json",
+      "revision.json",
+      "state.json",
+    ])
+      cpSync(src + "/" + path, dir + "/" + path, { recursive: true })
+    const state = load(dir)
+    assert.equal(Object.keys(state.attempts).length, 42)
+    assert(state.elapsed > 0 && state.elapsed <= limit)
+    assert.deepEqual(repeats(dir, state), ["identical", "identical"])
+    state.elapsed = limit
+    const copy = structuredClone(state)
+    run(dir, state, "initial")
+    run(dir, state, "revision")
+    assert.deepEqual(state, copy)
+    const rows = results(dir, state, "final")
+    assert.equal(rows.length, 8)
+    assert(rows.every((r) => r.status === "ok"))
+    assert.equal(hash(rows), hash(results(dir, state, "final")))
+    const bytes = readFileSync(dir + "/revision.json")
+    const target = JSON.parse(bytes).rows[0]
+    const path = dir + "/raw/" + target.key + ".gz"
+    rmSync(path)
+    assert.throws(() => load(dir), /ENOENT/)
+    assert.equal(
+      results(dir, load(dir, false), "revision")[0].status,
+      "missing recording",
+    )
+    const file = sourcePath(dir, "alpha", "revision")
+    writeFileSync(file, "changed")
+    assert.throws(() => load(dir, false), /Changed submission/)
+  },
+)
