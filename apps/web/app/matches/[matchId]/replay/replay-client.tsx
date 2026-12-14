@@ -1,5 +1,6 @@
 "use client"
 
+import { revisionLabel } from "../../../workshop/local-draft.js"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import type { ReplayReadyDto } from "../../types.js"
 import { buildReplayIntelligenceViewModel } from "../../../match-intelligence.js"
@@ -265,11 +266,19 @@ export function ReplayClient({
         <div>
           <p className="replay-product-label">Coward&apos;s Game</p>
           <h1>Replay</h1>
+          {localMatch && (
+            <p className="replay-muted">
+              {revisionLabel(
+                data.projection.reproducibility.strategyRevisionIds[0] ?? "",
+              )}
+            </p>
+          )}
           {sample && (
             <p>
               <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
               Pressure. Orange is Reckless.{" "}
-              <a href="/workshop?starter=1">Play this Strategy →</a>
+              <a href="/workshop?starter=1">Play this Strategy →</a>{" "}
+              <a href="/workshop?starter=new">Start Scout with Stone cover →</a>
             </p>
           )}
           {seats && (

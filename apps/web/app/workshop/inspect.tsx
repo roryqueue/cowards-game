@@ -1,7 +1,4 @@
-import {
-  revisionVisibility,
-  visibilityLabels,
-} from "@cowards/spec/local-settings"
+import { revisionLabel } from "./local-draft.js"
 import { useState } from "react"
 import {
   boardCell,
@@ -48,6 +45,12 @@ function Sight({ move }: { move: Choice }) {
   }
   return (
     <>
+      <p>
+        Before this Action ·{" "}
+        {cells.some((c) => c.contents === "UNKNOWN")
+          ? "A ? could hide empty ground, a stone or another Soldier. Check the next Cycle to see what came into view."
+          : "All 25 cells were visible."}
+      </p>
       <div className={styles.sight}>
         {["Actual board", "Recorded perception"].map((label, i) => (
           <div key={label}>
@@ -102,12 +105,7 @@ function Position({
   return (
     <article className={styles.position}>
       <strong>
-        {title} ·{" "}
-        {review.revision.includes(":structured-v1:")
-          ? "Structured orders"
-          : "JSON"}{" "}
-        · {visibilityLabels[revisionVisibility(review.revision)]} ·{" "}
-        {review.revision.slice(-8)}
+        {title} · {revisionLabel(review.revision)} · {review.revision.slice(-8)}
       </strong>
       <h3>
         {review.result} · {review.active} ACTIVE left for Blue

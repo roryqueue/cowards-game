@@ -1,3 +1,4 @@
+import { classic } from "./local-draft.js"
 import {
   isLocalVisibility,
   type LocalVisibility,
@@ -54,7 +55,7 @@ export async function openDraft(secret: string, value: string): Promise<Draft> {
     [draft.source, draft.label, draft.notes].some((v) => typeof v !== "string")
   )
     throw Error("Invalid draft")
-  return draft
+  return { ...classic, ...draft }
 }
 
 // The server derives a separate key per account and launcher. Never persist

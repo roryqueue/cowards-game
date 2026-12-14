@@ -9,10 +9,18 @@ import type {
 } from "@cowards/spec"
 import {
   isLocalVisibility,
-  revisionVisibility,
   visibilityLabels,
   type LocalVisibility,
 } from "@cowards/spec/local-settings"
+import {
+  newStrategy,
+  classic,
+  localExample,
+  revisionLabel,
+  settingsForRevision,
+  settingsLabel,
+  type DraftSettings,
+} from "./local-draft.js"
 import { peekSource } from "./peek.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
@@ -73,6 +81,7 @@ interface SoloRun {
   summary: WorkshopTestSummary
 }
 export interface WorkshopClientProps {
+  classicDraft?: boolean
   starter?: boolean
   draftKey?: string | undefined
   room?: string
@@ -84,7 +93,7 @@ export interface WorkshopClientProps {
 }
 
 const replaceDraftCopy =
-  "Replace draft: this will overwrite the current unsaved source with the selected template."
+  "Replace draft? This replaces the current code, label, notes and settings. Submitted revisions stay unchanged."
 const runtimeDisplayLabel = (revision: {
   sourceFormat?: string | undefined
   runtimeSemantics?: WorkshopInitialData["revisions"][number]["runtimeSemantics"]
@@ -120,6 +129,7 @@ function StrategyLibrary({
   return (
     <details className={styles.library}>
       <summary>Strategy library</summary>
+      <p>Library examples replace the draft and use JSON · Clear.</p>
       {children}
     </details>
   )
@@ -128,6 +138,7 @@ function StrategyLibrary({
 export function WorkshopClient({
   initialData,
   starter = false,
+  classicDraft = false,
   draftKey,
   localPractice = false,
   accountHandle,
@@ -141,6 +152,16 @@ export function WorkshopClient({
       id === "advanced:vanguard-pressure" && validation.valid,
   )
   const starting = starter ? contactExample : undefined
+  const initial =
+    localPractice && firstTemplate && !starting
+      ? localExample(firstTemplate, classicDraft ? classic : newStrategy)
+      : undefined
+  const initialSource =
+    starting?.source ??
+    initial?.source ??
+    firstTemplate?.source ??
+    initialData.templateSource
+  const initialSettings = initial ?? classic
   const [quick, setQuick] = useState(false)
   const [quickMessage, setQuickMessage] = useState("")
   const runningQuick = useRef(false)
@@ -157,20 +178,23 @@ export function WorkshopClient({
   const validationRequest = useRef(0)
   const scheduledCheck = useRef<number | undefined>(undefined)
   const [selectedTemplateId, setSelectedTemplateId] = useState(
-    firstTemplate?.id ?? "",
+    initial?.orderContract === "structured-v1" || starting
+      ? ""
+      : (firstTemplate?.id ?? ""),
   )
   const [selectedStarterId, setSelectedStarterId] = useState("")
   const [selectedAdvancedId, setSelectedAdvancedId] = useState("")
   const [selectedSampleId, setSelectedSampleId] = useState("")
-  const [source, setSource] = useState(
-    starting?.source ?? firstTemplate?.source ?? initialData.templateSource,
-  )
+  const [source, setSource] = useState(initialSource)
   const [sourceFormat, setSourceFormat] = useState<WorkshopEditorSourceFormat>(
     normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
   )
-  const [orderContract, setOrderContract] =
-    useState<LocalOrderContract>("json-v1")
-  const [visibility, setVisibility] = useState<LocalVisibility>("clear-v1")
+  const [orderContract, setOrderContract] = useState<LocalOrderContract>(
+    initialSettings.orderContract,
+  )
+  const [visibility, setVisibility] = useState<LocalVisibility>(
+    initialSettings.visibility,
+  )
   const structured = orderContract === "structured-v1"
   const [isDirty, setIsDirty] = useState(false)
   // Preserve the unload warning even when browser storage is unavailable.
@@ -187,20 +211,20 @@ export function WorkshopClient({
   }, [isDirty, localPractice])
   const [validation, setValidation] =
     useState<StrategyRevisionValidationReport | null>(
-      starting
+      localPractice
         ? null
         : (firstTemplate?.validation ?? initialData.templateValidation),
     )
   const [checker, setChecker] = useState<WorkshopCheckerResponse | null>(null)
-  const [validationSource, setValidationSource] = useState(
-    starting?.source ?? firstTemplate?.source ?? initialData.templateSource,
-  )
+  const [validationSource, setValidationSource] = useState(initialSource)
   const [validationSourceFormat, setValidationSourceFormat] =
     useState<WorkshopEditorSourceFormat>(
       normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
     )
   const [checking, setChecking] = useState(false)
-  const [label, setLabel] = useState(starting?.name ?? "Workshop revision")
+  const [label, setLabel] = useState(
+    starting?.name ?? initial?.label ?? "Workshop revision",
+  )
   const [notes, setNotes] = useState("")
   const draft = usePrivateDraft(draftKey, accountHandle, isDirty, {
     source,
@@ -281,10 +305,18 @@ export function WorkshopClient({
   const [forkingStarter, setForkingStarter] = useState(false)
   const [forkingAdvanced, setForkingAdvanced] = useState(false)
   const [selectedOpponentId, setSelectedOpponentId] = useState(
-    starting ? "opponent:reckless" : (initialData.opponents[0]?.id ?? ""),
+    starting
+      ? "opponent:reckless"
+      : initial
+        ? "opponent:cautious"
+        : (initialData.opponents[0]?.id ?? ""),
   )
   const [selectedPresetId, setSelectedPresetId] = useState(
-    starting ? "smoke-v1" : (initialData.presets[0]?.id ?? "smoke-v1"),
+    initial?.orderContract === "structured-v1"
+      ? "standard-v1"
+      : starting
+        ? "smoke-v1"
+        : (initialData.presets[0]?.id ?? "smoke-v1"),
   )
   // Restore only launch choices that are still available to this account.
   // Draft text, labels and notes never go into browser history.
@@ -406,12 +438,27 @@ export function WorkshopClient({
   const selectedRevision = revisions.find(
     (revision) => revision.id === selectedRevisionId,
   )
-  const practiceVisibility = selectedRevision
-    ? revisionVisibility(selectedRevision.id)
-    : visibility
-  const structuredPractice = selectedRevision
-    ? selectedRevision.id.includes(":structured-v1:")
-    : structured
+  const practiceSettings = selectedRevision
+    ? settingsForRevision(selectedRevision.id)
+    : { orderContract, visibility }
+  const isScout =
+    structured &&
+    source ===
+      initialData.templates.find((t) => t.sourceFormat === sourceFormat)
+        ?.structuredSource
+  const isVanguard =
+    source === contactExample?.source &&
+    !structured &&
+    visibility === "clear-v1"
+  const isScoutOpening =
+    isScout &&
+    visibility === "stone-cover-v1" &&
+    sourceFormat === "typescript" &&
+    selectedPresetId === "standard-v1" &&
+    selectedOpponentId === "opponent:cautious"
+  const canCompareSeries =
+    practiceSettings.orderContract === "json-v1" &&
+    practiceSettings.visibility === "clear-v1"
   const practiceLaunch = getPracticeLaunchState({
     revision: selectedRevision,
     dirty: isDirty,
@@ -469,6 +516,8 @@ export function WorkshopClient({
     validationRequest.current++
     window.clearTimeout(scheduledCheck.current)
     setChecking(false)
+    setValidation(null)
+    setCompletion(null)
     setSelectedRevisionId("")
     setSubmitMessage("")
     setSubmitError("")
@@ -587,29 +636,36 @@ export function WorkshopClient({
     })
   }
 
+  const applySettings = (settings: DraftSettings) => {
+    setOrderContract(settings.orderContract)
+    setVisibility(settings.visibility)
+  }
+
+  const portDraft = (settings: DraftSettings) => {
+    onSourceChange(source)
+    applySettings(settings)
+    setSelectedTemplateId("")
+    setSelectedSampleId("")
+  }
+
   const applyTemplate = (
     original: WorkshopTemplateSummary,
-    contract: LocalOrderContract = "json-v1",
+    settings: DraftSettings = classic,
   ) => {
     const template =
-      contract === "structured-v1" &&
-      original.structuredSource &&
-      original.source !== peekSource
-        ? {
-            ...original,
-            source: original.structuredSource,
-            label:
-              "Scout · " + sourceFormatLanguageLabel(original.sourceFormat),
-          }
+      localPractice && original.source !== peekSource
+        ? { ...original, ...localExample(original, settings) }
         : original
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
     replacePracticeDraft()
     focusSource()
-    setOrderContract(contract)
+    applySettings(settings)
+    setReference("")
     setSelectedTemplateId(
-      contract === "structured-v1" || template.source === peekSource
+      settings.orderContract === "structured-v1" ||
+        template.source === peekSource
         ? ""
         : template.id,
     )
@@ -638,13 +694,14 @@ export function WorkshopClient({
     replacePracticeDraft()
     focusSource()
     setSelectedTemplateId("")
-    setOrderContract("json-v1")
+    applySettings(classic)
+    setReference("")
     setSelectedStarterId(starter.id)
     setSelectedAdvancedId("")
     setSelectedSampleId("")
     setSourceFormat("typescript")
     setSource(starter.source)
-    setValidation(starter.validation)
+    setValidation(localPractice ? null : starter.validation)
     setChecker(null)
     setValidationSource(starter.source)
     setValidationSourceFormat("typescript")
@@ -663,18 +720,20 @@ export function WorkshopClient({
     focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
-    setOrderContract("json-v1")
+    applySettings(classic)
+    setReference("")
     setSelectedAdvancedId(advanced.id)
     setSelectedSampleId("")
     setSourceFormat("typescript")
     setSource(advanced.source)
-    setValidation(advanced.validation)
+    setValidation(localPractice ? null : advanced.validation)
     setChecker(null)
     setValidationSource(advanced.source)
     setValidationSourceFormat("typescript")
     setLabel(advanced.name)
     setNotes(advanced.description)
     setIsDirty(false)
+    return true
   }
 
   const applySample = (sample: WorkshopSampleSummary) => {
@@ -686,11 +745,16 @@ export function WorkshopClient({
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
-    setOrderContract("json-v1")
+    applySettings(classic)
+    setReference("")
     setSelectedSampleId(sample.id)
     setSourceFormat(normalizeEditorSourceFormat(sample.sourceFormat))
     setSource(sample.source)
-    setValidation(sample.validation)
+    if (localPractice) {
+      setLabel(sample.label)
+      setNotes(sample.description)
+    }
+    setValidation(localPractice ? null : sample.validation)
     setChecker(null)
     setValidationSource(sample.source)
     setValidationSourceFormat(normalizeEditorSourceFormat(sample.sourceFormat))
@@ -896,7 +960,11 @@ export function WorkshopClient({
     const saved = revisions.find((revision) => revision.id === revisionId)
     if (!saved) return
     replacePracticeDraft()
-    if (body === contactExample?.source && editHint.current) {
+    if (
+      (body === contactExample?.source ||
+        body === firstTemplate?.structuredSource) &&
+      editHint.current
+    ) {
       window.requestAnimationFrame(() => {
         editHint.current?.focus({ preventScroll: true })
         editHint.current?.scrollIntoView({ block: "center" })
@@ -906,10 +974,7 @@ export function WorkshopClient({
     setSelectedStarterId("")
     setSelectedAdvancedId("")
     setSelectedSampleId("")
-    setOrderContract(
-      revisionId.includes(":structured-v1:") ? "structured-v1" : "json-v1",
-    )
-    setVisibility(revisionVisibility(revisionId))
+    applySettings(settingsForRevision(revisionId))
     setSource(body)
     setReference(body)
     const language = normalizeEditorSourceFormat(saved.sourceFormat)
@@ -1028,42 +1093,20 @@ export function WorkshopClient({
     launchingTest ||
     quick ||
     !!inFlight
-  async function runDraft(useStarter = false, repeat?: SoloRun) {
+  async function runDraft(repeat?: SoloRun) {
     if (disabledRun || runningQuick.current) return
-    if (useStarter && (!contactExample || isDirty)) return
-    const input =
-      useStarter && contactExample
-        ? {
-            source: contactExample.source,
-            sourceFormat: "typescript" as const,
-            label: contactExample.name,
-            notes: "",
-          }
-        : { source, sourceFormat, label, notes }
+    const input = { source, sourceFormat, label, notes }
     if (repeat) configure(repeat)
     const presetId = repeat
       ? repeat.arena === "Smoke"
         ? "smoke-v1"
         : "standard-v1"
-      : useStarter
-        ? "smoke-v1"
-        : selectedPresetId
+      : selectedPresetId
     const opponentId = repeat
       ? repeat.summary.matches[0]?.topPlayerId.endsWith("reckless")
         ? "opponent:reckless"
         : "opponent:cautious"
-      : useStarter
-        ? "opponent:reckless"
-        : selectedOpponentId
-    if (useStarter) {
-      replacePracticeDraft()
-      setSource(input.source)
-      setSourceFormat(input.sourceFormat)
-      setLabel(input.label)
-      setNotes("")
-      setSelectedOpponentId(opponentId)
-      setSelectedPresetId(presetId)
-    }
+      : selectedOpponentId
     runningQuick.current = true
     setQuick(true)
     launchPanel.current?.scrollIntoView({ block: "start" })
@@ -1099,15 +1142,22 @@ export function WorkshopClient({
   }
   const latest = solo[0]
   const recentMatch = latest?.summary.matches[0]
-  const previousSolo = solo
+  const candidates = solo
     .slice(1)
-    .find(
+    .filter(
       (run) =>
         run.arena === latest?.arena &&
         run.revisionId !== latest.revisionId &&
         run.summary.status === "complete" &&
         run.summary.matches[0]?.topPlayerId === recentMatch?.topPlayerId,
     )
+  // Prefer a matched revision even if a different experiment ran more recently.
+  const previousSolo =
+    candidates.find(
+      (run) =>
+        latest &&
+        revisionLabel(run.revisionId) === revisionLabel(latest.revisionId),
+    ) ?? candidates[0]
   const configure = (run: SoloRun) => {
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
     setSelectedOpponentId(
@@ -1172,7 +1222,7 @@ export function WorkshopClient({
           {soloOutcome(match)} · vs {opponent}
         </strong>
         <span>
-          {revision} · {arena}
+          {revision} · {arena} · {revisionLabel(revisionId)}
         </span>
         {canOpenReplay(match) && (
           <a href={getReplayHref(match.matchId)}>
@@ -1217,7 +1267,7 @@ export function WorkshopClient({
           <a href={roomHref(room)}>Return to room</a>
         </p>
       )}
-      {localPractice && accountHandle && contactExample && (
+      {localPractice && accountHandle && (
         <section
           ref={launchPanel}
           className={styles.first}
@@ -1236,7 +1286,8 @@ export function WorkshopClient({
                 {recentMatch.topPlayerId.endsWith("reckless")
                   ? "Reckless"
                   : "Cautious"}{" "}
-                · Blue starts at the bottom and acts first.{" "}
+                · {revisionLabel(latest.revisionId)} · Blue starts at the bottom
+                and acts first.{" "}
                 {inFlight
                   ? "This can take a minute. The replay will appear here."
                   : recentMatch.status === "failed_system"
@@ -1245,8 +1296,12 @@ export function WorkshopClient({
               </p>
             ) : (
               <p>
-                Run Vanguard Pressure against Reckless on Smoke. We’ll validate
-                and save a TypeScript revision, then play one Match.
+                {isScoutOpening
+                  ? "Run Blue toward (5,5) on Standard Cross. When a stone blocks sight, Scout tries a step right. This saves your TypeScript revision and starts one Match."
+                  : isVanguard
+                    ? "Play the recorded Vanguard Pressure Strategy on Smoke against Reckless."
+                    : "Save & run plays the code in your editor against the selected opponent."}{" "}
+                {settingsLabel({ orderContract, visibility })} · Unranked
               </p>
             )}
             {quickMessage && <p role="status">{quickMessage}</p>}
@@ -1259,6 +1314,7 @@ export function WorkshopClient({
                   disabled={disabledRun}
                   onClick={() => {
                     const item = draft.saved!
+                    setReference("")
                     onSourceChange(item.source)
                     setVisibility(item.visibility ?? "clear-v1")
                     setOrderContract(item.orderContract ?? "json-v1")
@@ -1285,15 +1341,20 @@ export function WorkshopClient({
                 Watch latest Match →
               </a>
             )}
-            {!structured &&
+            {(isScoutOpening ||
+              (isVanguard &&
+                selectedPresetId === "smoke-v1" &&
+                selectedOpponentId === "opponent:reckless")) &&
               !isDirty &&
               (!recentMatch || (starter && !submitted)) && (
                 <button
                   className="primary"
                   disabled={disabledRun}
-                  onClick={() => void runDraft(true)}
+                  onClick={() => void runDraft()}
                 >
-                  Run Vanguard vs Reckless
+                  {isScoutOpening
+                    ? "Run Scout vs Cautious"
+                    : "Run Vanguard vs Reckless"}
                 </button>
               )}
             {latest && recentMatch && !isDirty && (
@@ -1314,7 +1375,7 @@ export function WorkshopClient({
               key={recentMatch.matchId}
               id={recentMatch.matchId}
               prior={previousSolo?.summary.matches[0]?.matchId}
-              onTest={() => void runDraft(false, latest)}
+              onTest={() => void runDraft(latest)}
               disabled={disabledRun}
             />
           )}
@@ -1348,6 +1409,31 @@ export function WorkshopClient({
             </div>
             {localPractice && accountHandle && (
               <div ref={editHint} tabIndex={-1} className={styles.hint}>
+                {isScout &&
+                  sourceFormat === "typescript" &&
+                  visibility !== "clear-v1" && (
+                    <>
+                      <span>
+                        <strong>Peek or stay?</strong> Scout uses signal 1 to
+                        step right beside vertical cover if the square is open.
+                        Try 2 to turn toward the blocker. What will Blue see
+                        next Cycle?
+                      </span>
+                      <button
+                        disabled={disabledRun}
+                        onClick={() => {
+                          setReference(source)
+                          onSourceChange(
+                            source.replace("signal: 1", "signal: 2"),
+                          )
+                          setLabel("Scout · face cover")
+                          focusSource(4)
+                        }}
+                      >
+                        Change signal to 2
+                      </button>
+                    </>
+                  )}
                 {contactExample &&
                   sourceFormat === "typescript" &&
                   source === contactExample.source && (
@@ -1414,6 +1500,24 @@ export function WorkshopClient({
               )}
             {localPractice && (
               <>
+                <div className="workshop-row">
+                  <button
+                    type="button"
+                    disabled={!editorReady || quick || submitting}
+                    onClick={() => {
+                      const template = initialData.templates.find(
+                        (t) => t.sourceFormat === sourceFormat,
+                      )
+                      if (template) applyTemplate(template, newStrategy)
+                    }}
+                  >
+                    New Scout · Structured orders · Stone cover
+                  </button>
+                  <span className="workshop-muted">
+                    Changing language or order format loads fresh code. Use
+                    “Keep code” to port a copy.
+                  </span>
+                </div>
                 <label>
                   <span className="workshop-label">Order format</span>
                   <select
@@ -1425,15 +1529,16 @@ export function WorkshopClient({
                         (t) => t.sourceFormat === sourceFormat,
                       )
                       if (example)
-                        applyTemplate(
-                          example,
-                          e.target.value === "structured-v1"
-                            ? "structured-v1"
-                            : "json-v1",
-                        )
+                        applyTemplate(example, {
+                          orderContract:
+                            e.target.value === "structured-v1"
+                              ? "structured-v1"
+                              : "json-v1",
+                          visibility,
+                        })
                     }}
                   >
-                    <option value="json-v1">JSON (default)</option>
+                    <option value="json-v1">JSON</option>
                     <option value="structured-v1">Structured orders</option>
                   </select>
                 </label>
@@ -1446,10 +1551,7 @@ export function WorkshopClient({
                     onChange={(e) => {
                       const next = e.target.value
                       if (!isLocalVisibility(next)) return
-                      onSourceChange(source)
-                      setVisibility(next)
-                      setValidation(null)
-                      setValidationSource("")
+                      portDraft({ orderContract, visibility: next })
                     }}
                   >
                     {Object.entries(visibilityLabels).map(([id, label]) => (
@@ -1466,76 +1568,95 @@ export function WorkshopClient({
                       ? "Adjacent terrain stones and STONE Soldiers on either side block sight."
                       : "Adjacent terrain stones and all STONE and ACTIVE Soldiers on either side block sight."}{" "}
                   The commander sees the whole board at Round selection.
+                  {visibility !== "clear-v1" && (
+                    <>
+                      A <code>?</code> in the Soldier’s view means UNKNOWN. That
+                      square may be occupied.{" "}
+                    </>
+                  )}
                   Changing visibility keeps your code.
                 </p>
-                {visibility !== "clear-v1" && (
-                  <div className={styles.hint}>
-                    <span>
-                      Each Cycle, look for <code>UNKNOWN</code> on the outer
-                      ring of the 5×5 grid. A straight blocker hides three cells
-                      behind it, a diagonal hides one. Walls stay visible. A
-                      hidden square may be empty or occupied.
-                    </span>
-                    <span>
-                      Peek tries a sidestep when it cannot see two squares
-                      ahead. Try Standard Cross, then inspect the next Cycle.
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!editorReady || quick || submitting}
-                      onClick={() => {
-                        const ts = initialData.templates.find(
-                          (t) => t.sourceFormat === "typescript",
-                        )
-                        if (ts)
-                          applyTemplate(
-                            {
-                              ...ts,
-                              source: peekSource,
-                              structuredSource: peekSource,
-                              label: "Peek · TypeScript",
-                            },
-                            orderContract,
+                <details className={styles.guide}>
+                  <summary>
+                    Orders and sight{" "}
+                    {visibility !== "clear-v1" && "· Load Peek"}
+                  </summary>
+                  {visibility !== "clear-v1" && (
+                    <div className={styles.hint}>
+                      <span>
+                        Each Cycle, look for <code>UNKNOWN</code> on the outer
+                        ring of the 5×5 grid. A straight blocker hides three
+                        cells behind it, a diagonal hides one. Walls stay
+                        visible. A hidden square may be empty or occupied.
+                      </span>
+                      <span>
+                        {isScout
+                          ? "Scout uses 1 to try a step right beside vertical cover and 2 to face it."
+                          : "Peek tries to sidestep when it cannot see two squares ahead."}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!editorReady || quick || submitting}
+                        onClick={() => {
+                          const ts = initialData.templates.find(
+                            (t) => t.sourceFormat === "typescript",
                           )
-                      }}
-                    >
-                      Load Peek · TypeScript
-                    </button>
-                  </div>
-                )}
-                {structured ? (
-                  <div className={styles.hint}>
-                    <span>
-                      <strong>Structured orders.</strong> Each soldierId can
-                      have an optional objective with exactly three integers.
-                      Use targetX and targetY inside the current board,
-                      including its edges, and signal from 0 to 15. Omit
-                      objective for no advice. Null, extra fields, fractions and
-                      strings fail.
-                    </span>
-                    <span>
-                      You define the signal. The target stays fixed while the
-                      grid refreshes each Cycle. Validate source checks Blue’s
-                      first Smoke selection. Later orders are checked during
-                      play.
-                    </span>
-                  </div>
-                ) : (
-                  <p className="workshop-muted">
-                    An optional JSON objective can use up to 1,024 bytes. The
-                    format menu loads a fresh example.
-                  </p>
-                )}
+                          if (ts)
+                            applyTemplate(
+                              {
+                                ...ts,
+                                source: peekSource,
+                                structuredSource: peekSource,
+                                label: "Peek · TypeScript",
+                              },
+                              { orderContract, visibility },
+                            )
+                        }}
+                      >
+                        Load Peek · TypeScript
+                      </button>
+                    </div>
+                  )}
+                  {structured ? (
+                    <div className={styles.hint}>
+                      <span>
+                        <strong>Structured orders.</strong> Each soldierId can
+                        have an optional objective with exactly three integers.
+                        Use targetX and targetY inside the current board,
+                        including its edges, and signal from 0 to 15. Omit
+                        objective for no advice. Null, extra fields, fractions
+                        and strings fail.
+                      </span>
+                      <span>
+                        You define the signal. The target stays fixed while the
+                        grid refreshes each Cycle. Validate source checks Blue’s
+                        first Smoke selection. Later orders are checked during
+                        play.
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="workshop-muted">
+                      An optional JSON objective can use up to 1,024 bytes. The
+                      format menu loads a fresh example.
+                    </p>
+                  )}
+                </details>
+                {isScout &&
+                  (!accountHandle || sourceFormat !== "typescript") && (
+                    <p>
+                      Scout aims for (5,5). Signal 1 tries a step right beside
+                      vertical cover. Try 2 to face the blocker instead.
+                    </p>
+                  )}
                 <div className="workshop-row">
                   <button
                     type="button"
                     disabled={!editorReady || quick || submitting || checking}
                     onClick={() => {
-                      onSourceChange(source)
-                      setOrderContract(structured ? "json-v1" : "structured-v1")
-                      setSelectedTemplateId("")
-                      setValidation(null)
-                      setValidationSource("")
+                      portDraft({
+                        orderContract: structured ? "json-v1" : "structured-v1",
+                        visibility,
+                      })
                     }}
                   >
                     Keep code and switch to{" "}
@@ -1552,7 +1673,8 @@ export function WorkshopClient({
                       const starter = initialData.templates.find(
                         (item) => item.sourceFormat === event.target.value,
                       )
-                      if (starter) applyTemplate(starter, orderContract)
+                      if (starter)
+                        applyTemplate(starter, { orderContract, visibility })
                     }}
                   >
                     {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
@@ -1580,7 +1702,7 @@ export function WorkshopClient({
                 <div className="workshop-row">
                   <p className="workshop-muted">
                     {source === firstTemplate?.source
-                      ? "The default example chooses TURN_TO_STONE immediately. "
+                      ? "This example chooses TURN_TO_STONE immediately. "
                       : ""}
                     Load Vanguard Pressure to move into contact, then validate,
                     submit and launch a test against Reckless.
@@ -1589,14 +1711,13 @@ export function WorkshopClient({
                     type="button"
                     disabled={!editorReady || quick || submitting}
                     onClick={() => {
-                      applyAdvanced(contactExample)
-                      if (accountHandle && !isDirty) {
+                      if (applyAdvanced(contactExample) && accountHandle) {
                         setSelectedOpponentId("opponent:reckless")
                         setSelectedPresetId("smoke-v1")
                       }
                     }}
                   >
-                    Load {contactExample.name}
+                    Load {contactExample.name} · JSON · Clear
                   </button>
                 </div>
               )}
@@ -1733,18 +1854,29 @@ export function WorkshopClient({
           </section>
 
           {localPractice &&
-            (structuredPractice || practiceVisibility !== "clear-v1" ? (
-              <section className="workshop-panel">
+            (!canCompareSeries ? (
+              <section className="workshop-panel" id="practice-series">
                 <h2 className="workshop-heading">
-                  {structuredPractice ? "Structured orders" : "JSON"} ·{" "}
-                  {visibilityLabels[practiceVisibility]}
+                  {settingsLabel(practiceSettings)}
                 </h2>
                 <p>
                   Play Cautious or Reckless in a single Match, or pair two
                   revisions with matching orders and visibility in{" "}
                   <a href="/competitions">Competitions</a>. Practice series use
-                  JSON and Clear.
+                  JSON and Clear. Select a compatible saved revision or load a
+                  fresh example, then validate and submit it.
                 </p>
+                <button
+                  disabled={disabledRun}
+                  onClick={() => {
+                    const template = initialData.templates.find(
+                      (t) => t.sourceFormat === sourceFormat,
+                    )
+                    if (template) applyTemplate(template, classic)
+                  }}
+                >
+                  Load JSON / Clear starter
+                </button>
               </section>
             ) : (
               <PracticeSeriesPanel
@@ -2007,12 +2139,7 @@ export function WorkshopClient({
                       onClick={() => setSelectedRevisionId(revision.id)}
                     >
                       {revision.label ?? "Untitled revision"}
-                      {revision.id.includes(":structured-v1:")
-                        ? " · Structured orders"
-                        : ""}
-                      {localPractice &&
-                        " · " +
-                          visibilityLabels[revisionVisibility(revision.id)]}
+                      {localPractice && " · " + revisionLabel(revision.id)}
                     </button>
                     <p className="workshop-muted">
                       {new Date(revision.createdAt).toLocaleString()} ·{" "}
@@ -2042,9 +2169,17 @@ export function WorkshopClient({
                 <p className="workshop-label">Revision comparison</p>
                 <dl className="details-grid">
                   <dt>current</dt>
-                  <dd>{selectedRevision.sourceHash.slice(0, 12)}</dd>
+                  <dd>
+                    {selectedRevision.sourceHash.slice(0, 12)}
+                    {localPractice &&
+                      " · " + revisionLabel(selectedRevision.id)}
+                  </dd>
                   <dt>previous</dt>
-                  <dd>{previousRevision.sourceHash.slice(0, 12)}</dd>
+                  <dd>
+                    {previousRevision.sourceHash.slice(0, 12)}
+                    {localPractice &&
+                      " · " + revisionLabel(previousRevision.id)}
+                  </dd>
                   <dt>byte delta</dt>
                   <dd>
                     {selectedRevision.sourceBytes -
@@ -2333,13 +2468,9 @@ export function WorkshopClient({
             >
               Submit revision
             </button>
-            {localPractice &&
-              !structuredPractice &&
-              practiceVisibility === "clear-v1" && (
-                <a href="#practice-series">
-                  Compare revisions over 20 Matches →
-                </a>
-              )}
+            {localPractice && canCompareSeries && (
+              <a href="#practice-series">Compare revisions over 20 Matches →</a>
+            )}
             {!localPractice && (
               <>
                 {" "}
@@ -2389,12 +2520,7 @@ export function WorkshopClient({
                   .map((revision) => (
                     <option key={revision.id} value={revision.id}>
                       {revision.label ?? revision.sourceHash.slice(0, 10)}
-                      {revision.id.includes(":structured-v1:")
-                        ? " · Structured orders"
-                        : ""}
-                      {localPractice &&
-                        " · " +
-                          visibilityLabels[revisionVisibility(revision.id)]}
+                      {localPractice && " · " + revisionLabel(revision.id)}
                       {localPractice && revision.label
                         ? ` · ${sourceFormatLanguageLabel(revision.sourceFormat)} · ${revision.sourceHash.slice(0, 10)}`
                         : ""}

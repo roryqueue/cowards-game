@@ -1,3 +1,4 @@
+import { workshopEntry } from "../../workshop/entry.js"
 import { roomId } from "../../room-invitation.js"
 import { AuthClient } from "../auth-client.js"
 import type { JSX } from "react"
@@ -10,8 +11,9 @@ export default async function SignUpPage({
   return (
     <AuthClient
       starter={
-        (await searchParams).starter === "1" &&
         process.env.COWARDS_LOCAL_WORKSHOP === "1"
+          ? workshopEntry((await searchParams).starter)
+          : ""
       }
       room={roomId((await searchParams).room)}
       mode="sign-up"

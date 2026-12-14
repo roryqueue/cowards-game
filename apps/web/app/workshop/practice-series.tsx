@@ -489,8 +489,8 @@ export function PracticeSeriesPanel({
       <div>
         <h2 className="workshop-heading">Practice series</h2>
         <p className="workshop-muted">
-          Unranked on {arenaLabel(arenaVariantId)} · Both sides · Both
-          initiative orders
+          JSON · Clear · Unranked on {arenaLabel(arenaVariantId)} · Both sides ·
+          Both initiative orders
         </p>
       </div>
       <Challenges

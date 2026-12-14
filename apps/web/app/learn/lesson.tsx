@@ -49,10 +49,10 @@ export function Lesson() {
           Watch a recorded Match →
         </a>
         <p className={styles.note}>
-          Vanguard Pressure vs Reckless · Smoke · No account needed
+          Vanguard Pressure vs Reckless · Smoke · JSON · Clear
         </p>
         <div className={styles.links}>
-          <a href="/workshop?starter=1">Play this Strategy</a>
+          <a href="/workshop?starter=new">Play Scout with Stone cover</a>
           <a href="/workshop">Skip to Workshop</a>
         </div>
         <div className={styles.links}>

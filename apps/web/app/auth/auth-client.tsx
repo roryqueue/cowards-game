@@ -4,7 +4,7 @@ import { withRoom, roomHref } from "../room-invitation.js"
 import { useEffect, useState } from "react"
 
 interface AuthClientProps {
-  starter?: boolean
+  starter?: "" | "1" | "new" | "classic"
   room?: string
   mode: "sign-in" | "sign-up"
 }
@@ -72,7 +72,11 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
         session.close()
       }
       window.location.assign(
-        room ? roomHref(room) : starter ? "/workshop?starter=1" : "/account",
+        room
+          ? roomHref(room)
+          : starter
+            ? "/workshop?starter=" + starter
+            : "/account",
       )
     } catch {
       setError(
@@ -96,7 +100,7 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
               withRoom(
                 mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in",
                 room,
-              ) + (!room && starter ? "?starter=1" : "")
+              ) + (!room && starter ? "?starter=" + starter : "")
             }
           >
             {mode === "sign-in" ? "Create account" : "Sign in"}
@@ -104,8 +108,12 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
         </div>
         {!room && starter && (
           <p>
-            Continue to Vanguard Pressure vs Reckless on Smoke. You’ll choose
-            when to launch.
+            {starter === "1"
+              ? "Continue to Vanguard Pressure vs Reckless on Smoke."
+              : starter === "classic"
+                ? "Start a JSON / Clear Strategy."
+                : "Start with Scout on Standard Cross."}{" "}
+            You’ll choose when to launch.
           </p>
         )}
         {room && (

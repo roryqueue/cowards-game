@@ -324,3 +324,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.guide summary {
+  cursor: pointer;
+  color: #235d59;
+  font-weight: 600;
+}
+.guide[open] {
+  display: grid;
+  gap: 10px;
+}

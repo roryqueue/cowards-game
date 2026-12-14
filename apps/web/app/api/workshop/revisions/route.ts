@@ -68,7 +68,7 @@ const runtimeServiceValidateStrategy = async (
         sourceFormat,
         source,
         includePrivateArtifact: true,
-        ...(visibility && visibility !== "clear-v1"
+        ...(structured || (visibility && visibility !== "clear-v1")
           ? {
               visibility,
               orderContract: structured ? "structured-v1" : "json-v1",

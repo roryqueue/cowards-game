@@ -34,7 +34,9 @@ export function StoryPanel({
         ) : isDuelMatchId(data.metadata.matchId) ? (
           <a href="/competitions">Return to competitions</a>
         ) : parsePracticeSeriesMatchId(data.metadata.matchId) !== null ? (
-          <a href="/workshop#practice-series">Set up a series rematch</a>
+          <a href="/workshop?starter=classic#practice-series">
+            Set up a series rematch
+          </a>
         ) : (
           <>
             <a href={edit}>Edit Strategy</a>

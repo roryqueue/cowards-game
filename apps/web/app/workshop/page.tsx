@@ -1,3 +1,4 @@
+import { workshopEntry } from "./entry.js"
 import { createHmac } from "node:crypto"
 import { workshopOwner, readRecentSolo } from "../../lib/local-workshop.js"
 import { roomId, withRoom } from "../room-invitation.js"
@@ -17,11 +18,15 @@ export default async function WorkshopPage({
 }): Promise<JSX.Element> {
   const room = roomId((await searchParams).room)
   const starter =
-    !room && (await searchParams).starter === "1" && localWorkshopEnabled()
+    !room && localWorkshopEnabled()
+      ? workshopEntry((await searchParams).starter)
+      : ""
   const owner = await workshopOwner()
   if (!owner)
     redirect(
-      starter ? "/auth/sign-in?starter=1" : withRoom("/auth/sign-in", room),
+      starter
+        ? "/auth/sign-in?starter=" + starter
+        : withRoom("/auth/sign-in", room),
     )
   const initialData = await getWorkshopInitialData(owner.id)
   if (localWorkshopEnabled()) {
@@ -46,7 +51,8 @@ export default async function WorkshopPage({
           }}
         />
         <WorkshopClient
-          starter={starter}
+          starter={starter === "1"}
+          classicDraft={starter === "classic"}
           draftKey={draftKey}
           room={room}
           initialSolo={await readRecentSolo().catch(() => null)}

@@ -10,8 +10,36 @@ it("keeps source and metadata opaque and refuses a switched account", async () =
   }
   const encrypted = await seal(key, draft)
   expect(encrypted).not.toContain("private")
-  expect(await openDraft(key, encrypted)).toEqual(draft)
+  expect(await openDraft(key, encrypted)).toEqual({
+    ...draft,
+    orderContract: "json-v1",
+    visibility: "clear-v1",
+  })
   await expect(
     openDraft(globalThis.btoa("b".repeat(32)), encrypted),
   ).rejects.toThrow()
+})
+
+it("recovers each setting independently across draft generations", async () => {
+  const key = globalThis.btoa("b".repeat(32))
+  const draft = {
+    source: "old code",
+    sourceFormat: "rust" as const,
+    label: "mine",
+    notes: "",
+  }
+  for (const settings of [
+    { orderContract: "structured-v1" },
+    { visibility: "stone-cover-v1" },
+    { orderContract: "json-v1", visibility: "full-cover-v1" },
+    { orderContract: "structured-v1", visibility: "stone-cover-v1" },
+  ] as const) {
+    const sealed = await seal(key, { ...draft, ...settings })
+    expect(await openDraft(key, sealed)).toEqual({
+      ...draft,
+      orderContract: "json-v1",
+      visibility: "clear-v1",
+      ...settings,
+    })
+  }
 })

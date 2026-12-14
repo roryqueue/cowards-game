@@ -21,10 +21,22 @@ export default function LearnPage(): JSX.Element {
             Highlights, then pause and rewind a Push.
           </p>
           <p>
-            <a href="/workshop?starter=1">Play Vanguard Pressure</a> against
-            Reckless on Smoke. Sign in or create an account, run the starter,
-            then change centerBias from 1 to 8 and rerun. Did the first Backstab
-            happen earlier or later?
+            <a href="/workshop?starter=new">Run Scout vs Cautious</a> on
+            Standard Cross. The Commander sees the board at Round start and
+            sends a target and a signal. Each Cycle the Soldier sees a fresh 5×5
+            grid. A question mark could hide a Soldier, a stone or empty ground.
+          </p>
+          <p>
+            <strong>Example · Blue at (3,5).</strong> The stone just above hides
+            three squares. Scout uses signal 1 to step right and see around it.
+            Choose Inspect my decisions and find Blue choice 8. What changes
+            next Cycle? Try signal 2 to face the stone and compare revisions.
+          </p>
+          <p>
+            <a href="/workshop?starter=1">
+              Play the recorded Vanguard Strategy
+            </a>{" "}
+            with its original JSON orders and Clear visibility.
           </p>
         </section>
         <section className="app-panel" id="rules">
