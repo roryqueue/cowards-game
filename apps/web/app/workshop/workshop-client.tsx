@@ -197,10 +197,16 @@ export function WorkshopClient({
   useEffect(() => {
     if (!localPractice) return
     const element = window.document.getElementById("private-workshop")!
+    let generation = 0
+    let retry: number | undefined
     const hide = () => {
+      ++generation
+      window.clearTimeout(retry)
       element.hidden = true
     }
     const verify = async () => {
+      const request = ++generation
+      window.clearTimeout(retry)
       if (window.document.hidden) {
         hide()
         return
@@ -208,6 +214,8 @@ export function WorkshopClient({
       const response = await fetch("/api/workshop/revisions", {
         cache: "no-store",
       }).catch(() => null)
+      // An older request can complete after a sign-out in another tab.
+      if (generation !== request) return
       if (
         response?.ok &&
         response.headers.get("x-workshop-account") === (accountHandle ?? "")
@@ -217,14 +225,18 @@ export function WorkshopClient({
         switching.current = true
         window.location.reload()
       } else if (!window.document.hidden) {
-        window.setTimeout(() => void verify(), 2000)
+        retry = window.setTimeout(() => void verify(), 2000)
       }
     }
-    const session = new BroadcastChannel("workshop-session")
-    session.onmessage = () => {
-      hide()
-      void verify()
-    }
+    const session =
+      "BroadcastChannel" in window
+        ? new BroadcastChannel("workshop-session")
+        : null
+    if (session)
+      session.onmessage = () => {
+        hide()
+        void verify()
+      }
     window.document.addEventListener("visibilitychange", verify)
     window.addEventListener("pagehide", hide)
     const restore = (e: PageTransitionEvent) => {
@@ -233,7 +245,9 @@ export function WorkshopClient({
     window.addEventListener("pageshow", restore)
     return () => {
       window.removeEventListener("pageshow", restore)
-      session.close()
+      ++generation
+      window.clearTimeout(retry)
+      session?.close()
       window.document.removeEventListener("visibilitychange", verify)
       window.removeEventListener("pagehide", hide)
     }

@@ -66,9 +66,11 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
         setError(body.error ?? "Authentication failed.")
         return
       }
-      const session = new BroadcastChannel("workshop-session")
-      session.postMessage("changed")
-      session.close()
+      if ("BroadcastChannel" in window) {
+        const session = new BroadcastChannel("workshop-session")
+        session.postMessage("changed")
+        session.close()
+      }
       window.location.assign(
         room ? roomHref(room) : starter ? "/workshop?starter=1" : "/account",
       )

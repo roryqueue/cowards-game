@@ -685,9 +685,14 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   expect(
     await page.evaluate(() => JSON.stringify(window.localStorage)),
   ).not.toContain(marker)
-  await page.goto("/account")
-  await click("Sign out")
-  await page.waitForSelector('a[href="/auth/sign-in"]')
+  const other = await page.context().newPage()
+  await other.goto("/account")
+  await other.getByRole("button", { name: "Sign out" }).click()
+  await other.waitForSelector('a[href="/auth/sign-in"]')
+  await other.close()
+  await page.bringToFront()
+  await page.waitForURL("**/auth/sign-in*")
+  await expect(editor).toHaveCount(0)
   expect((await page.request.get(endpoint)).status()).toBe(404)
   await register(page)
   await page.goto("/workshop")
