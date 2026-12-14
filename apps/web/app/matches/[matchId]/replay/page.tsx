@@ -61,10 +61,17 @@ export default async function ReplayPage({
   const resolvedParams = await Promise.resolve(params)
   const resolvedSearchParams =
     searchParams === undefined ? undefined : await Promise.resolve(searchParams)
-  const data = await getMatchReplay(resolvedParams.matchId, {
-    ...resolveOwnerDebugReplayOptions(resolvedSearchParams),
-    focus: resolveReplayFocus(resolvedSearchParams),
-  })
+  const sample =
+    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
+    resolvedParams.matchId === "vanguard"
+  const data = sample
+    ? (await import("../../../learn/recording.js")).firstRecording(
+        resolveReplayFocus(resolvedSearchParams),
+      )
+    : await getMatchReplay(resolvedParams.matchId, {
+        ...resolveOwnerDebugReplayOptions(resolvedSearchParams),
+        focus: resolveReplayFocus(resolvedSearchParams),
+      })
 
   if (data.status === "unavailable") {
     return <ReplayUnavailable data={data} />
@@ -75,6 +82,7 @@ export default async function ReplayPage({
   const seats = await readDuelSeats(data.metadata.matchId).catch(() => null)
   return (
     <ReplayClient
+      sample={sample}
       data={data}
       localMatch={localMatch}
       practiceReview={practiceReview}

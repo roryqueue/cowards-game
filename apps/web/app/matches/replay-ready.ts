@@ -213,10 +213,9 @@ export const resolveReplayArenaAuthority = (
       status: "current",
       profile: input.profile,
       arenaVariantId: input.arenaVariantId,
-      canonicalStartRequired:
-        PHASE_259_CURRENT_CANONICAL_ARENA_VARIANT_IDS.has(
-          input.arenaVariantId,
-        ),
+      canonicalStartRequired: PHASE_259_CURRENT_CANONICAL_ARENA_VARIANT_IDS.has(
+        input.arenaVariantId,
+      ),
     }
   }
 
@@ -325,7 +324,7 @@ const canonicalStartError = (
   return null
 }
 
-const replayBoardRealismError = (
+export const replayBoardRealismError = (
   states: ReplayReadyDto["states"],
   arenaVariantId: string,
 ): string | null => {

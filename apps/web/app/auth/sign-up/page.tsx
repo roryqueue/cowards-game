@@ -5,7 +5,16 @@ import type { JSX } from "react"
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ room?: string | string[] }>
+  searchParams: Promise<{ starter?: string; room?: string | string[] }>
 }): Promise<JSX.Element> {
-  return <AuthClient room={roomId((await searchParams).room)} mode="sign-up" />
+  return (
+    <AuthClient
+      starter={
+        (await searchParams).starter === "1" &&
+        process.env.COWARDS_LOCAL_WORKSHOP === "1"
+      }
+      room={roomId((await searchParams).room)}
+      mode="sign-up"
+    />
+  )
 }

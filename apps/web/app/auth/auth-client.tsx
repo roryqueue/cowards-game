@@ -4,11 +4,12 @@ import { withRoom, roomHref } from "../room-invitation.js"
 import { useEffect, useState } from "react"
 
 interface AuthClientProps {
+  starter?: boolean
   room?: string
   mode: "sign-in" | "sign-up"
 }
 
-export function AuthClient({ mode, room = "" }: AuthClientProps) {
+export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
   // A native submit before hydration discards controlled fields and focus.
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
@@ -65,7 +66,9 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
         setError(body.error ?? "Authentication failed.")
         return
       }
-      window.location.assign(room ? roomHref(room) : "/account")
+      window.location.assign(
+        room ? roomHref(room) : starter ? "/workshop?starter=1" : "/account",
+      )
     } catch {
       setError(
         "Unable to reach the server. Check your connection and try again.",
@@ -84,14 +87,22 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
             <h1>{mode === "sign-in" ? "Sign in" : "Create account"}</h1>
           </div>
           <a
-            href={withRoom(
-              mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in",
-              room,
-            )}
+            href={
+              withRoom(
+                mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in",
+                room,
+              ) + (!room && starter ? "?starter=1" : "")
+            }
           >
             {mode === "sign-in" ? "Create account" : "Sign in"}
           </a>
         </div>
+        {!room && starter && (
+          <p>
+            Continue to Vanguard Pressure vs Reckless on Smoke. You’ll choose
+            when to launch.
+          </p>
+        )}
         {room && (
           <p>
             After signing in or creating an account, you’ll return to the

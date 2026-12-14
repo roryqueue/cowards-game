@@ -15,34 +15,24 @@ export default function LearnPage(): JSX.Element {
             loses its last one. Losing both sides’ last Soldiers together means
             a draw.
           </p>
-          <ol>
-            <li>
-              Open the <a href="/workshop">Workshop</a> and sign in if asked. In
-              TypeScript, choose <strong>Load Vanguard Pressure</strong> to move
-              toward the other side.
-            </li>
-            <li>
-              Choose <strong>Validate source</strong>, then{" "}
-              <strong>Submit revision</strong>. This saves a fixed version. You
-              can edit and submit another later.
-            </li>
-            <li>
-              Under Practice Match, choose Reckless and Smoke, then{" "}
-              <strong>Launch test</strong>.
-            </li>
-            <li>
-              Choose <strong>Open replay</strong>. Blue starts at the bottom.
-              Choose First Advance below the controls, then step back once.
-              Which way was the Soldier facing?
-            </li>
-          </ol>
+          <p>
+            <a href="/">Predict three moves</a> in the staged lesson or{" "}
+            <a href="/matches/vanguard/replay">watch a recorded Match</a>. Try
+            Highlights, then pause and rewind a Push.
+          </p>
+          <p>
+            <a href="/workshop?starter=1">Play Vanguard Pressure</a> against
+            Reckless on Smoke. Sign in or create an account, run the starter,
+            then change centerBias from 1 to 8 and rerun. Did the first Backstab
+            happen earlier or later?
+          </p>
         </section>
         <section className="app-panel" id="rules">
           <h2>Read the board</h2>
           <p>
             <strong>Facing and Backstab.</strong> The arrow shows a Soldier’s
             facing. An ACTIVE enemy directly behind it at the start or end of a
-            Cycle makes it FALLEN. A push over the edge also makes a Soldier
+            Cycle makes it STONE. A push over the edge also makes a Soldier
             FALLEN.
           </p>
           <p>

@@ -34,6 +34,7 @@ import {
 } from "./replay-playback.js"
 
 export interface ReplayClientProps {
+  sample?: boolean
   data: ReplayReadyDto
   localMatch?: boolean
   practiceReview?: PracticeReview | null
@@ -50,6 +51,7 @@ type AnnotationFilter = "all" | string
 
 export function ReplayClient({
   data,
+  sample = false,
   localMatch = false,
   practiceReview,
   seats,
@@ -222,6 +224,13 @@ export function ReplayClient({
         <div>
           <p className="replay-product-label">Coward&apos;s Game</p>
           <h1>Replay</h1>
+          {sample && (
+            <p>
+              <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
+              Pressure. Orange is Reckless.{" "}
+              <a href="/workshop?starter=1">Play this Strategy →</a>
+            </p>
+          )}
           {seats && (
             <p>
               Blue · @{seats.bottom} (bottom) / Orange · @{seats.top} (top)

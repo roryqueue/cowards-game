@@ -12,11 +12,16 @@ export const dynamic = "force-dynamic"
 export default async function WorkshopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ room?: string | string[] }>
+  searchParams: Promise<{ starter?: string; room?: string | string[] }>
 }): Promise<JSX.Element> {
   const room = roomId((await searchParams).room)
+  const starter =
+    !room && (await searchParams).starter === "1" && localWorkshopEnabled()
   const owner = await workshopOwner()
-  if (!owner) redirect(withRoom("/auth/sign-in", room))
+  if (!owner)
+    redirect(
+      starter ? "/auth/sign-in?starter=1" : withRoom("/auth/sign-in", room),
+    )
   const initialData = await getWorkshopInitialData(owner.id)
   if (localWorkshopEnabled()) {
     return (
