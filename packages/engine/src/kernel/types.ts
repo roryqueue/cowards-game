@@ -190,6 +190,7 @@ export interface KernelRecorderMaterial {
 }
 
 export interface MatchMachine {
+  readonly localOrders?: import("@cowards/spec").LocalOrderContract
   readonly executionMode: "match" | "activation"
   readonly state: GameState
   readonly initialState: GameState

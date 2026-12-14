@@ -20,7 +20,9 @@ import {
   RuntimeExecutionMatchInputSchema,
   StrategyRuntimeRequestEnvelopeSchema,
   SoldierBrainResultSchema,
-  StrategyResultSchema,
+  parseRetainedSelection,
+  matchOrders,
+  revisionOrders,
   type StrategyRevision,
   type StrategyResult,
   createSetScenarioV137,
@@ -165,6 +167,7 @@ export function admitPractice(raw: unknown) {
       initialInitiativePlayerId: condition.initialInitiativePlayerId,
     },
   })
+  matchOrders(match.bottomStrategyRevisionId, match.topStrategyRevisionId)
   return {
     requestId: request.requestId,
     match,
@@ -229,7 +232,12 @@ function practiceRuntime(
     selectActivations(input) {
       const result = call("selectActivations", input)
       if (!result.ok) return result
-      const parsed = StrategyResultSchema.safeParse(result.value)
+      const parsed = parseRetainedSelection(
+        result.value,
+        input.activationCount,
+        revisionOrders(revision.id),
+        input.board.bounds,
+      )
       return parsed.success
         ? { ok: true, value: parsed.data as StrategyResult }
         : invalid(parsed.error.issues)

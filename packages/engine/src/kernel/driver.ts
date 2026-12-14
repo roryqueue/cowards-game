@@ -288,10 +288,7 @@ const runtimeResume = (
       }
     }
     const result = (() => {
-      if (
-        request.semanticTupleId !==
-        CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
-      ) {
+      if (request.semanticTupleId !== CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID) {
         return request.kind === "selectActivations"
           ? runtime.selectActivations(request.input)
           : runtime.runSoldierBrain(request.input)
@@ -316,10 +313,7 @@ const runtimeResume = (
         : runtime.runSoldierBrain(detachedRequest.input, detachedRequest)
     })()
 
-    if (
-      request.semanticTupleId ===
-      CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
-    ) {
+    if (request.semanticTupleId === CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID) {
       if (!("kind" in result) || result.kind !== "v1_17_bound") {
         return {
           kind: "runtime_resume",
@@ -369,8 +363,7 @@ const runtimeResume = (
       if (
         admittedInput === undefined ||
         !admittedInput.ok ||
-        request.semanticTupleId !==
-          CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID ||
+        request.semanticTupleId !== CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID ||
         boundRequest.kernelRequestId !== request.requestId ||
         boundRequest.method !== request.kind ||
         boundRequest.semanticTuple.tupleId !==
@@ -385,8 +378,7 @@ const runtimeResume = (
           expectedCandidateTuple.arenaCatalog ||
         boundRequest.semanticTuple.setPolicy !==
           expectedCandidateTuple.setPolicy ||
-        boundRequest.input.canonicalSha256 !==
-          admittedInput.canonicalSha256 ||
+        boundRequest.input.canonicalSha256 !== admittedInput.canonicalSha256 ||
         boundRequest.input.canonicalByteLength !==
           admittedInput.canonicalByteLength ||
         successor.trace.requestId !== boundRequest.requestId ||
@@ -451,8 +443,7 @@ const runtimeResume = (
     return plainRuntimeResume(request, result)
   } catch {
     const candidate =
-      request.semanticTupleId ===
-      CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
+      request.semanticTupleId === CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
     return {
       kind: "runtime_resume",
       requestId: request.requestId,
@@ -553,12 +544,7 @@ const traverse = (
       return { ...stepped, nodes, transitionCount }
     machine = stepped.machine
     const completed = stepped.kind === "completed"
-    const proceed = observe(
-      stepped.record,
-      transitionCount,
-      machine,
-      completed,
-    )
+    const proceed = observe(stepped.record, transitionCount, machine, completed)
     transitionCount++
     if (completed) return { kind: "completed", machine, nodes, transitionCount }
     if (proceed === false)
@@ -601,7 +587,9 @@ export const inspectOfflineMatch = (
     maxNodes,
     (request) => {
       const result = options.respond?.(request)
-      return result === undefined ? undefined : plainRuntimeResume(request, result)
+      return result === undefined
+        ? undefined
+        : plainRuntimeResume(request, result)
     },
     (record, index, _machine, completed) =>
       options.onTransition?.(record, index, completed),
@@ -693,12 +681,17 @@ export const runCandidateMatchV117 = (
   }
 }
 
-export const runCandidateMatchV119 = (
+export const runCandidateMatchV119 = (input: CandidateMatchInputV119) =>
+  driveMatchV119(input)
+
+export const driveMatchV119 = (
   input: CandidateMatchInputV119,
+  localOrders?: MatchMachine["localOrders"],
 ): CandidateExecution => {
   let machine: MatchMachine
   try {
     machine = createCandidateMatchMachineV119(input)
+    if (localOrders) machine = { ...machine, localOrders }
   } catch {
     return failedExecution(
       null,
@@ -814,7 +807,10 @@ export const runCandidateActivationFromStateV119 = (
 export const runHistoricalV14RoundFromState = (input: {
   readonly state: GameState
   readonly runtime: CandidateStrategyRuntime
-}): { readonly state: GameState; readonly events: KernelTransitionRecord["events"][number][] } => {
+}): {
+  readonly state: GameState
+  readonly events: KernelTransitionRecord["events"][number][]
+} => {
   const initialState = globalThis.structuredClone(input.state)
   const executableState = {
     ...initialState,

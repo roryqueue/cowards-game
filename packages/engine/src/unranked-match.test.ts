@@ -65,3 +65,179 @@ describe("local unranked Match", () => {
     })
   })
 })
+
+import { parseRetainedSelection, type StrategyResult } from "@cowards/spec"
+
+const structured = {
+  ...input,
+  bottomStrategyRevisionId:
+    "strategy-revision:workshop:typescript:structured-v1:" + "1".repeat(64),
+  topStrategyRevisionId:
+    "strategy-revision:workshop:typescript:structured-v1:" + "2".repeat(64),
+}
+
+describe("Structured orders", () => {
+  const bounds = { minX: 2, maxX: 7, minY: 3, maxY: 8 }
+  const parse = (objective: unknown, extra = {}) =>
+    parseRetainedSelection(
+      {
+        activationOrders: [{ soldierId: "a", objective, ...extra }, null],
+        strategyMemory: null,
+      },
+      1,
+      "structured-v1",
+      bounds,
+    )
+  const point = { targetX: 2, targetY: 8, signal: 0 }
+  it("uses both inclusive axis limits and keeps omission distinct from zero", () => {
+    for (let signal = 0; signal <= 15; signal++) {
+      for (const targetX of [2, 7])
+        for (const targetY of [3, 8])
+          expect(parse({ targetX, targetY, signal }).success).toBe(true)
+    }
+    expect(
+      parseRetainedSelection(
+        { activationOrders: [{ soldierId: "a" }, false], strategyMemory: {} },
+        1,
+        "structured-v1",
+        bounds,
+      ).data?.activationOrders,
+    ).toEqual([{ soldierId: "a" }])
+    expect(parse(point, { extra: true }).success).toBe(false)
+    for (const value of [
+      undefined,
+      null,
+      [],
+      true,
+      "",
+      {},
+      { targetX: 2, targetY: 3 },
+      { ...point, extra: 1 },
+      JSON.parse('{"targetX":2,"targetY":8,"signal":1,"__proto__":3}'),
+    ])
+      expect(parse(value).success).toBe(false)
+    for (const [key, invalid] of Object.entries({
+      targetX: [1, 8, 2.5],
+      targetY: [2, 9, 3.2],
+      signal: [-1, 16, 1.5],
+    })) {
+      for (const bad of [...invalid, false, "3", null, {}, [3]])
+        expect(parse({ ...point, [key]: bad }).success).toBe(false)
+    }
+  })
+  it("rejects mismatched immutable contracts", () => {
+    expect(() =>
+      runUnrankedMatchV119({ ...structured, topStrategyRevisionId: "old" }),
+    ).toThrow(/same order/)
+  })
+  it("uses the current board even when bypassing the adapter", () => {
+    const seen = new Set<number>()
+    const run = runUnrankedMatchV119({
+      ...structured,
+      runtime: {
+        selectActivations(i) {
+          seen.add(i.board.bounds.minX)
+          return {
+            ok: true,
+            value: {
+              activationOrders: [
+                {
+                  soldierId: i.mySoldiers.find((s) => s.status === "ACTIVE")!
+                    .id,
+                  objective: { targetX: 0, targetY: 0, signal: 15 },
+                },
+              ],
+              strategyMemory: {},
+            },
+          }
+        },
+        runSoldierBrain(i) {
+          return {
+            ok: true,
+            value: {
+              action: {
+                type: i.cycleIndex === 0 ? "MOVE" : "TURN",
+                direction: i.self.facing!,
+              },
+              soldierMemory: {},
+            },
+          }
+        },
+      },
+    })
+    expect(run.kind).toBe("completed")
+    expect(seen.size).toBeGreaterThan(1)
+    if (run.kind === "completed")
+      expect(
+        run.result.events.some((e) => e.type === "RUNTIME_VIOLATION"),
+      ).toBe(true)
+  })
+  it("detaches the same canonical order each Cycle and separates both memories", () => {
+    const keys: string[] = []
+    const run = () =>
+      runUnrankedMatchV119({
+        ...structured,
+        runtime: {
+          selectActivations(i) {
+            const soldier = i.mySoldiers.find((s) => s.status === "ACTIVE")!
+            const objective = {
+              signal: -0,
+              targetY: soldier.position!.y,
+              targetX: -0,
+            }
+            return {
+              ok: true,
+              value: {
+                activationOrders: [
+                  { soldierId: soldier.id, objective },
+                  ...Array(i.activationCount - 1)
+                    .fill(null)
+                    .map((_, k) => ({
+                      soldierId: i.mySoldiers.filter(
+                        (s) => s.status === "ACTIVE",
+                      )[k + 1]?.id,
+                    }))
+                    .filter((o) => o.soldierId),
+                  ...(i.mySoldiers.filter((s) => s.status === "ACTIVE")
+                    .length >= i.activationCount
+                    ? [null]
+                    : []),
+                ],
+                strategyMemory: { secret: 1 },
+              } as unknown as StrategyResult,
+            }
+          },
+          runSoldierBrain(i) {
+            if (i.objective) {
+              keys.push(JSON.stringify(Object.keys(i.objective)))
+              expect(Object.is((i.objective as typeof point).signal, 0)).toBe(
+                true,
+              )
+              expect((i.objective as typeof point).targetX).toBe(0)
+              ;(i.objective as typeof point).targetX = 77
+            }
+            expect(i.soldierMemory).not.toHaveProperty("secret")
+            return {
+              ok: true,
+              value: {
+                action:
+                  i.cycleIndex === 0
+                    ? { type: "TURN", direction: i.self.facing! }
+                    : { type: "TURN_TO_STONE" },
+                soldierMemory: { cycle: 1 },
+              },
+            }
+          },
+        },
+      })
+    const first = run()
+    expect(first.kind).toBe("completed")
+    expect(keys.length).toBeGreaterThanOrEqual(4)
+    expect([...new Set(keys)]).toEqual(['["targetX","targetY","signal"]'])
+    expect(run()).toEqual(first)
+    if (first.kind === "completed")
+      expect(
+        first.result.events.some((e) => e.type === "RUNTIME_VIOLATION"),
+      ).toBe(false)
+  })
+})

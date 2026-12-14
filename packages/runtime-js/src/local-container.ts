@@ -297,8 +297,14 @@ export const openPracticeContainer = (
         const envelope = StrategyRuntimeResponseEnvelopeSchema.safeParse(
           result.value,
         )
+        // Keep the original JSON keys (including __proto__) for strict order
+        // validation. A reconstructed generic record can lose unknown keys.
         if (envelope.success && envelope.data.ok)
-          return { ok: true, value: envelope.data.value }
+          return {
+            ok: true,
+            value: (result.value as { value: typeof envelope.data.value })
+              .value,
+          }
         if (language === "python" && envelope.success && !envelope.data.ok) {
           if (envelope.data.failureKind === "systemFailure")
             throw new Error("Practice host failed")

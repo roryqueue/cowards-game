@@ -2,7 +2,7 @@ import {
   MAX_ACTIVATION_CYCLES,
   ROUND_ACTIVATION_COUNTS,
   SoldierBrainResultSchema,
-  StrategyResultSchema,
+  parseRetainedSelection,
   type ActivationOrder,
   type JsonValue,
   type PlayerId,
@@ -49,9 +49,7 @@ const privateJson = (value: unknown): JsonValue => value as JsonValue
 // while the v1.4 gameplay consequence and Chronicle vocabulary remain TIMEOUT.
 // This translation belongs at the single engine consequence/event boundary;
 // adapters must not discard the more precise RESOURCE_EXHAUSTION evidence.
-const historicalGameplayViolationType = (
-  violation: KernelRuntimeViolation,
-) =>
+const historicalGameplayViolationType = (violation: KernelRuntimeViolation) =>
   violation.type === "RESOURCE_EXHAUSTION" ? "TIMEOUT" : violation.type
 
 const integrityFailure = (code: string): KernelRestrictedFailure => ({
@@ -181,6 +179,7 @@ const parseRetainedStrategyResult = (
   state: GameState,
   playerId: PlayerId,
   value: unknown,
+  contract: MatchMachine["localOrders"],
 ):
   | {
       success: true
@@ -188,29 +187,12 @@ const parseRetainedStrategyResult = (
       strategyMemory: JsonValue
     }
   | { success: false; message: string } => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    const parsed = StrategyResultSchema.safeParse(value)
-    return {
-      success: false,
-      message: parsed.success
-        ? "Strategy result must be an object."
-        : parsed.error.message,
-    }
-  }
-  const rawOrders = (value as { activationOrders?: unknown }).activationOrders
-  if (!Array.isArray(rawOrders)) {
-    const parsed = StrategyResultSchema.safeParse(value)
-    return {
-      success: false,
-      message: parsed.success
-        ? "activationOrders must be an array."
-        : parsed.error.message,
-    }
-  }
-  const parsed = StrategyResultSchema.safeParse({
-    ...value,
-    activationOrders: rawOrders.slice(0, state.activationCount),
-  })
+  const parsed = parseRetainedSelection(
+    value,
+    state.activationCount,
+    contract ?? "json-v1",
+    state.bounds,
+  )
   if (!parsed.success) {
     return { success: false, message: parsed.error.message }
   }
@@ -404,7 +386,12 @@ const resolveSelection = (
   if (input.classification === "player_violation") {
     events = [runtimeViolationEvent(player.id, input.violation)]
   } else if (input.classification === "success") {
-    const parsed = parseRetainedStrategyResult(state, player.id, input.value)
+    const parsed = parseRetainedStrategyResult(
+      state,
+      player.id,
+      input.value,
+      machine.localOrders,
+    )
     if (!parsed.success) {
       classification = "player_violation"
       events = [
