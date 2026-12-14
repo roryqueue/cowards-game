@@ -38,7 +38,11 @@ export const matrix = (stage) =>
   schedule(
     stage === "final" ? ["alpha-beta"] : ["alpha-cautious", "beta-cautious"],
     ["E"],
-  ).map((row) => ({ ...row, stage, key: stage + "-" + row.group }))
+  ).map((row) => ({
+    ...row,
+    stage,
+    key: stage + "-" + row.group.replace("-cautious", ""),
+  }))
 export function plan(stage, entries) {
   const hashes = { cautious: digest(opponent) }
   for (const seat of seats) hashes[seat] = entries[seat].sha
