@@ -1128,3 +1128,44 @@ test("public Arcade exchanges stay in sync with Classic, manual seeks and motion
     /awarenessGrid|objectivePayload|soldierMemory|strategyMemory|strategySource/,
   )
 })
+
+test("Soldier training appends editable code or loads a solo opponent without changing settings", async ({
+  page,
+}) => {
+  test.setTimeout(300000)
+  await register(page)
+  await page.goto("/workshop")
+  const editor = page.locator("#strategy-source")
+  const before = await editor.inputValue()
+  await page.getByText("Soldier training · TypeScript").click()
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  await button("Append trainedStep").click()
+  expect((await editor.inputValue()).startsWith(before + "\n\n")).toBe(true)
+  await expect(button("Helper included")).toBeDisabled()
+  page.once("dialog", (d) => d.dismiss())
+  await button("Load Cautious").click()
+  expect((await editor.inputValue()).startsWith(before)).toBe(true)
+  page.once("dialog", (d) => d.accept())
+  await button("Load Cautious").click()
+  await expect(editor).toHaveValue(/"pressure": -5/)
+  await button("Load Reckless").click()
+  await expect(editor).toHaveValue(/"pressure": 6/)
+  await expect(
+    page.getByRole("combobox", { name: "Order format", exact: true }),
+  ).toHaveValue("structured-v1")
+  await expect(
+    page.getByRole("combobox", { name: "Visibility", exact: true }),
+  ).toHaveValue("stone-cover-v1")
+  await editor.fill(
+    (await editor.inputValue()).replace('"pressure": 6', '"pressure": 5'),
+  )
+  await button("Save & run · Cautious / Standard Cross").click()
+  const replay = page.getByRole("link", { name: "Watch latest Match →" })
+  await expect(replay).toBeVisible({ timeout: 180000 })
+  await replay.click()
+  await expectFullStart(page, "arena:standard-cross:v1")
+  expect(await page.content()).not.toMatch(
+    /trainedStep|awarenessGrid|soldierMemory|strategyMemory|objectivePayload/,
+  )
+})

@@ -56,6 +56,7 @@ import {
   practiceRustSource,
   practiceZigSource,
 } from "./workshop-practice-templates.js"
+import { trainedStrategy, soldierTrainingSource } from "./soldier-training.js"
 import { localWorkshopEnabled } from "./local-workshop.js"
 import { withTransaction } from "./db.js"
 import {
@@ -366,6 +367,36 @@ export const WORKSHOP_OPPONENTS = [
   },
 ] as const
 
+// Solo opponents share their exact editable source with the local templates.
+// The versioned series and all historical entrants retain the seed revisions.
+const soloRevisions = WORKSHOP_OPPONENTS.map((opponent) =>
+  buildStrategyRevision({
+    strategyId: opponent.strategyId,
+    source: trainedStrategy(
+      opponent.id === "opponent:cautious" ? "cautious" : "reckless",
+    ),
+    metadata: { createdBy: WORKSHOP_USER_ID, label: opponent.label },
+  }),
+)
+
+export function soloOpponentRevision(
+  id: WorkshopOpponentSummary["id"],
+  contract: LocalOrderContract,
+  visibility: LocalVisibility,
+) {
+  const strategyId = WORKSHOP_OPPONENTS.find((o) => o.id === id)?.strategyId
+  const revision = soloRevisions.find((r) => r.strategyId === strategyId)
+  if (!revision?.validation.valid)
+    throw new WorkshopInputError("Invalid solo opponent.")
+  return {
+    ...revision,
+    id: revision.id.replace(
+      "strategy-revision:",
+      "strategy-revision:" + localRevisionModifiers(contract, visibility),
+    ) as StrategyRevisionId,
+  }
+}
+
 export interface WorkshopRevisionSummary {
   id: StrategyRevisionId
   strategyId: StrategyId
@@ -479,6 +510,7 @@ export interface WorkshopTestSummary {
 }
 
 export interface WorkshopSnapshot {
+  soldierTraining?: string
   templateSource: string
   templateValidation: StrategyRevisionValidationReport
   revisions: WorkshopRevisionSummary[]
@@ -599,6 +631,16 @@ export const listWorkshopTemplates = (): WorkshopTemplateSummary[] => [
 export const listPracticeTemplates = (): WorkshopTemplateSummary[] =>
   listWorkshopTemplates().map((template) => {
     const { sourceFormat } = template
+    const trained = soloRevisions.find(
+      (r) => r.strategyId === template.id.replace("template:", "strategy:"),
+    )
+    if (trained)
+      return {
+        ...template,
+        source: trained.source,
+        validation: trained.validation,
+        structuredSource: structuredExamples.typescript,
+      }
     const structuredSource =
       structuredExamples[sourceFormat as keyof typeof structuredExamples]
     if (sourceFormat !== "rust" && sourceFormat !== "zig")
@@ -2162,27 +2204,18 @@ export const localWorkshopScenario = (
 const preparePracticeOpponent = async (
   repositories: ReturnType<typeof createRepositories>,
   slug: string,
+  series: boolean,
   contract: LocalOrderContract,
   visibility: LocalVisibility,
 ): Promise<StrategyRevisionId> => {
   const opponent = WORKSHOP_OPPONENTS.find(
     ({ id }) => id === `opponent:${slug}`,
   )
-  if (contract === "structured-v1" || visibility !== "clear-v1") {
-    // Both original opponents omit objectives. Freeze independent copies
-    // so a historical series never acquires new selection semantics.
-    if (!opponent)
-      throw new WorkshopInputError(
-        "Choose Cautious or Reckless for this combination.",
-      )
-    const original =
-      slug === "cautious" ? cautiousOpponentRevision : recklessOpponentRevision
-    const id = original.id.replace(
-      "strategy-revision:",
-      `strategy-revision:${localRevisionModifiers(contract, visibility)}`,
-    ) as StrategyRevisionId
-    await repositories.insertStrategyRevision({ ...original, id })
-    return id
+  if (!series) {
+    if (!opponent) throw new WorkshopInputError("Choose Cautious or Reckless.")
+    const revision = soloOpponentRevision(opponent.id, contract, visibility)
+    await repositories.insertStrategyRevision(revision)
+    return revision.id
   }
   if (opponent) return opponent.revisionId
 
@@ -2328,6 +2361,7 @@ export const createLocalWorkshopPractice = async (
         opponentRevisionId = await preparePracticeOpponent(
           repositories,
           slug,
+          series,
           contract,
           visibility,
         )
@@ -2473,6 +2507,20 @@ const currentWorkshopTemplate = (): WorkshopContractExampleSummary => {
   return template
 }
 
+function workshopOptions() {
+  const opponents = listWorkshopOpponents()
+  if (!localWorkshopEnabled())
+    return { opponents, templates: listWorkshopTemplates() }
+  return {
+    opponents: opponents.map((o) => ({
+      ...o,
+      revisionId: soloOpponentRevision(o.id, "json-v1", "clear-v1").id,
+    })),
+    templates: listPracticeTemplates(),
+    soldierTraining: soldierTrainingSource,
+  }
+}
+
 export const getWorkshopSnapshot = async (
   pool: Pool,
   owner: string = WORKSHOP_USER_ID,
@@ -2483,10 +2531,7 @@ export const getWorkshopSnapshot = async (
     templateValidation: template.validation,
     revisions: await listWorkshopRevisions(pool, owner),
     presets: listWorkshopPresets(),
-    opponents: listWorkshopOpponents(),
-    templates: localWorkshopEnabled()
-      ? listPracticeTemplates()
-      : listWorkshopTemplates(),
+    ...workshopOptions(),
     starters: listStarterStrategies(),
     advancedStrategies: listAdvancedStrategies(),
     samples: listWorkshopSamples(),
@@ -2500,10 +2545,7 @@ export const getWorkshopStaticSnapshot = (): WorkshopSnapshot => {
     templateValidation: template.validation,
     revisions: [],
     presets: listWorkshopPresets(),
-    opponents: listWorkshopOpponents(),
-    templates: localWorkshopEnabled()
-      ? listPracticeTemplates()
-      : listWorkshopTemplates(),
+    ...workshopOptions(),
     starters: listStarterStrategies(),
     advancedStrategies: listAdvancedStrategies(),
     samples: listWorkshopSamples(),

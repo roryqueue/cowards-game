@@ -107,6 +107,7 @@ export interface AdvancedStrategySummary extends StarterStrategySummary {
 }
 
 export interface WorkshopSnapshot {
+  soldierTraining?: string
   templateSource: string
   templateValidation: StrategyRevisionValidationReport
   revisions: WorkshopRevisionSummary[]

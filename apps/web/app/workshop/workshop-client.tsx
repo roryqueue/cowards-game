@@ -670,9 +670,10 @@ export function WorkshopClient({
   const applyTemplate = (
     original: WorkshopTemplateSummary,
     settings: DraftSettings = classic,
+    useExactSource = false,
   ) => {
     const template =
-      localPractice && original.source !== peekSource
+      localPractice && !useExactSource && original.source !== peekSource
         ? { ...original, ...localExample(original, settings) }
         : original
     if (isDirty && !window.confirm(replaceDraftCopy)) {
@@ -1472,9 +1473,9 @@ export function WorkshopClient({
                     <>
                       <strong>What if you race for the center?</strong>
                       <span>
-                        Change centerBias from 1 to 8 to favor the middle. Will
-                        Orange get caught in the first Backstab instead of Blue?
-                        Run both versions to find out.
+                        Change centerBias from 1 to 8 to favor the middle. Who
+                        gets caught in the first Backstab? Run both versions to
+                        find out.
                       </span>
                       <button
                         disabled={quick || submitting}
@@ -1725,6 +1726,73 @@ export function WorkshopClient({
                 </p>
               </>
             )}
+            {localPractice && initialData.soldierTraining && (
+              <details className={styles.guide}>
+                <summary>Soldier training · TypeScript</summary>
+                <div className={styles.hint}>
+                  <span>
+                    Load an editable copy of a solo opponent. Cautious holds the
+                    interior. Reckless chases contact. Both check the ledge
+                    before moving. Try changing <code>pressure</code> or{" "}
+                    <code>edge</code> in the weights.
+                  </span>
+                  <div className="workshop-row">
+                    {initialData.templates
+                      .filter(
+                        (t) =>
+                          t.id === "template:cautious" ||
+                          t.id === "template:reckless",
+                      )
+                      .map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          disabled={!editorReady || quick || submitting}
+                          onClick={() =>
+                            applyTemplate(
+                              t,
+                              { orderContract, visibility },
+                              true,
+                            )
+                          }
+                        >
+                          Load {t.label}
+                        </button>
+                      ))}
+                  </div>
+                  {sourceFormat === "typescript" && (
+                    <>
+                      <span>
+                        To keep your code, append the helper below your draft.
+                        In <code>soldierBrain</code>, use{" "}
+                        <code>return trainedStep(input)</code> as a fallback. It
+                        uses SoldierMemory for attempted Pushes. Your own
+                        Actions still take priority.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          !editorReady ||
+                          quick ||
+                          submitting ||
+                          /function\s+trainedStep\b/.test(source)
+                        }
+                        onClick={() => {
+                          onSourceChange(
+                            source + "\n\n" + initialData.soldierTraining,
+                          )
+                          focusSource(source.split("\n").length + 2)
+                        }}
+                      >
+                        {/function\s+trainedStep\b/.test(source)
+                          ? "Helper included"
+                          : "Append trainedStep"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </details>
+            )}
             {localPractice &&
               !structured &&
               sourceFormat === "typescript" &&
@@ -1733,9 +1801,6 @@ export function WorkshopClient({
               !source.includes('"doctrine": "vanguard-pressure"') && (
                 <div className="workshop-row">
                   <p className="workshop-muted">
-                    {source === firstTemplate?.source
-                      ? "This example chooses TURN_TO_STONE immediately. "
-                      : ""}
                     Load Vanguard Pressure to move into contact, then validate,
                     submit and launch a test against Reckless.
                   </p>

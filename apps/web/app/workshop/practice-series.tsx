@@ -490,7 +490,8 @@ export function PracticeSeriesPanel({
         <h2 className="workshop-heading">Practice series</h2>
         <p className="workshop-muted">
           JSON · Clear · Unranked on {arenaLabel(arenaVariantId)} · Both sides ·
-          Both initiative orders
+          Both initiative orders. Series and rematches keep the original
+          Cautious and Reckless for consistent comparisons.
         </p>
       </div>
       <Challenges
