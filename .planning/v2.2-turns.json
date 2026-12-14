@@ -1,0 +1,957 @@
+{
+  "counts": {
+    "ok": 80
+  },
+  "reused": [
+    "gap4"
+  ],
+  "newLayouts": [
+    "pockets"
+  ],
+  "newStarts": 56,
+  "completeGroups": 40,
+  "repeats": [
+    "latch-haven-0-gap4",
+    "latch-haven-0-pockets"
+  ],
+  "elapsedSeconds": 1119,
+  "originalField": {
+    "completeGroups": 24,
+    "summary": {
+      "gap4": {
+        "inner": 37,
+        "outer": 0,
+        "innerStarts": 22,
+        "outerStarts": 0,
+        "bothRoutes": 0,
+        "fourthContraction": 10,
+        "pocketStarts": 0,
+        "pocketAdvances": 0,
+        "pushedIntoPocket": 0,
+        "midlinePushes": 68,
+        "midlineBackstabs": 48,
+        "firstPhaseCrossed": 103,
+        "firstPhaseEmpty": 0,
+        "noCrossing": 0,
+        "bothCrossed": 19,
+        "through": 81,
+        "bothThrough": 10,
+        "noThrough": 1,
+        "sealed": 8,
+        "sealedActions": 1958,
+        "quietSeals": 6,
+        "quietSealedActions": 1119,
+        "bottom": 13,
+        "initiative": 15,
+        "draws": 0,
+        "pushes": 249,
+        "pushPairs": 138,
+        "blocked": 0,
+        "backstab": 140,
+        "noAdvance": 117,
+        "contraction": 27,
+        "edgeLoss": 5,
+        "failed": 0,
+        "repeats": 0,
+        "holds": 8429,
+        "calls": 14150,
+        "center": 66,
+        "outside": 0,
+        "contactStarts": 24,
+        "median": 33,
+        "medianLongestHold": 40,
+        "series": {
+          "scout-local": "LLLL",
+          "pincer-haven": "LLLL",
+          "scout-pincer": "WWWL",
+          "local-haven": "LLWL",
+          "scout-haven": "WLLL",
+          "local-pincer": "LLLL"
+        }
+      },
+      "pockets": {
+        "inner": 54,
+        "outer": 0,
+        "innerStarts": 21,
+        "outerStarts": 0,
+        "bothRoutes": 0,
+        "fourthContraction": 9,
+        "pocketStarts": 24,
+        "pocketAdvances": 58,
+        "pushedIntoPocket": 18,
+        "midlinePushes": 95,
+        "midlineBackstabs": 61,
+        "firstPhaseCrossed": 117,
+        "firstPhaseEmpty": 0,
+        "noCrossing": 0,
+        "bothCrossed": 19,
+        "through": 85,
+        "bothThrough": 11,
+        "noThrough": 0,
+        "sealed": 9,
+        "sealedActions": 2087,
+        "quietSeals": 7,
+        "quietSealedActions": 1452,
+        "bottom": 11,
+        "initiative": 11,
+        "draws": 0,
+        "pushes": 279,
+        "pushPairs": 139,
+        "blocked": 0,
+        "backstab": 154,
+        "noAdvance": 93,
+        "contraction": 36,
+        "edgeLoss": 7,
+        "failed": 0,
+        "repeats": 0,
+        "holds": 7594,
+        "calls": 13171,
+        "center": 63,
+        "outside": 0,
+        "contactStarts": 24,
+        "median": 33,
+        "medianLongestHold": 38,
+        "series": {
+          "scout-local": "LWLL",
+          "pincer-haven": "LLLL",
+          "scout-pincer": "LLWW",
+          "local-haven": "WWWW",
+          "scout-haven": "WLLW",
+          "local-pincer": "LLLL"
+        }
+      }
+    },
+    "comparisons": {
+      "gap4 to pockets": {
+        "different": 24,
+        "changed": 8,
+        "reversals": 8,
+        "morePairs": 12,
+        "fewerNoAdvance": 13
+      }
+    }
+  },
+  "latch": {
+    "completeGroups": 16,
+    "summary": {
+      "gap4": {
+        "inner": 16,
+        "outer": 0,
+        "innerStarts": 6,
+        "outerStarts": 0,
+        "bothRoutes": 0,
+        "fourthContraction": 15,
+        "pocketStarts": 0,
+        "pocketAdvances": 0,
+        "pushedIntoPocket": 0,
+        "latchPushes": 30,
+        "guardKills": 2,
+        "latchBackstabLoss": 23,
+        "latchNoAdvance": 2,
+        "latchContraction": 58,
+        "latchPushedOff": 5,
+        "latchCrossings": 10,
+        "latchSurvivors": 40,
+        "contractionWins": 4,
+        "midlinePushes": 25,
+        "midlineBackstabs": 18,
+        "firstPhaseCrossed": 35,
+        "firstPhaseEmpty": 4,
+        "noCrossing": 1,
+        "bothCrossed": 4,
+        "through": 23,
+        "bothThrough": 3,
+        "noThrough": 7,
+        "sealed": 6,
+        "sealedActions": 1052,
+        "quietSeals": 6,
+        "quietSealedActions": 1052,
+        "bottom": 5,
+        "initiative": 5,
+        "draws": 0,
+        "pushes": 69,
+        "pushPairs": 55,
+        "blocked": 0,
+        "backstab": 46,
+        "noAdvance": 61,
+        "contraction": 93,
+        "edgeLoss": 5,
+        "failed": 0,
+        "repeats": 0,
+        "holds": 5744,
+        "calls": 9316,
+        "center": 19,
+        "outside": 0,
+        "contactStarts": 16,
+        "median": 34.5,
+        "medianLongestHold": 35,
+        "series": {
+          "latch-haven": "LWWW",
+          "latch-scout": "LWWW",
+          "latch-local": "LWWW",
+          "latch-pincer": "WWWW"
+        }
+      },
+      "pockets": {
+        "inner": 22,
+        "outer": 0,
+        "innerStarts": 10,
+        "outerStarts": 0,
+        "bothRoutes": 0,
+        "fourthContraction": 15,
+        "pocketStarts": 15,
+        "pocketAdvances": 21,
+        "pushedIntoPocket": 14,
+        "latchPushes": 44,
+        "guardKills": 1,
+        "latchBackstabLoss": 42,
+        "latchNoAdvance": 1,
+        "latchContraction": 53,
+        "latchPushedOff": 17,
+        "latchCrossings": 13,
+        "latchSurvivors": 15,
+        "contractionWins": 3,
+        "midlinePushes": 26,
+        "midlineBackstabs": 17,
+        "firstPhaseCrossed": 42,
+        "firstPhaseEmpty": 4,
+        "noCrossing": 1,
+        "bothCrossed": 8,
+        "through": 57,
+        "bothThrough": 6,
+        "noThrough": 4,
+        "sealed": 1,
+        "sealedActions": 97,
+        "quietSeals": 1,
+        "quietSealedActions": 97,
+        "bottom": 8,
+        "initiative": 6,
+        "draws": 2,
+        "pushes": 150,
+        "pushPairs": 83,
+        "blocked": 0,
+        "backstab": 70,
+        "noAdvance": 45,
+        "contraction": 85,
+        "edgeLoss": 6,
+        "failed": 0,
+        "repeats": 0,
+        "holds": 5318,
+        "calls": 8951,
+        "center": 20,
+        "outside": 0,
+        "contactStarts": 16,
+        "median": 34.5,
+        "medianLongestHold": 35,
+        "series": {
+          "latch-haven": "DWWW",
+          "latch-scout": "LLLL",
+          "latch-local": "LLLL",
+          "latch-pincer": "WWLD"
+        }
+      }
+    },
+    "comparisons": {
+      "gap4 to pockets": {
+        "different": 16,
+        "changed": 9,
+        "reversals": 7,
+        "morePairs": 9,
+        "fewerNoAdvance": 9
+      }
+    }
+  },
+  "hashes": {
+    "scout": "e01d640f661fd063fc8da9ad3d02bd118c1ec6852248f526b2a7c89288a51ebd",
+    "local": "31d6c15e79fad75f03ad18ad0ed280f695c559d2d94e045f519c0ce3dd1a0cb4",
+    "pincer": "a07385288b56c4db8c27915f0d820d45ed9e30934422a4f71e067b2bcdb84dab",
+    "haven": "ccb9d8da2e1ac735daee8b8b189139aabd2b51505117da94fabacda58f1eb1ac",
+    "latch": "23b41887796e8807197165b4980c5825bf710437f2b6c5653f7041839391fe95"
+  },
+  "orders": "structured-v1",
+  "visibility": "stone-cover-v1",
+  "starts": [
+    {
+      "ordinal": 0,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 1,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:b"
+    },
+    {
+      "ordinal": 2,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 3,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:b"
+    }
+  ],
+  "setupHashes": {
+    "gap4": "084db7042f3e713939ec0addf8d561a0958bcfe40ce8c4d56dc9cf4e1722a8ea",
+    "pockets": "dabfcd00f7f872a289699f06df10d3bb94b982e931381669987c15e5ead474ef"
+  },
+  "columns": [
+    "key",
+    "matchId",
+    "status",
+    "result",
+    "violations",
+    "chronicleSha256"
+  ],
+  "attempts": [
+    [
+      "latch-haven-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:58cc454e-a4ad-9fd5-6b44-381ee3f85b4f:0",
+      "ok",
+      "L",
+      0,
+      "c4452b71a2a03b5385d300191991b37d9c35238e9291574a4003f1e89ae4fac0"
+    ],
+    [
+      "latch-haven-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:ba8c381a-c991-567d-83c5-cf5748ab44e9:0",
+      "ok",
+      "D",
+      0,
+      "5efa84b3da135ddba75fcb20fd3ef6e2a402973742fe62eddafb425c7c3912b1"
+    ],
+    [
+      "scout-local-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:178a2001-71fd-d048-c712-f60010d60587:0",
+      "ok",
+      "L",
+      0,
+      "5ff3af49042542f1ca564113fdc1b46bbb0678c93a6e9f417f63d8fd500097bb"
+    ],
+    [
+      "scout-local-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:f6b6f8f7-7e36-9408-4816-e45019a93148:0",
+      "ok",
+      "L",
+      0,
+      "57c664663e1c61095e413e8f63f09f6cb45dc0b4736e0a70c68edc930d6eeb40"
+    ],
+    [
+      "scout-local-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:178a2001-71fd-d048-c712-f60010d60587:1",
+      "ok",
+      "L",
+      0,
+      "aebe9340478858dc308e6fee66790617522ad219c1d91d4d73ae8535ebcd2c06"
+    ],
+    [
+      "scout-local-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:f6b6f8f7-7e36-9408-4816-e45019a93148:1",
+      "ok",
+      "W",
+      0,
+      "4ddc2131c147f43c978ecc56bdc8d6ddccea16ca316170db5e44762a7de85ac6"
+    ],
+    [
+      "scout-local-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:3dd705c4-bf46-e208-cfaf-6702a25ac5a2:2",
+      "ok",
+      "L",
+      0,
+      "9553f2fb4429d77357d72a7105652b758d2713170fcf3962beec546454b3f8b2"
+    ],
+    [
+      "scout-local-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:4650691b-b410-6deb-ba3c-f49e39f99d15:2",
+      "ok",
+      "L",
+      0,
+      "ea087570ea1092779319d345f43270dc2db3d292b5951d740443d380e19fc84b"
+    ],
+    [
+      "scout-local-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:3dd705c4-bf46-e208-cfaf-6702a25ac5a2:3",
+      "ok",
+      "L",
+      0,
+      "345c4cdf6b459bdf6ec16e3ab7a27cf5f39c24d6adfeaf201b9381f72340ba63"
+    ],
+    [
+      "scout-local-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:4650691b-b410-6deb-ba3c-f49e39f99d15:3",
+      "ok",
+      "L",
+      0,
+      "4d5f28ed5fa9d26a4c7e1e14a4a637bf57e57880cc704f04240c6dbc175afc26"
+    ],
+    [
+      "pincer-haven-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:a9385976-4f0b-3ef9-9fb6-76d5ca14b30a:0",
+      "ok",
+      "L",
+      0,
+      "cf17b7a410060581d873d4bc88a791a4e7735640caaee1c2b45aa26d04455f53"
+    ],
+    [
+      "pincer-haven-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:031f74a4-4ddf-e46a-8c84-c9561fc16ae7:0",
+      "ok",
+      "L",
+      0,
+      "b47f0feee620fd43a314a304037f593b15f03a34c5bef8d9c5a8aba5c97f2e8c"
+    ],
+    [
+      "pincer-haven-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:a9385976-4f0b-3ef9-9fb6-76d5ca14b30a:1",
+      "ok",
+      "L",
+      0,
+      "7bb7f7558da2c33e666b7b779e1a6fa4158a2cf571764eaacd3b5159db18c2cd"
+    ],
+    [
+      "pincer-haven-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:031f74a4-4ddf-e46a-8c84-c9561fc16ae7:1",
+      "ok",
+      "L",
+      0,
+      "9ee40e71c6fcc79236f99be8ca802537c5b829a292096c9301d7a63ff3571ef3"
+    ],
+    [
+      "pincer-haven-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:93c4b941-2695-0be6-abb7-39357f468794:2",
+      "ok",
+      "L",
+      0,
+      "31c470b48c399d92f914827cf5b8994a534610b60b0f004e035ec438a4c5440f"
+    ],
+    [
+      "pincer-haven-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:3ce3a0ef-e2f5-9108-2a12-233cd01215ec:2",
+      "ok",
+      "L",
+      0,
+      "b286d5614ea7167e6133289d1ac9ee632e34c76f22d23b3e5bbbb15e7a18ab9f"
+    ],
+    [
+      "pincer-haven-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:93c4b941-2695-0be6-abb7-39357f468794:3",
+      "ok",
+      "L",
+      0,
+      "1b72c564940d01805a6227f4f5b5e45d74b80747116f4313518c0886c09e5bb7"
+    ],
+    [
+      "pincer-haven-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:3ce3a0ef-e2f5-9108-2a12-233cd01215ec:3",
+      "ok",
+      "L",
+      0,
+      "22cee03a7c6953344d9523419d1a0eeabd45ddc61aaa0bfa2356d5ef5720e9cc"
+    ],
+    [
+      "scout-pincer-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:392835df-be40-3231-d647-0f95cb554cdb:0",
+      "ok",
+      "W",
+      0,
+      "6bb6c497414e3637009d1efd7267691a795b804837c4f8126ca5d4cd86552944"
+    ],
+    [
+      "scout-pincer-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:4b6a1031-f128-1fa1-2b7d-048727a41ecd:0",
+      "ok",
+      "L",
+      0,
+      "f36cdd01da389d430a7e35c546f85ac9cc610f0fa4113700b50bb1d10df0183d"
+    ],
+    [
+      "scout-pincer-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:392835df-be40-3231-d647-0f95cb554cdb:1",
+      "ok",
+      "W",
+      0,
+      "bb49fdff4065cf4cb4f69f9a278f9a56b7338784cd06853658137611719c08d7"
+    ],
+    [
+      "scout-pincer-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:4b6a1031-f128-1fa1-2b7d-048727a41ecd:1",
+      "ok",
+      "L",
+      0,
+      "4f45a97b52c1037bf64c3e6468fd95190c6fe59e37b2ec37aa412f0e958654a4"
+    ],
+    [
+      "scout-pincer-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:14f7053e-a282-4e4a-4138-0e496e08da11:2",
+      "ok",
+      "W",
+      0,
+      "9d0080511e5f3fe7de71818fdfabe8937726683cf64e2d8aa6f30e238d3b1a68"
+    ],
+    [
+      "scout-pincer-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:91ca5806-4e2f-f1fe-0a9c-92d087d85c43:2",
+      "ok",
+      "W",
+      0,
+      "150b6dbe0825c34632e11e16f3133666360933538c119c27a3c11fd088354472"
+    ],
+    [
+      "scout-pincer-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:14f7053e-a282-4e4a-4138-0e496e08da11:3",
+      "ok",
+      "L",
+      0,
+      "2b21abc479fc5fc3e25b1f3332c4a53687fd1fdcc83201a11048e24358c4923d"
+    ],
+    [
+      "scout-pincer-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:91ca5806-4e2f-f1fe-0a9c-92d087d85c43:3",
+      "ok",
+      "W",
+      0,
+      "9394e5a4d08ee10a6832bec65f7fa73d29c4cd50e5b470ad2835aa8180bb471f"
+    ],
+    [
+      "local-haven-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:b3cd4f0f-0f83-14a0-7925-2c29dc7daa2d:0",
+      "ok",
+      "L",
+      0,
+      "3834152c9fa444aafe1dbbcb711cf71c20d4c7948d1cbd7c0b4dd454552c47dc"
+    ],
+    [
+      "local-haven-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:69572e34-82d2-13c5-8b16-504f4f0b44b4:0",
+      "ok",
+      "W",
+      0,
+      "e3765470117077839e9d34a606cfa8aad4a0dd289e2ce3bc7944e64270514cb3"
+    ],
+    [
+      "local-haven-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:b3cd4f0f-0f83-14a0-7925-2c29dc7daa2d:1",
+      "ok",
+      "L",
+      0,
+      "d6fe7ee68e70f7484c072074fee3507a371eadb87103d7f02bb8b77989dcf74a"
+    ],
+    [
+      "local-haven-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:69572e34-82d2-13c5-8b16-504f4f0b44b4:1",
+      "ok",
+      "W",
+      0,
+      "192279526553634f740ec2207d0785decacdc6a270d7bf3fb74c714c0f306c73"
+    ],
+    [
+      "local-haven-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:9925f0fc-1afe-e8f8-6061-85d5b76bbd30:2",
+      "ok",
+      "W",
+      0,
+      "3aff66cb731eec80f841098ac0e693683708fda5acbd0fc25e5c866c467a814d"
+    ],
+    [
+      "local-haven-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:2f7014df-3e23-23d7-9f81-e1c96ad07018:2",
+      "ok",
+      "W",
+      0,
+      "245c55cd82d88e3b54f5cebaa9962bd223c984dcd3cae71e30d6f2014640fc72"
+    ],
+    [
+      "local-haven-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:9925f0fc-1afe-e8f8-6061-85d5b76bbd30:3",
+      "ok",
+      "L",
+      0,
+      "0491500c733394a2d7c4d9df1236ef0ee4b02cfb9b3d1997d9904836fb3251b4"
+    ],
+    [
+      "local-haven-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:2f7014df-3e23-23d7-9f81-e1c96ad07018:3",
+      "ok",
+      "W",
+      0,
+      "a8789fb73228b1a8d1f92883a60e0598d634918d75db4994db0f106a5584781e"
+    ],
+    [
+      "scout-haven-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:d414a2b7-9dc1-13c7-9c89-c5679740eeef:0",
+      "ok",
+      "W",
+      0,
+      "6474ecd73b2b67214b955c7c8afa7f8bd99b353a17e9e4b071fcd1e7befd6e76"
+    ],
+    [
+      "scout-haven-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:f493f742-5f43-0c32-de27-6b645425bb96:0",
+      "ok",
+      "W",
+      0,
+      "390c3affe3d5a53a3474615013e6f733f28c522da95666dfe0b99cae80a1bde5"
+    ],
+    [
+      "scout-haven-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:d414a2b7-9dc1-13c7-9c89-c5679740eeef:1",
+      "ok",
+      "L",
+      0,
+      "52046028b5ed4b858154217d54e95e31038e5ea15c38ae87681aae39e805ad7b"
+    ],
+    [
+      "scout-haven-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:f493f742-5f43-0c32-de27-6b645425bb96:1",
+      "ok",
+      "L",
+      0,
+      "0bcbd01cccdc84c485ac73263746ccb6d74ef6cb4e6f824394b05f5bf6e1367f"
+    ],
+    [
+      "scout-haven-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:bade0515-7a84-88ae-beda-988ce967cbda:2",
+      "ok",
+      "L",
+      0,
+      "a0e3e2fe3e916b307d078b2d459d54d26843bffd276c658f2a6db4b497a15366"
+    ],
+    [
+      "scout-haven-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:8df43428-8389-fd1d-0b1c-d65ac6e853dd:2",
+      "ok",
+      "L",
+      0,
+      "a4d4a11c597cd1171f718c0c133e4570108c42d42b6f83274a933f9738f22524"
+    ],
+    [
+      "scout-haven-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:bade0515-7a84-88ae-beda-988ce967cbda:3",
+      "ok",
+      "L",
+      0,
+      "a8622f4d8365fcc08606e1fd470036a721e002a9ba63233d206a38d6de834737"
+    ],
+    [
+      "scout-haven-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:8df43428-8389-fd1d-0b1c-d65ac6e853dd:3",
+      "ok",
+      "W",
+      0,
+      "6b031a0a2be5ed5c90271e7528550bd2ad2bb49b00fe1efdc8a926e12610c505"
+    ],
+    [
+      "local-pincer-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:af5834f0-4149-f491-b5d0-123431f8a300:0",
+      "ok",
+      "L",
+      0,
+      "10bc4c9f666680ac2f759d08f1de7f1c0d771e5a76527cdbbcdf71c0638e5b69"
+    ],
+    [
+      "local-pincer-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:99449a3f-8d47-e17e-f384-8b96b2be79fe:0",
+      "ok",
+      "L",
+      0,
+      "f20028885d27ddcd9433a5fb0052e9b9d3926911a6b4c6d23cddd473f827ca58"
+    ],
+    [
+      "local-pincer-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:af5834f0-4149-f491-b5d0-123431f8a300:1",
+      "ok",
+      "L",
+      0,
+      "161f4370156792dcfe3577256e2b0d1b8924fc049ea4c100c07e997eef2cc1f7"
+    ],
+    [
+      "local-pincer-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:99449a3f-8d47-e17e-f384-8b96b2be79fe:1",
+      "ok",
+      "L",
+      0,
+      "48481c5b1f2c5cd598224a97e55b55e8ad7d69204de2d608ed6974b891a1768d"
+    ],
+    [
+      "local-pincer-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:83e7d407-255a-b1f7-5970-853174b72061:2",
+      "ok",
+      "L",
+      0,
+      "88af74b9a1e7ce7335460c29ff492117bdd96853767af2c6e8009e0b0bdeedcb"
+    ],
+    [
+      "local-pincer-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:3bc507b5-f332-8a8d-b253-432274618c15:2",
+      "ok",
+      "L",
+      0,
+      "d92c173ee789ac6b724ed4824752ce6a5bc7e80c7da25e551cfa70282ee11a89"
+    ],
+    [
+      "local-pincer-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:83e7d407-255a-b1f7-5970-853174b72061:3",
+      "ok",
+      "L",
+      0,
+      "0afd8a05fdb9f65a68de37d7f8f09c0880ab0d1d8e35ba7a06f6ed726bde89b8"
+    ],
+    [
+      "local-pincer-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:3bc507b5-f332-8a8d-b253-432274618c15:3",
+      "ok",
+      "L",
+      0,
+      "7307e9abcdf964154040e38bb6d827659e167002282034cfe4d0cfcfe4f91ea2"
+    ],
+    [
+      "latch-haven-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:58cc454e-a4ad-9fd5-6b44-381ee3f85b4f:1",
+      "ok",
+      "W",
+      0,
+      "cbe64bb50f53fb6b4b8dafae86fd33a521fded2016a6486c9887bb58e352dcb3"
+    ],
+    [
+      "latch-haven-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:ba8c381a-c991-567d-83c5-cf5748ab44e9:1",
+      "ok",
+      "W",
+      0,
+      "7a08026c70ed6c3465bd3bace41794d74c8d26cada79a39733b3bda2b363cf45"
+    ],
+    [
+      "latch-haven-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:6e1315fd-82a8-70e2-31ad-6bf649607aec:2",
+      "ok",
+      "W",
+      0,
+      "0ff5275b0d4cca332653d9e0135828a4cbd3ac08f68967217fbe243a82ce2a75"
+    ],
+    [
+      "latch-haven-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:a178c390-657f-4cbc-8f2b-8883e90f8c9d:2",
+      "ok",
+      "W",
+      0,
+      "98d25880227b4766cc10aacf2b76233f1b9b187fd35166ea8f8a8a464247f123"
+    ],
+    [
+      "latch-haven-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:6e1315fd-82a8-70e2-31ad-6bf649607aec:3",
+      "ok",
+      "W",
+      0,
+      "f1364380eb1c4e34aac0be4760c365f4298289a061b6b57a1a79bdbdafb6ba00"
+    ],
+    [
+      "latch-haven-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:a178c390-657f-4cbc-8f2b-8883e90f8c9d:3",
+      "ok",
+      "W",
+      0,
+      "528ca94912946e8ed1e330e1072eae5a535f6ff6df86ac15eab071aba57d6af1"
+    ],
+    [
+      "latch-scout-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:49cac79f-8533-6906-aff3-37178712cebb:0",
+      "ok",
+      "L",
+      0,
+      "df3bfa3f2a62322455bd0315fe69211566c4e839ecb2da61edc506ee079d0f04"
+    ],
+    [
+      "latch-scout-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:57769daa-945c-920b-4774-91e44a7adc60:0",
+      "ok",
+      "L",
+      0,
+      "f0636ba118c7dba390ae660c8b110d99490102137146d458174e73a888272927"
+    ],
+    [
+      "latch-scout-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:49cac79f-8533-6906-aff3-37178712cebb:1",
+      "ok",
+      "W",
+      0,
+      "3d9ac7917c7e81c402188f06c3dba791e963778efca54061e6ccdccffde5ffbe"
+    ],
+    [
+      "latch-scout-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:57769daa-945c-920b-4774-91e44a7adc60:1",
+      "ok",
+      "L",
+      0,
+      "7ee87b815f621bba710092eea3e0b556c597dcaa1936f1a9be63c65ba58e91e4"
+    ],
+    [
+      "latch-scout-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:410c4140-539e-e25c-a311-5e38a95a8cc5:2",
+      "ok",
+      "W",
+      0,
+      "d5e567ff9b185392dd4f53ac4417bff43a9a6d964e2a471865155959592ec184"
+    ],
+    [
+      "latch-scout-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:f0a07ff8-f796-2d70-1a9d-b3469bcf689e:2",
+      "ok",
+      "L",
+      0,
+      "a49e542075b3a8a3ca02668d63b539ce14e3b78197fcd0223be517809f826f8c"
+    ],
+    [
+      "latch-scout-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:410c4140-539e-e25c-a311-5e38a95a8cc5:3",
+      "ok",
+      "W",
+      0,
+      "02645e7b01a7dcfc5ed57c5b23d1ed166db988907925228e8d4b41b52fbaebb7"
+    ],
+    [
+      "latch-scout-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:f0a07ff8-f796-2d70-1a9d-b3469bcf689e:3",
+      "ok",
+      "L",
+      0,
+      "6d2ccde9f67ba803345583f1d6a935cc02d609406fa93d982ecc4c15b8694419"
+    ],
+    [
+      "latch-local-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:f1af0171-8cae-7b4c-f2b1-03a3725e98d8:0",
+      "ok",
+      "L",
+      0,
+      "d5ea3910391ea810aca0565de1838e2e54b3313224f4a631731bec11c47bd1b4"
+    ],
+    [
+      "latch-local-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:4c0c9ebc-719e-a1f8-1235-e04588fab9b2:0",
+      "ok",
+      "L",
+      0,
+      "0a409f439352ffa7d40635f4204bf09fa8ed7b1a573064d99ade0b4651fb6e5c"
+    ],
+    [
+      "latch-local-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:f1af0171-8cae-7b4c-f2b1-03a3725e98d8:1",
+      "ok",
+      "W",
+      0,
+      "619ae5ca5746a2b9d84718cfe0653c7df03267d259316a77ff289d02503f6113"
+    ],
+    [
+      "latch-local-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:4c0c9ebc-719e-a1f8-1235-e04588fab9b2:1",
+      "ok",
+      "L",
+      0,
+      "226dc5c8b0c8670a5471dde5fe117046938a70c41c07ff7c79a42481cbbc3e13"
+    ],
+    [
+      "latch-local-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:c02e5ec7-6b48-a14c-2bfa-cc14365c3e11:2",
+      "ok",
+      "W",
+      0,
+      "024f45c218d6eb906e0a63ae13d13ff8c5f082c0a679733dc59420136fd747ae"
+    ],
+    [
+      "latch-local-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:8e1759ab-92eb-34dd-b764-31558b4790f5:2",
+      "ok",
+      "L",
+      0,
+      "8f3c5343bfc13c2a56cfb33c267055c34ccdc8df0a46a862800c08744640f259"
+    ],
+    [
+      "latch-local-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:c02e5ec7-6b48-a14c-2bfa-cc14365c3e11:3",
+      "ok",
+      "W",
+      0,
+      "e7fabc1466b9dbdd366afa9efbef427df132253e451ebb3f7e61c7c84a3ed2d8"
+    ],
+    [
+      "latch-local-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:8e1759ab-92eb-34dd-b764-31558b4790f5:3",
+      "ok",
+      "L",
+      0,
+      "19bf5cf843d9af3aa6b70df72273e41d4ecf39f89f350800934473ed4af28a3c"
+    ],
+    [
+      "latch-pincer-0-gap4",
+      "match:match-set:workshop:practice:duel-v1:84b363c4-35df-fd4f-76e7-50acc2eeb4ed:0",
+      "ok",
+      "W",
+      0,
+      "3a624dc6cd64fad61f14d10e4487b8a37a466bfd917e7a1a6e3c0cda37d640f0"
+    ],
+    [
+      "latch-pincer-0-pockets",
+      "match:match-set:workshop:practice:duel-v1:7646cdf1-bd8e-b5fe-c6f6-7d7d1cc91a4c:0",
+      "ok",
+      "W",
+      0,
+      "ef0360e5ffdb8607d30a4db48f4a171ee15eab5b480e8ffd70cf2019ef132b74"
+    ],
+    [
+      "latch-pincer-1-gap4",
+      "match:match-set:workshop:practice:duel-v1:84b363c4-35df-fd4f-76e7-50acc2eeb4ed:1",
+      "ok",
+      "W",
+      0,
+      "97df65c39aa833b78fd33129864dd2b77c1b8e223dbdf597c57ebd40142a1cca"
+    ],
+    [
+      "latch-pincer-1-pockets",
+      "match:match-set:workshop:practice:duel-v1:7646cdf1-bd8e-b5fe-c6f6-7d7d1cc91a4c:1",
+      "ok",
+      "W",
+      0,
+      "95e1dde3026bf262bf07b0b5bea833118033ef34a3649a524c3cc6ed921bdf75"
+    ],
+    [
+      "latch-pincer-2-gap4",
+      "match:match-set:workshop:practice:duel-v1:c25cb9ee-40c8-6bae-6b24-77e43e24c862:2",
+      "ok",
+      "W",
+      0,
+      "04125a4d4cb885ea4981f9723460715e355163bd8f82800bdc224c954c252c00"
+    ],
+    [
+      "latch-pincer-2-pockets",
+      "match:match-set:workshop:practice:duel-v1:371c0f14-3b91-1383-39ca-2f0bff234933:2",
+      "ok",
+      "L",
+      0,
+      "5c9d62ec8fbc7d25e29af52d5ae813ca1f5d9058a278e55514159f936338aea7"
+    ],
+    [
+      "latch-pincer-3-gap4",
+      "match:match-set:workshop:practice:duel-v1:c25cb9ee-40c8-6bae-6b24-77e43e24c862:3",
+      "ok",
+      "W",
+      0,
+      "0c505b8609b6f0bf9dbc6617b9bd0d116bfbe79040720f9850d3b2ecf77c4e87"
+    ],
+    [
+      "latch-pincer-3-pockets",
+      "match:match-set:workshop:practice:duel-v1:371c0f14-3b91-1383-39ca-2f0bff234933:3",
+      "ok",
+      "D",
+      0,
+      "17714d351a509e99051de4deb31690117c549d507634977f26fa29030e631ce7"
+    ]
+  ]
+}

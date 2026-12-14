@@ -8,9 +8,9 @@ last_updated: "2026-12-14"
 
 # Project state
 
-**v2.2 wall trials complete · December 14, 2026.** [Results and commands](v2.2-wall.md) · [Manifest](v2.2-wall.json) · [Wide Flanks trials](v2.2-flanks.md) · [Wider passages](v2.2-passages.md) · [First round](v2.2-results.md). Two-wide sealed with play remaining in 19 of 24 Matches. Keep it for routing tests only. Revise four-wide, which sealed in eight and gave Haven a 10–2 record. Keep empty Wings first for spectators, Split Posts for an author trial against Local and Wide Flanks as a specialist challenge.
+**v2.2 Turning Pockets and Latch complete · December 14, 2026.** [Report and commands](v2.2-turns.md) · [Manifest](v2.2-turns.json) · [Wall trials](v2.2-wall.md) · [Wide Flanks trials](v2.2-flanks.md) · [Wider passages](v2.2-passages.md) · [First round](v2.2-results.md). Keep Turning Pockets for author trials. Local swept Haven, Haven swept Pincer and Pincer swept Local. [Latch](../scripts/balance/arenas/latch.ts) went 13–3 on the original four-wide wall and 5–9 with two draws on the revision. Next test how Latch protects against Pushes after a guard moves. Keep empty Wings first for spectators and retain Split Posts for author trials.
 
-All 48 new starts and 48 verified controls formed 24 complete groups. Execution took 18m 40s including two byte-identical unscored repeats. No system failures or player violations. Run `open .strategy-lab/wall/watch.html` and choose **Watch examples → Four · The extra lane**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
+The 56 new starts and 24 verified controls formed 40 matched pairs of layouts. Execution took 18m 39s with two byte-identical repeats. No system failures or player violations. Run `open .strategy-lab/turns/watch.html` and choose **Watch examples → Pockets · One step too soon**. Human enjoyment and generalisation to new authors remain open. Preserve separate unseen evaluation layouts. Promotion and release remain with the owner.
 
 ## Earlier local work
 
