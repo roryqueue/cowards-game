@@ -11,7 +11,7 @@ import {
   sources,
   snapshot,
   checkControls,
-  passages,
+  followup,
 } from "./design.mjs"
 const { admitPractice, executePractice, verifyPractice } = await import(
   snapshot + "apps/runtime-service/src/local.ts"
@@ -46,7 +46,7 @@ const selected = single
   : pilot
     ? scheduled[0]
     : repeat
-      ? passages
+      ? followup
         ? scheduled[0]
         : [groups[0][1], groups[0][3]]
       : scheduled

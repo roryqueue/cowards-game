@@ -14,7 +14,8 @@ import {
   matrix,
   setups,
   original,
-  passages,
+  study,
+  followup,
   snapshot,
   checkControls,
 } from "./design.mjs"
@@ -67,7 +68,29 @@ test("matched conditions, identities and geometry", () => {
       }
     }
   }
-  if (passages) {
+  if (study === "flanks") {
+    const [empty, originalPosts, split, deep] = setups
+    assert.deepEqual(empty.terrainStones, [])
+    for (const [layout, y] of [
+      [originalPosts, 5],
+      [split, 4],
+      [deep, 3],
+    ]) {
+      assert.deepEqual(layout.soldiers, empty.soldiers)
+      assert.deepEqual(layout.terrainStones, [
+        { x: 4, y },
+        { x: 7, y },
+        { x: 4, y: 11 - y },
+        { x: 7, y: 11 - y },
+      ])
+    }
+    assert.deepEqual(
+      groups[0].map((row) => row.reused),
+      ["arenas", "passages", undefined, undefined],
+    )
+    return
+  }
+  if (study === "passages") {
     const [wings, both, center, flanks] = setups
     for (const arm of setups) assert.deepEqual(arm.soldiers, wings.soldiers)
     assert.deepEqual(
@@ -138,7 +161,7 @@ test("both canonical openings are unchanged", () => {
     assert(create(input).ok)
   }
 })
-if (passages)
+if (followup)
   test("original control recordings match the frozen manifest", checkControls)
 for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
   test(row.setup.key + " erodes on the expected contractions", () => {
@@ -147,6 +170,8 @@ for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
       both: [8, 8, 8, 4, 0],
       center: [4, 4, 4, 0, 0],
       flanks: [4, 4, 4, 4, 0],
+      split: [4, 4, 4, 4, 0],
+      deep: [4, 4, 4, 0, 0],
     }
     let { state } = create({
       ...row.match,

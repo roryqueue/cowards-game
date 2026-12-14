@@ -4,11 +4,15 @@ import { readFileSync } from "node:fs"
 import { digest, identity, schedule } from "../counterplay/schedule.mjs"
 import { roster } from "../counterplay/roster.mjs"
 
-export const passages = process.env.ARENA_PASSAGES === "1"
-const firstDir = ".strategy-lab/arenas"
-export const dir = passages ? ".strategy-lab/passages" : firstDir
+export const study =
+  process.env.ARENA_STUDY ??
+  (process.env.ARENA_PASSAGES === "1" ? "passages" : "arenas")
+assert(["arenas", "passages", "flanks"].includes(study), "Unknown arena study")
+export const followup = study !== "arenas"
+export const dir = ".strategy-lab/" + study
 export const snapshot = "../../../" + dir + "/snapshot/"
-export const stemFor = (row) => (row.reused ? firstDir : dir) + "/" + row.key
+export const stemFor = (row) =>
+  (row.reused ? ".strategy-lab/" + row.reused : dir) + "/" + row.key
 export const original = JSON.parse(
   readFileSync(".planning/v1.43-manifest.json"),
 )
@@ -57,26 +61,42 @@ const baseline = [
   setup("wings", "The Wings", wings, []),
   setup("both", "Gates + Wings", wings, gates),
 ]
-// Keep the formation and stone count fixed. Remove either the inner or
-// the outer columns of the original blocks. Controls retain their exact IDs.
-export const setups = passages
-  ? [
-      baseline[2],
-      baseline[3],
-      setup(
-        "center",
-        "Wide Center",
-        wings,
-        gates.filter((p) => p.x === 3 || p.x === 8),
-      ),
-      setup(
-        "flanks",
-        "Wide Flanks",
-        wings,
-        gates.filter((p) => p.x === 4 || p.x === 7),
-      ),
-    ]
-  : baseline
+// Vary only the rows of the four posts. The original Wide Flanks must
+// retain its geometry hash, seat assignment and Match ID across studies.
+const posts = (key, name, y) =>
+  setup(
+    key,
+    name,
+    wings,
+    [y, 11 - y].flatMap((row) => [4, 7].map((x) => ({ x, y: row }))),
+  )
+const flanks = posts("flanks", "Wide Flanks", 5)
+const layouts = {
+  arenas: baseline,
+  passages: [
+    baseline[2],
+    baseline[3],
+    setup(
+      "center",
+      "Wide Center",
+      wings,
+      gates.filter((p) => p.x === 3 || p.x === 8),
+    ),
+    flanks,
+  ],
+  flanks: [
+    baseline[2],
+    flanks,
+    posts("split", "Split Posts", 4),
+    posts("deep", "Deep Posts", 3),
+  ],
+}
+export const setups = layouts[study]
+const controlsFrom = {
+  arenas: {},
+  passages: { wings: "arenas", both: "arenas" },
+  flanks: { wings: "arenas", flanks: "passages" },
+}[study]
 export const groups = controls.map((control) =>
   setups.map((setup) => {
     const group = [control.a, control.b, control.slot.ordinal].join("-")
@@ -85,7 +105,7 @@ export const groups = controls.map((control) =>
       group,
       key: group + "-" + setup.key,
       setup,
-      reused: passages && baseline.includes(setup),
+      reused: controlsFrom[setup.key],
       arena: setup.key === "smoke" ? "smoke" : setup.arenaVariant.id,
       arenaVariant: setup.arenaVariant,
     }
@@ -97,8 +117,14 @@ export const matrix = groups.flat()
 // Bind reused results to the committed roster, complete Match identity and
 // uncompressed recording. Never write into a previous study's directory.
 export function checkControls() {
-  if (!passages) return
-  const manifest = JSON.parse(readFileSync(".planning/v2.2-manifest.json"))
+  if (!followup) return
+  const manifest = JSON.parse(
+    readFileSync(
+      study === "flanks"
+        ? ".planning/v2.2-passages.json"
+        : ".planning/v2.2-manifest.json",
+    ),
+  )
   assert.deepEqual(manifest.hashes, original.hashes[orders])
   assert.equal(manifest.orders, orders)
   assert.equal(manifest.visibility, "stone-cover-v1")

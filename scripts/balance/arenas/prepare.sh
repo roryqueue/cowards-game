@@ -3,8 +3,7 @@
 set -euo pipefail
 umask 077
 base=cbfdef9e3bc3257f908f6c0bce3d4c01b3b03771
-study=.strategy-lab/arenas
-if [[ ${ARENA_PASSAGES:-} == 1 ]]; then study=.strategy-lab/passages; fi
+study=$(node --import tsx --input-type=module -e 'import { dir } from "./scripts/balance/arenas/design.mjs"; console.log(dir)')
 dest=$study/snapshot
 mkdir -p "$study"
 mkdir "$dest"
