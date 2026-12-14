@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { readFileSync, writeFileSync } from "node:fs"
 import { evidence, publicReplay, revisions } from "./evidence.mjs"
-import { schedule, dir, modes } from "./schedule.mjs"
+import { schedule, dir, modes } from "./study.mjs"
 const hashes = revisions()
 const rows = schedule()
 const template = readFileSync(new URL("replay.html", import.meta.url), "utf8")

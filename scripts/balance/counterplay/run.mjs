@@ -8,8 +8,8 @@ import {
   verifyPractice,
 } from "../../../apps/runtime-service/src/local.ts"
 import { validatePracticeSource } from "../../../apps/runtime-service/src/local-provider.ts"
-import { dir, schedule, modes, identity } from "./schedule.mjs"
-import { roster } from "./roster.mjs"
+import { identity } from "./schedule.mjs"
+import { dir, schedule, modes, roster, counter } from "./study.mjs"
 
 const write = (file, data) =>
   writeFileSync(file, data, { flag: "wx", mode: 0o600 })
@@ -37,7 +37,8 @@ if (!existsSync(startFile)) {
     if (e.code !== "EEXIST") throw e
   }
 }
-const cutoff = Number(readFileSync(startFile, "utf8")) + 7200000
+const cutoff =
+  Number(readFileSync(startFile, "utf8")) + (counter ? 1800000 : 7200000)
 const revisions = {},
   hashes = {},
   cache = new Map()
@@ -62,7 +63,11 @@ const lock = dir + "/roster.json"
 if (!existsSync(lock)) write(lock, JSON.stringify(hashes))
 assert.deepEqual(hashes, JSON.parse(readFileSync(lock)))
 for (const [i, row] of rows.entries()) {
-  if (i >= limit || Math.floor(i / 6) % lanes !== Number(lane)) continue
+  if (
+    i >= limit ||
+    Math.floor(i / Object.keys(modes).length) % lanes !== Number(lane)
+  )
+    continue
   const file = dir + "/" + row.key
   if (repeat.length ? !repeat.includes(row.key) : existsSync(file + ".json"))
     continue

@@ -6,8 +6,8 @@ import {
   parsePracticeChronicle,
   buildReadyReplayFromChronicle,
 } from "../../../apps/web/app/matches/replay-ready.ts"
-import { roster } from "./roster.mjs"
-import { dir, digest, modes, identity } from "./schedule.mjs"
+import { digest, identity } from "./schedule.mjs"
+import { dir, modes, roster } from "./study.mjs"
 
 const read = (file) => JSON.parse(readFileSync(file))
 export function revisions() {

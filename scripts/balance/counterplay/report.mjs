@@ -2,7 +2,8 @@
 // only the schedule, revision hashes, terminal results and replay digests.
 import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
-import { dir, modes, schedule, identity } from "./schedule.mjs"
+import { identity } from "./schedule.mjs"
+import { dir, schedule, modes } from "./study.mjs"
 import {
   evidence,
   decisions,
@@ -155,6 +156,7 @@ for (const pair of [
   "DF",
   "AF",
 ]) {
+  if (!arms.includes(pair[0]) || !arms.includes(pair[1])) continue
   let changed = 0,
     reversed = 0,
     different = 0
@@ -200,7 +202,7 @@ const manifest = {
   versions,
   hashes,
   starts: rows
-    .filter((r) => r.arm === "A")
+    .filter((r) => r.arm === arms[0])
     .slice(0, 4)
     .map((r) => r.slot),
   columns: [

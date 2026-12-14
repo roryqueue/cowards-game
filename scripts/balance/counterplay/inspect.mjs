@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { boardCell } from "../../../apps/web/app/workshop/solo-review.ts"
 import { decisions, evidence, publicReplay, revisions } from "./evidence.mjs"
-import { schedule } from "./schedule.mjs"
+import { schedule } from "./study.mjs"
 const [group, arms, sequence] = process.argv.slice(2)
 const rows = schedule()
 const hashes = revisions()
