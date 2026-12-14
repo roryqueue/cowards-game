@@ -10,7 +10,7 @@ last_updated: "2026-12-13"
 
 **v1.39 is complete for local, unranked play.** Browser tests completed a two-player exhibition and a three-player round robin. The Docker matrix passed all 80 cases. No release tag was created.
 
-Run `pnpm dev:friends` for the [local alpha](../docs/local-alpha.md). Each account can practice on either arena and join an unranked exhibition or round robin. See the [implementation and verification record](v1.39.md) and [remaining counted requirements](../docs/alpha-counted.md). No hosted deployment authority is installed.
+Run `pnpm serve:friends` for the [local alpha](../docs/local-alpha.md). Each account can practice on either arena and join an unranked exhibition or round robin. See the [implementation and verification record](v1.39.md) and [remaining counted requirements](../docs/alpha-counted.md). No hosted deployment authority is installed.
 
 The v1.39.1 maintenance pass removed obsolete demos, redundant Workshop source access and the retired worker's execution dependencies. The worker still rejects execution. Account-owned source reads go through Go. Both legacy source routes still return private, non-cacheable refusals for valid requests. The local runtime, game rules and historical replay inputs are unchanged.
 
@@ -20,13 +20,17 @@ The last attempt ended with SIGKILL of unknown cause after 25 successful termina
 
 The [offline retest](v1.38-RETEST.md) and [local walkthrough](../README.md) are available. See the [research summary](research/SUMMARY.md) for interpretation and the [roadmap](ROADMAP.md) for recommendations.
 
+## Local server
+
+Use the pinned Node version and reinstall from the lockfile before restarting the launcher. The compiled friends server requires accounts and binds to loopback. On startup it updates the local database password without replacing the volume. See [credentials and resource limits](../docs/local-alpha.md#credentials-and-resource-limits). Local Python containers now use Python 3.13 with the existing 3.9 grammar check. Treat historical results as tied to their original runtime.
+
 ## Local usability
 
 The [local alpha guide](../docs/local-alpha.md) covers invitations, the first practice Match and replay controls. The Workshop warns before discarding edits and restores saved Match choices on browser Back. Private drafts stay in memory. Recent solo history shows the latest 12 Matches. Public practice replay labels refer to sides, including when an owner opens the link.
 
 ## Local performance and recovery
 
-The [measurements and verification record](local-alpha-performance.md) cover the pass after `c73b5610`. Launch with one slot by default or use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm dev:friends` for rooms on a host with spare capacity. See [capacity and recovery](../docs/local-alpha.md#choose-queue-capacity). The original friends server stayed up during testing. A normal launcher restart picks up the changes.
+The [measurements and verification record](local-alpha-performance.md) cover the pass after `c73b5610`. Launch with one slot by default or use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm serve:friends` for rooms on a host with spare capacity. See [capacity and recovery](../docs/local-alpha.md#choose-queue-capacity). The original friends server stayed up during testing. A normal launcher restart picks up the changes.
 
 Across three warm Chromium samples, two slots cut median exhibition standings time from 24.50 to 16.48 seconds and round-robin time from 56.76 to 38.67 seconds. A separate solo refresh comparison cut median time from completion to visible replay link from 678 to 221 ms over six warm runs per setting, at two extra reads per Match. The runtime now checks each revision against the bounded submission cache and reaps Docker clients. Each Match gets new guest containers. A live Go kill and restart preserved two pending jobs, withheld standings and recovered only the two abandoned conditions by entrant retry. No rule, scoring, database schema or counted change. The next useful experiment is to measure concurrent startup of the two isolated containers within one Match.
 

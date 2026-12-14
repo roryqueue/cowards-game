@@ -4,16 +4,31 @@ The local alpha runs unranked exhibitions and round robins on the host computer.
 
 ## Start the server
 
-Use Node 24, pnpm 11.1.2, Go 1.25 or later and Docker with Compose and Linux amd64 container support. Start Docker, stop any older Workshop launcher with Ctrl+C, and leave `DATABASE_URL` unset. Run from the repository root.
+Use the Node version in `.nvmrc`, pnpm 11.1.2, Go 1.25 or later and Docker with Compose and Linux amd64 container support. Start Docker, stop any older Workshop launcher with Ctrl+C, and leave `DATABASE_URL` unset. Run from the repository root. If you use nvm, run `nvm install && nvm use` first.
 
 ```sh
+corepack enable pnpm
 pnpm install --frozen-lockfile
-pnpm dev:friends
+pnpm serve:friends
 ```
 
 The first build downloads the compiler and runner images and toolchains. Keep the terminal running. Use [Create account](http://127.0.0.1:3000/auth/sign-up) in each browser profile. Pick distinct usernames and public handles. Keep passwords private. There is no password reset service.
 
-Use the same host name and port throughout. Separate profiles keep cookies and drafts apart. Tabs in the same profile share the signed-in account. Use disposable credentials and play only with people you trust on this machine. Anyone with access to the host, its database or Docker can inspect private data. Keep the dev server and its internal services off public networks.
+Use the same host name and port throughout. Separate profiles keep cookies and drafts apart. Tabs in the same profile share the signed-in account. Use disposable credentials and play only with people you trust on this machine. Anyone with access to the host, its database or Docker can inspect private data. The compiled server binds to 127.0.0.1 and allows only local play routes. Keep it and the internal services off public networks. Do not forward the ports or share a tunnel. For development with hot reload, use `pnpm dev:friends` instead.
+
+## Credentials and resource limits
+
+`pnpm workshop:up` creates a private password file at `${XDG_CONFIG_HOME:-~/.config}/cowards-game/cowards-workshop.password` (mode 0600). The filename follows the Compose project name. The launcher runs this step automatically. It updates the role on existing Workshop volumes through the container's local socket, preserving accounts and Matches. Stop old launchers before upgrading. Any manually configured client that uses the old password needs the new credential. Keep this file private and out of the repository.
+
+- The web process allows 30 combined sign-in and registration attempts per rolling minute. Validation and submission share 15 requests per player and 60 overall. Practice launches and competition changes each allow 12 per player and 60 overall. These counters reset with the server. After a rate limit, wait a minute before retrying.
+- Account, room and practice requests allow 4 KiB of JSON. Validation and submission allow 512 KiB of JSON including escapes. Strategy source still has a 64 KiB limit.
+- Each player can have one solo Match and one practice series in progress. Rooms a player has entered can have up to 60 queued or running competition Matches combined. The shared queue allows 120 pending or running Matches. When the final entry would exceed a limit, the seat stays open. Wait for Matches to finish before joining again.
+
+## Native PostgreSQL
+
+The optional `pnpm dev:local` launcher needs PostgreSQL client and server tools on your path. It creates a dedicated cluster under `${XDG_DATA_HOME:-~/.local/share}/cowards-game/postgres` with peer authentication on its private socket and SCRAM on loopback. It uses a separate `native.password` file alongside the Compose credential. Use `PGPORT` and `COWARDS_PGDATA` to select another port and directory. Stop this cluster with `pg_ctl -D "${XDG_DATA_HOME:-$HOME/.local/share}/cowards-game/postgres" stop` or substitute your chosen directory.
+
+For a pre-existing native cluster, including the old temporary-directory setup, start it separately, replace any shared password and verify its host authentication settings. Supply a dedicated loopback `DATABASE_URL` for `cowards_workshop`. The launcher leaves externally managed credentials and server configuration alone.
 
 ## Enter a competition
 
@@ -26,7 +41,7 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 
 ## Choose queue capacity
 
-Use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm dev:friends` to try two Matches at once on a host with spare CPU and memory. Stop the launcher with Ctrl+C before changing capacity. Restart with `pnpm dev:friends` and the variable unset or explicitly set to `1` to return to serial play. Both services reject other values. Keep one launcher per database. No data migration is needed.
+Use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm serve:friends` to try two Matches at once on a host with spare CPU and memory. Stop the launcher with Ctrl+C before changing capacity. Restart with `pnpm serve:friends` and the variable unset or explicitly set to `1` to return to serial play. Both services reject other values. Keep one launcher per database. No data migration is needed.
 
 Go reserves capacity before claiming a job. Manual runs and background polling use the same limit. The loopback runtime accepts up to the same number of jobs, each with its own coordinator. Two slots can run four isolated side containers at once. Every guest call still starts a fresh process. Competition scoring waits for all four conditions for every pair. More host contention can affect wall-clock limits, so use one slot if timeouts increase.
 
@@ -40,7 +55,7 @@ An explicit `practice_busy` response means the runtime did not start the Match. 
 
 The runtime logs fixed messages for container failures. `practice-container startup_timeout` means no ready response arrived within 15 seconds. `startup_failed` means the transport closed or the response was unusable. `cleanup_failed` means Docker did not confirm removal. Both startup and cleanup can fail on the same attempt. These messages contain no Strategy inputs. Check `docker info`, available memory and the practice images before retrying.
 
-Stop the launcher with Ctrl+C. Run `pnpm workshop:down` to stop PostgreSQL and Redis while preserving the volume. Use `pnpm dev:friends` again to resume. The default `pnpm dev` also permits a single shared guest Workshop. Sign in before writing anything private.
+Stop the launcher with Ctrl+C. Run `pnpm workshop:down` to stop PostgreSQL and Redis while preserving the volume. Use `pnpm serve:friends` again to resume. The default `pnpm dev` also permits a single shared guest Workshop. Sign in before writing anything private.
 
 ## Architecture
 
@@ -64,7 +79,7 @@ flowchart TD
   Web -->|public replay projection| Players
 ```
 
-Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. Python uses the ABI-compatible 3.9.25 image. Treat this as a local compatibility constraint when planning upgrades. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and an objective payload to 1 KiB. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
+Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The local compiler and runner use Python 3.13.18. Validation selects the Python 3.9 grammar for existing Strategies. Diagnostics and interpreter behavior can still differ from the older image. Existing Chronicles remain available for replay. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and an objective payload to 1 KiB. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
 
 ## Feature support
 
@@ -82,10 +97,12 @@ This table describes the implemented paths. See [verification results](../.plann
 See the [measured results and limitations](../.planning/local-alpha-performance.md). Use a disposable PostgreSQL 18 instance and the service test ports. The example assumes the local Workshop Redis is already up. With no Redis, append `--skip-redis` to the benchmark command. Run one benchmark at a time with no other suites active.
 
 ```sh
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
 docker run -d --rm --name cowards-timing -p 127.0.0.1:55439:5432 \
-  -e POSTGRES_USER=cowards -e POSTGRES_PASSWORD=cowards \
+  -e POSTGRES_USER=cowards -e POSTGRES_PASSWORD \
   -e POSTGRES_DB=cowards_workshop_test postgres:18
-export DATABASE_URL=postgresql://cowards:cowards@127.0.0.1:55439/cowards_workshop_test
+export DATABASE_URL="postgresql://cowards:$POSTGRES_PASSWORD@127.0.0.1:55439/cowards_workshop_test"
+unset POSTGRES_PASSWORD
 docker exec cowards-timing pg_isready -U cowards -d cowards_workshop_test
 COWARDS_REQUIRE_ACCOUNT=1 COWARDS_BENCHMARK_SOLO=1 pnpm e2e:service --benchmark
 COWARDS_REQUIRE_ACCOUNT=1 COWARDS_LOCAL_MATCH_SLOTS=1 pnpm e2e:service --benchmark
@@ -118,12 +135,13 @@ With Docker running and the dependencies above installed, use the following comm
 ```sh
 pnpm workshop:up
 pnpm exec playwright install chromium
-pnpm e2e:service
+COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only --serve
+pnpm e2e:service --practice-only
 bash scripts/build-practice-images.sh
 COWARDS_RUN_CONTAINER_SANDBOX=1 pnpm exec vitest run --maxWorkers=1 apps/runtime-service/src/local.test.ts
 COWARDS_RUN_PRACTICE_MATRIX=1 pnpm exec vitest run --maxWorkers=1 scripts/local-matrix.test.ts
-(cd apps/go-backend && COWARDS_GO_BACKEND_TEST_DATABASE_URL=postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop_test go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .)
+pnpm workshop:test-go
 pnpm workshop:down
 ```
 
-The service suite uses ports 3187, 8088 and 3108. With the default Compose setup, the launcher creates a separate `cowards_workshop_test` database if needed. If using custom local credentials, create that database on the same server first. The combined browser suite includes a guest practice flow, so leave `COWARDS_REQUIRE_ACCOUNT` unset for that suite. CI runs the two groups separately with `COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only` for the friends launcher and `pnpm e2e:service --practice-only` for guest practice.
+The service suite uses ports 3187, 8088 and 3108. With the default Compose setup, the launcher creates a separate `cowards_workshop_test` database if needed. If using custom local credentials, create that database on the same server first. The combined browser suite includes a guest practice flow, so leave `COWARDS_REQUIRE_ACCOUNT` unset for that suite. CI runs the two groups separately with `COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only --serve` for the friends launcher and `pnpm e2e:service --practice-only` for guest practice.

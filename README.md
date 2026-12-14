@@ -4,7 +4,7 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 ## Play with friends locally
 
-Start Docker, use Node 24, pnpm 11.1.2 and Go 1.25 or later, then run `pnpm install --frozen-lockfile` and `pnpm dev:friends`. Create separate accounts in different browser profiles on this computer. Submit a Strategy in TypeScript, Python, Rust or Zig. Open [Competitions](http://127.0.0.1:3000/competitions) to host or join an unranked exhibition or round robin.
+Start Docker, use the Node version in `.nvmrc`, pnpm 11.1.2 and Go 1.25 or later, then run `pnpm install --frozen-lockfile` and `pnpm serve:friends`. Create separate accounts in different browser profiles on this computer. Submit a Strategy in TypeScript, Python, Rust or Zig. Open [Competitions](http://127.0.0.1:3000/competitions) to host or join an unranked exhibition or round robin.
 
 See the [local alpha guide](docs/local-alpha.md) for hosting, supported features, recovery and the architecture diagram. The launcher uses loopback. Counted Seasons and remote hosting remain [unavailable](docs/alpha-counted.md).
 
@@ -34,9 +34,9 @@ For a Match with early contact, choose **Load Vanguard Pressure** before validat
 
 The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
-- The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal credentials each time.
+- The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal service tokens each time and keeps an installation-specific PostgreSQL password outside the repository.
 - Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
-- `pnpm dev:local` uses native PostgreSQL on port 5432 and skips Redis. Docker is still required for Strategy isolation.
+- `pnpm dev:local` provisions a private native PostgreSQL cluster on port 5432 and skips Redis. For an existing native database, supply its loopback `DATABASE_URL`. See [native setup](docs/local-alpha.md#native-postgresql). Docker is still required for Strategy isolation.
 
 ### Compare Strategy Revisions
 
@@ -78,7 +78,7 @@ The smoke command sets the owner ID only for its test fixtures. The suite checks
 | Task                                                         | Command                                                   |
 | ------------------------------------------------------------ | --------------------------------------------------------- |
 | Start local practice                                         | `pnpm dev`                                                |
-| Start the account-required alpha                             | `pnpm dev:friends`                                        |
+| Start the account-required alpha                             | `pnpm serve:friends`                                      |
 | Check formatting, types, lint and service boundaries         | `pnpm check:product`                                      |
 | Run product workspace tests                                  | `pnpm test:product`                                       |
 | Exercise the live services with test accounts                | `COWARDS_REQUIRE_ACCOUNT=1 pnpm e2e:service --alpha-only` |
