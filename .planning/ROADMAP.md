@@ -2,6 +2,10 @@
 
 [v1.40](v1.40.md) builds on the [v1.39 local alpha](v1.39.md). The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
+## v1.43 comparison
+
+Use the [v1.42 reproduction steps](v1.42.md) to vary visibility independently of orders. Compare choices at matched opportunities and check whether a sidestep actually reveals useful information. Keep human preference separate from automated results.
+
 ## v2.0 order format
 
 Plan to make [Structured orders](v1.41.md) the default for new Strategies in v2.0. Preserve JSON for existing revisions, historical replay and comparison. The next competitive test should compare direct orders and deliberate encoding using the same strong tactical policy against opponents that can adapt.

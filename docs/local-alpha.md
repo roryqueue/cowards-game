@@ -28,6 +28,26 @@ Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels co
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
 
+## Try cover
+
+The [Workshop](http://127.0.0.1:3000/workshop) starts with **JSON** and **Clear**. Select **Order format** first, then **Visibility**. The latter keeps your code. All four languages can use either order format with any of the three settings. Submitted revisions keep both settings.
+
+| Visibility  | What an adjacent blocker hides                                 |
+| ----------- | -------------------------------------------------------------- |
+| Clear       | Nothing. The original 5×5 Awareness Grid stays visible.        |
+| Stone cover | Terrain stones and STONE Soldiers of either side cast shadows. |
+| Full cover  | ACTIVE Soldiers on either side cast the same shadows too.      |
+
+The commander still sees the whole board at Round selection. Every applicable Cycle, the Soldier gets 25 cells in row order. Only the outer ring can change. A straight blocker hides the three squares behind it, a diagonal hides the corner. Shadows combine. WALL always wins and FALLEN never blocks. A cell with `contents: "UNKNOWN"` has the usual coordinates and no facing. Ground, terrain and Soldiers look identical there. Your orders and memory may still give you clues.
+
+1. Sign in to inspect your decisions. Choose **Stone cover → Load Peek · TypeScript**, confirming replacement if prompted. Peek needs no objective, so it works with either format. Set **Arena** to Standard Cross and **Opponent** to Cautious. Choose **Save & run**. Guest practice uses **Validate source → Submit revision → Launch test** and public replay only.
+2. Watch Blue approach the cross. Peek tries to step sideways when the square two ahead disappears. Open **Inspect my decisions** or **Compare revisions** in the Workshop. Use **Next obscured view** or the **Blue choice** menu. Compare the same 5×5 area on the actual board and in the recorded view. `?` is obscured, `·` empty and `×` a wall. The center is your Soldier. **Before #** and **View Action #** open the corresponding public replay events without private observations.
+3. Change only visibility and run again. With Clear, the same code sees the stone and everything behind it. With Full cover, even the opening friendly line can hide cells. Try Smoke against Reckless. When a potential Push destination is unknown, would you risk a blocked Cycle or look around first?
+
+Single Matches pair Cautious or Reckless with the same settings automatically. In **Competitions**, everyone must submit matching orders and visibility. Practice series keep JSON and Clear. Cover validation samples Blue’s Smoke selection and, if selected, its first SoldierBrain call. Later positions can still expose mistakes.
+
+See the [experiment notes](../.planning/v1.42.md) for staged positions and a reproducible command-line run.
+
 ## Try Structured orders
 
 JSON stays selected by default. In the local Workshop, **Order format → Structured orders** loads a Scout in your chosen language. The format menu replaces the draft. **Keep code and switch to …** retains it for editing. A saved Strategy Revision keeps its original format.
@@ -45,7 +65,7 @@ Use exactly these three integer fields. Check each coordinate against the curren
 
 The Scout heads for (5,5). With signal 1 it turns to face a blocker instead of advancing. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
 
-**Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON.
+**Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON and Clear.
 
 A 12×12 board allows 2,304 messages plus omission per selected Soldier. That shrinks with the board. Coordinates can form a codebook. Selection, ordering, memory and visible behavior can still convey information. Public replays keep the objective, code and private memories hidden.
 
@@ -131,7 +151,7 @@ Each side has a separate Docker container and a fresh process per call. The comp
 | Rust       | Rust 1.95.0 to WASI, Wasmtime 45           | Yes             | Yes                                | Yes                        | Yes           | No      |
 | Zig        | Zig 0.16.0 to WASI, Wasmtime 45            | Yes             | Yes                                | Yes                        | Yes           | No      |
 
-The table covers JSON. Structured orders support all four languages for single practice Matches and competitions. See [verification results](../.planning/v1.39.md) for the combinations exercised. Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
+The table covers JSON with Clear visibility. Structured orders and cover support all four languages for single practice Matches and competitions. See [verification results](../.planning/v1.39.md) for the combinations exercised. Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
 
 ## Measure player wait
 

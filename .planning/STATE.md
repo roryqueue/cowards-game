@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.41
-milestone_name: Structured orders
-status: comparison_complete
+milestone: v1.42
+milestone_name: Obstructed vision and concealment
+status: local_experiment
 last_updated: "2026-12-14"
 ---
 
 # Project state
+
+[Cover](v1.42.md) is opt-in for local single Matches and competitions. JSON and Clear remain the defaults. [Try Peek and inspect a Cycle](../docs/local-alpha.md#try-cover). Leave the full six-combination comparison to v1.43.
 
 **Structured orders are the planned v2.0 default.** The goal is to keep high-level play focused on coordination and local Soldier decisions while limiting the payoff from compressing board snapshots. In v1.41, JSON remains the default and Structured orders are opt-in.
 
