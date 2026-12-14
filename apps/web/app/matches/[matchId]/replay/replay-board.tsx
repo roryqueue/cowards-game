@@ -669,7 +669,15 @@ export function ReplayBoard({
 
     let destroyed = false
     const app = new Application()
-    const redraw = () => renderLatestRef.current?.()
+    // Resize the renderer before projecting the board, including layout-only
+    // changes. A window resize can arrive before Pixi updates its dimensions.
+    const redraw = () => {
+      if (destroyed || !host.clientWidth || !host.clientHeight) return
+      app.renderer.resize(host.clientWidth, host.clientHeight)
+      window.cancelAnimationFrame(frameRef.current)
+      renderLatestRef.current?.()
+    }
+    const observer = new ResizeObserver(redraw)
 
     const boot = async () => {
       await app.init({
@@ -678,7 +686,8 @@ export function ReplayBoard({
         backgroundAlpha: 0,
         canvas,
         resolution: 1,
-        resizeTo: host,
+        width: host.clientWidth,
+        height: host.clientHeight,
       })
       if (destroyed) {
         app.destroy({ removeView: false }, { children: true })
@@ -686,7 +695,7 @@ export function ReplayBoard({
       }
       appRef.current = app
       app.canvas.setAttribute("aria-label", "Replay board canvas")
-      window.addEventListener("resize", redraw)
+      observer.observe(host)
       redraw()
     }
 
@@ -695,12 +704,12 @@ export function ReplayBoard({
     return () => {
       destroyed = true
       window.cancelAnimationFrame(frameRef.current)
-      window.removeEventListener("resize", redraw)
+      observer.disconnect()
       if (appRef.current === app) {
         appRef.current = null
+        app.destroy({ removeView: false }, { children: true })
       }
       renderLatestRef.current = null
-      app.destroy({ removeView: false }, { children: true })
     }
   }, [])
 

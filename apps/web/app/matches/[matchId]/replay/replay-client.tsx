@@ -151,7 +151,16 @@ export function ReplayClient({
       ? text
           .replaceAll(data.metadata.bottomPlayerId, "@" + seats.bottom)
           .replaceAll(data.metadata.topPlayerId, "@" + seats.top)
-      : text
+      : localMatch
+        ? text
+            .replaceAll(data.metadata.bottomPlayerId, "Blue")
+            .replaceAll(data.metadata.topPlayerId, "Orange")
+        : text
+  const finalOutcome = localMatch
+    ? displaySeats(
+        getCurrentPositionSummary(data, data.timeline.at(-1)!).outcome,
+      )
+    : null
   const annotationCategories = useMemo(
     () => [
       "all",
@@ -218,9 +227,11 @@ export function ReplayClient({
               Blue · @{seats.bottom} (bottom) / Orange · @{seats.top} (top)
             </p>
           )}
-          <p className="replay-mono" title={data.metadata.matchId}>
-            {shortId(data.metadata.matchId)}
-          </p>
+          {!localMatch && (
+            <p className="replay-mono" title={data.metadata.matchId}>
+              {shortId(data.metadata.matchId)}
+            </p>
+          )}
         </div>
         <div className="replay-header-status">
           <span className="replay-status-chip">{statusLabel}</span>
@@ -233,6 +244,8 @@ export function ReplayClient({
           <div className="app-actions">
             {seats ? (
               <a href={"/competitions?id=" + seats.id}>Back to competition</a>
+            ) : localMatch ? (
+              <a href="/workshop">Workshop</a>
             ) : (
               <a href="/watch">Watch</a>
             )}
@@ -243,27 +256,43 @@ export function ReplayClient({
 
       <section className="replay-shell" aria-label="Match replay">
         <aside className="replay-rail" aria-label="Match metadata">
-          <p className="replay-label">Match</p>
-          <p className="replay-mono" title={data.metadata.matchId}>
-            {shortId(data.metadata.matchId)}
-          </p>
-          <section
-            className="replay-evidence-panel"
-            aria-label="Replay evidence"
-            data-testid="replay-evidence-panel"
-          >
-            <p className="replay-label">Evidence</p>
-            <dl className="replay-details-grid">
-              {evidenceRows.map((row) => (
-                <Fragment key={row.label}>
-                  <dt>{row.label}</dt>
-                  <dd>{row.value}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </section>
-          <p className="replay-label">Outcome</p>
-          <p>{displaySeats(summary.outcome)}</p>
+          {localMatch && (
+            <>
+              <p className="replay-label">At this position</p>
+              <p>{displaySeats(summary.outcome)}</p>
+              <details>
+                <summary>Final result</summary>
+                <p>{finalOutcome}</p>
+              </details>
+            </>
+          )}
+          <details open={!localMatch}>
+            <summary>Match details and evidence</summary>
+            <p className="replay-mono" title={data.metadata.matchId}>
+              {shortId(data.metadata.matchId)}
+            </p>
+            <section
+              className="replay-evidence-panel"
+              aria-label="Replay evidence"
+              data-testid="replay-evidence-panel"
+            >
+              <p className="replay-label">Evidence</p>
+              <dl className="replay-details-grid">
+                {evidenceRows.map((row) => (
+                  <Fragment key={row.label}>
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </section>
+          </details>
+          {!localMatch && (
+            <>
+              <p className="replay-label">Outcome</p>
+              <p>{displaySeats(summary.outcome)}</p>
+            </>
+          )}
           <p className="replay-label">Events</p>
           <p>{data.metadata.eventCount}</p>
         </aside>
@@ -299,54 +328,6 @@ export function ReplayClient({
               onSelectSoldier={setSelectedSoldierId}
             />
           </div>
-
-          <section className="replay-moments" aria-label="Read the board">
-            <div className="replay-jumps">
-              {moments.map(({ label, index }) => (
-                <button
-                  key={label}
-                  type="button"
-                  disabled={index < 0}
-                  aria-pressed={
-                    index >= 0 &&
-                    index === (comparing ? preview : selectedIndex)
-                  }
-                  title={
-                    index < 0
-                      ? `No ${label} in this Match`
-                      : `Jump to the first ${label}`
-                  }
-                  onClick={() => {
-                    const event = data.timeline[index]!
-                    setSelectedSoldierId(replayMomentSoldier(event))
-                    selectSequence(event.sequence)
-                  }}
-                >
-                  First {label}
-                </button>
-              ))}
-            </div>
-            <div className="replay-reading">
-              <p>{explanation}</p>
-              {canCompare && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlaying(false)
-                    const resultIndex = activeChange?.index ?? selectedIndex
-                    setSelectedSoldierId(
-                      activeChange?.soldierId ??
-                        replayMomentSoldier(highlighted),
-                    )
-                    setPreview(comparing ? null : selectedIndex)
-                    setSelectedIndex(comparing ? preview : resultIndex - 1)
-                  }}
-                >
-                  {comparing ? "Show result" : "See before"}
-                </button>
-              )}
-            </div>
-          </section>
 
           <div className="replay-timeline" aria-label="Replay timeline panel">
             <label className="replay-label" htmlFor="replay-timeline">
@@ -414,6 +395,54 @@ export function ReplayClient({
               </label>
             </div>
           </div>
+
+          <section className="replay-moments" aria-label="Read the board">
+            <div className="replay-jumps">
+              {moments.map(({ label, index }) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={index < 0}
+                  aria-pressed={
+                    index >= 0 &&
+                    index === (comparing ? preview : selectedIndex)
+                  }
+                  title={
+                    index < 0
+                      ? `No ${label} in this Match`
+                      : `Jump to the first ${label}`
+                  }
+                  onClick={() => {
+                    const event = data.timeline[index]!
+                    setSelectedSoldierId(replayMomentSoldier(event))
+                    selectSequence(event.sequence)
+                  }}
+                >
+                  First {label}
+                </button>
+              ))}
+            </div>
+            <div className="replay-reading">
+              <p>{explanation}</p>
+              {canCompare && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false)
+                    const resultIndex = activeChange?.index ?? selectedIndex
+                    setSelectedSoldierId(
+                      activeChange?.soldierId ??
+                        replayMomentSoldier(highlighted),
+                    )
+                    setPreview(comparing ? null : selectedIndex)
+                    setSelectedIndex(comparing ? preview : resultIndex - 1)
+                  }}
+                >
+                  {comparing ? "Show result" : "See before"}
+                </button>
+              )}
+            </div>
+          </section>
 
           {practiceReview && (
             <PracticeReviewPanel
@@ -539,67 +568,71 @@ export function ReplayClient({
         </section>
 
         <aside className="replay-rail" aria-label="Replay inspector">
-          <section
-            className="replay-tactical-panels"
-            aria-label="Replay tactical panels"
-            data-testid="replay-tactical-panels"
-          >
-            <p className="replay-label">Tactical Panels</p>
-            {intelligence.panels.map((panel) => (
-              <article className="replay-tactical-panel" key={panel.id}>
-                <strong>
-                  {panel.title}
-                  {localMatch &&
-                    (panel.id === "action-mix"
-                      ? " · Full Match"
-                      : " · Match end")}
-                </strong>
-                <p className="replay-muted">{panel.summary}</p>
-                <dl className="replay-details-grid">
-                  {panel.metrics.map((metric) => (
-                    <Fragment key={`${panel.id}:${metric.label}`}>
-                      <dt>{metric.label}</dt>
-                      <dd
-                        className={
-                          metric.tone ? `result-tone-${metric.tone}` : undefined
-                        }
-                      >
-                        {typeof metric.value === "string"
-                          ? displaySeats(metric.value)
-                          : metric.value}
-                      </dd>
-                    </Fragment>
-                  ))}
-                </dl>
-              </article>
-            ))}
-          </section>
-
-          <section
-            className="replay-soldier-status-panel"
-            aria-label="Soldier status intelligence"
-          >
-            <p className="replay-label">
-              Soldier Status{localMatch && " · Match end"}
-            </p>
-            <div className="replay-soldier-status-list">
-              {intelligence.soldiers.map((soldier) => (
-                <button
-                  key={soldier.id}
-                  type="button"
-                  aria-pressed={soldier.id === selectedSoldierId}
-                  onClick={() => setSelectedSoldierId(soldier.id)}
-                >
-                  <strong>{soldier.label}</strong>
-                  <span>
-                    {soldier.status} · {soldier.lastVisiblePosition}
-                  </span>
-                  <small>{soldier.recentPublicEvents}</small>
-                </button>
+          <details open={!localMatch}>
+            <summary>Match-end statistics</summary>
+            <section
+              className="replay-tactical-panels"
+              aria-label="Replay tactical panels"
+              data-testid="replay-tactical-panels"
+            >
+              <p className="replay-label">Tactical Panels</p>
+              {intelligence.panels.map((panel) => (
+                <article className="replay-tactical-panel" key={panel.id}>
+                  <strong>
+                    {panel.title}
+                    {localMatch &&
+                      (panel.id === "action-mix"
+                        ? " · Full Match"
+                        : " · Match end")}
+                  </strong>
+                  <p className="replay-muted">{panel.summary}</p>
+                  <dl className="replay-details-grid">
+                    {panel.metrics.map((metric) => (
+                      <Fragment key={`${panel.id}:${metric.label}`}>
+                        <dt>{metric.label}</dt>
+                        <dd
+                          className={
+                            metric.tone
+                              ? `result-tone-${metric.tone}`
+                              : undefined
+                          }
+                        >
+                          {typeof metric.value === "string"
+                            ? displaySeats(metric.value)
+                            : metric.value}
+                        </dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </article>
               ))}
-            </div>
-          </section>
+            </section>
 
+            <section
+              className="replay-soldier-status-panel"
+              aria-label="Soldier status intelligence"
+            >
+              <p className="replay-label">
+                Soldier Status{localMatch && " · Match end"}
+              </p>
+              <div className="replay-soldier-status-list">
+                {intelligence.soldiers.map((soldier) => (
+                  <button
+                    key={soldier.id}
+                    type="button"
+                    aria-pressed={soldier.id === selectedSoldierId}
+                    onClick={() => setSelectedSoldierId(soldier.id)}
+                  >
+                    <strong>{soldier.label}</strong>
+                    <span>
+                      {soldier.status} · {soldier.lastVisiblePosition}
+                    </span>
+                    <small>{soldier.recentPublicEvents}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </details>
           <section>
             <p className="replay-label">Inspector</p>
             <dl className="replay-details-grid">

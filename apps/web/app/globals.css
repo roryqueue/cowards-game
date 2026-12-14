@@ -679,7 +679,10 @@ textarea.workshop-source {
 
 .replay-shell {
   display: grid;
-  grid-template-columns: 300px minmax(560px, 1fr) 360px;
+  grid-template-columns: minmax(220px, 300px) minmax(520px, 1fr) minmax(
+      260px,
+      360px
+    );
   gap: 16px;
   min-height: calc(100dvh - 84px);
 }
@@ -727,7 +730,7 @@ textarea.workshop-source {
 
 .replay-board-host {
   position: relative;
-  width: min(100%, 720px);
+  width: min(100%, 720px, max(248px, 100dvh - 300px));
   aspect-ratio: 1 / 1;
   flex: 0 0 auto;
   overflow: hidden;
@@ -795,8 +798,8 @@ textarea.workshop-source {
 .replay-timeline {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 4px;
+  padding: 8px;
 }
 
 .replay-timeline input[type="range"] {
@@ -814,7 +817,7 @@ textarea.workshop-source {
 .replay-playback-controls button,
 .replay-speed-control,
 .replay-soldier-buttons button {
-  flex: 1 1 120px;
+  flex: 1 1 auto;
   min-width: 0;
   white-space: normal;
 }
@@ -1707,7 +1710,7 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 560px);
+    width: min(100%, 560px, max(248px, 100dvh - 300px));
   }
 }
 
@@ -1776,7 +1779,7 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 560px);
+    width: min(100%, 560px, max(248px, 100dvh - 300px));
   }
 }
 
@@ -1921,15 +1924,20 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 340px);
+    width: min(100%, 440px, max(248px, 100dvh - 230px));
     height: auto;
   }
 
-  .replay-timeline {
-    position: sticky;
-    bottom: 8px;
-    z-index: 2;
-    box-shadow: 0 8px 28px rgba(23, 32, 26, 0.16);
+  .replay-playback-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .replay-playback-controls button {
+    padding: 6px 3px;
+  }
+  .replay-speed-control {
+    grid-column: 1/-1;
   }
 
   .result-workbench-grid,
@@ -2179,4 +2187,10 @@ textarea.workshop-source {
 .series-panel .series-choose {
   white-space: normal;
   margin: 4px 0 8px;
+}
+
+@media (max-height: 720px), (max-width: 759px) {
+  .site-shell:has(.replay-page, .workshop-shell) .site-header {
+    position: static;
+  }
 }

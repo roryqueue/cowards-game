@@ -20,6 +20,10 @@ The last attempt ended with SIGKILL of unknown cause after 25 successful termina
 
 The [offline retest](v1.38-RETEST.md) and [local walkthrough](../README.md) are available. See the [research summary](research/SUMMARY.md) for interpretation and the [roadmap](ROADMAP.md) for recommendations.
 
+## Local usability
+
+The [local alpha guide](../docs/local-alpha.md) covers invitations, the first practice Match and replay controls. The Workshop warns before discarding edits and restores saved Match choices on browser Back. Private drafts stay in memory. Recent solo history shows the latest 12 Matches. Public practice replay labels refer to sides, including when an owner opens the link.
+
 ## Local performance and recovery
 
 The [measurements and verification record](local-alpha-performance.md) cover the pass after `c73b5610`. Launch with one slot by default or use `COWARDS_LOCAL_MATCH_SLOTS=2 pnpm dev:friends` for rooms on a host with spare capacity. See [capacity and recovery](../docs/local-alpha.md#choose-queue-capacity). The original friends server stayed up during testing. A normal launcher restart picks up the changes.

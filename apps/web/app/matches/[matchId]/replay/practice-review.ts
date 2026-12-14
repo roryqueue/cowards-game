@@ -168,7 +168,7 @@ export function buildPracticeReview(
     ).length
     const simultaneous =
       opponentAlsoLost > 0
-        ? ` Your opponent also lost ${opponentAlsoLost} ACTIVE ${opponentAlsoLost === 1 ? "Soldier" : "Soldiers"} at the same time.`
+        ? ` ${side === "Blue" ? "Orange" : "Blue"} also lost ${opponentAlsoLost} ACTIVE ${opponentAlsoLost === 1 ? "Soldier" : "Soldiers"} at the same time.`
         : ""
     const change: PracticeChange = {
       index,
@@ -179,7 +179,7 @@ export function buildPracticeReview(
       cause,
       remaining,
       before: `${who} · ${before}`,
-      after: `${who} became ${focus.status}. ${detail}${simultaneous} You have ${remaining} ACTIVE left.`,
+      after: `${who} became ${focus.status}. ${detail}${simultaneous} ${side} has ${remaining} ACTIVE left.`,
     }
     changes.push(change)
     for (const soldier of left)

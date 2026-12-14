@@ -101,7 +101,7 @@ describe("local practice review", () => {
     })
     expect(result.changes[0]!.before).toContain("faces right")
     expect(result.changes[0]!.after).toContain(
-      "opponent also lost 1 ACTIVE Soldier",
+      "Blue also lost 1 ACTIVE Soldier",
     )
     const arrow = getEventCalloutDescriptor(
       data.timeline[1]!,

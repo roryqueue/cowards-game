@@ -20,8 +20,8 @@ async function register(page: Page, password = "Alpha1" + randomUUID()) {
   return name
 }
 
-async function submit(page: Page, language: string) {
-  await page.goto("/workshop")
+async function submit(page: Page, language: string, fromInvite = false) {
+  if (!fromInvite) await page.goto("/workshop")
   await page
     .getByRole("combobox", { name: "Strategy language", exact: true })
     .selectOption(language)
@@ -119,8 +119,53 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
         ).status(),
       ).toBe(400)
     }
+    let polls = 0
+    let launches = 0
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/api/workshop/tests"))
+        launches++
+    })
+    await page.route("**/api/workshop/tests/*", (route) =>
+      ++polls === 1 ? route.abort() : route.continue(),
+    )
     await practice(page, false)
+    expect(polls).toBeGreaterThan(1)
+    expect(launches).toBe(1)
+    const replay = page.url()
+    await page.goBack()
+    await expect(
+      page.getByLabel("Strategy source", { exact: true }),
+    ).toBeEditable({ timeout: 30000 })
+    await expect(
+      page.getByRole("link", { name: "Open replay", exact: true }),
+    ).toHaveAttribute("href", new URL(replay).pathname)
     await practice(mobile, true)
+    for (const [width, height] of [
+      [1366, 768],
+      [1440, 900],
+      [375, 667],
+      [390, 844],
+    ] as const) {
+      await mobile.setViewportSize({ width, height })
+      await expectFullStart(mobile, "arena:standard-cross:v1")
+      const fit = await mobile.evaluate(() => {
+        const timeline = globalThis.document
+          .querySelector(".replay-timeline")!
+          .getBoundingClientRect()
+        const board = globalThis.document
+          .querySelector("canvas")!
+          .getBoundingClientRect()
+        const header = globalThis.document.querySelector(".site-header")!
+        return (
+          timeline.bottom -
+          board.top +
+          (globalThis.getComputedStyle(header).position === "sticky"
+            ? header.getBoundingClientRect().height
+            : 0)
+        )
+      })
+      expect(fit).toBeLessThanOrEqual(height)
+    }
     await page.goto("/competitions")
     const name = "Cup " + randomUUID().slice(0, 8)
     await page.getByLabel("Competition name").fill(name)
@@ -240,6 +285,7 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     const editor = mobile.getByLabel("Strategy source", { exact: true })
     await expect(editor).toHaveAttribute("data-language", "python")
     await expect(editor).toHaveValue(new RegExp(b.secret))
+    await expect(editor).toBeFocused()
   } finally {
     await mobile.close()
   }
@@ -350,5 +396,152 @@ test("three owners play a Smoke round robin and a spectator can replay it", asyn
     await expectFullStart(third)
   } finally {
     await Promise.all([second.close(), third.close()])
+  }
+})
+
+test("Workshop keeps edits protected and restores a working editor on Back", async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await register(page)
+  await page.goto("/workshop")
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await expect(editor).toBeEditable({ timeout: 30000 })
+  await page
+    .getByRole("navigation", { name: "Primary navigation" })
+    .getByText("Account")
+    .focus()
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("link", { name: "Skip to editor" })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(editor).toBeFocused()
+  const arena = page.getByRole("combobox", { name: "Arena", exact: true })
+  await arena.selectOption("standard-v1")
+  await page.getByRole("link", { name: "Learn", exact: true }).click()
+  await page.waitForURL("**/learn")
+  await page.goBack()
+  await expect(editor).toBeEditable({ timeout: 30000 })
+  await expect(arena).toHaveValue("standard-v1")
+  await expect(page.locator(".series-panel")).toContainText("Standard Cross")
+  await page
+    .getByRole("combobox", { name: "Strategy language", exact: true })
+    .selectOption("python")
+  const original = await editor.inputValue()
+  const wrap = page.getByRole("checkbox", { name: "Wrap lines" })
+  await expect(wrap).toBeChecked()
+  expect(await editor.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+    true,
+  )
+  await wrap.uncheck()
+  await wrap.check()
+  await expect(editor).toHaveValue(original)
+  await editor.fill("def bad(\n")
+  await page.getByLabel("Revision label").fill("Not saved")
+  await expect(page.getByText("Unsaved changes")).toBeVisible()
+  const dialog = page.waitForEvent("dialog")
+  const leaving = page.getByRole("link", { name: "Learn", exact: true }).click()
+  const warning = await dialog
+  expect(warning.type()).toBe("beforeunload")
+  await warning.dismiss()
+  await leaving
+  await expect(editor).toHaveValue("def bad(\n")
+  await expect(page.getByLabel("Revision label")).toHaveValue("Not saved")
+  await page.getByRole("button", { name: "Validate source" }).click()
+  await page
+    .getByRole("alert")
+    .getByRole("button", { name: "Go to line 1" })
+    .click()
+  await expect(editor).toBeFocused()
+  expect(
+    await editor.evaluate((e) => (e as HTMLTextAreaElement).selectionStart),
+  ).toBe(7)
+})
+
+test("a delayed room form preserves choices and the invitation survives sign-up and submission", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240000)
+  await register(page)
+  const selected = await submit(page, "typescript")
+  await submit(page, "python")
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await gate
+    await route.continue()
+  })
+  try {
+    await page.goto("/competitions", { waitUntil: "commit" })
+    await expect(
+      page.getByRole("heading", { name: "Competitions", exact: true }),
+    ).toBeVisible({ timeout: 30000 })
+    await expect(page.getByLabel("Your revision")).toHaveCount(0)
+    await expect(
+      page.getByRole("combobox", { name: "Players", exact: true }),
+    ).toHaveCount(0)
+  } finally {
+    resume()
+  }
+  await page.getByLabel("Your revision").selectOption(selected.id)
+  await page
+    .getByRole("combobox", { name: "Players", exact: true })
+    .selectOption("3")
+  await page
+    .getByLabel("Competition name")
+    .fill("Invited " + randomUUID().slice(0, 8))
+  await expect(
+    page.getByText(/Private typescript.*3 players.*12 Matches/),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Create and enter" }).click()
+  await page.waitForURL(/competitions\?id=/)
+  await expect(
+    page.getByRole("button", { name: "Copy room link" }),
+  ).toBeVisible()
+  const room = page.url()
+  const guest = await browser.newPage()
+  try {
+    await guest.goto(room)
+    await guest.getByRole("link", { name: "Sign in", exact: true }).click()
+    await guest
+      .getByRole("link", { name: "Create account", exact: true })
+      .click()
+    const name = "guest" + randomUUID().slice(0, 8)
+    await guest.getByLabel("Username", { exact: true }).fill(name)
+    const handle = guest.getByLabel("Public handle")
+    await handle.fill("bad handle")
+    await guest.getByLabel("Display name").fill(name)
+    await guest
+      .getByLabel("Password", { exact: true })
+      .fill("Alpha1" + randomUUID())
+    await guest.getByRole("button", { name: "Create account" }).click()
+    await expect(handle).toBeFocused()
+    await expect(handle).toHaveAttribute("aria-invalid", "true")
+    await handle.fill(name)
+    await handle.press("Enter")
+    await guest.waitForURL(room)
+    await guest
+      .getByRole("link", { name: /Submit your first revision/ })
+      .click()
+    await submit(guest, "typescript", true)
+    await guest
+      .getByRole("link", { name: "Return to room", exact: true })
+      .click()
+    await guest.waitForURL(room)
+    await expect(
+      guest.getByRole("button", { name: "Join competition" }),
+    ).toBeEnabled()
+    const [event] = await (
+      await guest.request.get("/api/local-competitions" + new URL(room).search)
+    ).json()
+    expect(event.capacity).toBe(3)
+    expect(event.players.map((p: { language: string }) => p.language)).toEqual([
+      "typescript",
+    ])
+  } finally {
+    await guest.close()
   }
 })

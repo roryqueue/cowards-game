@@ -39,10 +39,12 @@ for (const scenario of ["edit", "exception", "contact"]) {
           .getByRole("combobox", { name: /Opponent/ })
           .selectOption({ label: "Reckless" })
       }
-      if (failure)
+      if (failure) {
+        await page.getByText("Strategy library", { exact: true }).click()
         await page
           .locator('[data-sample-id="sample:failure-thrown-exception"]')
           .click()
+      }
       const editor = page.getByRole("textbox", {
         name: "Strategy source",
         exact: true,
@@ -270,9 +272,9 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   const practice = await newReplay
   await expectFullStart(practice)
   const review = practice.getByRole("region", {
-    name: "Your Soldiers in practice",
+    name: "Practice Soldiers",
   })
-  await expect(review).toContainText("Your Soldiers · Orange")
+  await expect(review).toContainText("Practice Soldiers · Orange")
   await review.getByRole("button", { name: /Last ACTIVE/ }).click()
   const slider = practice.getByRole("slider", { name: "Replay timeline" })
   const result = Number(await slider.inputValue())

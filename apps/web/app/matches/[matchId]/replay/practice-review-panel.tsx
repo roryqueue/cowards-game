@@ -30,12 +30,14 @@ export function PracticeReviewPanel({
     </button>
   )
   return (
-    <section className={styles.panel} aria-label="Your Soldiers in practice">
+    <section className={styles.panel} aria-label="Practice Soldiers">
       <div className={styles.heading}>
-        <strong>Your Soldiers · {side}</strong>
-        <span>
-          ACTIVE at Match end · You {remaining} · Opponent {opponentRemaining}
-        </span>
+        <strong>Practice Soldiers · {side}</strong>
+        <details>
+          <summary>ACTIVE at Match end</summary>
+          {side} {remaining} · {side === "Blue" ? "Orange" : "Blue"}{" "}
+          {opponentRemaining}
+        </details>
       </div>
       {first && last ? (
         <>
@@ -56,7 +58,7 @@ export function PracticeReviewPanel({
           )}
         </>
       ) : (
-        <span>All your Soldiers stayed ACTIVE.</span>
+        <span>All {side} Soldiers stayed ACTIVE.</span>
       )}
     </section>
   )
