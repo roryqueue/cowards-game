@@ -45,11 +45,11 @@ export function Lesson() {
           ACTIVE as the board shrinks. Catch the other team facing the wrong
           way.
         </p>
-        <a className={styles.watch} href="/matches/vanguard/replay">
+        <a className={styles.watch} href="/matches/vanguard-trained/replay">
           Watch a recorded Match →
         </a>
         <p className={styles.note}>
-          Vanguard Pressure vs Reckless · Smoke · JSON · Clear
+          Vanguard Pressure vs trained Reckless · Smoke · JSON · Clear
         </p>
         <div className={styles.links}>
           <a href="/workshop?starter=new">Play Scout with Stone cover</a>
@@ -109,7 +109,10 @@ export function Lesson() {
             <>
               <button onClick={() => setChoice(null)}>↶ Rewind</button>
               {step === 2 ? (
-                <a className={styles.watch} href="/matches/vanguard/replay">
+                <a
+                  className={styles.watch}
+                  href="/matches/vanguard-trained/replay"
+                >
                   Watch the Match →
                 </a>
               ) : (

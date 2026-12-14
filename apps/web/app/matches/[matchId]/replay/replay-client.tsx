@@ -49,7 +49,7 @@ import {
 } from "./replay-playback.js"
 
 export interface ReplayClientProps {
-  sample?: boolean
+  sample?: "original" | "trained" | false
   data: ReplayReadyDto
   localMatch?: boolean
   practiceReview?: PracticeReview | null
@@ -66,11 +66,12 @@ type AnnotationFilter = "all" | string
 
 export function ReplayClient({
   data,
-  sample = false,
+  sample: recording = false,
   localMatch = false,
   practiceReview,
   seats,
 }: ReplayClientProps) {
+  const sample = Boolean(recording)
   const look = useMemo(
     () => presentation(data.metadata, sample, seats),
     [data.metadata, sample, seats],
@@ -379,6 +380,21 @@ export function ReplayClient({
             <p>
               <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
               Pressure. Orange is Reckless.{" "}
+              {recording === "original" ? (
+                <>
+                  This is the original opponent.{" "}
+                  <a href="/matches/vanguard-trained/replay">
+                    Watch trained Reckless →
+                  </a>{" "}
+                </>
+              ) : (
+                <>
+                  This opponent checks the edge before moving.{" "}
+                  <a href="/matches/vanguard/replay">
+                    Watch the original →
+                  </a>{" "}
+                </>
+              )}
               <a href="/workshop?starter=1">Play this Strategy →</a>{" "}
               <a href="/workshop?starter=new">Start Scout with Stone cover →</a>
             </p>

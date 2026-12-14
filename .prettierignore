@@ -13,3 +13,4 @@ CowardsGame_Technical_Architecture_Spec_V1.md
 # Next regenerates this declaration when the dev server starts.
 apps/web/next-env.d.ts
 apps/web/app/learn/vanguard.json
+apps/web/app/learn/trained.json

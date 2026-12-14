@@ -89,8 +89,14 @@ export function caption(
         actor + " Advances" + (facing ? " " + facing.toLowerCase() : "") + "."
       )
     }
-    case "TURN_RESOLVED":
-      return actor + " turns in place. Check the new rear square."
+    case "TURN_RESOLVED": {
+      const facing = data.states[index - 1]?.board.soldiers.find(
+        (s) => s.id === p.soldierId,
+      )?.facing
+      return facing && facing === p.direction
+        ? actor + " holds position facing " + facing.toLowerCase() + "."
+        : actor + " turns in place. Check the new rear square."
+    }
     case "MOVE_BLOCKED":
     case "PUSH_BLOCKED":
       return actor + " is blocked. One Cycle spent without an Advance."
@@ -249,8 +255,11 @@ export function exchanges(data: Recording, visible: Set<number>) {
     const contraction = event.type === "CONTRACTION_RESOLVED"
     const cleanup = payload(last).reason === "NO_ADVANCE"
     const reversal = contraction && lead(data, start - 1) * lead(data, end) < 0
+    // A Push over the edge and a setup for a Backstab tell different stories.
     const kind = push
-      ? "push"
+      ? payload(event).pushedOffBoard
+        ? "push-off"
+        : "push"
       : scan
         ? "backstab"
         : cleanup

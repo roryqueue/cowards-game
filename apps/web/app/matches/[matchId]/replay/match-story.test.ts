@@ -104,3 +104,16 @@ it("prioritizes an ACTIVE reversal and keeps blocked cleanup on the same Activat
   expect(clips.map((c) => c.start)).toContain(4)
   expect(caption(recording, 4)).toContain("Orange takes the ACTIVE lead")
 })
+
+it("replays the edge Push and the friendly setup separately in trained Reckless highlights", () => {
+  const trained = firstRecording(undefined, "trained")
+  if (trained.status !== "ready") throw Error(trained.message)
+  const { clips } = matchStory(trained)!
+  expect(clips.map((c) => c.start)).toEqual(expect.arrayContaining([498, 938]))
+  expect(caption(trained, 938)).toContain(
+    "Orange 7 pushes Blue 5 off the board",
+  )
+  expect(caption(trained, 968)).toContain("holds position")
+  const ms = clips.flatMap((c) => c.beats).reduce((n, b) => n + b.ms, 0)
+  expect(ms).toBeLessThanOrEqual(60000)
+})

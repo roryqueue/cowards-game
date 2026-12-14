@@ -21,3 +21,27 @@ it("keeps the verified Smoke recording public, aligned and addressable", () => {
     initialSequence: 0,
   })
 })
+
+it("the trained Smoke showcase has an edge Push, no walk-offs and a stable public timeline", () => {
+  const data = firstRecording({ sequence: 938 }, "trained")
+  if (data.status !== "ready") throw Error(data.message)
+  expect(data.metadata.hash).toBe(
+    "8e79232eb5c0f57a516e18c68cff28878b13f9f633e43782fdb350af882649e1",
+  )
+  expect(data.states.map((s) => s.sequence)).toEqual(
+    data.timeline.map((e) => e.sequence),
+  )
+  expect(data.projection.viewer.access).toBe("public")
+  expect(data.states.at(-1)?.outcome).toEqual(data.metadata.outcome)
+  expect(data.timeline[data.initialSequence]).toMatchObject({
+    type: "PUSH_RESOLVED",
+    payload: {
+      soldierId: "top-soldier-7",
+      targetSoldierId: "bottom-soldier-5",
+      pushedOffBoard: true,
+    },
+  })
+  expect(JSON.stringify(data)).not.toMatch(
+    /MOVED_OFF_BOARD|trainedStep|strategySource|soldierMemory|strategyMemory|objectivePayload|awarenessGrid|ownerPrivate|rawRuntimeDetails/i,
+  )
+})

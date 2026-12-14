@@ -1473,9 +1473,9 @@ export function WorkshopClient({
                     <>
                       <strong>What if you race for the center?</strong>
                       <span>
-                        Change centerBias from 1 to 8 to favor the middle. Who
-                        gets caught in the first Backstab? Run both versions to
-                        find out.
+                        Change centerBias from 1 to 8 to favor the middle. Run
+                        both versions and compare which Soldier moves first in
+                        Round 3.
                       </span>
                       <button
                         disabled={quick || submitting}

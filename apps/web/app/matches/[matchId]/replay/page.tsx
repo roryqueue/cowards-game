@@ -62,11 +62,17 @@ export default async function ReplayPage({
   const resolvedSearchParams =
     searchParams === undefined ? undefined : await Promise.resolve(searchParams)
   const sample =
-    process.env.COWARDS_LOCAL_WORKSHOP === "1" &&
-    resolvedParams.matchId === "vanguard"
+    process.env.COWARDS_LOCAL_WORKSHOP !== "1"
+      ? false
+      : resolvedParams.matchId === "vanguard"
+        ? "original"
+        : resolvedParams.matchId === "vanguard-trained"
+          ? "trained"
+          : false
   const data = sample
     ? (await import("../../../learn/recording.js")).firstRecording(
         resolveReplayFocus(resolvedSearchParams),
+        sample,
       )
     : await getMatchReplay(resolvedParams.matchId, {
         ...resolveOwnerDebugReplayOptions(resolvedSearchParams),

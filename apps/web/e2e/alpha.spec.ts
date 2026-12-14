@@ -610,17 +610,18 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await click("Next move →")
   await click("No, Blue falls")
   await page.getByText("Watch the Match →").click()
+  await expect(page).toHaveURL(/matches\/vanguard-trained\/replay$/)
   await expectFullStart(page)
   await click("Play highlights")
   await expect(page.getByText(/Highlight 1 \/ /)).toBeVisible()
   await click("Stop highlights")
   await click("First Push")
-  await page.getByRole("link", { name: "Link to #476" }).click()
-  await expect(page.getByRole("slider")).toHaveValue("476")
+  await page.getByRole("link", { name: "Link to #264" }).click()
+  await expect(page.getByRole("slider")).toHaveValue("264")
   await click("See before")
-  await expect(page.getByRole("slider")).toHaveValue("475")
+  await expect(page.getByRole("slider")).toHaveValue("263")
   await click("Show result")
-  await page.goto("/matches/vanguard/replay?sequence=999999")
+  await page.goto("/matches/vanguard-trained/replay?sequence=999999")
   await expect(page.getByRole("slider")).toHaveValue("0")
   expect(launches).toBe(0)
   await page.getByText("Play this Strategy →").click()
@@ -679,8 +680,12 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await expect(page.getByText(/First different Soldier/)).toBeVisible({
     timeout: 30000,
   })
-  await expect(page.getByText("Blue caught at #159")).toBeVisible()
-  await expect(page.getByText("Orange caught at #264")).toBeVisible()
+  await expect(page.getByText("Orange caught at #149")).toHaveCount(2)
+  await expect(
+    page.getByText(/First different Soldier or Action at Blue choice 37/),
+  ).toBeVisible()
+  await expect(page.getByText(/bottom-soldier-6 at \(7, 11\)/)).toBeVisible()
+  await expect(page.getByText(/bottom-soldier-5 at \(6, 11\)/)).toBeVisible()
   await expect(page.getByLabel("Recorded perception")).toHaveCount(2)
   await expect(page.getByText(/Source diff/).first()).toBeVisible()
   expect(

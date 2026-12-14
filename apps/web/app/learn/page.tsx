@@ -17,8 +17,10 @@ export default function LearnPage(): JSX.Element {
           </p>
           <p>
             <a href="/">Predict three moves</a> in the staged lesson or{" "}
-            <a href="/matches/vanguard/replay">watch a recorded Match</a>. Try
-            Highlights, then pause and rewind a Push.
+            <a href="/matches/vanguard-trained/replay">
+              watch a recorded Match
+            </a>
+            . Try Highlights, then pause and rewind a Push.
           </p>
           <p>
             <a href="/workshop?starter=new">Run Scout vs Cautious</a> on
