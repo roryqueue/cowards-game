@@ -51,7 +51,20 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
       },
     ]
   })
+  const first = story.events.Backstabs[0]
+  // A single Cycle check can catch Soldiers on both teams.
+  const caught = new Set(
+    story.events.Backstabs.filter((m) => m.index === first?.index).map(
+      (m) => m.side,
+    ),
+  )
   return {
+    firstBackstab: first
+      ? {
+          sequence: timeline[first.index]!.sequence,
+          victim: caught.size > 1 ? "Both teams" : first.side,
+        }
+      : null,
     id: metadata.matchId,
     arena: metadata.arenaVariantId,
     opponent: metadata.topPlayerId,

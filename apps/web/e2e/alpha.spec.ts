@@ -660,6 +660,8 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await expect(page.getByText(/First different Soldier/)).toBeVisible({
     timeout: 30000,
   })
+  await expect(page.getByText("Blue caught at #159")).toBeVisible()
+  await expect(page.getByText("Orange caught at #264")).toBeVisible()
   await expect(page.getByLabel("Recorded perception")).toHaveCount(2)
   await expect(page.getByText(/Source diff/).first()).toBeVisible()
   expect(

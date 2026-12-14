@@ -136,6 +136,8 @@ export function WorkshopClient({
   const [quick, setQuick] = useState(false)
   const [quickMessage, setQuickMessage] = useState("")
   const runningQuick = useRef(false)
+  const launchPanel = useRef<HTMLElement>(null)
+  const editHint = useRef<HTMLDivElement>(null)
   const accountHeaders = {
     "content-type": "application/json",
     ...(localPractice ? { "x-workshop-account": accountHandle ?? "" } : {}),
@@ -843,7 +845,12 @@ export function WorkshopClient({
     const saved = revisions.find((revision) => revision.id === revisionId)
     if (!saved) return
     replacePracticeDraft()
-    focusSource()
+    if (body === contactExample?.source && editHint.current) {
+      window.requestAnimationFrame(() => {
+        editHint.current?.focus({ preventScroll: true })
+        editHint.current?.scrollIntoView({ block: "center" })
+      })
+    } else focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
@@ -1004,6 +1011,7 @@ export function WorkshopClient({
     }
     runningQuick.current = true
     setQuick(true)
+    launchPanel.current?.scrollIntoView({ block: "start" })
     const version = draftVersion.current
     try {
       setQuickMessage("Validating in isolation…")
@@ -1155,7 +1163,11 @@ export function WorkshopClient({
         </p>
       )}
       {localPractice && accountHandle && contactExample && (
-        <section className={styles.first} aria-label="Solo practice">
+        <section
+          ref={launchPanel}
+          className={styles.first}
+          aria-label="Solo practice"
+        >
           <div>
             <strong>
               {inFlight
@@ -1216,7 +1228,7 @@ export function WorkshopClient({
                 Watch latest Match →
               </a>
             )}
-            {!isDirty && (!recentMatch || starter) && (
+            {!isDirty && (!recentMatch || (starter && !submitted)) && (
               <button
                 className="primary"
                 disabled={disabledRun}
@@ -1276,15 +1288,16 @@ export function WorkshopClient({
               </button>
             </div>
             {localPractice && accountHandle && (
-              <div className={styles.hint}>
+              <div ref={editHint} tabIndex={-1} className={styles.hint}>
                 {contactExample &&
                   sourceFormat === "typescript" &&
                   source === contactExample.source && (
                     <>
                       <strong>What if you race for the center?</strong>
                       <span>
-                        Change centerBias from 1 to 8. The first Backstab might
-                        happen later. Compare both replays to find out.
+                        Change centerBias from 1 to 8 to favor the middle. Will
+                        Orange get caught in the first Backstab instead of Blue?
+                        Run both versions to find out.
                       </span>
                       <button
                         disabled={quick || submitting}

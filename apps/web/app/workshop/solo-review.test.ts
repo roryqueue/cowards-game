@@ -13,6 +13,7 @@ it("rejects public inspection, never synthesizes private cells and matches condi
     mode: "owner",
     ownerPlayerId: sample.metadata.bottomPlayerId,
   })!
+  expect(before.firstBackstab).toEqual({ sequence: 159, victim: "Blue" })
   expect(before.actions.length).toBeGreaterThan(1)
   expect(
     before.actions.every(

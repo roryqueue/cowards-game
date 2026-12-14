@@ -156,6 +156,7 @@ export function Inspect({
   }
   return (
     <div className={styles.inspect}>
+      {message && <p role="status">{message}</p>}
       {!pair.length ? (
         <button disabled={busy} onClick={() => void open()}>
           {busy
@@ -173,6 +174,28 @@ export function Inspect({
             {pair.length === 2
               ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
               : ""}
+          </p>
+          <p>
+            First Backstab ·{" "}
+            {pair.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && " → "}
+                {r.firstBackstab ? (
+                  <a
+                    href={
+                      getReplayHref(r.id) +
+                      "?sequence=" +
+                      r.firstBackstab.sequence
+                    }
+                  >
+                    {r.firstBackstab.victim ?? "Soldier"} caught at #
+                    {r.firstBackstab.sequence}
+                  </a>
+                ) : (
+                  "None recorded"
+                )}
+              </span>
+            ))}
           </p>
           <label>
             Blue choice{" "}
@@ -216,7 +239,6 @@ export function Inspect({
           </button>
         </>
       )}
-      {message && <p role="status">{message}</p>}
     </div>
   )
 }

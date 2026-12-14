@@ -70,7 +70,9 @@ export function usePrivateDraft(
         const draft = await openDraft(secret, value)
         if (!cancelled) {
           setSaved(draft)
-          setStatus("Private draft available on this browser.")
+          setStatus(
+            "Private draft available. Recover it before editing. New edits replace it.",
+          )
         }
       } catch {
         if (!cancelled)
