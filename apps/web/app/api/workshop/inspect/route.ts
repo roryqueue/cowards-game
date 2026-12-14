@@ -1,10 +1,13 @@
-import { parsePracticeChronicle } from "../../../matches/server.js"
 import {
   workshopOwner,
   readRecentSolo,
   readPracticeChronicle,
 } from "../../../../lib/local-workshop.js"
-import { buildReadyReplayFromStoredChronicle } from "../../../matches/replay-ready.js"
+import {
+  buildReadyReplayFromStoredChronicle,
+  parsePracticeChronicle,
+  LOCAL_WORKSHOP_PLAYER_ID,
+} from "../../../matches/replay-ready.js"
 import { summarizeSolo } from "../../../workshop/solo-review.js"
 
 const headers = { "cache-control": "private, no-store" }
@@ -28,7 +31,7 @@ export async function GET(request: Request) {
       await readPracticeChronicle(id, process.env),
     )
     const { artifact, metadata } = stored
-    const blue = "player:workshop-local"
+    const blue = LOCAL_WORKSHOP_PLAYER_ID
     if (
       metadata.bottomPlayerId !== blue ||
       metadata.topPlayerId !== run.summary.matches[0]?.topPlayerId ||
