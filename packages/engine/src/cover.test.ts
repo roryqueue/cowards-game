@@ -158,8 +158,8 @@ it("staged sideways Push has identical inputs for ground, terrain or an occupant
   const occupied = staged(at(8, 6, 5), at(9, 7, 5))
   const terrain = { ...empty, terrainStones: [{ x: 7, y: 5 }] }
   const seen = observe(empty)
-  expect(seen).toEqual(observe(occupied))
-  expect(seen).toEqual(observe(terrain))
+  for (const other of [occupied, terrain])
+    expect(JSON.stringify(observe(other))).toBe(JSON.stringify(seen))
   expect(seen.awarenessGrid.cells[14]).toEqual({
     dx: 2,
     dy: 0,
@@ -170,7 +170,7 @@ it("staged sideways Push has identical inputs for ground, terrain or an occupant
   expect(CoveredSoldierBrainInputV1Schema.safeParse(seen).success).toBe(true)
   expect(SoldierBrainInputV119Schema.safeParse(seen).success).toBe(false)
   for (const extra of [{ facing: "UP" }, { owner: "blue" }, { dx: 1 }]) {
-    const bad = structuredClone(seen)
+    const bad = globalThis.structuredClone(seen)
     Object.assign(bad.awarenessGrid.cells[14]!, extra)
     expect(CoveredSoldierBrainInputV1Schema.safeParse(bad).success).toBe(false)
   }

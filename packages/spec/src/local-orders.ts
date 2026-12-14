@@ -1,8 +1,14 @@
 import { z } from "zod"
 import { StrategyResultSchema } from "./schemas.js"
 import type { BoardBounds } from "./types.js"
-
 import type { LocalOrderContract } from "./local-settings.js"
+
+export {
+  localOrderContracts,
+  matchOrders,
+  revisionOrders,
+  type LocalOrderContract,
+} from "./local-settings.js"
 
 // Zod record reconstruction can omit prototype keys. Check raw own
 // fields before any object schema has a chance to rebuild the value.
