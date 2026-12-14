@@ -34,6 +34,18 @@ it("rejects public inspection, never synthesizes private cells and matches condi
     ),
   }
   expect(samePosition(before, clone)).toBe(true)
+  const cover = {
+    ...clone,
+    revision: "revision:structured-v1:full-cover-v1:one",
+    opponentRevision: clone.opponentRevision.replace(
+      ":structured-v1:",
+      ":structured-v1:full-cover-v1:",
+    ),
+  }
+  expect(samePosition(before, cover)).toBe(true)
+  expect(samePosition(before, { ...cover, revision: clone.revision })).toBe(
+    false,
+  )
   expect(
     samePosition(before, {
       ...clone,

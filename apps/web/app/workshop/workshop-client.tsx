@@ -7,6 +7,13 @@ import type {
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
 } from "@cowards/spec"
+import {
+  isLocalVisibility,
+  revisionVisibility,
+  visibilityLabels,
+  type LocalVisibility,
+} from "@cowards/spec/local-settings"
+import { peekSource } from "./peek.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
 import { usePrivateDraft } from "./private-draft.js"
@@ -163,6 +170,7 @@ export function WorkshopClient({
   )
   const [orderContract, setOrderContract] =
     useState<LocalOrderContract>("json-v1")
+  const [visibility, setVisibility] = useState<LocalVisibility>("clear-v1")
   const structured = orderContract === "structured-v1"
   const [isDirty, setIsDirty] = useState(false)
   // Preserve the unload warning even when browser storage is unavailable.
@@ -198,6 +206,7 @@ export function WorkshopClient({
     source,
     sourceFormat,
     orderContract,
+    visibility,
     label,
     notes,
   })
@@ -397,6 +406,9 @@ export function WorkshopClient({
   const selectedRevision = revisions.find(
     (revision) => revision.id === selectedRevisionId,
   )
+  const practiceVisibility = selectedRevision
+    ? revisionVisibility(selectedRevision.id)
+    : visibility
   const structuredPractice = selectedRevision
     ? selectedRevision.id.includes(":structured-v1:")
     : structured
@@ -476,6 +488,7 @@ export function WorkshopClient({
           source: nextSource,
           sourceFormat: format,
           ...(structured ? { orderContract } : {}),
+          ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
       })
       const body = (await response.json()) as {
@@ -579,7 +592,9 @@ export function WorkshopClient({
     contract: LocalOrderContract = "json-v1",
   ) => {
     const template =
-      contract === "structured-v1" && original.structuredSource
+      contract === "structured-v1" &&
+      original.structuredSource &&
+      original.source !== peekSource
         ? {
             ...original,
             source: original.structuredSource,
@@ -593,7 +608,11 @@ export function WorkshopClient({
     replacePracticeDraft()
     focusSource()
     setOrderContract(contract)
-    setSelectedTemplateId(contract === "structured-v1" ? "" : template.id)
+    setSelectedTemplateId(
+      contract === "structured-v1" || template.source === peekSource
+        ? ""
+        : template.id,
+    )
     setSelectedAdvancedId("")
     setSelectedStarterId("")
     setSelectedSampleId("")
@@ -720,6 +739,7 @@ export function WorkshopClient({
         body: JSON.stringify({
           ...(checked ?? { source, sourceFormat, label, notes }),
           ...(structured ? { orderContract } : {}),
+          ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
       })
       const body = (await response.json()) as {
@@ -889,6 +909,7 @@ export function WorkshopClient({
     setOrderContract(
       revisionId.includes(":structured-v1:") ? "structured-v1" : "json-v1",
     )
+    setVisibility(revisionVisibility(revisionId))
     setSource(body)
     setReference(body)
     const language = normalizeEditorSourceFormat(saved.sourceFormat)
@@ -1239,6 +1260,7 @@ export function WorkshopClient({
                   onClick={() => {
                     const item = draft.saved!
                     onSourceChange(item.source)
+                    setVisibility(item.visibility ?? "clear-v1")
                     setOrderContract(item.orderContract ?? "json-v1")
                     setSourceFormat(item.sourceFormat)
                     setLabel(item.label)
@@ -1415,6 +1437,72 @@ export function WorkshopClient({
                     <option value="structured-v1">Structured orders</option>
                   </select>
                 </label>
+                <label>
+                  <span className="workshop-label">Visibility</span>
+                  <select
+                    autoComplete="off"
+                    value={visibility}
+                    disabled={!editorReady || quick || submitting}
+                    onChange={(e) => {
+                      const next = e.target.value
+                      if (!isLocalVisibility(next)) return
+                      onSourceChange(source)
+                      setVisibility(next)
+                      setValidation(null)
+                      setValidationSource("")
+                    }}
+                  >
+                    {Object.entries(visibilityLabels).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="workshop-muted">
+                  {visibility === "clear-v1"
+                    ? "Clear shows all 25 cells."
+                    : visibility === "stone-cover-v1"
+                      ? "Adjacent terrain stones and STONE Soldiers on either side block sight."
+                      : "Adjacent terrain stones and all STONE and ACTIVE Soldiers on either side block sight."}{" "}
+                  The commander sees the whole board at Round selection.
+                  Changing visibility keeps your code.
+                </p>
+                {visibility !== "clear-v1" && (
+                  <div className={styles.hint}>
+                    <span>
+                      Each Cycle, look for <code>UNKNOWN</code> on the outer
+                      ring of the 5×5 grid. A straight blocker hides three cells
+                      behind it, a diagonal hides one. Walls stay visible. A
+                      hidden square may be empty or occupied.
+                    </span>
+                    <span>
+                      Peek tries a sidestep when it cannot see two squares
+                      ahead. Try Standard Cross, then inspect the next Cycle.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!editorReady || quick || submitting}
+                      onClick={() => {
+                        const ts = initialData.templates.find(
+                          (t) => t.sourceFormat === "typescript",
+                        )
+                        if (ts)
+                          applyTemplate(
+                            {
+                              ...ts,
+                              source: peekSource,
+                              structuredSource: peekSource,
+                              label: "Peek · TypeScript",
+                            },
+                            orderContract,
+                          )
+                      }}
+                    >
+                      Load Peek · TypeScript
+                    </button>
+                  </div>
+                )}
                 {structured ? (
                   <div className={styles.hint}>
                     <span>
@@ -1645,14 +1733,17 @@ export function WorkshopClient({
           </section>
 
           {localPractice &&
-            (structuredPractice ? (
+            (structuredPractice || practiceVisibility !== "clear-v1" ? (
               <section className="workshop-panel">
-                <h2 className="workshop-heading">Structured orders</h2>
+                <h2 className="workshop-heading">
+                  {structuredPractice ? "Structured orders" : "JSON"} ·{" "}
+                  {visibilityLabels[practiceVisibility]}
+                </h2>
                 <p>
                   Play Cautious or Reckless in a single Match, or pair two
-                  Structured orders revisions in{" "}
+                  revisions with matching orders and visibility in{" "}
                   <a href="/competitions">Competitions</a>. Practice series use
-                  JSON.
+                  JSON and Clear.
                 </p>
               </section>
             ) : (
@@ -1919,6 +2010,9 @@ export function WorkshopClient({
                       {revision.id.includes(":structured-v1:")
                         ? " · Structured orders"
                         : ""}
+                      {localPractice &&
+                        " · " +
+                          visibilityLabels[revisionVisibility(revision.id)]}
                     </button>
                     <p className="workshop-muted">
                       {new Date(revision.createdAt).toLocaleString()} ·{" "}
@@ -2239,9 +2333,13 @@ export function WorkshopClient({
             >
               Submit revision
             </button>
-            {localPractice && !structuredPractice && (
-              <a href="#practice-series">Compare revisions over 20 Matches →</a>
-            )}
+            {localPractice &&
+              !structuredPractice &&
+              practiceVisibility === "clear-v1" && (
+                <a href="#practice-series">
+                  Compare revisions over 20 Matches →
+                </a>
+              )}
             {!localPractice && (
               <>
                 {" "}
@@ -2294,6 +2392,9 @@ export function WorkshopClient({
                       {revision.id.includes(":structured-v1:")
                         ? " · Structured orders"
                         : ""}
+                      {localPractice &&
+                        " · " +
+                          visibilityLabels[revisionVisibility(revision.id)]}
                       {localPractice && revision.label
                         ? ` · ${sourceFormatLanguageLabel(revision.sourceFormat)} · ${revision.sourceHash.slice(0, 10)}`
                         : ""}

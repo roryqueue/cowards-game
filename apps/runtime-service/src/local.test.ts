@@ -321,6 +321,27 @@ def soldier_brain(data):
     60000,
   )
 
+  it("rejects mismatched cover before a container can see the other revision's inputs", () => {
+    for (const [a, b] of [
+      ["full-cover-v1:", ""],
+      ["stone-cover-v1:", "full-cover-v1:"],
+    ]) {
+      const left = { ...bottom, id: "rev:" + a + "blue" }
+      const right = { ...top, id: "rev:" + b + "orange" }
+      expect(() =>
+        admitPractice({
+          ...request,
+          match: {
+            ...match,
+            bottomStrategyRevisionId: left.id,
+            topStrategyRevisionId: right.id,
+          },
+          strategies: { bottom: left, top: right },
+        }),
+      ).toThrow(/visibility/)
+    }
+  })
+
   it("rejects altered execution parameters and stale artifacts before launching Docker", () => {
     expect(admitPractice(request).match.initialInitiativePlayerId).toBe(
       match.bottomPlayerId,

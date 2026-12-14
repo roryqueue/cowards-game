@@ -1,6 +1,36 @@
+import {
+  localRevisionModifiers,
+  revisionVisibility,
+  revisionOrders,
+} from "@cowards/spec/local-settings"
+import type { FullBoardSnapshot } from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
 import { matchStory, stats } from "../matches/[matchId]/replay/match-story.js"
 import { getOwnerAwarenessGridInspection } from "../matches/[matchId]/replay/replay-state.js"
+
+// Render the public snapshot independently of the owner observation.
+// A missing observation never falls back to the actual board.
+export function boardCell(
+  board: FullBoardSnapshot,
+  soldier: string,
+  x: number,
+  y: number,
+) {
+  const { minX, maxX, minY, maxY } = board.bounds
+  if (x < minX || x > maxX || y < minY || y > maxY) return { contents: "WALL" }
+  if (board.terrainStones.some((p) => p.x === x && p.y === y))
+    return { contents: "TERRAIN_STONE" }
+  const piece = board.soldiers.find(
+    (s) => s.position?.x === x && s.position.y === y,
+  )
+  if (!piece) return { contents: "EMPTY" }
+  const side = board.soldiers.find((s) => s.id === soldier)?.ownerPlayerId
+  return {
+    contents:
+      (piece.ownerPlayerId === side ? "FRIENDLY_" : "ENEMY_") + piece.status,
+    facing: piece.facing ?? undefined,
+  }
+}
 
 export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
   const story = matchStory(data)
@@ -20,7 +50,10 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
       entry.context.actingPlayerId !== metadata.bottomPlayerId
     )
       return []
-    const soldier = states[index]?.board.soldiers.find(
+    const observation = owner.timeline[index - 1]
+    const state = states[index - 1]
+    if (!state || state.sequence !== entry.sequence - 1) return []
+    const soldier = state.board.soldiers.find(
       (s) =>
         s.id === entry.context.soldierId &&
         s.ownerPlayerId === metadata.bottomPlayerId,
@@ -33,16 +66,22 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
         : null
     if (!action || typeof action !== "object" || Array.isArray(action))
       return []
-    const observation = owner.timeline[index - 1]
     const grid =
       observation?.type === "AWARENESS_GRID_OBSERVED" &&
       observation.context.actingPlayerId === metadata.bottomPlayerId &&
+      observation.sequence === state.sequence &&
+      observation.context.activationId === entry.context.activationId &&
+      observation.context.cycleIndex === entry.context.cycleIndex &&
       observation.context.soldierId === soldier.id
         ? getOwnerAwarenessGridInspection(owner, observation)
         : null
     return [
       {
         sequence: entry.sequence,
+        phase: entry.context.phaseNumber,
+        round: entry.context.roundNumber,
+        cycle: entry.context.cycleIndex,
+        board: grid ? state.board : null,
         soldier: soldier.id,
         position: soldier.position,
         facing: soldier.facing,
@@ -95,11 +134,16 @@ function sameOpponent(a: SoloReview, b: SoloReview) {
   )
     return false
   const base = (r: SoloReview) => {
-    const match = /^strategy-revision:(structured-v1:)?([0-9a-f]{64})$/.exec(
-      r.opponentRevision,
-    )
-    return match && Boolean(match[1]) === r.revision.includes(":structured-v1:")
-      ? match[2]
+    const prefix =
+      "strategy-revision:" +
+      localRevisionModifiers(
+        revisionOrders(r.revision),
+        revisionVisibility(r.revision),
+      )
+    const digest = r.opponentRevision.slice(prefix.length)
+    return r.opponentRevision.startsWith(prefix) &&
+      /^[0-9a-f]{64}$/.test(digest)
+      ? digest
       : null
   }
   return !!base(a) && base(a) === base(b)

@@ -10,18 +10,27 @@ test.skip(
 )
 test.use({ trace: "off" })
 
-for (const scenario of ["edit", "exception", "contact", "structured"]) {
+for (const scenario of [
+  "edit",
+  "exception",
+  "contact",
+  "structured",
+  "stone",
+]) {
+  const stone = scenario === "stone"
   const structured = scenario === "structured"
   const failure = scenario === "exception"
   const contact = scenario === "contact"
   test(
-    structured
-      ? "Guest Structured orders play against a compatible opponent"
-      : failure
-        ? "Thrown Strategy exception yields a public violation replay"
-        : contact
-          ? "Vanguard Pressure and Reckless provide all three contact examples"
-          : "Edited revision completes a Go-owned practice Match and replays after reload",
+    stone
+      ? "Guest Stone cover runs JSON from a canonical start"
+      : structured
+        ? "Guest Structured orders play against a compatible opponent"
+        : failure
+          ? "Thrown Strategy exception yields a public violation replay"
+          : contact
+            ? "Vanguard Pressure and Reckless provide all three contact examples"
+            : "Edited revision completes a Go-owned practice Match and replays after reload",
     async ({ page }) => {
       test.setTimeout(300_000)
       const marker = "private-editor-" + randomUUID()
@@ -34,6 +43,14 @@ for (const scenario of ["edit", "exception", "contact", "structured"]) {
       await expect(
         page.getByText("Ready to submit", { exact: true }),
       ).toHaveCount(0)
+      if (stone) {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page
+          .getByRole("combobox", { name: "Visibility", exact: true })
+          .selectOption("stone-cover-v1")
+        page.once("dialog", (d) => d.accept())
+        await page.getByRole("button", { name: /Load Peek/ }).click()
+      }
       if (structured) {
         await page.setViewportSize({ width: 390, height: 844 })
         await page
@@ -63,7 +80,7 @@ for (const scenario of ["edit", "exception", "contact", "structured"]) {
       })
       const draft = await editor.inputValue()
       const source =
-        failure || contact || structured
+        failure || contact || structured || stone
           ? draft + "\n// " + marker
           : draft.replace(
               "input.soldierMemory",
@@ -84,6 +101,7 @@ for (const scenario of ["edit", "exception", "contact", "structured"]) {
       const revision = await revisionResponse
       expect(revision.status()).toBe(201)
       const revisionId = (await revision.json()).revision.id
+      expect(revisionId.includes(":stone-cover-v1:")).toBe(stone)
       expect(revisionId.includes(":structured-v1:")).toBe(structured)
       await expect(page.getByText("Revision submitted")).toBeVisible()
       const launchResponse = page.waitForResponse(
@@ -149,6 +167,7 @@ for (const scenario of ["edit", "exception", "contact", "structured"]) {
         "strategySource",
         "rawRuntimeDetails",
         "awarenessGrid",
+        "UNKNOWN",
       ]) {
         expect(html.includes(name), "Public response exposed " + name).toBe(
           false,

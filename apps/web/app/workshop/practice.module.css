@@ -240,7 +240,7 @@
   padding: 12px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  max-height: 480px;
+  max-height: 640px;
   overflow: auto;
 }
 .position h3 {
@@ -249,6 +249,20 @@
 .position a {
   display: inline-block;
   padding: 4px;
+}
+.sight {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 190px));
+  gap: 12px;
+  margin-top: 8px;
+}
+.cells [data-shadow="true"] {
+  outline: 2px dashed #76590b;
+  outline-offset: -2px;
+}
+.cells [data-unit="UNKNOWN"] {
+  background: #fff0c0;
+  color: #543702;
 }
 .cells {
   display: grid;

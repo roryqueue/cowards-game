@@ -1,5 +1,10 @@
+import {
+  revisionVisibility,
+  visibilityLabels,
+} from "@cowards/spec/local-settings"
 import { useState } from "react"
 import {
+  boardCell,
   firstDifference,
   samePosition,
   type SoloReview,
@@ -24,6 +29,65 @@ async function source(id: string) {
   if (!r.ok) throw Error()
   return r.text()
 }
+type Choice = SoloReview["actions"][number]
+function Sight({ move }: { move: Choice }) {
+  const { cells, board, position } = move
+  if (!cells || !board) return <p>Observation unavailable for this Action.</p>
+
+  const glyphs: Record<string, string> = {
+    UNKNOWN: "?",
+    EMPTY: "·",
+    WALL: "×",
+    TERRAIN_STONE: "#",
+    FRIENDLY_STONE: "◆",
+    ENEMY_STONE: "◆",
+    UP: "↑",
+    DOWN: "↓",
+    LEFT: "←",
+    RIGHT: "→",
+  }
+  return (
+    <>
+      <div className={styles.sight}>
+        {["Actual board", "Recorded perception"].map((label, i) => (
+          <div key={label}>
+            <strong>{i ? "Soldier saw" : "Actual board"}</strong>
+            <div className={styles.cells} aria-label={label} role="group">
+              {cells.map((c) => {
+                const x = position.x + c.dx,
+                  y = position.y + c.dy
+                const { contents, facing } = i
+                  ? c
+                  : boardCell(board, move.soldier, x, y)
+                const description = [`(${x}, ${y})`, contents, facing]
+                  .filter(Boolean)
+                  .join(" ")
+                return (
+                  <span
+                    key={c.key}
+                    aria-label={description}
+                    title={description}
+                    style={{ gridRow: c.dy + 3, gridColumn: c.dx + 3 }}
+                    data-unit={contents.split("_")[0]}
+                    data-shadow={c.contents === "UNKNOWN"}
+                  >
+                    {glyphs[contents] ?? glyphs[facing ?? ""] ?? "●"}
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <small>
+        Center is your Soldier. Blue is friendly, orange is enemy. ? obscured ·
+        empty × wall # terrain ◆ STONE. Outlines mark the same hidden squares on
+        both grids.
+      </small>
+    </>
+  )
+}
+
 function Position({
   review,
   index,
@@ -42,7 +106,8 @@ function Position({
         {review.revision.includes(":structured-v1:")
           ? "Structured orders"
           : "JSON"}{" "}
-        · {review.revision.slice(-8)}
+        · {visibilityLabels[revisionVisibility(review.revision)]} ·{" "}
+        {review.revision.slice(-8)}
       </strong>
       <h3>
         {review.result} · {review.active} ACTIVE left for Blue
@@ -58,49 +123,19 @@ function Position({
       {move ? (
         <>
           <p>
+            Phase {move.phase} · Round {move.round} · Cycle{" "}
+            {(move.cycle ?? 0) + 1}
+            <br />
             {move.soldier} at ({move.position.x}, {move.position.y}), facing{" "}
             {move.facing} → <strong>{move.action}</strong>
           </p>
+          <a href={replay + "?sequence=" + (move.sequence - 1)}>
+            Before #{move.sequence}
+          </a>{" "}
           <a href={replay + "?sequence=" + move.sequence}>
             View Action #{move.sequence}
           </a>
-          {move.cells ? (
-            <>
-              <div className={styles.cells} aria-label="Recorded perception">
-                {move.cells.map((c) => (
-                  <span
-                    key={c.key}
-                    title={c.contents + " " + (c.facing ?? "")}
-                    style={{ gridRow: c.dy + 3, gridColumn: c.dx + 3 }}
-                    data-unit={c.contents.split("_")[0]}
-                  >
-                    {c.contents === "EMPTY"
-                      ? "·"
-                      : c.contents === "WALL"
-                        ? "×"
-                        : c.contents.includes("STONE")
-                          ? "◆"
-                          : c.facing
-                            ? (
-                                {
-                                  UP: "↑",
-                                  DOWN: "↓",
-                                  LEFT: "←",
-                                  RIGHT: "→",
-                                } as Record<string, string>
-                              )[c.facing]
-                            : "●"}
-                  </span>
-                ))}
-              </div>
-              <small>
-                Center is this Soldier. Blue is friendly, orange is enemy. ×
-                wall · ◆ STONE
-              </small>
-            </>
-          ) : (
-            <p>Observation unavailable for this Action.</p>
-          )}
+          <Sight move={move} />
         </>
       ) : (
         <p>No recorded Action here.</p>
@@ -158,6 +193,18 @@ export function Inspect({
       setBusy(false)
     }
   }
+  const choices = Array.from(
+    { length: Math.max(0, ...pair.map((r) => r.actions.length)) },
+    (_, i) => ({
+      sequence:
+        pair.at(-1)?.actions[i]?.sequence ?? pair[0]?.actions[i]?.sequence,
+      hidden: pair.some((r) =>
+        r.actions[i]?.cells?.some((c) => c.contents === "UNKNOWN"),
+      ),
+    }),
+  )
+  const nextHidden = choices.findIndex((c, i) => i > index && c.hidden)
+  const firstHidden = choices.findIndex((c) => c.hidden)
   return (
     <div className={styles.inspect}>
       {message && <p role="status">{message}</p>}
@@ -178,7 +225,7 @@ export function Inspect({
             {pair.length === 2
               ? pair[0]?.opponentRevision === pair[1]?.opponentRevision
                 ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
-                : "Different order formats. Same arena, side, initiative and opponent code. The same choice number may show different positions."
+                : "Different local settings. Same arena, side, initiative and opponent code. The same choice number may show different positions."
               : ""}
           </p>
           <p>
@@ -209,17 +256,32 @@ export function Inspect({
               value={index}
               onChange={(e) => setIndex(Number(e.target.value))}
             >
-              {Array.from(
-                { length: Math.max(...pair.map((r) => r.actions.length)) },
-                (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
-                ),
-              )}
+              {choices.map(({ sequence, hidden }, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · #{sequence}
+                  {hidden ? " · ?" : ""}
+                </option>
+              ))}
             </select>
           </label>
-          <div className={styles.columns}>
+          {firstHidden >= 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setIndex(nextHidden < 0 ? firstHidden : nextHidden)
+              }
+            >
+              Next obscured view
+            </button>
+          )}
+          <div
+            className={styles.columns}
+            style={
+              pair.length === 1
+                ? { gridTemplateColumns: "minmax(0,1fr)" }
+                : undefined
+            }
+          >
             {pair.map((r, i) => (
               <Position
                 key={r.id}

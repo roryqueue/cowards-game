@@ -1,7 +1,12 @@
-import type { LocalOrderContract } from "@cowards/spec"
+import {
+  isLocalVisibility,
+  type LocalVisibility,
+  type LocalOrderContract,
+} from "@cowards/spec/local-settings"
 import { useEffect, useState } from "react"
 
 type Draft = {
+  visibility?: LocalVisibility | undefined
   orderContract?: LocalOrderContract | undefined
   source: string
   sourceFormat: "typescript" | "python" | "rust" | "zig"
@@ -42,6 +47,7 @@ export async function openDraft(secret: string, value: string): Promise<Draft> {
   )
   const draft = JSON.parse(new TextDecoder().decode(decrypted))
   if (
+    (draft?.visibility !== undefined && !isLocalVisibility(draft.visibility)) ||
     (draft?.orderContract !== undefined &&
       !["json-v1", "structured-v1"].includes(draft.orderContract)) ||
     !["typescript", "python", "rust", "zig"].includes(draft?.sourceFormat) ||
@@ -58,7 +64,7 @@ export function usePrivateDraft(
   key: string | undefined,
   handle: string | null | undefined,
   dirty: boolean,
-  { source, sourceFormat, label, notes, orderContract }: Draft,
+  { source, sourceFormat, label, notes, orderContract, visibility }: Draft,
 ) {
   const slot = "cg:draft:" + handle
   const [saved, setSaved] = useState<Draft | null>(null)
@@ -93,7 +99,14 @@ export function usePrivateDraft(
   useEffect(() => {
     if (!key || !dirty) return
     let cancelled = false
-    const draft = { source, sourceFormat, label, notes, orderContract }
+    const draft = {
+      source,
+      sourceFormat,
+      label,
+      notes,
+      orderContract,
+      visibility,
+    }
     setStatus("Saving draft…")
     void seal(key, draft)
       .then((value) => {
@@ -115,6 +128,7 @@ export function usePrivateDraft(
     label,
     notes,
     orderContract,
+    visibility,
     key,
     slot,
     serial,

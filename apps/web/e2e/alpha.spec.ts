@@ -814,3 +814,65 @@ test("Structured orders survive editing, private recovery, practice and a matchi
     await phone.close()
   }
 })
+
+test("Full cover keeps the actual board and recorded sight together for the owner alone", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(360000)
+  await register(page)
+  await page.goto("/workshop")
+  const sight = page.getByRole("combobox", { name: "Visibility", exact: true })
+  await expect(sight).toHaveValue("clear-v1")
+  await page
+    .getByRole("combobox", { name: "Order format", exact: true })
+    .selectOption("structured-v1")
+  await sight.selectOption("full-cover-v1")
+  page.once("dialog", (d) => d.accept())
+  await page.getByRole("button", { name: /Load Peek/ }).click()
+  const blue = await submit(page, "typescript", true)
+  expect(blue.id).toContain(":structured-v1:full-cover-v1:")
+  await practice(page, true)
+  const id = decodeURIComponent(new URL(page.url()).pathname.split("/")[2]!)
+  expect(await page.content()).not.toMatch(
+    /awarenessGrid|UNKNOWN|objectivePayload|soldierMemory|strategyMemory/,
+  )
+  const endpoint = "/api/workshop/inspect?match=" + encodeURIComponent(id)
+  const other = await browser.newPage()
+  try {
+    expect((await other.request.get(endpoint)).status()).toBe(404)
+    await register(other)
+    expect((await other.request.get(endpoint)).status()).toBe(404)
+    expect((await other.request.get(blue.url)).ok()).toBe(false)
+  } finally {
+    await other.close()
+  }
+  const response = await page.request.get(endpoint)
+  expect(response.ok()).toBe(true)
+  const review = await response.json()
+  expect(review.actions[0].board.soldiers).toHaveLength(16)
+  expect(review.actions[0].cells[14]).toMatchObject({ contents: "UNKNOWN" })
+  expect(review.actions[0].cells[14]).not.toHaveProperty("facing")
+  await page.goto("/workshop")
+  await page.getByRole("button", { name: "Inspect my decisions" }).click()
+  const actual = page.getByLabel("Actual board", { exact: true })
+  const seen = page.getByLabel("Recorded perception")
+  await expect(seen.locator("span")).toHaveCount(25)
+  await expect(actual.locator("span").nth(14)).toHaveAttribute(
+    "data-unit",
+    "FRIENDLY",
+  )
+  await expect(seen.locator("span").nth(14)).toHaveText("?")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("button", { name: "Next obscured view" }).click()
+  await expect(actual).toBeVisible()
+  await expect(seen).toBeVisible()
+  expect(
+    await page.evaluate(() => window.document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
+  await page
+    .getByRole("link", { name: /Before #/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/replay\?sequence=\d+/)
+})
