@@ -22,11 +22,40 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 2. Choose **Watch a recorded Match**. This is a real unranked Smoke Match. Try **Play highlights**, then **First Backstab** and **See before**. Who left their back exposed? **Show result** reveals the change. **Skip idle events** affects playback only. Steps and the slider still visit every event. Copy **Link to #…** to share that public position on this installation.
 3. Choose **Play this Strategy**, then sign in or register. **Run Vanguard vs Reckless** validates, saves an immutable TypeScript revision and starts one Match. You’re Blue. While it runs you can read the code. **Watch latest Match** opens the replay. Expand **Final result** for both teams’ totals, before and after positions and a suggestion.
 4. Choose **Edit Strategy** or **Rematch** on a recent solo replay. The Workshop loads a copy and selects the same setup. Try **Change centerBias to 8** or edit the number yourself. A higher value favors the center. Will Orange get caught in the first Backstab instead of Blue? Choose **Save & run**, then **Compare revisions**. Compare the first different Soldier or Action, the two outcomes, the linked events and the source diff. A win can stay a win even if the route changes.
-5. **Inspect my decisions** shows recorded observations for your side. **Test draft from this start** runs a new Match from the same opening. A later position is not guaranteed to recur. The inspection and comparison tools use your last 12 solo Matches. A comparison needs another revision against the same opponent revision, on the same arena, side and initiative. For all four starts, try the **Challenge trail** in Practice series.
+5. **Inspect my decisions** shows recorded observations for your side. **Test draft from this start** runs a new Match from the same opening. A later position is not guaranteed to recur. The inspection and comparison tools use your last 12 solo Matches. A comparison needs another revision on the same arena, side and initiative against the same opponent revision or its identical cross-format copy. For all four starts, try the **Challenge trail** in Practice series.
 
 Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels completion. To resume after a reload choose **Recover draft**. A signed-in browser keeps one encrypted recovery copy per account, including the label and notes. Editing a new draft replaces it. Recovery requires browser storage and the same running server. Only submitted revisions survive a server restart. Guest practice has no private recovery. Use separate profiles for different players.
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
+
+## Try Structured orders
+
+JSON stays selected by default. In the local Workshop, **Order format → Structured orders** loads a Scout in your chosen language. The format menu replaces the draft. **Keep code and switch to …** retains it for editing. A saved Strategy Revision keeps its original format.
+
+The Strategy sees the whole board when choosing Soldiers for the Round. Give each selected Soldier a `soldierId` and optionally one objective.
+
+```json
+{
+  "soldierId": "bottom-soldier-3",
+  "objective": { "targetX": 7, "targetY": 4, "signal": 3 }
+}
+```
+
+Use exactly these three integer fields. Check each coordinate against the current board’s inclusive minimum and maximum after contraction. Occupied squares and terrain are fine. Signals range from 0 to 15. You decide what they mean. Omit `objective` for no advice. Zero is a signal. Null, extra fields and strings are invalid. Only the first Round quota of orders counts, within the usual transport limits.
+
+The Scout heads for (5,5). With signal 1 it turns to face a blocker instead of advancing. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
+
+**Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON.
+
+A 12×12 board allows 2,304 messages plus omission per selected Soldier. That shrinks with the board. Coordinates can form a codebook. Selection, ordering, memory and visible behavior can still convey information. Public replays keep the objective, code and private memories hidden.
+
+### Compare the formats
+
+Use the [disposable playtest setup](playtest.md#prepare-and-reset) and a fresh account. Allow 10 minutes per format and swap which goes first between players. Load the Scout, then use **Keep code and switch to JSON** if JSON goes first. Use Smoke and Reckless both times.
+
+1. Ask “Can you get two Soldiers to approach the same enemy from different directions? What should they do if one route closes?” Give equal time to edit and play. Note time to first working attempt, queue delays and where help was needed.
+2. Watch the replay. Ask “What surprised you? Show me the decision that explains it.” Use **Rematch**, keep the code and switch formats. Adapt the objective if necessary. Run again, then **Compare revisions**. These two built-in opponents use identical code in either format.
+3. Ask “Which version would you spend another ten minutes improving, if either? What would you change?” Record preference, explanation and voluntary edits separately from wins. Note whether time went into tactics or packing data.
 
 ## Credentials and resource limits
 
@@ -91,7 +120,7 @@ flowchart TD
   Web -->|public replay projection| Players
 ```
 
-Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The local compiler and runner use Python 3.13.18. Validation selects the Python 3.9 grammar for existing Strategies. Diagnostics and interpreter behavior can still differ from the older image. Existing Chronicles remain available for replay. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and an objective payload to 1 KiB. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
+Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The local compiler and runner use Python 3.13.18. Validation selects the Python 3.9 grammar for existing Strategies. Diagnostics and interpreter behavior can still differ from the older image. Existing Chronicles remain available for replay. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and a JSON objective payload to 1 KiB. Structured orders also enforce the three-field limit. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
 
 ## Feature support
 
@@ -102,7 +131,7 @@ Each side has a separate Docker container and a fresh process per call. The comp
 | Rust       | Rust 1.95.0 to WASI, Wasmtime 45           | Yes             | Yes                                | Yes                        | Yes           | No      |
 | Zig        | Zig 0.16.0 to WASI, Wasmtime 45            | Yes             | Yes                                | Yes                        | Yes           | No      |
 
-This table describes the implemented paths. See [verification results](../.planning/v1.39.md) for the combinations exercised. The current engine and historical replay decoders are unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
+The table covers JSON. Structured orders support all four languages for single practice Matches and competitions. See [verification results](../.planning/v1.39.md) for the combinations exercised. Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
 
 ## Measure player wait
 
