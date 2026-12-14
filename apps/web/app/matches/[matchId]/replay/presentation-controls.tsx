@@ -49,6 +49,7 @@ export function usePresentation(local: boolean, look: Presentation) {
       <label>
         Motion{" "}
         <select
+          aria-label="Motion"
           value={motion}
           onChange={(event) => {
             const mode = event.target.value as Motion

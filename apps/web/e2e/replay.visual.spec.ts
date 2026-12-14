@@ -342,3 +342,48 @@ for (const scenario of calloutScenarios) {
     )
   })
 }
+
+test("Arcade and Classic retain the same contracted position and cancel old effects", async ({
+  page,
+}) => {
+  await openScenario(page, "contraction")
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { board, sequence } = await selectEvent(page, "CONTRACTION_RESOLVED")
+  await expect(button("Classic")).toHaveAttribute("aria-pressed", "true")
+  const canvas = board.locator("canvas")
+  await expect(canvas).toHaveAttribute("data-animating", "false")
+  const classic = await canvas.screenshot()
+  const positions = () =>
+    board
+      .locator(".replay-board-proof-point")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => [
+          n.getAttribute("data-testid"),
+          n.getAttribute("style"),
+        ]),
+      )
+  const points = await positions()
+  const speed = page.getByLabel("Replay speed")
+  await speed.selectOption("4")
+  for (let i = 0; i < 3; i++) {
+    await button("Arcade").click()
+    await expect(canvas).toHaveAttribute("data-animating", "false")
+    const arcade = await canvas.screenshot()
+    expect(arcade.equals(classic)).toBe(false)
+    expect(await positions()).toEqual(points)
+    await button("Classic").click()
+    await expect(board).toBeVisible()
+    expect((await canvas.screenshot()).equals(classic)).toBe(true)
+  }
+  await expect(page.locator("canvas")).toHaveCount(1)
+  await expect(speed).toHaveValue("4")
+  await expect(page.getByRole("slider")).toHaveValue(String(sequence))
+  await expect(button("Play replay")).toBeVisible()
+  await button("Arcade").click()
+  await page.getByLabel("Motion", { exact: true }).selectOption("Off")
+  await page.reload()
+  await expect(button("Arcade")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByLabel("Motion", { exact: true })).toHaveValue("Off")
+})
