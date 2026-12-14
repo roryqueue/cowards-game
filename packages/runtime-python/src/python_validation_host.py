@@ -133,7 +133,9 @@ class StrategyValidationVisitor(ast.NodeVisitor):
 
 def validate(source):
     try:
-        tree = ast.parse(source, filename="<strategy>")
+        # Keep the submitted language at the registered Python 3.9 grammar
+        # even when the container interpreter receives security updates.
+        tree = ast.parse(source, filename="<strategy>", feature_version=(3, 9))
         compile(tree, "<strategy>", "exec")
     except SyntaxError as error:
         return {

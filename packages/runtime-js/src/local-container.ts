@@ -163,7 +163,7 @@ export const openPracticeContainer = (
     ...(wasm ? ["--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=8m"] : []),
     ...(!revision
       ? [DEFAULT_CONTAINER_SUBPROCESS_IMAGE]
-      : ["--platform=linux/amd64", "cowards-practice-runtime:v1.39"]),
+      : ["--platform=linux/amd64", "cowards-practice-runtime:v1.39.2"]),
     "node",
     "--input-type=module",
     "--eval",

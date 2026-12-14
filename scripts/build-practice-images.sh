@@ -11,6 +11,6 @@ pnpm --filter @cowards/runtime-service exec esbuild practice/validate.mjs \
   --banner:js='import { createRequire } from "node:module";const require=createRequire(import.meta.url),__filename=import.meta.filename,__dirname=import.meta.dirname;' \
   --outfile="$temp/validate.mjs"
 for image in compiler runtime; do
-  docker build --platform linux/amd64 -t "cowards-practice-$image:v1.39" \
+  docker build --platform linux/amd64 -t "cowards-practice-$image:v1.39.2" \
     -f "apps/runtime-service/practice/$image.Dockerfile" "$temp"
 done

@@ -50,7 +50,7 @@ function compile(sourceFormat: Language, source: string) {
       "--pids-limit=64",
       "--cpus=1",
       "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=192m",
-      "cowards-practice-compiler:v1.39",
+      "cowards-practice-compiler:v1.39.2",
     ],
     {
       input: JSON.stringify({ sourceFormat, source }),
