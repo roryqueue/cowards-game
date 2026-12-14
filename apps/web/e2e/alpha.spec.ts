@@ -1198,3 +1198,187 @@ test("Soldier training appends editable code or loads a solo opponent without ch
     /trainedStep|awarenessGrid|soldierMemory|strategyMemory|objectivePayload/,
   )
 })
+
+test("coach two private revisions from a public event and restore the lineup", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(420000)
+  const handle = await register(page)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const state = async () =>
+    (await page.request.get("/api/workshop/coach")).json()
+  const fits = async () =>
+    expect(
+      await page.evaluate(
+        () => window.document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true)
+  const save = button("Validate & save candidate")
+  const play = button("Run candidate from this start")
+  const changed = page.getByText(/First different Soldier or Action/)
+  const team = "Herons " + randomUUID().slice(0, 6)
+  await page.goto("/workshop")
+  await page.getByText("Coach your team →").click()
+  await page.getByLabel("Team name").fill(team)
+  await page.getByLabel("Tactical philosophy").fill("Keep an escape route")
+  await page.getByLabel("Starting lineup").selectOption("template:reckless")
+  await button("Create team").click()
+  await expect(button("Play baseline")).toBeEnabled({ timeout: 60000 })
+  const original = (await state()).notebook.current
+  await button("Play baseline").click()
+  await expect(page.getByLabel("Public event")).toBeVisible({ timeout: 140000 })
+  await fits()
+  const replay = await page
+    .getByRole("link", { name: "Watch from start ↗" })
+    .getAttribute("href")
+  await page.goto(replay!)
+  await expectFullStart(page, "arena:standard-cross:v1")
+  expect(await page.content()).not.toMatch(
+    /trainedStep|awarenessGrid|soldierMemory|strategyMemory|objectivePayload/,
+  )
+  expect(await page.content()).not.toContain(team)
+  await page.goto(replay + "?sequence=581")
+  await page.getByRole("link", { name: "Coach this moment" }).click()
+  await expect(page.getByLabel("Public event")).toBeVisible({ timeout: 30000 })
+  const sequence = new URL(page.url()).searchParams.get("sequence")
+  expect(sequence).toBe("581")
+  await expect(page.getByLabel("Public event")).toHaveValue(sequence!)
+  await page
+    .getByLabel("What should we try?")
+    .fill("Avoid close contact to guard our rear")
+  await button("Save coaching moment").click()
+  const tactic = page.getByRole("button", { name: /Give contact more space/ })
+  await tactic.click()
+  await page.getByText(/Source diff ·/).click()
+  await expect(page.getByText(/pressure.*-5/).last()).toBeVisible()
+  await save.click()
+  await play.click()
+  await expect(changed).toContainText("Blue choice 49", { timeout: 140000 })
+  await expect(
+    page.getByRole("article").filter({ hasText: "Watch current" }),
+  ).toContainText("#581")
+  await expect(
+    page.getByRole("article").filter({ hasText: "Watch candidate" }),
+  ).toContainText("#645")
+  await expect(
+    page.getByText("Blue caught from behind · 7", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("Blue caught from behind · 6", { exact: true }),
+  ).toBeVisible()
+  expect((await state()).notebook.current).toBe(original)
+  await fits()
+  await page
+    .getByLabel("Reason (optional)")
+    .fill("I still prefer the early threat")
+  await button("Keep current").click()
+  await expect(page.getByText("I still prefer the early threat")).toBeVisible({
+    timeout: 30000,
+  })
+  await page.reload()
+  await expect(page.getByText("I still prefer the early threat")).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByText("Work with an outside agent").click()
+  const preview = page.getByLabel("Coaching brief")
+  expect(await preview.inputValue()).not.toMatch(
+    /trainedStep|objectivePayload|strategyMemory|soldierMemory|awarenessGrid|password/i,
+  )
+  await page.getByLabel("Include my saved source").check()
+  const code = (await preview.inputValue()).split("My saved source\n\n")[1]!
+  expect(code).toContain("trainedStep")
+  await page.getByLabel("Include my saved source").uncheck()
+  await page.getByText(/Paste a proposed revision/).click()
+  const paste = page.getByLabel("Proposed source")
+  await paste.fill("export default {")
+  await save.click()
+  await expect(page.locator("main [role=alert]")).toContainText("validate", {
+    timeout: 45000,
+  })
+  expect((await state()).notebook.candidate).toBeNull()
+  const proposal = code.replace('"pressure": 6', '"pressure": -6')
+  await paste.fill(proposal)
+  await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
+  await fits()
+  const beforeEdit = await state()
+  const stale = await page.context().newPage()
+  await stale.goto("/workshop/coach")
+  await stale.getByText("Edit team details").click()
+  await stale.getByRole("button", { name: "Save team details" }).click()
+  await expect(stale.getByText("Team updated.")).toBeVisible()
+  await stale.close()
+  const conflict = await page.request.post("/api/workshop/coach", {
+    headers: { "x-workshop-account": handle },
+    data: {
+      action: "profile",
+      version: beforeEdit.version,
+      name: "Outdated",
+      philosophy: "Wait",
+    },
+  })
+  expect(conflict.status()).toBe(409)
+  await save.click()
+  await expect(page.locator("main [role=alert]")).toContainText("changed")
+  await expect(paste).toHaveValue(proposal)
+  page.once("dialog", (d) => d.accept())
+  await page.reload()
+  await expect(page.getByLabel("Older proposal")).toHaveValue(proposal)
+  page.once("dialog", (d) => d.accept())
+  await button("Discard saved proposal").click()
+  await paste.fill(proposal)
+  await save.click()
+  await play.click()
+  await expect(changed).toBeVisible({ timeout: 140000 })
+  await fits()
+  const candidate = (await state()).notebook.candidate
+  await page.getByLabel("Reason (optional)").fill("Try this spacing")
+  await button("Field candidate").click()
+  await expect(page.getByText("Try this spacing")).toBeVisible()
+  await page.reload()
+  expect((await state()).notebook.current).toBe(candidate)
+  await page
+    .getByRole("button", { name: /Restore Reckless/ })
+    .first()
+    .click()
+  await expect(page.getByText("Decision saved.")).toBeVisible()
+  const final = await state()
+  expect(final.notebook.current).toBe(original)
+  await page.getByText("Review room entry →").click()
+  await expect(page.getByLabel("Your revision")).toHaveValue(original)
+  await expect(button("Create and enter")).toBeVisible()
+  const other = await browser.newPage()
+  try {
+    const who = await register(other)
+    const id = final.notebook.history[1].note.opening.id
+    const match = encodeURIComponent(id)
+    expect(
+      (await other.request.get("/api/workshop/coach?match=" + match)).status(),
+    ).toBe(404)
+    expect(
+      (
+        await other.request.get("/api/workshop/inspect?match=" + match)
+      ).status(),
+    ).toBe(404)
+    await expect(
+      (await other.request.get("/api/workshop/coach")).text(),
+    ).resolves.not.toContain(team)
+    expect(
+      (
+        await other.request.post("/api/workshop/coach", {
+          headers: { "x-workshop-account": who },
+          data: {
+            action: "profile",
+            version: 0,
+            name: "Other",
+            philosophy: "Push",
+            revision: original,
+          },
+        })
+      ).status(),
+    ).toBe(404)
+    expect(who).not.toEqual(handle)
+  } finally {
+    await other.close()
+  }
+})
