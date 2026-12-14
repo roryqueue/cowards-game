@@ -117,6 +117,19 @@ export function load(dir, live = true) {
         "Schedule or entrant mismatch",
       )
     }
+  if (state.feedback && live)
+    for (const seat of seats) {
+      const path = dir + "/feedback/" + seat + "/"
+      assert.equal(
+        hash({
+          "watch.html": readFileSync(path + "watch.html", "utf8"),
+          "results.json": read(path + "results.json"),
+          "index.html": readFileSync(path + "index.html", "utf8"),
+        }),
+        state.feedback[seat],
+        "Feedback mismatch",
+      )
+    }
   return state
 }
 export const sourcePath = (dir, seat, stage) =>

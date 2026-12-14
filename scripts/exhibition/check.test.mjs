@@ -1,0 +1,202 @@
+// Local tests use a disposable directory and the already-installed Docker images.
+// None of these tests launches a Match.
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { digest } from "../balance/counterplay/schedule.mjs"
+import {
+  fixture,
+  limit,
+  opponent,
+  plan,
+  seats,
+  soldiers,
+  protocol,
+} from "./design.mjs"
+import {
+  prepare,
+  load,
+  write,
+  freeze,
+  metadata,
+  template,
+  submit,
+  locked,
+  sourcePath,
+} from "./session.mjs"
+import { condition, score, total, results } from "./results.mjs"
+import { verdict, checkStart } from "./evidence.mjs"
+import { report, feedback } from "./report.mjs"
+import { run } from "./run.mjs"
+const entries = (stage) =>
+  Object.fromEntries(
+    seats.map((seat) => {
+      const { source, meta } = fixture(seat, stage)
+      return [seat, { ...meta, sha: digest(source) }]
+    }),
+  )
+const initial = plan("initial", entries("initial"))
+const revised = plan("revision", entries("revision"))
+const final = plan("final", entries("revision"))
+test("40 unique scheduled conditions, two declared repeats and paired practice", () => {
+  const all = [...initial, ...revised, ...final]
+  assert.equal(new Set(all.map((r) => r.key)).size, 40)
+  assert.equal(new Set(all.map((r) => r.match.matchId)).size, 40)
+  assert.deepEqual(initial, plan("initial", entries("initial")))
+  const comparable = ({ arenaVariant, slot, bottom, top }) => ({
+    arenaVariant,
+    slot,
+    bottom,
+    top,
+  })
+  assert.deepEqual(initial.map(comparable), revised.map(comparable))
+  for (const key of protocol().repeats) assert(all.some((r) => r.key === key))
+  assert.equal(protocol().repeats.length, 2)
+  for (let i = 0; i < 40; i += 4)
+    assert.equal(new Set(all.slice(i, i + 4).map(condition)).size, 4)
+  for (const r of all)
+    for (const side of ["bottom", "top"])
+      assert.match(
+        r.match[side + "StrategyRevisionId"],
+        /structured-v1.*stone-cover-v1/,
+      )
+})
+test("practice opponent and other author cannot be duplicate files", () => {
+  const e = entries("initial")
+  for (const sha of [digest(opponent), e.beta.sha])
+    assert.throws(
+      () => plan("initial", { ...e, alpha: { ...e.alpha, sha } }),
+      /Duplicate/,
+    )
+})
+test("a player timeout preserves the outcome but excludes the whole group", () => {
+  const fault = verdict([
+    {
+      type: "RUNTIME_VIOLATION",
+      context: { actingPlayerId: "player:duel:b" },
+      payload: { type: "TIMEOUT" },
+    },
+    {
+      type: "MATCH_ENDED",
+      payload: { type: "WIN", winnerPlayerId: "player:duel:a" },
+    },
+  ])
+  assert.equal(fault.result, "W")
+  assert.equal(fault.status, "player violation")
+  assert.equal(fault.violations[0].type, "TIMEOUT")
+  const group = final
+    .slice(0, 4)
+    .map((r, i) => ({ ...r, status: "ok", result: "WWDL"[i] }))
+  assert.deepEqual(score(group), { wins: 2, draws: 1, losses: 1, points: 2.5 })
+  assert.equal(score(group, true).points, 1.5)
+  assert.equal(total([score(group), score(group, true)]), 0.5)
+  assert.equal(total([score(group), null]), null)
+  assert.equal(score(group.slice(1)), null)
+  for (const invalid of [
+    group[1],
+    { ...group[0], ...fault },
+    { ...group[0], status: "system timeout" },
+    { ...group[0], status: "missing" },
+  ])
+    assert.equal(score([invalid, ...group.slice(1)]), null)
+})
+test("canonical starts accept terrain permutations but reject shifted stones or clipped Soldiers", () => {
+  for (const row of [final[0], final[4]]) {
+    const board = {
+      bounds: row.arenaVariant.initialBounds,
+      terrainStones: row.arenaVariant.terrainStones.toReversed(),
+      soldiers: soldiers.map((s) => ({
+        ...s,
+        ownerPlayerId: s.id.startsWith("bottom")
+          ? row.slot.bottomPlayerId
+          : row.slot.topPlayerId,
+      })),
+    }
+    checkStart(board, row)
+    assert.throws(() =>
+      checkStart({ ...board, terrainStones: [{ x: 12, y: 1 }] }, row),
+    )
+    board.soldiers[0].position = { x: 12, y: 11 }
+    assert.throws(() => checkStart(board, row))
+  }
+})
+test("assistance cannot be passed off as model-only and labels are safe", () => {
+  const entry = { ...template, alias: "A" }
+  assert.equal(metadata(entry, "files").provenance, "self-reported")
+  for (const change of [
+    { intervention: "coach" },
+    { track: "fixture" },
+    { alias: "<script>" },
+    { model: "" },
+  ])
+    assert.throws(() => metadata({ ...entry, ...change }, "files"))
+  assert.equal(
+    metadata(
+      { ...entry, track: "human-assisted", intervention: "coach" },
+      "files",
+    ).track,
+    "human-assisted",
+  )
+})
+function session(t) {
+  const path = mkdtempSync(tmpdir() + "/exhibition-")
+  t.after(() => rmSync(path, { recursive: true, force: true }))
+  const dir = path + "/test"
+  prepare(dir, "files")
+  return dir
+}
+test("invalid TypeScript consumes its slot without disclosing private input", (t) => {
+  const dir = session(t),
+    state = load(dir)
+  write(dir + "/bad.ts", "export default { // secretSample")
+  write(dir + "/meta.json", {
+    ...template,
+    alias: "First",
+    settings: "secretSettings",
+  })
+  assert.equal(
+    submit(dir, state, "initial", "alpha", dir + "/bad.ts", dir + "/meta.json")
+      .status,
+    "validation failure",
+  )
+  assert.throws(() => freeze(dir, state, "initial"))
+  assert.throws(() => feedback(dir, state))
+  report(dir, state)
+  const html = readFileSync(dir + "/report/index.html", "utf8")
+  assert.match(html, /validation failure/)
+  assert.doesNotMatch(html, /secretSample|secretSettings/)
+})
+test("two file imports, idempotent re-import, locks, budget and frozen file substitution", (t) => {
+  const dir = session(t)
+  let state = load(dir)
+  locked(dir, () => assert.throws(() => locked(dir, () => {}), /EEXIST/))
+  for (const seat of seats) {
+    const file = dir + "/" + seat + ".txt",
+      info = file + ".json"
+    write(file, fixture(seat, "initial").source)
+    write(info, { ...template, alias: seat })
+    const first = submit(dir, state, "initial", seat, file, info)
+    assert.equal(first.status, "accepted")
+    state = load(dir)
+    assert.deepEqual(submit(dir, state, "initial", seat, file, info), first)
+    writeFileSync(file, "export default {}")
+    assert.throws(
+      () => submit(dir, state, "initial", seat, file, info),
+      /consumed/,
+    )
+    assert.throws(
+      () => submit(dir, state, "revision", seat, file, info),
+      /feedback/,
+    )
+  }
+  freeze(dir, state, "initial")
+  assert.throws(() => run(dir, state, "revision"), /Freeze/)
+  assert(results(dir, state, "initial").every((r) => r.status === "missing"))
+  state.elapsed = limit
+  run(dir, state, "initial")
+  assert.equal(Object.keys(state.attempts).length, 0)
+  assert.match(load(dir).stop, /budget/)
+  writeFileSync(sourcePath(dir, "alpha", "initial"), "changed")
+  assert.throws(() => load(dir), /Changed submission/)
+})
