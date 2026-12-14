@@ -19,6 +19,14 @@ function Result({
   const metric = data.measures.find((m) => m.name === measure)!
   const move = data.actions[index]
   const id = data.opening.id
+  const first = metric.sequences.find(
+    (sequence) => !move || sequence >= move.sequence,
+  )
+  const instance = data.moments.find((m) => m.sequence === first)
+  const next = move && data.moments.find((m) => m.sequence > move.sequence)
+  const contraction = data.measures.find(
+    (m) => m.name === "Blue lost to contraction",
+  )
   return (
     <article className={s.result}>
       <small>{label}</small>
@@ -29,11 +37,21 @@ function Result({
       <strong>
         {measure} · {metric.count}
       </strong>
-      {metric.first !== undefined && (
-        <a href={watch(id, metric.first)} target="_blank" rel="noreferrer">
-          First instance #{metric.first} ↗
+      {move && first === undefined && (
+        <small>No further instances after this choice.</small>
+      )}
+      {first !== undefined && (
+        <a href={watch(id, first)} target="_blank" rel="noreferrer">
+          {move ? "Next" : "First"} · #{first} ·{" "}
+          {instance?.fact ?? "First instance"} ↗
         </a>
       )}
+      {contraction && measure !== contraction.name && (
+        <small>
+          {contraction.name} · {contraction.count}
+        </small>
+      )}
+      {index >= 0 && <hr />}
       {index >= 0 &&
         (move ? (
           <a target="_blank" rel="noreferrer" href={watch(id, move.sequence)}>
@@ -43,6 +61,7 @@ function Result({
         ) : (
           <p>No further Blue Action.</p>
         ))}
+      {next && <span>Next on the board · {next.fact}</span>}
       <a target="_blank" rel="noreferrer" href={watch(id)}>
         Watch {label.toLowerCase()} ↗
       </a>

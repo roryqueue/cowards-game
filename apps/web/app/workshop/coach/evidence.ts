@@ -1,6 +1,7 @@
 import type { ReplayReadyDto } from "../../matches/types.js"
 import { caption } from "../../matches/[matchId]/replay/exchanges.js"
 import { matchStory } from "../../matches/[matchId]/replay/match-story.js"
+import { revisionLabel } from "../local-draft.js"
 import { blueChoices } from "../solo-review.js"
 import type { SoloRun } from "../types.js"
 
@@ -51,23 +52,32 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
       position,
     }),
   )
+  const blue = (events: { index: number; side: string | null }[]) =>
+    events
+      .filter((e) => e.side === "Blue")
+      .map((e) => timeline[e.index]!.sequence)
   const totals = {
-    "Blue caught from behind": story.events.Backstabs.filter(
-      (e) => e.side === "Blue",
+    "Blue caught from behind": blue(story.events.Backstabs),
+    "Blue lost to contraction": blue(
+      story.events.Falls.filter(
+        (e) =>
+          timeline[e.index]?.type === "CONTRACTION_RESOLVED" &&
+          data.states[e.index - 1]?.board.soldiers.some(
+            (s) => s.id === e.soldierId && s.status === "ACTIVE",
+          ),
+      ),
     ),
-    "Blue falls": story.events.Falls.filter((e) => e.side === "Blue"),
-    "Blue Pushes": story.events.Pushes.filter((e) => e.side === "Blue"),
-    "Blue turns to STONE": story.events.STONE.filter((e) => e.side === "Blue"),
+    "Blue falls": blue(story.events.Falls),
+    "Blue Pushes": blue(story.events.Pushes),
+    "Blue turns to STONE": blue(story.events.STONE),
     "Blue holds or turns": actions
       .filter((e) => e.action.startsWith("TURN "))
-      .map((e) => ({
-        index: timeline.findIndex((t) => t.sequence === e.sequence),
-      })),
+      .map((e) => e.sequence),
   }
   const measures = Object.entries(totals).map(([name, list]) => ({
     name,
     count: list.length,
-    first: timeline[list[0]?.index ?? -1]?.sequence,
+    sequences: list,
   }))
   return {
     opening,
@@ -82,6 +92,7 @@ export type Evidence = NonNullable<ReturnType<typeof evidence>>
 export function matched(a: Evidence["opening"], b: Evidence["opening"]) {
   return (
     a.revision !== b.revision &&
+    revisionLabel(a.revision) === revisionLabel(b.revision) &&
     a.opponentRevision === b.opponentRevision &&
     a.opponent === b.opponent &&
     a.side === b.side &&

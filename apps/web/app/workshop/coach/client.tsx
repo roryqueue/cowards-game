@@ -72,6 +72,7 @@ export function Coach({
     (r) =>
       r.revisionId === book?.candidate &&
       r.summary.status === "complete" &&
+      r.summary.opponentRevisionId === note?.opening.opponentRevision &&
       r.arena === note?.opening.arena &&
       r.summary.matches[0]?.topPlayerId === note?.opening.opponent,
   )
@@ -185,6 +186,7 @@ export function Coach({
   function decide(command: object) {
     void work("Saving your decision…", async () => {
       await update(command, "Decision saved.")
+      setEditing("choice" in command && command.choice === "Keep current")
       setFocus(undefined)
     })
   }
@@ -279,7 +281,9 @@ export function Coach({
     </>
   )
   const warning = baseline
-    ? rematchNotice(baseline, opponents)
+    ? baseline.summary.opponentRevisionId !== note?.opening.opponentRevision
+      ? "The recorded opponent version has changed."
+      : rematchNotice(baseline, opponents)
     : "The original Match is outside your recent solo history."
   return (
     <main className={s.page}>
