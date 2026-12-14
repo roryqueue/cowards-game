@@ -51,6 +51,7 @@ for (const path of paths)
           : "L"
     const slots = new Map()
     const trace = []
+    const decisions = []
     let pushes = 0,
       backstabs = 0,
       advances = 0
@@ -113,6 +114,17 @@ for (const path of paths)
         const dot = { UP: -dy, DOWN: dy, RIGHT: dx, LEFT: -dx }[direction]
         if (dot <= 0) s.detour = true
       }
+      decisions.push({
+        actor: aid + "/" + soldierId,
+        key: aid + "/" + soldierId + "/" + action,
+        status: here
+          ? "on post"
+          : !stale
+            ? "no fallback"
+            : s.displaced
+              ? "new blocker"
+              : "other obstruction",
+      })
       trace.push([aid, soldierId, action])
       if (s.actions.at(-1) !== action) s.actions.push(action)
       slots.set(aid, s)
@@ -120,6 +132,8 @@ for (const path of paths)
     const all = [...slots.values()]
     const ordered = all.filter((s) => s.role !== "local")
     Object.assign(row, {
+      sequences: all.map((s) => s.actions.join(",")),
+      decisions,
       trace: createHash("sha256").update(JSON.stringify(trace)).digest("hex"),
       pushes,
       backstabs,
@@ -136,6 +150,41 @@ const starts = [...new Set([...rows.values()].map((r) => r.id))].sort()
 const common = starts.filter((id) =>
   models.every((m) => rows.get(m + "_" + id)?.result),
 )
+
+// Fix the number of observed Activations within a start so longer games
+// cannot win the variety comparison just by lasting longer.
+const matched = common.map((id) => models.map((m) => rows.get(m + "_" + id)))
+for (const group of matched) {
+  const n = Math.min(...group.map((row) => row.activations))
+  for (const row of group) {
+    row.prefix = n
+    row.variety = new Set(row.sequences.slice(0, n)).size
+  }
+}
+
+// Same board up to the first different emitted Action. Distinguish a
+// fallback upon reaching one's own post from changes after a new blocker.
+for (const model of models.slice(1)) {
+  const counts = {}
+  for (const group of matched) {
+    const left = group[0]
+    const right = group[models.indexOf(model)]
+    const i = left.decisions.findIndex(
+      (x, j) => x.key !== right.decisions[j]?.key,
+    )
+    const a = left.decisions[i]
+    const b = right.decisions[i]
+    let reason
+    if (left.trace === right.trace) reason = "identical"
+    else if (!a || !b || a.actor !== b.actor) reason = "other sequence"
+    else {
+      assert.equal(a.status, b.status)
+      reason = a.status
+    }
+    counts[reason] = (counts[reason] ?? 0) + 1
+  }
+  console.log("first fork vs JSON", model, counts)
+}
 console.log("attempts", rows.size, "complete starts", common.length)
 for (const [key, row] of rows)
   if (!row.result) console.log(key, row.failure ?? "pending")
@@ -152,6 +201,8 @@ for (const model of models) {
       "backstabs",
       "advances",
       "patterns",
+      "prefix",
+      "variety",
       "activations",
       "ordered",
       "arrived",
