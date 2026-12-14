@@ -1,0 +1,974 @@
+{
+  "counts": {
+    "ok": 96
+  },
+  "completeGroups": 24,
+  "repeats": [
+    "scout-local-0-gates",
+    "scout-local-0-both"
+  ],
+  "elapsedSeconds": 1715,
+  "summary": {
+    "smoke": {
+      "bottom": 16,
+      "initiative": 16,
+      "draws": 0,
+      "pushes": 274,
+      "pushPairs": 152,
+      "blocked": 0,
+      "backstab": 194,
+      "noAdvance": 65,
+      "contraction": 37,
+      "edgeLoss": 7,
+      "failed": 0,
+      "repeats": 0,
+      "holds": 6985,
+      "calls": 11899,
+      "center": 52,
+      "outside": 24,
+      "contactStarts": 24,
+      "median": 15.5,
+      "series": {
+        "scout-local": "WLWL",
+        "pincer-haven": "WLWW",
+        "scout-pincer": "LWLL",
+        "local-haven": "WWLL",
+        "scout-haven": "WLLL",
+        "local-pincer": "WLLL"
+      }
+    },
+    "gates": {
+      "bottom": 13,
+      "initiative": 16,
+      "draws": 2,
+      "pushes": 242,
+      "pushPairs": 123,
+      "blocked": 0,
+      "backstab": 120,
+      "noAdvance": 97,
+      "contraction": 58,
+      "edgeLoss": 13,
+      "failed": 0,
+      "repeats": 0,
+      "holds": 8081,
+      "calls": 13188,
+      "center": 48,
+      "outside": 31,
+      "contactStarts": 24,
+      "median": 18.5,
+      "series": {
+        "scout-local": "WWLL",
+        "pincer-haven": "WLWL",
+        "scout-pincer": "WLLL",
+        "local-haven": "LLLL",
+        "scout-haven": "LLDD",
+        "local-pincer": "WLWL"
+      }
+    },
+    "wings": {
+      "bottom": 14,
+      "initiative": 12,
+      "draws": 1,
+      "pushes": 404,
+      "pushPairs": 190,
+      "blocked": 0,
+      "backstab": 208,
+      "noAdvance": 30,
+      "contraction": 23,
+      "edgeLoss": 6,
+      "failed": 0,
+      "repeats": 0,
+      "holds": 5163,
+      "calls": 10474,
+      "center": 55,
+      "outside": 51,
+      "contactStarts": 24,
+      "median": 20,
+      "series": {
+        "scout-local": "WWLL",
+        "pincer-haven": "LLLW",
+        "scout-pincer": "WLLL",
+        "local-haven": "WWWL",
+        "scout-haven": "WWWD",
+        "local-pincer": "LLLW"
+      }
+    },
+    "both": {
+      "bottom": 15,
+      "initiative": 9,
+      "draws": 0,
+      "pushes": 366,
+      "pushPairs": 138,
+      "blocked": 0,
+      "backstab": 139,
+      "noAdvance": 83,
+      "contraction": 50,
+      "edgeLoss": 17,
+      "failed": 0,
+      "repeats": 0,
+      "holds": 7022,
+      "calls": 12767,
+      "center": 59,
+      "outside": 72,
+      "contactStarts": 24,
+      "median": 22,
+      "series": {
+        "scout-local": "WWLW",
+        "pincer-haven": "WLWL",
+        "scout-pincer": "LLLL",
+        "local-haven": "LWLL",
+        "scout-haven": "LWLL",
+        "local-pincer": "LWLW"
+      }
+    }
+  },
+  "comparisons": {
+    "smoke to gates": {
+      "different": 24,
+      "changed": 11,
+      "reversals": 9
+    },
+    "wings to both": {
+      "different": 24,
+      "changed": 11,
+      "reversals": 10
+    },
+    "smoke to wings": {
+      "different": 24,
+      "changed": 12,
+      "reversals": 11
+    },
+    "gates to both": {
+      "different": 24,
+      "changed": 10,
+      "reversals": 8
+    },
+    "smoke to both": {
+      "different": 24,
+      "changed": 11,
+      "reversals": 11
+    }
+  },
+  "hashes": {
+    "scout": "e01d640f661fd063fc8da9ad3d02bd118c1ec6852248f526b2a7c89288a51ebd",
+    "local": "31d6c15e79fad75f03ad18ad0ed280f695c559d2d94e045f519c0ce3dd1a0cb4",
+    "pincer": "a07385288b56c4db8c27915f0d820d45ed9e30934422a4f71e067b2bcdb84dab",
+    "haven": "ccb9d8da2e1ac735daee8b8b189139aabd2b51505117da94fabacda58f1eb1ac"
+  },
+  "orders": "structured-v1",
+  "visibility": "stone-cover-v1",
+  "starts": [
+    {
+      "ordinal": 0,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 1,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:a",
+      "topPlayerId": "player:duel:b",
+      "initialInitiativePlayerId": "player:duel:b"
+    },
+    {
+      "ordinal": 2,
+      "seed": "seed:smoke:001:practice1",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:a"
+    },
+    {
+      "ordinal": 3,
+      "seed": "seed:smoke:001:practice",
+      "bottomPlayerId": "player:duel:b",
+      "topPlayerId": "player:duel:a",
+      "initialInitiativePlayerId": "player:duel:b"
+    }
+  ],
+  "setupHashes": {
+    "smoke": "d65b04fbb319d1eb7e17fbc4c762d72851de40202317aa5dd771b598ca2f6031",
+    "gates": "a2ca5e6968f3cc60d067624dd40d89c5ec55218d9dbe1d172a749413dba1bc71",
+    "wings": "1cd601c2001836b2bf6924d8d6e0396227524e34f27e8f5c6da8a56db83790b4",
+    "both": "3a1b516d69acac3eb8408f9d0b295134eb569b2e615b1ebcf4391613a94b4ac1"
+  },
+  "columns": [
+    "key",
+    "matchId",
+    "status",
+    "result",
+    "violations",
+    "chronicleSha256"
+  ],
+  "attempts": [
+    [
+      "scout-local-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:a31b95c8-dc5b-fee6-9ea4-6c519b4cd1e6:0",
+      "ok",
+      "W",
+      0,
+      "b314f100c111fbfb30b57b5e98e047c37a86cbe3bf5e0f3c9b418772d401d8cf"
+    ],
+    [
+      "scout-local-0-gates",
+      "match:match-set:workshop:practice:duel-v1:dceade6e-fc99-b0d7-1f99-ff47fe9608ea:0",
+      "ok",
+      "W",
+      0,
+      "f3ace43ebae14b0a406e928ccfe135d22fd5744dd8817f2778890a909607c2b7"
+    ],
+    [
+      "scout-local-0-wings",
+      "match:match-set:workshop:practice:duel-v1:2d999e9b-c558-4edc-42ca-e0b35a293b50:0",
+      "ok",
+      "W",
+      0,
+      "ec97a0817a138208273870fed64f9a30b93b862cea8caed570cf48126d39a95a"
+    ],
+    [
+      "scout-local-0-both",
+      "match:match-set:workshop:practice:duel-v1:d784712a-ae51-ef05-36b2-8d23d4da3712:0",
+      "ok",
+      "W",
+      0,
+      "1714bacf421e0ad5044fd224839ef50270a8d365d2ca6baee52ebf95fd7f44ec"
+    ],
+    [
+      "scout-local-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:a31b95c8-dc5b-fee6-9ea4-6c519b4cd1e6:1",
+      "ok",
+      "L",
+      0,
+      "e2d83e44e87bb745034f4896c3f24ecc6f647560cd6361d6f4e7ed13f0fe2892"
+    ],
+    [
+      "scout-local-1-gates",
+      "match:match-set:workshop:practice:duel-v1:dceade6e-fc99-b0d7-1f99-ff47fe9608ea:1",
+      "ok",
+      "W",
+      0,
+      "99daf5dfbfbf9c2cbebe941cdd93b00d706254323942fa6540cf67f2e7f9663f"
+    ],
+    [
+      "scout-local-1-wings",
+      "match:match-set:workshop:practice:duel-v1:2d999e9b-c558-4edc-42ca-e0b35a293b50:1",
+      "ok",
+      "W",
+      0,
+      "973fa29174435a655f826e0be9e9d00784996256dff4eb22f77174ce8768c23c"
+    ],
+    [
+      "scout-local-1-both",
+      "match:match-set:workshop:practice:duel-v1:d784712a-ae51-ef05-36b2-8d23d4da3712:1",
+      "ok",
+      "W",
+      0,
+      "1b1386b76f59f65d9c91a3ed4fb738b2dcd6800b95768640ccfea8e048b538e4"
+    ],
+    [
+      "scout-local-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:57972731-6b1d-4478-625b-98db225cbbee:2",
+      "ok",
+      "W",
+      0,
+      "25605841825ac41c5bfc357f79f4701b0dfa6f23b717fc516d1f15d8ecaf719f"
+    ],
+    [
+      "scout-local-2-gates",
+      "match:match-set:workshop:practice:duel-v1:a9d8075e-4e46-5f2b-a323-077438a998e1:2",
+      "ok",
+      "L",
+      0,
+      "8c39c1b7d2a26e37a19eac35649907384cb826b6a38d923a191c256065b45b3b"
+    ],
+    [
+      "scout-local-2-wings",
+      "match:match-set:workshop:practice:duel-v1:8634943d-40ff-d066-3972-a4d70fac3641:2",
+      "ok",
+      "L",
+      0,
+      "8bb4c0d42f417aac3a35d15a86a6d3033e210fd726104146f5df6d404667f63a"
+    ],
+    [
+      "scout-local-2-both",
+      "match:match-set:workshop:practice:duel-v1:d066eaa1-23b5-5dac-350b-78289c2acd80:2",
+      "ok",
+      "L",
+      0,
+      "b243788741f4734cb1a259fe75adc52553fb8774f15b58fa240baef0e1774891"
+    ],
+    [
+      "scout-local-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:57972731-6b1d-4478-625b-98db225cbbee:3",
+      "ok",
+      "L",
+      0,
+      "0052af2c3e93b8b03bf97d38e00158990dd06ef89e642adcb06954e918add7cd"
+    ],
+    [
+      "scout-local-3-gates",
+      "match:match-set:workshop:practice:duel-v1:a9d8075e-4e46-5f2b-a323-077438a998e1:3",
+      "ok",
+      "L",
+      0,
+      "2ccb72e4f1adec9717b7efd029072da7aa7d4299878b92f927d2410309f461a8"
+    ],
+    [
+      "scout-local-3-wings",
+      "match:match-set:workshop:practice:duel-v1:8634943d-40ff-d066-3972-a4d70fac3641:3",
+      "ok",
+      "L",
+      0,
+      "8600e102bf41c2cb7f45d4ebbf9445473cbe60047bb107bad5e4546ad5bd4039"
+    ],
+    [
+      "scout-local-3-both",
+      "match:match-set:workshop:practice:duel-v1:d066eaa1-23b5-5dac-350b-78289c2acd80:3",
+      "ok",
+      "W",
+      0,
+      "a5b49f01026d43e7f4c03dc525be1b2e321753ad14a74a04531be132dce38ba7"
+    ],
+    [
+      "pincer-haven-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:2ea18c91-a315-e5d8-2bbb-dc5801484123:0",
+      "ok",
+      "W",
+      0,
+      "a9f87b2542bd6d3f82ee88c9e026ef6ff3c91e31805b495ab7f4f591cfbe244b"
+    ],
+    [
+      "pincer-haven-0-gates",
+      "match:match-set:workshop:practice:duel-v1:0d16f4cd-7aa3-e7b4-3f9d-1c61405824b9:0",
+      "ok",
+      "W",
+      0,
+      "86d46a666626228c6b3835bfdca90fb7430a4eea54d0a882ed89964e3615ad3b"
+    ],
+    [
+      "pincer-haven-0-wings",
+      "match:match-set:workshop:practice:duel-v1:be7342f2-33da-1bce-deea-947cdc1c8937:0",
+      "ok",
+      "L",
+      0,
+      "89bac5d1b55544c12e03cd637431057b3cfb84f9aaa9258ba082319ee282c8b6"
+    ],
+    [
+      "pincer-haven-0-both",
+      "match:match-set:workshop:practice:duel-v1:94f2afd4-9694-3915-5773-1eeb519a71cd:0",
+      "ok",
+      "W",
+      0,
+      "4b892052137599cb73516e7c3d2a51a29d07683836ca28b4f57e588bce26148b"
+    ],
+    [
+      "pincer-haven-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:2ea18c91-a315-e5d8-2bbb-dc5801484123:1",
+      "ok",
+      "L",
+      0,
+      "a27eba0c3ccbbf7cdac43641cf0d2b785aa51172885d89c97237dc7527e4217d"
+    ],
+    [
+      "pincer-haven-1-gates",
+      "match:match-set:workshop:practice:duel-v1:0d16f4cd-7aa3-e7b4-3f9d-1c61405824b9:1",
+      "ok",
+      "L",
+      0,
+      "9bdfcacea3a2211ffcaf64f5db77ccb655d16e016101b8a8be8b2f2b8bdb924b"
+    ],
+    [
+      "pincer-haven-1-wings",
+      "match:match-set:workshop:practice:duel-v1:be7342f2-33da-1bce-deea-947cdc1c8937:1",
+      "ok",
+      "L",
+      0,
+      "690f2ab276752e89eeb54702ea7280050c1769b4fdaf3aef045761c5cec55fe5"
+    ],
+    [
+      "pincer-haven-1-both",
+      "match:match-set:workshop:practice:duel-v1:94f2afd4-9694-3915-5773-1eeb519a71cd:1",
+      "ok",
+      "L",
+      0,
+      "633f53239e4777e398a3bcb05127bc4572c43ac2421095f29efe35b8f3958e27"
+    ],
+    [
+      "pincer-haven-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:db05c4f7-83e7-0287-abd0-25dec0ba8f6b:2",
+      "ok",
+      "W",
+      0,
+      "3ccb524c8aeac4f23afd26edc0509b59c535d0a03476c23af11ea543a9f4a836"
+    ],
+    [
+      "pincer-haven-2-gates",
+      "match:match-set:workshop:practice:duel-v1:e2800877-b221-3fb2-a396-f57357c9781b:2",
+      "ok",
+      "W",
+      0,
+      "2770a874017617d79e8c11fe9257c1d3446e8f017acf005945efc1f023112ab3"
+    ],
+    [
+      "pincer-haven-2-wings",
+      "match:match-set:workshop:practice:duel-v1:06f27e6c-9169-34a7-7c4b-efab7943fd78:2",
+      "ok",
+      "L",
+      0,
+      "3735b6239985b8e215d4fbfe71701526d540c06d17c2848d4d4540b89576e510"
+    ],
+    [
+      "pincer-haven-2-both",
+      "match:match-set:workshop:practice:duel-v1:e761758c-0343-4dcd-313f-e5972e1f34e8:2",
+      "ok",
+      "W",
+      0,
+      "3e5e2c7df8d39dffe26105d6410632ccf2b8e49f64d3b23f16b96f8c0b5f84cf"
+    ],
+    [
+      "pincer-haven-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:db05c4f7-83e7-0287-abd0-25dec0ba8f6b:3",
+      "ok",
+      "W",
+      0,
+      "143c105efd09ff3adbed64753a1c7d486c940ecb22dc193ff75dfe8f21b59cd8"
+    ],
+    [
+      "pincer-haven-3-gates",
+      "match:match-set:workshop:practice:duel-v1:e2800877-b221-3fb2-a396-f57357c9781b:3",
+      "ok",
+      "L",
+      0,
+      "905e061c908103541623efd33a42006351c1cc8ff894e30624c636c61f10076a"
+    ],
+    [
+      "pincer-haven-3-wings",
+      "match:match-set:workshop:practice:duel-v1:06f27e6c-9169-34a7-7c4b-efab7943fd78:3",
+      "ok",
+      "W",
+      0,
+      "f08b67080676c0e1f6f718e2a14265cc716e5250c95749631715850194b4d3e5"
+    ],
+    [
+      "pincer-haven-3-both",
+      "match:match-set:workshop:practice:duel-v1:e761758c-0343-4dcd-313f-e5972e1f34e8:3",
+      "ok",
+      "L",
+      0,
+      "d137b0f936a1acc3d5806ad31b43e84d9c006c0ed9c7d8dad103879ec0f13fcc"
+    ],
+    [
+      "scout-pincer-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:195d31d4-1395-663d-df6f-9ce2965aae74:0",
+      "ok",
+      "L",
+      0,
+      "487ba73733bf17b802b1d03eb7a87a1e1a5ffeb514000bde89c06c326bc34995"
+    ],
+    [
+      "scout-pincer-0-gates",
+      "match:match-set:workshop:practice:duel-v1:8e609fae-22ad-03f8-0ece-47f9ba82cddf:0",
+      "ok",
+      "W",
+      0,
+      "71e6e651a140ffebd3171b30b994f25390c2fbf2a08aee7fafc7d4bfac4ec8fa"
+    ],
+    [
+      "scout-pincer-0-wings",
+      "match:match-set:workshop:practice:duel-v1:2e97b516-e99e-0a8d-9e13-4e663857aa96:0",
+      "ok",
+      "W",
+      0,
+      "f0430441d7f38569c92d534bb3c43b0208923eb21d1499da98275fc01a393674"
+    ],
+    [
+      "scout-pincer-0-both",
+      "match:match-set:workshop:practice:duel-v1:ac54d404-76e1-7ffb-97d3-dcc44882319b:0",
+      "ok",
+      "L",
+      0,
+      "b0ff39538229371e64ba40628e9e1aa48934b0841eafc04fa33fa444065f8d50"
+    ],
+    [
+      "scout-pincer-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:195d31d4-1395-663d-df6f-9ce2965aae74:1",
+      "ok",
+      "W",
+      0,
+      "0de84412e3a584720b6aa77f9885846657dd42ec7da19b7ef9c08e84c2533b00"
+    ],
+    [
+      "scout-pincer-1-gates",
+      "match:match-set:workshop:practice:duel-v1:8e609fae-22ad-03f8-0ece-47f9ba82cddf:1",
+      "ok",
+      "L",
+      0,
+      "894300fe4b42714164f9d3ca2dbde2534bd01064f1750f801d9e311f497ffc19"
+    ],
+    [
+      "scout-pincer-1-wings",
+      "match:match-set:workshop:practice:duel-v1:2e97b516-e99e-0a8d-9e13-4e663857aa96:1",
+      "ok",
+      "L",
+      0,
+      "c843861fdf86af2bc7828c205d3735310a31034a0118d7b1fe2dcc1c7dab7d9b"
+    ],
+    [
+      "scout-pincer-1-both",
+      "match:match-set:workshop:practice:duel-v1:ac54d404-76e1-7ffb-97d3-dcc44882319b:1",
+      "ok",
+      "L",
+      0,
+      "acdb1f463114014316f35b015700a3a2d165b494c3d061d2d7cb86e3b84e884c"
+    ],
+    [
+      "scout-pincer-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:8b774442-f0e3-3139-8c97-8188a42bf691:2",
+      "ok",
+      "L",
+      0,
+      "758979fcf44282cb911ed61a6e6a00eb42f497abca096fed4097fbc4106f9fc2"
+    ],
+    [
+      "scout-pincer-2-gates",
+      "match:match-set:workshop:practice:duel-v1:504c8533-7690-2772-106a-f4d814e1c946:2",
+      "ok",
+      "L",
+      0,
+      "beed518e0b6da5d5be0e211b8980e4b9ddd53954b2e0a7274b53f8bf9f472476"
+    ],
+    [
+      "scout-pincer-2-wings",
+      "match:match-set:workshop:practice:duel-v1:052efcf5-3272-c624-5927-86071c3aade2:2",
+      "ok",
+      "L",
+      0,
+      "01b63565b274b762f9d6f08c666c50a03ed93d8a71ad20532deb81c689b49e61"
+    ],
+    [
+      "scout-pincer-2-both",
+      "match:match-set:workshop:practice:duel-v1:6fb1754b-5231-df3a-e82f-c77f5368b229:2",
+      "ok",
+      "L",
+      0,
+      "b836589b515857a6d6cec017f722cdfaa14fac14d56b45e8f27969cb71dd5c83"
+    ],
+    [
+      "scout-pincer-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:8b774442-f0e3-3139-8c97-8188a42bf691:3",
+      "ok",
+      "L",
+      0,
+      "8f19460e4c7d99cbc15a9e5c9b27c9e262acc5b118e8a03c1c9853fa610c1c6e"
+    ],
+    [
+      "scout-pincer-3-gates",
+      "match:match-set:workshop:practice:duel-v1:504c8533-7690-2772-106a-f4d814e1c946:3",
+      "ok",
+      "L",
+      0,
+      "f95b986c153e6d9c221bae86395960af707c66b9f3388e9c27deadd135c35413"
+    ],
+    [
+      "scout-pincer-3-wings",
+      "match:match-set:workshop:practice:duel-v1:052efcf5-3272-c624-5927-86071c3aade2:3",
+      "ok",
+      "L",
+      0,
+      "bd50f8d61374aefce6fa7f03f717dd6d5ac3944e44964920b5460e091da30e29"
+    ],
+    [
+      "scout-pincer-3-both",
+      "match:match-set:workshop:practice:duel-v1:6fb1754b-5231-df3a-e82f-c77f5368b229:3",
+      "ok",
+      "L",
+      0,
+      "c7bda6f1f6571ac8679744beb0fe9cbf3565e80beb3a24771e83324d96e82e45"
+    ],
+    [
+      "local-haven-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:e790c670-af84-dad1-c72d-c63266e93e6f:0",
+      "ok",
+      "W",
+      0,
+      "5a7bfbfb5edf3effa55a91ff7348a4208b2f84c6339a636749bf2c09c34b8c8a"
+    ],
+    [
+      "local-haven-0-gates",
+      "match:match-set:workshop:practice:duel-v1:85d1fd4c-490c-60a5-5036-846be13eb14c:0",
+      "ok",
+      "L",
+      0,
+      "ad1fd806771edc4c4e99c39e064a2893b2753e85e0bd23e5c5b081ca192c848b"
+    ],
+    [
+      "local-haven-0-wings",
+      "match:match-set:workshop:practice:duel-v1:6c2a9b33-12aa-b13c-bdea-cdc396e46a6f:0",
+      "ok",
+      "W",
+      0,
+      "5b6e7586b13cf8353075e12dd9c23533b7935b4b29d1b77895df355231322e61"
+    ],
+    [
+      "local-haven-0-both",
+      "match:match-set:workshop:practice:duel-v1:796f8dd7-f5dc-d0fe-7d45-a55e1ad5dc0f:0",
+      "ok",
+      "L",
+      0,
+      "06ffd3fabfcbef284dc00de5c8c3d90db5e3bbd610263a52a6370f573534a6d6"
+    ],
+    [
+      "local-haven-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:e790c670-af84-dad1-c72d-c63266e93e6f:1",
+      "ok",
+      "W",
+      0,
+      "bba8ab82c3136487c623be3a1165f23d89c153f4c77bd96205c249ae170e83a3"
+    ],
+    [
+      "local-haven-1-gates",
+      "match:match-set:workshop:practice:duel-v1:85d1fd4c-490c-60a5-5036-846be13eb14c:1",
+      "ok",
+      "L",
+      0,
+      "c036cb97c1cdb5c7b99a1b80768a5feb5be264a4c68b2233115f7c349bee15e1"
+    ],
+    [
+      "local-haven-1-wings",
+      "match:match-set:workshop:practice:duel-v1:6c2a9b33-12aa-b13c-bdea-cdc396e46a6f:1",
+      "ok",
+      "W",
+      0,
+      "c87b3a8894523200f66a785092b5e344e10c3def264195081b48e2cf2bce0f94"
+    ],
+    [
+      "local-haven-1-both",
+      "match:match-set:workshop:practice:duel-v1:796f8dd7-f5dc-d0fe-7d45-a55e1ad5dc0f:1",
+      "ok",
+      "W",
+      0,
+      "631ebe3088d3aa580d54be5f2911c0646c25b745eb670a6a6283139bd48b8d79"
+    ],
+    [
+      "local-haven-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:6e9c61b8-775a-3c22-e521-e82cdb62eda3:2",
+      "ok",
+      "L",
+      0,
+      "b93df313ff9b52abea6a089a4707e635b5ebffaa8e974f6dc6b85733d01e5c69"
+    ],
+    [
+      "local-haven-2-gates",
+      "match:match-set:workshop:practice:duel-v1:41051cc3-2664-2ca7-6b53-2c47e33ff9f9:2",
+      "ok",
+      "L",
+      0,
+      "9de0f75ed9cf2de932aca23a87946fc6f512ff6732c7dfc6feee65d352259f05"
+    ],
+    [
+      "local-haven-2-wings",
+      "match:match-set:workshop:practice:duel-v1:2e468c08-27fd-8792-2107-056c5dd8db0d:2",
+      "ok",
+      "W",
+      0,
+      "a4aaf86fe2dfacb079ff049fd082f74d62ebbc66ecd4f6c4526e1e9d0051512d"
+    ],
+    [
+      "local-haven-2-both",
+      "match:match-set:workshop:practice:duel-v1:e83e13c5-e54d-7e50-a55d-2bda587a960e:2",
+      "ok",
+      "L",
+      0,
+      "ecf07796dec77eaffc60c35389ea9a0fa2b92b1e3aa63429e3a191ddb3cae502"
+    ],
+    [
+      "local-haven-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:6e9c61b8-775a-3c22-e521-e82cdb62eda3:3",
+      "ok",
+      "L",
+      0,
+      "88d64e960e58046e294aded670a84608abb2d408352b5baecd649de104b56d44"
+    ],
+    [
+      "local-haven-3-gates",
+      "match:match-set:workshop:practice:duel-v1:41051cc3-2664-2ca7-6b53-2c47e33ff9f9:3",
+      "ok",
+      "L",
+      0,
+      "0f2bbb7dc9ccae45cd3ce9961e62c141d0a2972aabff66392e7e0ce4025be443"
+    ],
+    [
+      "local-haven-3-wings",
+      "match:match-set:workshop:practice:duel-v1:2e468c08-27fd-8792-2107-056c5dd8db0d:3",
+      "ok",
+      "L",
+      0,
+      "e9fff25ac74c481598114c5f1739c867eb38a81a33783fb5937be25cf64aeaf5"
+    ],
+    [
+      "local-haven-3-both",
+      "match:match-set:workshop:practice:duel-v1:e83e13c5-e54d-7e50-a55d-2bda587a960e:3",
+      "ok",
+      "L",
+      0,
+      "0d9da774dd50c8fc6df4de836cc637b1b64f4a0f5f028671c1ee22022dee15c3"
+    ],
+    [
+      "scout-haven-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:d7a81e9b-2268-a1bc-49dc-400a5447bcec:0",
+      "ok",
+      "W",
+      0,
+      "91739d3bb21af6764a4cdc9c488a8e16f191310e5d24281adde050692d50109b"
+    ],
+    [
+      "scout-haven-0-gates",
+      "match:match-set:workshop:practice:duel-v1:94ad691a-0869-f382-bca9-0150244c9023:0",
+      "ok",
+      "L",
+      0,
+      "b94a3d9b1a7603abeacde5f2497f78c756699c418e8b67e2507c91fdbe43ad49"
+    ],
+    [
+      "scout-haven-0-wings",
+      "match:match-set:workshop:practice:duel-v1:079c31ff-cf43-2370-7e91-64820652d49d:0",
+      "ok",
+      "W",
+      0,
+      "0fcd4bcfe7d9120277aa76f6ecdf2f4083f2f9aa6d438b632f5508fcded76c4c"
+    ],
+    [
+      "scout-haven-0-both",
+      "match:match-set:workshop:practice:duel-v1:2a2e6927-3412-fe82-7b84-f62dc590f09d:0",
+      "ok",
+      "L",
+      0,
+      "96a706986c2b98658a9c0e3d3ce24ff9e03b5ae4828c66e4458e97068e9ef02d"
+    ],
+    [
+      "scout-haven-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:d7a81e9b-2268-a1bc-49dc-400a5447bcec:1",
+      "ok",
+      "L",
+      0,
+      "625eb587ff3cfa03abab7ad0414eac686e33fe74a3063f2c0b5957691c56541d"
+    ],
+    [
+      "scout-haven-1-gates",
+      "match:match-set:workshop:practice:duel-v1:94ad691a-0869-f382-bca9-0150244c9023:1",
+      "ok",
+      "L",
+      0,
+      "3f1a90bccb7cad8a4e22b6e3e10fa02533e3cbb0b0c7eb6125c1f7c3076379b2"
+    ],
+    [
+      "scout-haven-1-wings",
+      "match:match-set:workshop:practice:duel-v1:079c31ff-cf43-2370-7e91-64820652d49d:1",
+      "ok",
+      "W",
+      0,
+      "021c0bbc7763ec22be95d342a4810ddcf6555ecfa60f3114508a6857284e2e2b"
+    ],
+    [
+      "scout-haven-1-both",
+      "match:match-set:workshop:practice:duel-v1:2a2e6927-3412-fe82-7b84-f62dc590f09d:1",
+      "ok",
+      "W",
+      0,
+      "f0a227a055d812bf9376ed237668ab194b3e299cf562cf8ae5be5118a41a4741"
+    ],
+    [
+      "scout-haven-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:d48bf5ee-8de9-e994-9c69-a9d3002b2756:2",
+      "ok",
+      "L",
+      0,
+      "85500843e18f0206abfabde828502be6f1f8e27d199e7afcf873d0e422fe0c42"
+    ],
+    [
+      "scout-haven-2-gates",
+      "match:match-set:workshop:practice:duel-v1:18359d76-e0e2-a58e-ee23-db86a4dfb881:2",
+      "ok",
+      "D",
+      0,
+      "0fc0ef1f472e745ce87e084a4968d738cf415dd7e67dee12a906b1d621c66dd8"
+    ],
+    [
+      "scout-haven-2-wings",
+      "match:match-set:workshop:practice:duel-v1:bd67a9e1-00a7-1213-cdad-3bd7ad11ca40:2",
+      "ok",
+      "W",
+      0,
+      "4b29bb1e9a3c3f57daaff1e5f1023f6eccaa955f99aea2a7ba175c2b43bc97f1"
+    ],
+    [
+      "scout-haven-2-both",
+      "match:match-set:workshop:practice:duel-v1:dcc1c118-58f8-5fe8-6683-271e52c10a33:2",
+      "ok",
+      "L",
+      0,
+      "a31d7e3284cea460fc3f8ad67d424fbe8dff217a3f58597b7e600e9656c62be4"
+    ],
+    [
+      "scout-haven-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:d48bf5ee-8de9-e994-9c69-a9d3002b2756:3",
+      "ok",
+      "L",
+      0,
+      "b0e7dd4af7461442e5cc06ec0b489fc327094d7d0478cd4c07d736a574979624"
+    ],
+    [
+      "scout-haven-3-gates",
+      "match:match-set:workshop:practice:duel-v1:18359d76-e0e2-a58e-ee23-db86a4dfb881:3",
+      "ok",
+      "D",
+      0,
+      "70039c568f2f15cdcc7adbee17e0501d6faca50c32c736fbdef61d42fdeb9311"
+    ],
+    [
+      "scout-haven-3-wings",
+      "match:match-set:workshop:practice:duel-v1:bd67a9e1-00a7-1213-cdad-3bd7ad11ca40:3",
+      "ok",
+      "D",
+      0,
+      "1f69e325fcc8e3a68514b88b6c4b7657b4c31cd85b9fe59767ad2d69e5234152"
+    ],
+    [
+      "scout-haven-3-both",
+      "match:match-set:workshop:practice:duel-v1:dcc1c118-58f8-5fe8-6683-271e52c10a33:3",
+      "ok",
+      "L",
+      0,
+      "6db59d3de0836f2144eea17135bc7bd87b9b85ab59dd283cb950fd041e43a3e3"
+    ],
+    [
+      "local-pincer-0-smoke",
+      "match:match-set:workshop:practice:duel-v1:11eb8977-4c59-3849-909a-ce1e4380bae9:0",
+      "ok",
+      "W",
+      0,
+      "72488ab0e4e75f4b7167f4463303dd90a61de80c923e009361f9bcffc15acdb6"
+    ],
+    [
+      "local-pincer-0-gates",
+      "match:match-set:workshop:practice:duel-v1:cdb58c2f-0d3a-de91-e32e-ba9111d26d96:0",
+      "ok",
+      "W",
+      0,
+      "a0c225a877bd5ead751985fba32226ec520639a1da5b2c68e48eedf7c90a83a4"
+    ],
+    [
+      "local-pincer-0-wings",
+      "match:match-set:workshop:practice:duel-v1:6678c390-6a5c-d11a-2a6b-376dfef5a900:0",
+      "ok",
+      "L",
+      0,
+      "3bdbae985c6644bb826f5761b890d2b6058d57dde98c3beadae4987c72377594"
+    ],
+    [
+      "local-pincer-0-both",
+      "match:match-set:workshop:practice:duel-v1:f5eb87e5-d8e1-e3ca-d31d-e9ff4a5b2b9d:0",
+      "ok",
+      "L",
+      0,
+      "cd2bb695390f097af6e53e00f47d2489912621a594d4d19711daf8e092c9ce31"
+    ],
+    [
+      "local-pincer-1-smoke",
+      "match:match-set:workshop:practice:duel-v1:11eb8977-4c59-3849-909a-ce1e4380bae9:1",
+      "ok",
+      "L",
+      0,
+      "e7838aaef0ebfbfc78747167bd394ecf9e0ba46096af1580961a30346a926471"
+    ],
+    [
+      "local-pincer-1-gates",
+      "match:match-set:workshop:practice:duel-v1:cdb58c2f-0d3a-de91-e32e-ba9111d26d96:1",
+      "ok",
+      "L",
+      0,
+      "8a680cef3f5de5de7c91084a85e5f44075bd295b57602e632a08efa01219bc41"
+    ],
+    [
+      "local-pincer-1-wings",
+      "match:match-set:workshop:practice:duel-v1:6678c390-6a5c-d11a-2a6b-376dfef5a900:1",
+      "ok",
+      "L",
+      0,
+      "e8f5c3044e5ca8e76a9645524c4f6023efce718ef45aea3076c7bc7099784d2c"
+    ],
+    [
+      "local-pincer-1-both",
+      "match:match-set:workshop:practice:duel-v1:f5eb87e5-d8e1-e3ca-d31d-e9ff4a5b2b9d:1",
+      "ok",
+      "W",
+      0,
+      "aa6978e76f5adacaf8e76c35ef60c8ce3e4a35c6914e640327ded55b957c6345"
+    ],
+    [
+      "local-pincer-2-smoke",
+      "match:match-set:workshop:practice:duel-v1:f3085aae-3f93-73cd-cc86-47b808f656a3:2",
+      "ok",
+      "L",
+      0,
+      "7744eeea9dad8fb213da37f0e0fea7f6e2fe12fada28e5995c4cb6be300f6dcc"
+    ],
+    [
+      "local-pincer-2-gates",
+      "match:match-set:workshop:practice:duel-v1:160feef7-91af-90da-eded-72936d8f209f:2",
+      "ok",
+      "W",
+      0,
+      "f9dc33ecb83f5eec580f0d1456ba524954c7ee5b2868cd8b1b9cdd22ba77cc9c"
+    ],
+    [
+      "local-pincer-2-wings",
+      "match:match-set:workshop:practice:duel-v1:6c5a5da0-f99e-ad57-9ec2-50b1dfba80ef:2",
+      "ok",
+      "L",
+      0,
+      "f38accf5393921a6eae89c25746c778460f37a67ba95677c6c6e3339c3351643"
+    ],
+    [
+      "local-pincer-2-both",
+      "match:match-set:workshop:practice:duel-v1:511788a6-21ed-7760-dec4-90983f23b6c1:2",
+      "ok",
+      "L",
+      0,
+      "c0ddabd128ee6fc7c04bd545a35a7ef2fdac19b52dbe854053aa7f5163397ba7"
+    ],
+    [
+      "local-pincer-3-smoke",
+      "match:match-set:workshop:practice:duel-v1:f3085aae-3f93-73cd-cc86-47b808f656a3:3",
+      "ok",
+      "L",
+      0,
+      "66334b5a4e5ca914c9382ecdd8a291d2b55f97450b37fcd68516bb72fccd4fcb"
+    ],
+    [
+      "local-pincer-3-gates",
+      "match:match-set:workshop:practice:duel-v1:160feef7-91af-90da-eded-72936d8f209f:3",
+      "ok",
+      "L",
+      0,
+      "1515f22cb35cbe4c64e801c11b827c0e7fc8d58a579a328a97176f6df3f5a289"
+    ],
+    [
+      "local-pincer-3-wings",
+      "match:match-set:workshop:practice:duel-v1:6c5a5da0-f99e-ad57-9ec2-50b1dfba80ef:3",
+      "ok",
+      "W",
+      0,
+      "922ad509e4adb75a044899863bc7d8afb210698c32a033fc78061d1f815e33c7"
+    ],
+    [
+      "local-pincer-3-both",
+      "match:match-set:workshop:practice:duel-v1:511788a6-21ed-7760-dec4-90983f23b6c1:3",
+      "ok",
+      "W",
+      0,
+      "cfaed995587c386d8738868d9b20ac7642f306de71a8e0cf680ea1a87b67265c"
+    ]
+  ]
+}

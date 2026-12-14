@@ -16,9 +16,9 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 [Soldier training](../docs/soldier-training.md) is implemented locally. Cautious and Reckless use a shared, editable TypeScript helper in new solo Matches. The Workshop offers both examples and the helper separately. The original recording, previous revisions and fixed series retain their original decisions.
 
-## Proposed next milestone
+## v2.2 · Arena and formation experiments
 
-[v2.2 · Arena and formation experiments](v2.2.md) compares terrain and deployment independently before deciding which layouts belong in regular play. The model competition remains a longer-term goal.
+The [local comparison](v2.2-results.md) is complete. Prioritize The Wings for a spectator and author trial. Retain Gates as a routing test and consider a wider passage on the split start. Keep these development layouts separate from unseen model evaluations. No promotion is scheduled.
 
 ## 1. Test the first two revisions
 

@@ -1,12 +1,18 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.2.1
-milestone_name: Soldier training
-status: implemented_locally
+milestone: v2.2
+milestone_name: Arena and formation experiments
+status: study_complete
 last_updated: "2026-12-14"
 ---
 
 # Project state
+
+**v2.2 study complete locally · December 14, 2026.** [Results, examples and commands](v2.2-results.md) · [Manifest](v2.2-manifest.json). Keep The Wings for development, drop standalone Gates and revise the combination. On Wings, Pincer beat Scout, Scout beat Haven and Haven beat Pincer. First-phase outside crossings rose from 24 on Smoke to 51 on Wings. Contraction losses fell from 37 to 23. These four Strategies do not establish general balance or spectator preference.
+
+All 96 scored starts and two unscored byte-identical repeats finished in 28m 35s. No system failures or player violations. Every Match reconstructed publicly. On this computer run `open .strategy-lab/arenas/watch.html` and select **Watch examples → A costly Push**. All layouts are development cases. Keep future unseen evaluation layouts separate. Branch `codex/v22-arenas` contains only local research and documentation. No live stack, defaults or catalog changes. Promotion and release remain with the owner.
+
+## Earlier local work
 
 **v2.2.1 implemented locally · December 14, 2026.** [Soldier training](../docs/soldier-training.md) gives Cautious and Reckless distinct priorities on top of shared movement checks. Open **Soldier training · TypeScript** in the local Workshop to load either opponent or append the helper to a draft. Players still control their own Actions. Only new solo opponents and the featured recording change. Existing Chronicles and the fixed series retain their original opponents.
 
@@ -16,17 +22,13 @@ last_updated: "2026-12-14"
 
 **Local verification.** Product checks passed with 19 report-only imports in unchanged files. The focused suite passed 155 tests and four isolated training checks. Chromium passed 12 smoke tests, 16 visual checks and four compiled app journeys. Desktop and phone layouts showed the new recording and controls. The Scout comparison still changes choice 8. The Vanguard edit now changes Blue choice 37. No independent spectators participated.
 
-The local branch is `codex/v221`. The [arena experiment](v2.2.md) remains proposed. Publishing, deployment and release remain with the owner.
-
-## Earlier local work
-
 **v2.1 implemented locally · December 14, 2026.** [Arcade replay](v2.1.md) is the default for local Smoke and Standard Cross. [Switch to Classic or change Motion](../docs/local-alpha.md#watch-a-match) without leaving the event. [Art and timing](../docs/replay-art.md) stay in the viewer. Rules, execution, scoring, Match creation and stored Chronicles are unchanged. The local branch is `codex/v21`. Play is unranked. Publishing, deployment, tagging and release remain with the owner.
 
 **Watch the exchange.** In Vanguard Pressure vs Reckless choose **First Push → Rewind exchange**. At #476 Blue 3 pushes Orange 4, at #477 Blue 3 Advances, and at #478 Orange 4 and Blue 5 turn to STONE together. ACTIVE changes from 6–6 to 5–5. A compiled Chromium run took 41.6 seconds for the Smoke highlights and 29.7 seconds for a fresh Scout vs Cautious on Standard Cross. These are individual automated observations.
 
 **Local verification.** Product checks passed with 19 report-only import findings in unchanged files. Replay and Match tests covered reconstruction, public selection, simultaneous effects, seeking and fallback. Smoke and visual checks retained the existing Classic baselines. Compiled Chromium on desktop and a phone viewport covered both presets, full starts, public links, reduced motion, owner inspection, denial to another account, edit and comparison at Blue choice 8. MOVE RIGHT changed to TURN UP. A separate tab switch held the event while hidden. After stopping the idle Pixi ticker, eight preset changes left a single board with no frame requests over 1.2 seconds at rest.
 
-**Open questions.** Chromium emulation leaves physical phones and other browsers untested. The [optional spectator check](../docs/playtest.md#optional-spectator-check) is ready. No independent viewers have been observed. Keep this separate from onboarding and the cover check. The [arena handoff](v2.2.md) remains proposed.
+**Open questions.** Chromium emulation leaves physical phones and other browsers untested. The [optional spectator check](../docs/playtest.md#optional-spectator-check) is ready. No independent viewers have been observed. Keep this separate from onboarding and the cover check.
 
 **v2.0 implemented locally · December 14, 2026.** New local Strategies start with **Structured orders and Stone cover**. The editable Scout uses signal 1 to peek right around a stone and signal 2 to face it. [Try the first Match](../docs/local-alpha.md#your-first-two-strategies) on Standard Cross against Cautious. Inspect Blue choices 8 and 9, edit and compare. Play remains unranked. Release and deployment remain with the owner.
 
