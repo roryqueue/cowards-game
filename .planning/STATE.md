@@ -1,12 +1,22 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: Structured orders and Stone cover
+milestone: v2.1
+milestone_name: Arcade replay and team identity
 status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
+
+**v2.1 implemented locally · December 14, 2026.** [Arcade replay](v2.1.md) is the default for local Smoke and Standard Cross. [Switch to Classic or change Motion](../docs/local-alpha.md#watch-a-match) without leaving the event. [Art and timing](../docs/replay-art.md) stay in the viewer. Rules, execution, scoring, Match creation and stored Chronicles are unchanged. The local branch is `codex/v21`. Play is unranked. Publishing, deployment, tagging and release remain with the owner.
+
+**Watch the exchange.** In Vanguard Pressure vs Reckless choose **First Push → Rewind exchange**. At #476 Blue 3 pushes Orange 4, at #477 Blue 3 Advances, and at #478 Orange 4 and Blue 5 turn to STONE together. ACTIVE changes from 6–6 to 5–5. A compiled Chromium run took 41.6 seconds for the Smoke highlights and 29.7 seconds for a fresh Scout vs Cautious on Standard Cross. These are individual automated observations.
+
+**Local verification.** Product checks passed with 19 report-only import findings in unchanged files. Replay and Match tests covered reconstruction, public selection, simultaneous effects, seeking and fallback. Smoke and visual checks retained the existing Classic baselines. Compiled Chromium on desktop and a phone viewport covered both presets, full starts, public links, reduced motion, owner inspection, denial to another account, edit and comparison at Blue choice 8. MOVE RIGHT changed to TURN UP. A separate tab switch held the event while hidden. After stopping the idle Pixi ticker, eight preset changes left a single board with no frame requests over 1.2 seconds at rest.
+
+**Open questions.** Chromium emulation leaves physical phones and other browsers untested. The [optional spectator check](../docs/playtest.md#optional-spectator-check) is ready. No independent viewers have been observed. Keep this separate from onboarding and the cover check. The [arena handoff](v2.2.md) remains proposed.
+
+## Earlier local work
 
 **v2.0 implemented locally · December 14, 2026.** New local Strategies start with **Structured orders and Stone cover**. The editable Scout uses signal 1 to peek right around a stone and signal 2 to face it. [Try the first Match](../docs/local-alpha.md#your-first-two-strategies) on Standard Cross against Cautious. Inspect Blue choices 8 and 9, edit and compare. Play remains unranked. Release and deployment remain with the owner.
 

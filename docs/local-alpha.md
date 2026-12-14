@@ -30,6 +30,15 @@ Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels co
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
 
+## Watch a Match
+
+Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. In the sample, try **First Push → Rewind exchange** and look at the two arrows after the shove. Step through [#475](http://127.0.0.1:3000/matches/vanguard/replay?sequence=475) to #478 to separate the Push, Advance and Cycle-end Backstab.
+
+- **Arcade** shows a foundry on Smoke and a forest on Standard Cross. Blue starts at the bottom with a single stripe. Orange starts at the top with two studs. A helmet or fox ears identify each team across seat swaps within a pairing. The cream arrow shows facing. A grey statue is a STONE Soldier. Mossy blocks are terrain. A red cross on a standing Soldier means blocked, a cross on a vacated square marks a fall.
+- **Classic** shows numbered pieces and STONE diamonds. On compact boards select a Soldier to see the number in the inspector. Switch looks at any point. **Motion → System** follows reduced motion, **On** enables effects and **Off** holds still frames. Browser storage remembers these choices when available.
+- **Play replay** follows the timeline at the selected speed. Clear **Skip idle events** to include lifecycle events. Step buttons always move one event. Drag the slider to seek, or choose a timeline row. **See before** and **Show result** compare positions. **Link to #** opens that public event. Copy the address to share it on this installation.
+- **Final result** reveals the outcome, totals, event links and next steps. **Practice changes** opens the solo side’s losses. Use **Edit Strategy** for an owned Match to inspect decisions in the Workshop. Only public side or opponent names appear on solo replays. The public recording names its two fixed Strategies.
+
 ## Keep or port an existing Strategy
 
 - **Load source** or **Rematch** opens an editable copy under the revision’s own settings. Recover a private draft before editing. Drafts and revision IDs without settings retain JSON / Clear. No saved Strategy, Match or Chronicle needs migration.

@@ -8,12 +8,13 @@ The [v2.0 handoff](v2.0.md) is implemented for local play. New drafts use Struct
 
 The [limited-cover comparison](v1.43-cardinal.md) explains the choice of wider stone shadows. Run the optional [eight-minute cover check](../docs/cover-check.md) separately from onboarding to observe prediction, explanation, editing and voluntary replay. Player enjoyment and expert counterplay remain open questions.
 
-## Proposed next milestones
+## v2.1 · Arcade replay and team identity
 
-1. [v2.1 · Arcade replay and team identity](v2.1.md) gives spectators a choice of presentation and a short highlights experience while preserving precise replay controls.
-2. [v2.2 · Arena and formation experiments](v2.2.md) compares terrain and deployment independently before deciding which layouts belong in regular play.
+The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange](../docs/local-alpha.md#watch-a-match) or switch to Classic for inspection. The [optional spectator check](../docs/playtest.md#optional-spectator-check) asks whether viewers can predict a consequence, explain a reversal and choose another Match.
 
-Each handoff is a standalone prompt for a fresh session. The model competition remains a longer-term goal.
+## Proposed next milestone
+
+[v2.2 · Arena and formation experiments](v2.2.md) compares terrain and deployment independently before deciding which layouts belong in regular play. The model competition remains a longer-term goal.
 
 ## 1. Test the first two revisions
 

@@ -36,3 +36,14 @@ Use elapsed seconds from landing for the first ten minutes. Use Y, N or NA for f
 Report each timed milestone as reached / observed with the median among those who reached it. Include the NR count, NA count and early stops alongside the median. Report each rate as successes / observed, with missing counts. Report return only among consenting participants with a full window or an observed return. Targets are median first replay under 120 seconds, meaningful edit under 600, explanation 80%, second submission 70%, five voluntary Matches 50%, return 30%. Report voluntary replay and revision behavior even if the timing targets pass.
 
 Triage lost work, privacy errors and blocked launches first. Then rank repeated confusion by distinct people affected and how often it stopped a second revision. Keep one short reproduction and expected result per issue. Add a regression and repeat the affected journey before retesting with 3–5 fresh players. Compare the same signals by build and keep uncertainty visible with small samples.
+
+## Optional spectator check
+
+Keep this separate from onboarding. With consent and a fresh browser profile, allow about three minutes on the public Vanguard Pressure recording. Leave the result closed. Avoid explaining the sprites or rules first.
+
+1. At the opening ask “Who’s playing? Which side will you follow? Show me one Soldier on that side and tell me where it faces.”
+2. Open event #475. Ask “Blue 3 is heading right. What do you expect to happen to Orange 4?” Note the prediction before advancing.
+3. Step to #478. Ask “Who gained or lost a Soldier? Why did a move that helped Blue also cost Blue a Soldier?” Let the viewer rewind. Check whether they notice both exposed backs and the simultaneous change from 6–6 to 5–5 ACTIVE.
+4. Say “That’s all. You can stop or watch another Match.” Offer a second public recording if available. Note what they choose without prompting a preference.
+
+Record only an anonymous code, preset, viewport, answers, any help and voluntary choice. If a second Match is unavailable mark the choice unobserved. Keep these human observations separate from browser checks.

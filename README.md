@@ -34,7 +34,9 @@ pnpm dev
 
 Open [Strategy Workshop](http://127.0.0.1:3000/workshop). New local drafts start with **Structured orders · Stone cover**. The Commander can send a target and a signal from 0 to 15. Each Soldier gets a fresh 5×5 view each Cycle. A hidden square may be occupied. Select a language and edit its starter, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
 
-For a Match with early contact, open [Vanguard Pressure vs Reckless](http://127.0.0.1:3000/workshop?starter=1) on Smoke. In replay, jump to **First Advance**, **First Push** or **First Backstab**. Choose **See before** to study the circled Soldier’s facing, then **Show result** to check your prediction. A disabled jump means that event never occurred.
+**Watch a Match in Arcade.** Open the [public Smoke recording](http://127.0.0.1:3000/matches/vanguard/replay) and pick a team. Choose **Play highlights**, or jump to **First Push** and hit **Rewind exchange**. Pause at [#475](http://127.0.0.1:3000/matches/vanguard/replay?sequence=475). What happens to Orange 4 if Blue 3 moves right? Step forward three times to check. **Classic** switches to numbered pieces without changing the event. **Motion** follows your system preference unless you choose On or Off.
+
+[Replay controls and team markers](docs/local-alpha.md#watch-a-match) · [Art and timing guide](docs/replay-art.md) · [Try Scout on Standard Cross](docs/local-alpha.md#your-first-two-strategies)
 
 The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
