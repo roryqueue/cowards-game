@@ -82,16 +82,23 @@ export function game(row, replay) {
       "SOLDIER_FELL",
       "CONTRACTION_RESOLVED",
     ].includes(type)
+    const hold =
+      type === "TURN_RESOLVED" &&
+      replay.states[sequence - 1].board.soldiers.find(
+        (s) => s.id === p.soldierId,
+      ).facing === p.direction
     frames.push([
       sequence,
-      text,
+      hold
+        ? label(p.soldierId) + " keeps facing " + p.direction.toLowerCase()
+        : text,
       c.phaseNumber,
       c.roundNumber,
       c.cycleIndex,
       inset,
       pieces,
       setup.soldiers.findIndex((s) => s.id === p.soldierId),
-      highlight ? 1 : 0,
+      highlight ? 1 : hold ? -1 : 0,
     ])
   }
   return {

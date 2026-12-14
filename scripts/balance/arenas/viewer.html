@@ -222,6 +222,10 @@
               <option value="90">4×</option>
             </select>
           </div>
+          <label style="display: block; margin-top: 10px"
+            ><input type="checkbox" id="skip" /> Skip unchanged facing during
+            playback</label
+          >
           <form class="row">
             <label for="jump">Event #</label
             ><input type="number" id="jump" min="0" required /><button>
@@ -288,7 +292,7 @@
         el("jump").max = frames.at(-1)[0]
         el("moments").replaceChildren(new Option("Jump to an exchange", ""))
         frames.forEach(([n, text, , , , , , , highlight], j) => {
-          if (highlight)
+          if (highlight === 1)
             el("moments").add(new Option("#" + n + " · " + text, j))
         })
         seek(sequence)
@@ -397,7 +401,11 @@
       }
       function play() {
         if (index === frames.length - 1) show(0)
-        timer = setInterval(() => show(index + 1), +el("speed").value)
+        timer = setInterval(() => {
+          let next = index + 1
+          if (el("skip").checked) while (frames[next]?.[8] === -1) next++
+          show(next)
+        }, +el("speed").value)
         el("play").textContent = "Pause"
       }
       el("play").onclick = () => (timer ? pause() : play())

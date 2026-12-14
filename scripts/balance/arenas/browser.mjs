@@ -84,6 +84,20 @@ try {
         "Opening position",
       )
     }
+    await page.goto(
+      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-gates@1633",
+    )
+    await page.waitForFunction(
+      () => document.querySelector("#jump").value === "1633",
+    )
+    await page.locator("#skip").check()
+    await page.locator("#speed").selectOption("720")
+    await page.locator("#play").click()
+    await page.waitForFunction(
+      () => document.querySelector("#jump").value === "1841",
+    )
+    await page.locator("#play").click()
+    assert.match(await page.locator("#event").textContent(), /NO ADVANCE/)
     assert.deepEqual(errors, [])
     console.log(width, "all starts and controls passed")
     await page.close()
