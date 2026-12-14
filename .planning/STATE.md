@@ -1,18 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.39
-milestone_name: Playable competitive alpha
-status: complete
+milestone: v1.40
+milestone_name: From first Match to second Strategy
+status: awaiting_independent_playtest
 last_updated: "2026-12-13"
 ---
 
 # Project state
 
-**v1.39 is complete for local, unranked play.** Browser tests completed a two-player exhibition and a three-player round robin. The Docker matrix passed all 80 cases. No release tag was created.
+**v1.40 is ready for independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
 
-Run `pnpm serve:friends` for the [local alpha](../docs/local-alpha.md). Each account can practice on either arena and join an unranked exhibition or round robin. See the [implementation and verification record](v1.39.md) and [remaining counted requirements](../docs/alpha-counted.md). No hosted deployment authority is installed.
-
-The v1.39.1 maintenance pass removed obsolete demos, redundant Workshop source access and the retired worker's execution dependencies. The worker still rejects execution. Account-owned source reads go through Go. Both legacy source routes still return private, non-cacheable refusals for valid requests. The local runtime, game rules and historical replay inputs are unchanged.
+See [v1.40 scope and checks](v1.40.md), [v1.39 local alpha](v1.39.md) and the [remaining counted requirements](../docs/alpha-counted.md). Play stays local and unranked. The Go queue owns execution, the old worker rejects execution and no hosted deployment authority is installed.
 
 [v1.37](MILESTONES.md) is the latest release. **v1.38 closed as a partial experiment** on December 12, 2026. Phases 262–264 completed under the revised scope. Phase 265 stopped during Plan 16. Phases 266–270 are deferred. No run, approval or release is pending.
 
@@ -26,7 +24,7 @@ Use the pinned Node version and reinstall from the lockfile before restarting th
 
 ## Local usability
 
-The [local alpha guide](../docs/local-alpha.md) covers invitations, the first practice Match and replay controls. The Workshop warns before discarding edits and restores saved Match choices on browser Back. Private drafts stay in memory. Recent solo history shows the latest 12 Matches. Public practice replay labels refer to sides, including when an owner opens the link.
+The [local alpha guide](../docs/local-alpha.md) covers invitations, the first practice Match and replay controls. The Workshop warns before discarding edits and restores saved Match choices on browser Back. Signed-in recovery uses one encrypted browser copy per account while the same launcher runs. Only submitted revisions survive a server restart. Guest drafts stay in memory. Recent solo history shows the latest 12 Matches. Public practice replay labels refer to sides, including when an owner opens the link.
 
 ## Local performance and recovery
 
