@@ -2,6 +2,10 @@
 
 [v1.40](v1.40.md) builds on the [v1.39 local alpha](v1.39.md). The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
+## v2.0 order format
+
+Plan to make [Structured orders](v1.41.md) the default for new Strategies in v2.0. Preserve JSON for existing revisions, historical replay and comparison. The next competitive test should compare direct orders and deliberate encoding using the same strong tactical policy against opponents that can adapt.
+
 ## 1. Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.

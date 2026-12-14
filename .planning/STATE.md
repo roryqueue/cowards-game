@@ -2,13 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.41
 milestone_name: Structured orders
-status: awaiting_player_preference
-last_updated: "2026-12-13"
+status: comparison_complete
+last_updated: "2026-12-14"
 ---
 
 # Project state
 
-**v1.41 completed one local unranked comparison.** [Results and replay positions](v1.41.md) cover 96 attempts, two unscored system failures and 23 fully matched starts. Keep JSON as the default pending the owner’s v2.0 decision. Players can opt into Structured orders. Coordination survived, but matched Action variety and observed detours changed little. Human preference is unknown. Use the [two-format maneuver trial](../docs/local-alpha.md#compare-the-formats) on a disposable stack. No release or live rollout.
+**Structured orders are the planned v2.0 default.** The goal is to keep high-level play focused on coordination and local Soldier decisions while limiting the payoff from compressing board snapshots. In v1.41, JSON remains the default and Structured orders are opt-in.
+
+The [v1.41 comparison](v1.41.md) covered 96 attempts, two unscored system failures and 23 fully matched starts. The simple policies demonstrated coordination but tell us little about expert play. Human preference is unknown. See the [two-format maneuver trial](../docs/local-alpha.md#compare-the-formats).
 
 **v1.40 still awaits independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
 
