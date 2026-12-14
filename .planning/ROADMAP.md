@@ -2,9 +2,11 @@
 
 [v1.40](v1.40.md) builds on the [v1.39 local alpha](v1.39.md). The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
-## v2.0 decision
+## v2.0 · Structured orders and Stone cover
 
-The [v1.43 study](v1.43.md) tested all six local combinations. The [earlier plan](v1.41.md) favored Structured orders. The [fallback retest](v1.43-fallback.md) supports retaining JSON with Clear for now. For the [cover decision](v1.43-cardinal.md), hold Structured orders fixed and compare Clear with existing Stone cover. The separate [order trial](../docs/counterplay-trial.md) compares the revised Structured starter with JSON under Clear. Preserve JSON for existing revisions and historical replay. Leave the default and release decision open.
+The [implementation handoff](v2.0.md) records the owner’s choice for new Strategies. Make the existing Structured orders and wider Stone cover the starting settings. Carry them through the first edit, Match, inspection and revision. Preserve explicit selections, legacy drafts, immutable revisions, historical replay and the fixed JSON / Clear practice series. Verify the flow on both arenas and in all four languages before considering release.
+
+The [limited-cover comparison](v1.43-cardinal.md) explains the choice of wider stone shadows. Player understanding, enjoyment and expert counterplay remain open questions.
 
 ## 1. Test the first two revisions
 

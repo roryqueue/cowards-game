@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.43
-milestone_name: Counterplay and the v2.0 decision
-status: local_experiment
+milestone: v2.0
+milestone_name: Structured orders and Stone cover
+status: planned
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-The [v1.43 comparison](v1.43.md) completed all 288 local Matches and one 32-Match follow-up. **JSON and Clear remain the defaults.** The [24-Match Structured Scout retest](v1.43-fallback.md) recovered the loss at #560 but turned two draws into losses. Provisionally retain JSON with Clear pending player evidence. The [v1.41 plan](v1.41.md) favored Structured orders for v2.0. Adoption and release remain with the owner. [Cover](v1.42.md) stays opt-in.
+**v2.0 planned · December 14, 2026.** The owner chose **Structured orders and existing wider Stone cover** for new Strategies. Use the [implementation handoff](v2.0.md). The current Workshop still starts with JSON and Clear. No migration, release or deployment has occurred.
 
-With Structured orders held fixed, the [limited cover study](v1.43-cardinal.md) favors testing existing Stone cover against Clear first. One-square rules remain research-only. No independent players participated. The [earlier rules comparison](../docs/counterplay-trial.md) tests communication under Clear. Keep both questions separate from first-time onboarding.
+The [six-setting comparison](v1.43.md), [Scout retest](v1.43-fallback.md) and [limited-cover study](v1.43-cardinal.md) remain the evidence record. The decision supersedes earlier provisional recommendations. The one-square variants stay research-only. No independent players participated. Keep any future cover comparison separate from the [order trial](../docs/counterplay-trial.md) and first-time onboarding.
 
 **v1.40 still awaits independent playtesting.** Start with the [player guide](../docs/local-alpha.md#your-first-two-strategies) or use `pnpm playtest` in a separate checkout and a fresh browser profile. The [facilitator guide](../docs/playtest.md) covers preparation, resets and anonymous observations. The next decision depends on where new players stop before revising their Strategy. No participants have been observed yet.
 

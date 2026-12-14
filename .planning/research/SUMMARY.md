@@ -18,6 +18,10 @@ Against Press, changing Activation priority alone reproduced all eight original 
 
 ## Counterplay
 
+The [limited-cover comparison](../v1.43-cardinal.md) held Structured orders fixed across 48 starts. Wider Stone cover changed play in 20 starts against Clear, one-square stones in 8. Neither produced blocked Pushes in these Matches. Both live-blocker variants hid the destination on the same 439 of 493 successful Clear Pushes when applied to identical boards. Narrowing the shadow left the square directly behind the target hidden. The [v2.0 decision](../v2.0.md) favors wider Stone cover and Structured orders for new Strategies. This is a design choice. Independent player preference remains unknown.
+
+The [Scout retest](../v1.43-fallback.md) repaired a specific loss but traded two draws for losses. Keep the choice of communication format separate from the choice of starter tactics.
+
 The [v1.43 matched study](../v1.43.md) found 4, 10 and 24 different Action traces across 48 starts when switching orders under Clear, Stone cover and Full cover respectively. Only Scout used the extra JSON capacity. Under Structured orders with Full cover, 928 of 1,414 blocked Pushes immediately repeated a blocked direction from the same square. Human preference is unknown.
 
 In the [224-Match round robin](../../scripts/balance/README.md#dominance-results-on-december-12-2026), Relay led 45–11. Flanker swept Relay on Smoke, Relay swept Pincer there and Pincer beat Flanker 3–1. Relay swept Flanker on Standard Cross. Equal arena weighting matters.
