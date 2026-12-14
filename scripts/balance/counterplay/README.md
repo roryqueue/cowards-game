@@ -48,3 +48,28 @@ node --import tsx scripts/balance/counterplay/replay.mjs E-scout-local-standard-
 The first command prints private research data, including the Round order. It requires equal pre-Action boards across the chosen records. Uppercase initials are friendly facing, lowercase enemy. The second writes portable HTML files alongside the recordings. These use only public projection and board data. Each step advances to the next Action with intervening effects applied. The study IDs are offline references and will not resolve on a Workshop server.
 
 Contact counts decisions with an orthogonally adjacent ACTIVE enemy. A side-on enemy gives a candidate landing before movement-history checks. Only emitted Pushes count as attempts. A repeat is another block in the same direction from the same square on the next call of that Activation. A sidestep is an ordinary Advance perpendicular to facing. A reveal counts a later sighting of an ACTIVE enemy on a previously obscured square on the very next call from the expected destination. The enemy could have moved there. A rear approach also requires advancing onto that enemy’s rear immediately. A screen counts decisions with at least one shadow behind a voluntarily stoned Soldier, including allied observers and cases where an ACTIVE Soldier already cast that shadow. None of these counts measures enjoyment.
+
+## Structured Scout retest
+
+This [separate retest](../../../.planning/v1.43-fallback.md) replaces Structured Scout’s fallback when another piece or terrain occupies a visible target. Only Clear is scheduled. The 24 revised Matches have a separate directory, 30-minute limit and source lock. Use the original 48 Scout recordings for A and D. In a clean checkout, recreate just those controls first with the following command in Bash or Zsh.
+
+```sh
+umask 077
+node --import tsx scripts/balance/counterplay/run.mjs --only {A,D}-scout-{local,pincer,haven}-{smoke,standard-cross}-{0,1,2,3}
+```
+
+Leave both study switches unset outside the subshell. The final command checks the control recordings against the committed v1.43 manifest and compares the first different Action in each matched pair. It requires all 72 recordings. The repeat checks the revised Chronicle without adding a score.
+
+```sh
+BALANCE_DOCKER=1 pnpm exec vitest run scripts/balance/counterplay
+(
+  export COUNTERPLAY_FALLBACK=1
+  seq 0 2 | xargs -P 3 -n 1 sh -c 'node --import tsx scripts/balance/counterplay/run.mjs "$1" 3' sh
+  node --import tsx scripts/balance/counterplay/report.mjs --verify
+  node --import tsx scripts/balance/counterplay/run.mjs --repeat D-scout-local-standard-cross-2
+  node --import tsx scripts/balance/counterplay/replay.mjs D-scout-local-standard-cross-2@560
+)
+node --import tsx scripts/balance/counterplay/compare-fallback.mjs
+```
+
+Use the [facilitator guide](../../../docs/counterplay-trial.md) for matched Smoke clips and editable starters. Original D files and revised D files have the same names under different directories. Check Match IDs before combining them. Keep raw recordings, logs and private inspection output out of the trial pack.

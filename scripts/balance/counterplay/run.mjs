@@ -14,8 +14,10 @@ import { dir, schedule, modes, roster, counter, fallback } from "./study.mjs"
 const write = (file, data) =>
   writeFileSync(file, data, { flag: "wx", mode: 0o600 })
 mkdirSync(dir, { recursive: true, mode: 0o700 })
-const repeat = process.argv[2] === "--repeat" ? process.argv.slice(3) : []
-const [lane = 0, lanes = 1, limit = 288] = repeat.length
+const repeat = process.argv[2] === "--repeat"
+const selected = repeat || process.argv[2] === "--only"
+const keys = selected ? process.argv.slice(3) : []
+const [lane = 0, lanes = 1, limit = 288] = selected
   ? []
   : process.argv.slice(2).map(Number)
 assert(
@@ -27,8 +29,12 @@ assert(
     limit > 0 &&
     limit <= 288,
 )
-const rows = schedule()
-assert(repeat.every((key) => rows.some((row) => row.key === key)))
+const rows = schedule().filter((row) => !selected || keys.includes(row.key))
+if (selected)
+  assert(
+    keys.length > 0 && rows.length === keys.length,
+    "Expected distinct study keys",
+  )
 const startFile = dir + "/start"
 if (!existsSync(startFile)) {
   try {
@@ -70,10 +76,9 @@ for (const [i, row] of rows.entries()) {
   )
     continue
   const file = dir + "/" + row.key
-  if (repeat.length ? !repeat.includes(row.key) : existsSync(file + ".json"))
-    continue
+  if (!repeat && existsSync(file + ".json")) continue
   const now = Date.now()
-  if (!repeat.length && now + 60000 > cutoff) break
+  if (!repeat && now + 60000 > cutoff) break
   const match = identity(row, hashes)
   const rev = revisions[modes[row.arm].orders]
   const strategies = {
@@ -90,7 +95,7 @@ for (const [i, row] of rows.entries()) {
     request.match.initialInitiativePlayerId,
     row.slot.initialInitiativePlayerId,
   )
-  if (repeat.length) {
+  if (repeat) {
     const saved = gunzipSync(readFileSync(file + ".gz"))
     const { chronicle } = executePractice(verifyPractice(request))
     assert(

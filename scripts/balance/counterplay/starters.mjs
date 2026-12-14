@@ -2,8 +2,8 @@
 // The scored run uses the frozen, unformatted sources in roster.mjs.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { format } from "prettier"
-import { roster } from "./roster.mjs"
-import { dir } from "./schedule.mjs"
+import { roster, dir, counter } from "./study.mjs"
+if (counter) throw Error("Trial starters use Clear")
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 for (const orders of ["json-v1", "structured-v1"]) {
   const code = roster(orders)

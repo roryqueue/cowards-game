@@ -17,8 +17,8 @@ export function revisions() {
       assert.equal(hashes[orders][name], digest(source))
   return hashes
 }
-export function evidence(row, hashes) {
-  const stem = dir + "/" + row.key
+export function evidence(row, hashes, directory = dir) {
+  const stem = directory + "/" + row.key
   if (!existsSync(stem + ".json")) return { status: "missing" }
   const match = read(stem + ".json")
   assert.deepEqual(match, identity(row, hashes))
