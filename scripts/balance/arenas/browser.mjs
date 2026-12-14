@@ -1,0 +1,93 @@
+import assert from "node:assert/strict"
+import { pathToFileURL } from "node:url"
+import { chromium } from "@playwright/test"
+import { dir, setups } from "./design.mjs"
+
+const browser = await chromium.launch()
+try {
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ]) {
+    const page = await browser.newPage({ viewport: { width, height } })
+    const errors = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    await page.goto(pathToFileURL(dir + "/watch.html").href)
+    for (const setup of setups) {
+      await page
+        .getByRole("button", { name: setup.arenaVariant.name, exact: true })
+        .click()
+      assert.equal(
+        await page.locator("#event").textContent(),
+        "Opening position",
+      )
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      )
+      assert.doesNotMatch(
+        await page.locator("#stamp").textContent(),
+        /null|undefined/,
+      )
+      const canvas = page.locator("canvas")
+      const box = await canvas.boundingBox()
+      assert(
+        box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= width &&
+          box.y + box.height <= height,
+      )
+      const cells = await canvas.evaluate((el) => {
+        const ctx = el.getContext("2d")
+        const found = []
+        for (let y = 0; y < 12; y++)
+          for (let x = 0; x < 12; x++) {
+            const data = ctx.getImageData(72 * x, 72 * y, 72, 72).data
+            const colors = new Set()
+            for (let i = 0; i < data.length; i += 4)
+              colors.add(data[i] * 65536 + data[i + 1] * 256 + data[i + 2])
+            if (colors.has(0x249cff)) found.push(["bottom", x, y])
+            if (colors.has(0xff8538)) found.push(["top", x, y])
+            if (colors.has(0xb9b8b6)) found.push(["terrain", x, y])
+          }
+        return found
+      })
+      assert.deepEqual(
+        cells.sort(),
+        [
+          ...setup.soldiers.map((s) => [
+            s.id.split("-")[0],
+            s.position.x,
+            s.position.y,
+          ]),
+          ...setup.terrainStones.map((p) => ["terrain", p.x, p.y]),
+        ].sort(),
+      )
+      await page.screenshot({
+        path: dir + "/" + setup.key + "-" + width + ".png",
+        fullPage: true,
+      })
+      await page.locator("#moments").selectOption({ index: 1 })
+      assert.match(await page.locator("#stamp").textContent(), /^#[1-9]/)
+      await page.locator("#start").click()
+      await page.locator("#play").click()
+      await page.waitForFunction(
+        () => document.querySelector("#range").value !== "0",
+      )
+      await page.locator("#play").click()
+      await page.locator("#jump").fill("0")
+      await page.getByRole("button", { name: "Go", exact: true }).click()
+      assert.equal(
+        await page.locator("#event").textContent(),
+        "Opening position",
+      )
+    }
+    assert.deepEqual(errors, [])
+    console.log(width, "all starts and controls passed")
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}

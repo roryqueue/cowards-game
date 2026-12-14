@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coward’s Game · Arena study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #131222;
+        color: #fbf6e9;
+        font: 16px system-ui;
+        margin: auto;
+        max-width: 1040px;
+        padding: clamp(10px, 2.8vw, 34px);
+      }
+      header,
+      .row,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      header {
+        margin-bottom: 16px;
+      }
+      strong {
+        font-size: 18px;
+      }
+      small,
+      label,
+      p {
+        font-size: 14px;
+        color: #ccc7e3;
+      }
+      small {
+        letter-spacing: 0.06em;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #544f70;
+        border-radius: 9px;
+        padding: 9px;
+        background: #25233a;
+        min-width: 0;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #ffda77;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button[aria-pressed="true"],
+      #play {
+        color: #23192f;
+        background: #ffda77;
+        font-weight: 700;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 10px 0 16px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(310px, 1fr);
+        gap: 24px;
+      }
+      aside {
+        align-self: center;
+        min-width: 0;
+      }
+      canvas {
+        width: 100%;
+        display: block;
+        image-rendering: pixelated;
+        border-radius: 10px;
+        background: #29243f;
+      }
+      .team {
+        font-size: 16px;
+        font-weight: 700;
+        text-transform: capitalize;
+        margin: 6px 0;
+      }
+      #blue {
+        color: #79dfff;
+      }
+      #orange {
+        color: #ffac69;
+      }
+      #first {
+        font-size: 13px;
+      }
+      h1 {
+        font-size: clamp(22px, 3vw, 32px);
+        margin: 6px 0 12px;
+      }
+      #match,
+      #moments,
+      #range {
+        width: 100%;
+        margin: 6px 0 12px;
+      }
+      #range {
+        padding: 0;
+        accent-color: #ffda77;
+      }
+      #event {
+        font-weight: 700;
+        font-size: 17px;
+        min-height: 50px;
+        margin: 6px 0 0;
+      }
+      #stamp {
+        color: #ffda77;
+        font-variant-numeric: tabular-nums;
+        font-size: 14px;
+      }
+      #jump {
+        width: 84px;
+      }
+      form {
+        margin: 12px 0;
+      }
+      .row button {
+        flex: auto;
+      }
+      p {
+        line-height: 1.5;
+      }
+      @media (max-width: 760px) {
+        main {
+          display: block;
+        }
+        header {
+          margin-bottom: 6px;
+        }
+        nav {
+          gap: 4px;
+          margin-bottom: 8px;
+        }
+        nav button {
+          font-size: 13px;
+          padding: 6px 1px;
+          min-height: 46px;
+        }
+        h1 {
+          display: none;
+        }
+        aside {
+          margin-top: 10px;
+        }
+        #event {
+          min-height: 25px;
+          font-size: 15px;
+        }
+        p {
+          font-size: 13px;
+        }
+        #match {
+          margin: 3px 0;
+        }
+        small {
+          font-size: 11px;
+        }
+        button,
+        select {
+          padding: 8px;
+        }
+        #first {
+          font-size: 11px;
+        }
+        .team {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Coward’s Game</strong><small>ARENA STUDY · V2.2</small>
+    </header>
+    <select id="match" aria-label="Pairing and starting condition"></select>
+    <nav aria-label="Opening layout"></nav>
+    <main>
+      <section>
+        <div class="row">
+          <span class="team" id="blue"></span><span id="first"></span
+          ><span class="team" id="orange"></span>
+        </div>
+        <canvas
+          width="864"
+          height="864"
+          aria-label="Replay board, Orange starts at top and Blue at bottom"
+        ></canvas>
+      </section>
+      <aside>
+        <h1></h1>
+        <div id="stamp"></div>
+        <div id="event" aria-live="polite"></div>
+        <div id="controls">
+          <input id="range" aria-label="Replay position" type="range" min="0" />
+          <div class="row">
+            <button id="start">Start</button
+            ><button id="prev" aria-label="Previous event">◀</button
+            ><button id="play">Play</button
+            ><button id="next" aria-label="Next event">▶</button
+            ><select id="speed" aria-label="Speed">
+              <option value="720">½×</option>
+              <option value="360" selected>1×</option>
+              <option value="180">2×</option>
+              <option value="90">4×</option>
+            </select>
+          </div>
+          <form class="row">
+            <label for="jump">Event #</label
+            ><input type="number" id="jump" min="0" required /><button>
+              Go</button
+            ><button type="button" id="back">Back 5</button>
+          </form>
+          <label for="moments">Pushes, losses and contractions</label>
+          <select id="moments"></select>
+        </div>
+        <p>
+          Blue starts at the bottom. Arrows show facing. Grey Soldiers have
+          turned to STONE. Square blocks are terrain. The gold frame marks the
+          affected Soldier.
+        </p>
+        <small>STRUCTURED ORDERS · STONE COVER</small>
+      </aside>
+    </main>
+    <script>
+      const { games, openings, sprites } = /*DATA*/ null
+      const el = (id) => document.getElementById(id)
+      const board = document.querySelector("canvas"),
+        ctx = board.getContext("2d")
+      const buttons = openings.map((s, i) => {
+        const button = document.createElement("button")
+        button.textContent = s.name
+        button.onclick = () => load(i)
+        document.querySelector("nav").append(button)
+        return button
+      })
+      const groups = [
+        ...new Set(games.map((g) => g.key.split("-").slice(0, 3).join("-"))),
+      ]
+      for (const key of groups) {
+        const [a, b, n] = key.split("-")
+        el("match").add(
+          new Option(
+            a[0].toUpperCase() +
+              a.slice(1) +
+              " vs " +
+              b[0].toUpperCase() +
+              b.slice(1) +
+              " · start " +
+              n,
+            key,
+          ),
+        )
+      }
+      el("match").hidden = !groups.length
+      let setup, game, frames, index, timer
+      function load(i, sequence = 0) {
+        pause()
+        setup = openings[i]
+        game = games.find((g) => g.key === el("match").value + "-" + setup.key)
+        frames = game?.frames ?? [
+          [0, "Opening preview", 1, 1, null, 0, setup.pieces, -1],
+        ]
+        buttons.forEach((b, j) =>
+          b.setAttribute("aria-pressed", String(i === j)),
+        )
+        document.querySelector("h1").textContent = setup.name
+        el("controls").hidden = !game
+        el("first").textContent = game ? game.first + " first" : "Preview"
+        el("range").max = frames.length - 1
+        el("jump").max = frames.at(-1)[0]
+        el("moments").replaceChildren(new Option("Jump to an exchange", ""))
+        frames.forEach(([n, text, , , , , , , highlight], j) => {
+          if (highlight)
+            el("moments").add(new Option("#" + n + " · " + text, j))
+        })
+        seek(sequence)
+      }
+      function seek(n) {
+        show(frames.findLastIndex((f) => f[0] <= n))
+      }
+      function rect(x, y, w, h, color) {
+        ctx.fillStyle = color
+        ctx.fillRect(x, y, w, h)
+      }
+      function show(i) {
+        index = Math.max(0, Math.min(frames.length - 1, i))
+        const [n, text, phase, round, cycle, inset, pieces, focus] =
+          frames[index]
+        el("stamp").textContent =
+          "#" +
+          n +
+          (phase ? " · Phase " + phase : "") +
+          (round ? " · Round " + round : "") +
+          (cycle != null ? " · Cycle " + (cycle + 1) : "")
+        el("event").textContent = text
+        el("range").value = index
+        el("jump").value = n
+        el("prev").disabled = !index
+        el("next").disabled = index === frames.length - 1
+        const count = (side) =>
+          pieces
+            .slice(side * 8, side * 8 + 8)
+            .filter((p) => p >= 0 && p % 5 !== 4).length
+        el("blue").textContent = (game?.bottom ?? "Blue") + " · " + count(0)
+        el("orange").textContent = count(1) + " · " + (game?.top ?? "Orange")
+        const inside = (x, y) => Math.min(x, y, 11 - x, 11 - y) >= inset
+        rect(0, 0, 864, 864, "#19162f")
+        for (let y = 0; y < 12; y++)
+          for (let x = 0; x < 12; x++)
+            if (inside(x, y)) {
+              rect(
+                x * 72 + 1,
+                y * 72 + 1,
+                70,
+                70,
+                (x + y) % 2 ? "#40385d" : "#4b416e",
+              )
+              rect(x * 72 + 2, y * 72 + 1, 68, 2, "#685a89")
+            }
+        ctx.lineWidth = 4
+        ctx.strokeStyle = "#ef9672"
+        ctx.strokeRect(
+          inset * 72 + 2,
+          inset * 72 + 2,
+          860 - inset * 144,
+          860 - inset * 144,
+        )
+        for (const p of setup.terrain)
+          if (inside(p.x, p.y)) {
+            const x = p.x * 72,
+              y = p.y * 72
+            rect(x + 7, y + 7, 58, 60, "#16142b")
+            rect(x + 10, y + 10, 52, 52, "#77758c")
+            rect(x + 10, y + 10, 52, 38, "#d7d1be")
+            rect(x + 15, y + 15, 43, 28, "#b9b8b6")
+            rect(x + 20, y + 18, 17, 4, "#ebe2bf")
+            rect(x + 37, y + 42, 6, 13, "#77758c")
+          }
+        pieces.forEach((v, j) => {
+          if (v < 0) return
+          const d = v % 5,
+            sq = Math.floor(v / 5),
+            x = (sq % 12) * 72,
+            y = Math.floor(sq / 12) * 72
+          const side = j < 8 ? "Blue" : "Orange",
+            art = game?.art[j < 8 ? 0 : 1] ?? (j < 8 ? "rook" : "fox")
+          if (j === focus) {
+            ctx.strokeStyle = "#ffda77"
+            ctx.strokeRect(x + 3, y + 3, 66, 66)
+          }
+          for (const p of sprites[side + art + (d === 4)])
+            rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
+          if (d < 4) {
+            ctx.save()
+            ctx.translate(x + 36, y + 36)
+            ctx.rotate((d * Math.PI) / 2)
+            ctx.beginPath()
+            ctx.moveTo(0, -33)
+            ctx.lineTo(11, -22)
+            ctx.lineTo(-11, -22)
+            ctx.closePath()
+            ctx.strokeStyle = "#120f25"
+            ctx.stroke()
+            ctx.fillStyle = "#fff8d9"
+            ctx.fill()
+            ctx.restore()
+          }
+          rect(x + 50, y + 46, 18, 22, "#111024")
+          ctx.fillStyle = j < 8 ? "#80e5ff" : "#ffbc77"
+          ctx.font = "bold 20px monospace"
+          ctx.fillText((j % 8) + 1, x + 53, y + 64)
+        })
+        if (index === frames.length - 1) pause()
+      }
+      function pause() {
+        clearInterval(timer)
+        timer = null
+        el("play").textContent = "Play"
+      }
+      function play() {
+        if (index === frames.length - 1) show(0)
+        timer = setInterval(() => show(index + 1), +el("speed").value)
+        el("play").textContent = "Pause"
+      }
+      el("play").onclick = () => (timer ? pause() : play())
+      el("speed").onchange = () => {
+        if (timer) {
+          pause()
+          play()
+        }
+      }
+      el("match").onchange = () => load(openings.indexOf(setup))
+      el("range").oninput = (e) => {
+        pause()
+        show(+e.target.value)
+      }
+      el("moments").onchange = (e) => {
+        if (e.target.value) {
+          pause()
+          show(+e.target.value)
+          e.target.value = ""
+        }
+      }
+      for (const [id, offset] of Object.entries({
+        prev: -1,
+        next: 1,
+        start: -Infinity,
+        back: -5,
+      }))
+        el(id).onclick = () => {
+          pause()
+          show(index + offset)
+        }
+      document.querySelector("form").onsubmit = (e) => {
+        e.preventDefault()
+        pause()
+        seek(+el("jump").value)
+      }
+      function openLink() {
+        const [key, sequence] = location.hash.slice(1).split("@")
+        const g = games.find((g) => g.key === key) ?? games[0]
+        if (g) el("match").value = g.key.split("-").slice(0, 3).join("-")
+        load(
+          g ? openings.findIndex((s) => g.key.endsWith("-" + s.key)) : 0,
+          Number(sequence) || 0,
+        )
+      }
+      window.onhashchange = openLink
+      openLink()
+    </script>
+  </body>
+</html>

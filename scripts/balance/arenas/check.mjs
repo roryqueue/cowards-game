@@ -4,8 +4,17 @@ import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
 import { createCandidateInitialGameStateV119 as create } from "../../../.strategy-lab/arenas/snapshot/packages/engine/src/kernel/create-initial-state.ts"
 import { validateCanonicalArena } from "../../../.strategy-lab/arenas/snapshot/packages/spec/src/semantic-integrity.ts"
-import { groups, matrix, setups } from "./design.mjs"
-import { checkOpening } from "./verify.mjs"
+import { groups, matrix, setups, original } from "./design.mjs"
+import { checkOpening, verify } from "./verify.mjs"
+
+import { readFileSync, existsSync } from "node:fs"
+import { gunzipSync } from "node:zlib"
+import { game } from "./frames.mjs"
+import { parsePracticeChronicle } from "../../../apps/web/app/matches/replay-ready.ts"
+import { publicReplay } from "../counterplay/evidence.mjs"
+import { digest } from "../counterplay/schedule.mjs"
+import { createCandidateInitialGameStateV119 as ordinary } from "../../../packages/engine/src/kernel/create-initial-state.ts"
+import { resolveContraction } from "../../../.strategy-lab/arenas/snapshot/packages/engine/src/contraction.ts"
 
 test("matched conditions, identities and geometry", () => {
   assert.equal(groups.length, 24)
@@ -81,3 +90,77 @@ test("reject bad positions, swapped identities and ordinary admission", () => {
     )
   }
 })
+
+test("both canonical openings are unchanged", () => {
+  for (const arena of official.arenas.filter((a) => a.schedulable)) {
+    const { id, name, initialBounds, terrainStones } = arena
+    const input = {
+      ...matrix[0].match,
+      initialInitiativePlayerId: matrix[0].slot.initialInitiativePlayerId,
+      arenaVariant: { id, name, initialBounds, terrainStones },
+    }
+    assert.deepEqual(create(input), ordinary(input))
+    assert(create(input).ok)
+  }
+})
+test("Gates erode at contraction four and five", () => {
+  const row = matrix[1]
+  let { state } = create({
+    ...row.match,
+    initialInitiativePlayerId: row.slot.initialInitiativePlayerId,
+  })
+  // Keep one Soldier of each side on the final two files to reach every ring.
+  state.soldiers[0].position = { x: 5, y: 6 }
+  state.soldiers[8].position = { x: 6, y: 5 }
+  for (const count of [8, 8, 8, 4, 0]) {
+    state = resolveContraction(state).state
+    assert.equal(state.terrainStones.length, count)
+  }
+})
+if (process.argv.includes("--recordings")) {
+  for (const row of groups[0])
+    test(
+      row.key + " reconstructs identically and keeps observations private",
+      () => {
+        const { c, replay } = verify(row)
+        const first = game(row, replay)
+        assert.deepEqual(first, game(row, verify(row).replay))
+        assert.doesNotMatch(
+          JSON.stringify(first),
+          /objective|memory|awareness|private|source|unknown/i,
+        )
+        if (row.setup.key === "smoke") assert.deepEqual(replay, publicReplay(c))
+        else
+          assert.throws(
+            () => parsePracticeChronicle(row.match.matchId, c),
+            /Mismatched/,
+          )
+        assert.throws(() =>
+          verify(
+            matrix[(matrix.indexOf(row) + 1) % 4],
+            Buffer.from(JSON.stringify(c)),
+          ),
+        )
+      },
+    )
+  for (const key of ["smoke", "standard-cross"]) {
+    const file = ".strategy-lab/counterplay/E-scout-local-" + key + "-0.gz"
+    test(
+      "original " + key + " public replay",
+      { skip: !existsSync(file) },
+      () => {
+        const raw = gunzipSync(readFileSync(file))
+        assert.equal(
+          digest(raw),
+          original.attempts.find(
+            (a) => a[0] === "E-scout-local-" + key + "-0",
+          )[5],
+        )
+        const c = JSON.parse(raw)
+        const r = publicReplay(c)
+        assert.deepEqual(r.states.at(-1).board, c.snapshots.at(-1).board)
+        assert.equal(r.metadata.arenaVariantId, "arena:" + key + ":v1")
+      },
+    )
+  }
+}
