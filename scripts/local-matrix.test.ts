@@ -53,9 +53,11 @@ function request(
   arena: (typeof arenas)[number],
   index: number,
   roster = revisions,
+  cover = "",
 ) {
   const slot = duelSlot(index)
-  const prefix = roster === revisions ? "revision:" : "revision:structured-v1:"
+  const prefix =
+    (roster === revisions ? "revision:" : "revision:structured-v1:") + cover
   const seatA = { ...roster.get(a)!, id: prefix + "first:" + a }
   const seatB = { ...roster.get(b)!, id: prefix + "second:" + b }
   const [bottom, top] =
@@ -222,6 +224,32 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
           .filter((e) => e.type === "ACTION_EMITTED")
           .map((e) => e.payload)
       expect(trace(second)).toEqual(trace(first))
+      for (const roster of [scouts, revisions]) {
+        for (const [a, b] of [
+          ["typescript", "python"],
+          ["rust", "zig"],
+        ] as const) {
+          const input = request(a, b, arenas[1]!, 0, roster, "full-cover-v1:")
+          const run = await executePractice(input)
+          expect(createReplay(run).ok).toBe(true)
+          expect(
+            run.events.filter((e) => e.type === "RUNTIME_VIOLATION"),
+          ).toEqual([])
+          for (const side of [
+            input.match.bottomPlayerId,
+            input.match.topPlayerId,
+          ]) {
+            expect(JSON.stringify(run.private!.byPlayerId[side])).toContain(
+              "UNKNOWN",
+            )
+          }
+          expect(JSON.stringify(projectPublicChronicle(run))).not.toMatch(
+            /UNKNOWN|awarenessGrid|objectivePayload|soldierMemory|strategyMemory/i,
+          )
+          if (roster === scouts && a === "typescript")
+            expect(await executePractice(input)).toEqual(run)
+        }
+      }
     }, 600000)
     for (const { a, b } of pairs) {
       for (const arena of arenas) {

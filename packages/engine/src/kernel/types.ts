@@ -8,6 +8,7 @@ import {
 } from "@cowards/spec"
 import type {
   LocalOrderContract,
+  LocalVisibility,
   ActivationOrder,
   AuthenticatedRuntimeInvocationRequestV117,
   MatchOutcome,
@@ -191,6 +192,7 @@ export interface KernelRecorderMaterial {
 }
 
 export interface MatchMachine {
+  readonly localVisibility?: LocalVisibility
   readonly localOrders?: LocalOrderContract
   readonly executionMode: "match" | "activation"
   readonly state: GameState

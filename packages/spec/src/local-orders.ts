@@ -2,20 +2,7 @@ import { z } from "zod"
 import { StrategyResultSchema } from "./schemas.js"
 import type { BoardBounds } from "./types.js"
 
-// A local selection contract over the existing v1.19 transport. Both revision
-// IDs survive in Match state and Chronicle snapshots, including after reload.
-// Historical IDs never contained this version segment.
-export const localOrderContracts = ["json-v1", "structured-v1"] as const
-export type LocalOrderContract = (typeof localOrderContracts)[number]
-export const revisionOrders = (id: string): LocalOrderContract =>
-  id.includes(":structured-v1:") ? "structured-v1" : "json-v1"
-
-export function matchOrders(bottom: string, top: string) {
-  const contract = revisionOrders(bottom)
-  if (revisionOrders(top) !== contract)
-    throw new Error("Both revisions must use the same order format.")
-  return contract
-}
+import type { LocalOrderContract } from "./local-settings.js"
 
 // Zod record reconstruction can omit prototype keys. Check raw own
 // fields before any object schema has a chance to rebuild the value.

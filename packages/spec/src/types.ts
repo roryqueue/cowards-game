@@ -57,6 +57,7 @@ export interface ArenaVariant {
 }
 
 export type AwarenessCellContents =
+  | "UNKNOWN" // Only local cover revisions. Legacy wire schemas stay closed.
   | "EMPTY"
   | "WALL"
   | "FRIENDLY_ACTIVE"

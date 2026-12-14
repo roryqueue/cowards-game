@@ -612,6 +612,7 @@ const advanceObservation = (machine: MatchMachine): KernelStepResult => {
     slot.objective,
     slot.advanced,
     machine.semanticTuple.tuple.runtimeAbi,
+    machine.localVisibility,
   )
   return finishTransition(
     machine,
@@ -680,6 +681,7 @@ const yieldSoldierEffect = (machine: MatchMachine): KernelStepResult => {
       slot.objective,
       slot.advanced,
       machine.semanticTuple.tuple.runtimeAbi,
+      machine.localVisibility,
     ),
   }
   return {

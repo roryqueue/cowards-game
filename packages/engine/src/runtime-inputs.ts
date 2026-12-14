@@ -5,6 +5,8 @@ import {
   StrategyInputSchema,
   resolveSoldierBrainInputSchema,
   resolveStrategyInputSchema,
+  CoveredSoldierBrainInputV1Schema,
+  type LocalVisibility,
   type AwarenessCell,
   type AwarenessCellContents,
   type AwarenessGrid5x5,
@@ -57,6 +59,7 @@ const awarenessContents = (
 export const createAwarenessGrid = (
   state: GameState,
   soldier: Soldier,
+  visibility: LocalVisibility = "clear-v1",
 ): AwarenessGrid5x5 => {
   if (soldier.position === null) {
     return { cells: [] }
@@ -76,7 +79,25 @@ export const createAwarenessGrid = (
       })
     }
   }
-  return { cells }
+  if (visibility === "clear-v1") return { cells }
+  // Every outer offset has a single possible adjacent blocker. Halving
+  // toward zero maps each three-cell fan to its cardinal and each corner
+  // to its diagonal. Read blockers only from the original inner ring.
+  return {
+    cells: cells.map((cell) => {
+      const { dx, dy, absoluteX, absoluteY, contents } = cell
+      if (contents === "WALL" || Math.max(Math.abs(dx), Math.abs(dy)) !== 2)
+        return cell
+      const blocker =
+        cells[12 + Math.trunc(dy / 2) * 5 + Math.trunc(dx / 2)]!.contents
+      if (
+        blocker.endsWith("_STONE") ||
+        (visibility === "full-cover-v1" && blocker.endsWith("_ACTIVE"))
+      )
+        return { dx, dy, absoluteX, absoluteY, contents: "UNKNOWN" }
+      return cell
+    }),
+  }
 }
 
 export const createStrategyInput = (
@@ -152,6 +173,7 @@ export const createSoldierBrainInput = (
   objective?: JsonValue,
   hasAdvancedThisActivation = false,
   runtimeAbiVersion?: string,
+  visibility: LocalVisibility = "clear-v1",
 ): SoldierBrainInput => {
   const soldier = getSoldier(state, soldierId)
   if (!soldier) {
@@ -159,7 +181,7 @@ export const createSoldierBrainInput = (
   }
   const value = {
     self: getSoldierSnapshot(soldier),
-    awarenessGrid: createAwarenessGrid(state, soldier),
+    awarenessGrid: createAwarenessGrid(state, soldier, visibility),
     cycleIndex,
     maxCycles: MAX_ACTIVATION_CYCLES,
     ...(objective === undefined ? {} : { objective }),
@@ -172,9 +194,12 @@ export const createSoldierBrainInput = (
       ? "strategy-runtime-abi-v1.17"
       : effectiveRuntimeAbiVersion
   const schema =
-    runtimeAbiVersion === undefined
-      ? SoldierBrainInputSchema
-      : resolveSoldierBrainInputSchema(observationSchemaRuntimeAbiVersion)
+    visibility !== "clear-v1" &&
+    effectiveRuntimeAbiVersion === "strategy-runtime-abi-v1.19"
+      ? CoveredSoldierBrainInputV1Schema
+      : runtimeAbiVersion === undefined
+        ? SoldierBrainInputSchema
+        : resolveSoldierBrainInputSchema(observationSchemaRuntimeAbiVersion)
   if (schema === undefined) {
     throw new Error(
       "Unsupported explicit SoldierBrainInput runtime ABI selection.",

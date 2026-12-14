@@ -469,6 +469,24 @@ export const SoldierBrainInputV119Schema = SoldierBrainInputV117Schema.extend({
   hasAdvancedThisActivation: z.boolean(),
 }).strict()
 
+// Only the local unranked transport opts into cover. Do not widen the
+// canonical v1.19 or historical request decoders.
+export const CoveredAwarenessCellV1Schema = z.union([
+  AwarenessCellSchema,
+  AwarenessCellSchema.omit({ facing: true })
+    .extend({
+      contents: z.literal("UNKNOWN"),
+    })
+    .strict()
+    .refine((c) => Math.max(Math.abs(c.dx), Math.abs(c.dy)) === 2),
+])
+export const CoveredSoldierBrainInputV1Schema =
+  SoldierBrainInputV119Schema.extend({
+    awarenessGrid: z.strictObject({
+      cells: z.array(CoveredAwarenessCellV1Schema).length(25),
+    }),
+  })
+
 export const resolveSoldierBrainInputSchema = (runtimeAbiVersion: unknown) => {
   if (runtimeAbiVersion === "strategy-runtime-abi-v1.17") {
     return SoldierBrainInputV117Schema
@@ -648,52 +666,62 @@ const StrategyRuntimeRequestSourceSchema = z.object({
   entrypoint: z.string().min(1),
 })
 
-const StrategyRuntimeRequestEnvelopeBaseSchema = z.discriminatedUnion(
-  "methodName",
-  [
-    z.object({
-      abiVersion: z.literal(STRATEGY_RUNTIME_ABI_VERSION),
-      methodName: z.literal("selectActivations"),
-      runtime: StrategyRuntimeMetadataSchema,
-      source: StrategyRuntimeRequestSourceSchema,
-      input: StrategyInputSchema,
-    }),
-    z.object({
-      abiVersion: z.literal(STRATEGY_RUNTIME_ABI_VERSION),
-      methodName: z.literal("soldierBrain"),
-      runtime: StrategyRuntimeMetadataSchema,
-      source: StrategyRuntimeRequestSourceSchema,
-      input: SoldierBrainInputSchema,
-    }),
-  ],
-)
+const requestEnvelope = <T extends z.ZodType>(brain: T) =>
+  z
+    .discriminatedUnion("methodName", [
+      z.object({
+        abiVersion: z.literal(STRATEGY_RUNTIME_ABI_VERSION),
+        methodName: z.literal("selectActivations"),
+        runtime: StrategyRuntimeMetadataSchema,
+        source: StrategyRuntimeRequestSourceSchema,
+        input: StrategyInputSchema,
+      }),
+      z.object({
+        abiVersion: z.literal(STRATEGY_RUNTIME_ABI_VERSION),
+        methodName: z.literal("soldierBrain"),
+        runtime: StrategyRuntimeMetadataSchema,
+        source: StrategyRuntimeRequestSourceSchema,
+        input: brain,
+      }),
+    ])
+    .superRefine((value, ctx) => {
+      const envelope = value as {
+        runtime?: { adapter?: { id?: unknown } }
+        source?: { text?: unknown }
+      }
+      const adapterId = envelope.runtime?.adapter?.id
+      const hasSourceText =
+        typeof envelope.source?.text === "string" &&
+        envelope.source.text.length > 0
+      if (
+        adapterId === "runtime-wasm-wasi-wasmtime-preview1" &&
+        hasSourceText
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["source", "text"],
+          message:
+            "WASM/WASI artifact-backed runtime envelopes must not include Strategy source text.",
+        })
+      }
+      if (
+        adapterId !== "runtime-wasm-wasi-wasmtime-preview1" &&
+        !hasSourceText
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["source", "text"],
+          message: "Inline-source runtimes require Strategy source text.",
+        })
+      }
+    })
 
-export const StrategyRuntimeRequestEnvelopeSchema =
-  StrategyRuntimeRequestEnvelopeBaseSchema.superRefine((value, ctx) => {
-    const envelope = value as {
-      runtime?: { adapter?: { id?: unknown } }
-      source?: { text?: unknown }
-    }
-    const adapterId = envelope.runtime?.adapter?.id
-    const hasSourceText =
-      typeof envelope.source?.text === "string" &&
-      envelope.source.text.length > 0
-    if (adapterId === "runtime-wasm-wasi-wasmtime-preview1" && hasSourceText) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["source", "text"],
-        message:
-          "WASM/WASI artifact-backed runtime envelopes must not include Strategy source text.",
-      })
-    }
-    if (adapterId !== "runtime-wasm-wasi-wasmtime-preview1" && !hasSourceText) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["source", "text"],
-        message: "Inline-source runtimes require Strategy source text.",
-      })
-    }
-  })
+export const StrategyRuntimeRequestEnvelopeSchema = requestEnvelope(
+  SoldierBrainInputSchema,
+)
+export const CoveredRuntimeRequestV1Schema = requestEnvelope(
+  CoveredSoldierBrainInputV1Schema,
+)
 
 const addStrategySourceIdentityChecks = <T extends z.ZodType>(schema: T) =>
   schema.superRefine((value, ctx) => {

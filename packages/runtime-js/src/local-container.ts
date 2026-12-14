@@ -4,6 +4,8 @@ import { Worker } from "node:worker_threads"
 import {
   DEFAULT_RUNTIME_LIMITS,
   StrategyRuntimeRequestEnvelopeSchema,
+  revisionVisibility,
+  CoveredRuntimeRequestV1Schema,
   StrategyRuntimeResponseEnvelopeSchema,
   type StrategyRevision,
 } from "@cowards/spec"
@@ -259,7 +261,10 @@ export const openPracticeContainer = (
         const input =
           revision && language !== "typescript"
             ? JSON.stringify(
-                StrategyRuntimeRequestEnvelopeSchema.parse({
+                (revisionVisibility(revision.id) === "clear-v1"
+                  ? StrategyRuntimeRequestEnvelopeSchema
+                  : CoveredRuntimeRequestV1Schema
+                ).parse({
                   abiVersion: revision.runtime.abiVersion,
                   runtime: revision.runtime,
                   methodName: request.methodName,

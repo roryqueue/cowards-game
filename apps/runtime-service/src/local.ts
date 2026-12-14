@@ -4,7 +4,11 @@ import { Worker } from "node:worker_threads"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { MATCH_KERNEL, createStrategyInputV119 } from "@cowards/engine"
+import {
+  MATCH_KERNEL,
+  createStrategyInputV119,
+  createSoldierBrainInput,
+} from "@cowards/engine"
 import type { StrategyRuntime } from "@cowards/engine"
 import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import {
@@ -20,10 +24,16 @@ import {
   CANDIDATE_RUNTIME_V119_SEMANTIC_TUPLE_RECORD,
   RuntimeExecutionMatchInputSchema,
   StrategyRuntimeRequestEnvelopeSchema,
+  revisionVisibility,
+  CoveredRuntimeRequestV1Schema,
   SoldierBrainResultSchema,
   parseRetainedSelection,
   matchOrders,
   revisionOrders,
+  isLocalVisibility,
+  localRevisionModifiers,
+  type LocalOrderContract,
+  type LocalVisibility,
   type StrategyRevision,
   type StrategyResult,
   createSetScenarioV137,
@@ -200,7 +210,10 @@ function practiceRuntime(
     input: unknown,
   ) => {
     if (revision.runtime.language.id === "typescript") {
-      StrategyRuntimeRequestEnvelopeSchema.parse({
+      ;(revisionVisibility(revision.id) === "clear-v1"
+        ? StrategyRuntimeRequestEnvelopeSchema
+        : CoveredRuntimeRequestV1Schema
+      ).parse({
         abiVersion: revision.runtime.abiVersion,
         runtime: revision.runtime,
         methodName,
@@ -262,7 +275,15 @@ function practiceRuntime(
 // Validation can check one real selection without creating a Match. Return
 // field paths only. A compiler or container failure supplies no verdict.
 export function checkStructuredOpening(checked: StrategyRevision) {
-  const revision = { ...checked, id: "practice:structured-v1:blue" }
+  return checkOpening(checked, "structured-v1", "clear-v1")
+}
+function checkOpening(
+  checked: StrategyRevision,
+  orders: LocalOrderContract,
+  visibility: LocalVisibility,
+) {
+  const prefix = "practice:" + localRevisionModifiers(orders, visibility)
+  const revision = { ...checked, id: prefix + "blue" }
   const arenaVariant = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === "arena:smoke:v1",
   )!
@@ -273,20 +294,21 @@ export function checkStructuredOpening(checked: StrategyRevision) {
     bottomPlayerId: "player:workshop-local",
     topPlayerId: "player:opponent:reckless",
     bottomStrategyRevisionId: revision.id,
-    topStrategyRevisionId: "practice:structured-v1:orange",
+    topStrategyRevisionId: prefix + "orange",
     initialInitiativePlayerId: "player:workshop-local",
   })
   const input = createStrategyInputV119(state, state.players[0].id)
   const container = openPracticeContainer(revision)
   try {
     let path = ""
-    const result = practiceRuntime(revision, container, (p) => {
+    const runtime = practiceRuntime(revision, container, (p) => {
       path = p
-    }).selectActivations(input)
+    })
+    const result = runtime.selectActivations(input)
     if (!result.ok) {
       if ("systemFailure" in result)
         throw new Error("Opening check unavailable")
-      if (path)
+      if (path && orders === "structured-v1")
         return `Smoke opening rejected at ${path}. Use soldierId and omit objective or give exactly targetX and targetY (integers 0–11) and signal (integer 0–15). Check for extra fields and return strategyMemory.`
       return "Smoke opening selection failed (" + result.violation.type + ")."
     }
@@ -298,6 +320,28 @@ export function checkStructuredOpening(checked: StrategyRevision) {
       )
     )
       return "Smoke opening rejected at soldierId. Choose one of your ACTIVE Soldiers."
+    if (first && visibility !== "clear-v1") {
+      const brain = runtime.runSoldierBrain(
+        createSoldierBrainInput(
+          state,
+          first.soldierId,
+          0,
+          first.objective,
+          false,
+          "strategy-runtime-abi-v1.19",
+          visibility,
+        ),
+      )
+      if (!brain.ok) {
+        if ("systemFailure" in brain)
+          throw new Error("Opening check unavailable")
+        return (
+          "Smoke opening SoldierBrain failed (" +
+          brain.violation.type +
+          "). Check how you handle UNKNOWN cells."
+        )
+      }
+    }
     return undefined
   } finally {
     container.close()
@@ -510,12 +554,21 @@ export function createPracticeServer() {
         ),
       )
       if (req.url === "/validate-strategy") {
+        const visibility =
+          data.visibility === undefined ? "clear-v1" : data.visibility
+        const orders =
+          data.orderContract === undefined ? "json-v1" : data.orderContract
+        if (
+          !isLocalVisibility(visibility) ||
+          (orders !== "json-v1" && orders !== "structured-v1")
+        )
+          return send(res, 400, { ok: false })
         try {
           const result = timePractice("validate", () =>
             validatePracticeSource(
               data,
-              data.orderContract === "structured-v1"
-                ? checkStructuredOpening
+              visibility !== "clear-v1" || orders === "structured-v1"
+                ? (checked) => checkOpening(checked, orders, visibility)
                 : undefined,
             ),
           )

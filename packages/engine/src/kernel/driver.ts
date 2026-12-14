@@ -5,6 +5,7 @@ import {
   HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE,
   HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE_ID,
   RuntimeInvocationResultV117Schema,
+  revisionVisibility,
   admitCanonicalJsonValue,
   getRuntimeInvocationRequestAdmissionV117,
   type JsonValue,
@@ -691,7 +692,12 @@ export const driveMatchV119 = (
   let machine: MatchMachine
   try {
     machine = createCandidateMatchMachineV119(input)
-    if (localOrders) machine = { ...machine, localOrders }
+    if (localOrders)
+      machine = {
+        ...machine,
+        localOrders,
+        localVisibility: revisionVisibility(input.bottomStrategyRevisionId),
+      }
   } catch {
     return failedExecution(
       null,
