@@ -3,16 +3,32 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { decisions, metrics } from "../counterplay/evidence.mjs"
 import { digest } from "../counterplay/schedule.mjs"
-import { dir, groups, original, orders, setups } from "./design.mjs"
+import {
+  dir,
+  groups,
+  original,
+  orders,
+  setups,
+  stemFor,
+  passages,
+  checkControls,
+} from "./design.mjs"
 
+checkControls()
 const read = (file) => JSON.parse(readFileSync(file))
 const attempts = [],
   complete = []
 const start = Number(readFileSync(dir + "/start"))
 let end = start
+function median(values) {
+  if (!values.length) return null
+  values.sort((a, b) => a - b)
+  const mid = (values.length - 1) / 2
+  return (values[Math.floor(mid)] + values[Math.ceil(mid)]) / 2
+}
 function inspect(row) {
   const { key, match, setup, slot } = row
-  const stem = dir + "/" + key
+  const stem = stemFor(row)
   const record = { key, matchId: match.matchId }
   attempts.push(record)
   if (!existsSync(stem + ".json")) {
@@ -32,7 +48,7 @@ function inspect(row) {
     return
   }
   const { hash, violations, end: done } = read(stem + "." + status)
-  end = Math.max(end, done)
+  if (!row.reused) end = Math.max(end, done)
   const raw = gunzipSync(readFileSync(stem + ".gz"))
   assert.equal(hash, digest(raw))
   const c = JSON.parse(raw)
@@ -59,7 +75,8 @@ function inspect(row) {
     edgeLoss = 0
   const prior = new Map(),
     routes = new Map(),
-    exits = new Set()
+    exits = new Set(),
+    unchanged = new Set()
   for (const d of calls) {
     const last = prior.get(d.soldier)
     if (["MOVE_BLOCKED", "PUSH_BLOCKED"].includes(d.effect)) {
@@ -77,7 +94,10 @@ function inspect(row) {
         repeats++
     }
     prior.set(d.soldier, d)
-    if (d.type === "TURN" && d.direction === d.facing) holds++
+    if (d.type === "TURN" && d.direction === d.facing) {
+      holds++
+      unchanged.add(d.seq)
+    }
     if (
       d.phase === 1 &&
       !routes.has(d.soldier) &&
@@ -88,7 +108,21 @@ function inspect(row) {
     )
       routes.set(d.soldier, d.x)
   }
+  // Count uninterrupted same-facing choices across both sides. A loss or
+  // contraction also changes the visible board between Actions.
+  let run = 0,
+    longest = 0
   for (const e of c.events) {
+    if (unchanged.has(e.sequence)) longest = Math.max(longest, ++run)
+    else if (
+      [
+        "ACTION_EMITTED",
+        "SOLDIER_STONED",
+        "SOLDIER_FELL",
+        "CONTRACTION_RESOLVED",
+      ].includes(e.type)
+    )
+      run = 0
     if (!["SOLDIER_STONED", "SOLDIER_FELL"].includes(e.type)) continue
     const { soldierId, reason } = e.payload
     if (
@@ -109,10 +143,28 @@ function inspect(row) {
   )
   const first = calls.findIndex((d) => d.contact) + 1
   const xs = [...routes.values()]
+  // Use the same bands for every setup. The two newly opened routes
+  // occupy columns that the original fixed center/outside metric omitted.
+  const widened = {
+    inner: xs.filter((x) => x === 4 || x === 7).length,
+    outer: xs.filter((x) => x === 3 || x === 8).length,
+    innerStarts: Number(xs.some((x) => x === 4 || x === 7)),
+    outerStarts: Number(xs.some((x) => x === 3 || x === 8)),
+    bothRoutes: Number(
+      xs.some((x) => x >= 4 && x <= 7) && xs.some((x) => x < 4 || x > 7),
+    ),
+    fourthContraction: Number(
+      c.events.some(
+        (e) => e.type === "CONTRACTION_RESOLVED" && e.context.phaseNumber === 4,
+      ),
+    ),
+  }
   return {
     result,
     first,
+    longest,
     stats: {
+      ...(passages ? widened : {}),
       bottom: Number(o.winnerPlayerId === slot.bottomPlayerId),
       initiative: Number(o.winnerPlayerId === slot.initialInitiativePlayerId),
       draws: Number(result === "D"),
@@ -148,11 +200,7 @@ for (const [i, s] of setups.entries()) {
       games.reduce((sum, g) => sum + g.stats[k], 0),
     ]),
   )
-  const contacts = games
-    .map((g) => g.first)
-    .filter(Boolean)
-    .sort((a, b) => a - b)
-  const mid = (contacts.length - 1) / 2
+  const contacts = games.map((g) => g.first).filter(Boolean)
   const series = {}
   for (const { key, result } of games) {
     const [a, b, n] = key.split("-")
@@ -162,9 +210,10 @@ for (const [i, s] of setups.entries()) {
   summary[s.key] = {
     ...stats,
     contactStarts: contacts.length,
-    median: contacts.length
-      ? (contacts[Math.floor(mid)] + contacts[Math.ceil(mid)]) / 2
-      : null,
+    median: median(contacts),
+    ...(passages
+      ? { medianLongestHold: median(games.map((g) => g.longest)) }
+      : {}),
     series: Object.fromEntries(
       Object.entries(series).map(([k, v]) => [k, v.join("")]),
     ),
@@ -177,13 +226,18 @@ for (const [i, j] of [
   [0, 2],
   [1, 3],
   [0, 3],
+  ...(passages ? [[1, 2]] : []),
 ]) {
   let changed = 0,
     reversals = 0,
+    morePairs = 0,
+    fewerNoAdvance = 0,
     different = 0
   for (const group of complete) {
     const a = group[i],
       b = group[j]
+    if (b.stats.pushPairs > a.stats.pushPairs) morePairs++
+    if (b.stats.noAdvance < a.stats.noAdvance) fewerNoAdvance++
     if (a.result !== b.result) {
       changed++
       if (![a.result, b.result].includes("D")) reversals++
@@ -198,6 +252,7 @@ for (const [i, j] of [
     different,
     changed,
     reversals,
+    ...(passages ? { morePairs, fewerNoAdvance } : {}),
   }
 }
 const repeats = []
@@ -213,6 +268,15 @@ const counts = {}
 for (const a of attempts) counts[a.status] = (counts[a.status] ?? 0) + 1
 const results = {
   counts,
+  ...(passages
+    ? {
+        reused: ["wings", "both"],
+        newLayouts: ["center", "flanks"],
+        newStarts: attempts.filter(
+          (a) => /-(center|flanks)$/.test(a.key) && a.status !== "missing",
+        ).length,
+      }
+    : {}),
   completeGroups: complete.length,
   repeats,
   elapsedSeconds: Math.ceil((end - start) / 1000),
