@@ -1,6 +1,11 @@
+import { roomId } from "../../room-invitation.js"
 import { AuthClient } from "../auth-client.js"
 import type { JSX } from "react"
 
-export default function SignUpPage(): JSX.Element {
-  return <AuthClient mode="sign-up" />
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ room?: string | string[] }>
+}): Promise<JSX.Element> {
+  return <AuthClient room={roomId((await searchParams).room)} mode="sign-up" />
 }

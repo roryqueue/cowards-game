@@ -3,6 +3,72 @@ import type { JSX } from "react"
 export const dynamic = "force-dynamic"
 
 export default function LearnPage(): JSX.Element {
+  if (process.env.COWARDS_LOCAL_WORKSHOP === "1")
+    return (
+      <main className="app-page">
+        <section className="app-panel">
+          <p className="workshop-muted">Local alpha · Unranked</p>
+          <h1>Play your first Match</h1>
+          <p>
+            You program a Strategy. Once the Match starts, both sides play
+            automatically. Keep at least one Soldier ACTIVE while the other side
+            loses its last one. Losing both sides’ last Soldiers together means
+            a draw.
+          </p>
+          <ol>
+            <li>
+              Open the <a href="/workshop">Workshop</a> and sign in if asked. In
+              TypeScript, choose <strong>Load Vanguard Pressure</strong> to move
+              toward the other side.
+            </li>
+            <li>
+              Choose <strong>Validate source</strong>, then{" "}
+              <strong>Submit revision</strong>. This saves a fixed version. You
+              can edit and submit another later.
+            </li>
+            <li>
+              Under Practice Match, choose Reckless and Smoke, then{" "}
+              <strong>Launch test</strong>.
+            </li>
+            <li>
+              Choose <strong>Open replay</strong>. Blue starts at the bottom.
+              Choose First Advance below the controls, then step back once.
+              Which way was the Soldier facing?
+            </li>
+          </ol>
+        </section>
+        <section className="app-panel" id="rules">
+          <h2>Read the board</h2>
+          <p>
+            <strong>Facing and Backstab.</strong> The arrow shows a Soldier’s
+            facing. An ACTIVE enemy directly behind it at the start or end of a
+            Cycle makes it FALLEN. A push over the edge also makes a Soldier
+            FALLEN.
+          </p>
+          <p>
+            <strong>Advance and STONE.</strong> An Advance moves a Soldier into
+            a new square, including after a successful push. A blocked move does
+            not count. If a selected Soldier finishes an Activation still ACTIVE
+            without an Advance, it becomes STONE. STONE blocks movement and no
+            longer counts toward winning.
+          </p>
+          <p>
+            <strong>Shrinking bounds.</strong> The outer ring disappears as the
+            board contracts. Soldiers caught outside fall. At the final 2 × 2
+            resolution, more ACTIVE Soldiers wins. Equal counts draw.
+          </p>
+        </section>
+        <details className="app-panel" id="trust">
+          <summary>How results and privacy work</summary>
+          <p>
+            The Chronicle records the Match. Replay reconstructs the public
+            events. Strategy source, private memory and objectives stay out of
+            public replays. Practice and local competitions do not award ladder
+            points.
+          </p>
+        </details>
+      </main>
+    )
   return (
     <main className="app-page">
       <section className="app-panel">

@@ -22,11 +22,17 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </small>
         </a>
         <nav className="site-nav" aria-label="Primary navigation">
-          {navLinks.map((link) => (
-            <a href={link.href} key={link.href}>
-              {link.label}
-            </a>
-          ))}
+          {navLinks
+            .filter(
+              (link) =>
+                link.href !== "/watch" ||
+                process.env.COWARDS_LOCAL_WORKSHOP !== "1",
+            )
+            .map((link) => (
+              <a href={link.href} key={link.href}>
+                {link.label}
+              </a>
+            ))}
         </nav>
       </header>
       {children}

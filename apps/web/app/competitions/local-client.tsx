@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { withRoom, roomHref as href, roomId } from "../room-invitation.js"
 import styles from "./local.module.css"
 
 interface Game {
@@ -42,7 +43,6 @@ const languageNames: Record<string, string> = {
 const endpoint = "/api/local-competitions"
 const arenaName = (id: string) =>
   id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
-const href = (id: string) => "/competitions?id=" + encodeURIComponent(id)
 
 export function LocalContests({ handle, revisions }: Props) {
   const [events, setEvents] = useState<Contest[] | null>(null)
@@ -50,11 +50,14 @@ export function LocalContests({ handle, revisions }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [offline, setOffline] = useState(false)
-  const [focused, setFocused] = useState(false)
+  const [target, setTarget] = useState<string | null>(null)
+  const focused = target === null ? null : Boolean(target)
+  const invitation = roomId(target)
+  const [copy, setCopy] = useState("")
   const [capacity, setCapacity] = useState(2)
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id")
-    setFocused(!!id)
+    setTarget(id ?? "")
     let active = true
     let timer: number
     const controller = new AbortController()
@@ -118,7 +121,7 @@ export function LocalContests({ handle, revisions }: Props) {
   }
   const room = focused ? events?.[0] : undefined
   const canEnter =
-    !focused ||
+    focused === false ||
     (room &&
       room.players.length < room.capacity &&
       !room.players.some((p) => p.handle === handle))
@@ -132,17 +135,44 @@ export function LocalContests({ handle, revisions }: Props) {
           </div>
           <div className="app-actions">
             {focused && <a href="/competitions">All competitions</a>}
-            {handle ? (
+            {focused === null ? null : handle ? (
               <a href="/account">@{handle}</a>
             ) : (
               <>
-                <a href="/auth/sign-up">Create account</a>
-                <a href="/auth/sign-in">Sign in</a>
+                <a href={withRoom("/auth/sign-up", invitation)}>
+                  Create account
+                </a>
+                <a href={withRoom("/auth/sign-in", invitation)}>Sign in</a>
               </>
             )}
           </div>
         </div>
-        {!focused && (
+        {room && (
+          <div>
+            <p>
+              This room runs on this computer. Open the link here in a separate
+              browser profile to play as another account.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                const url = new URL(href(room.id), window.location.origin).href
+                try {
+                  await window.navigator.clipboard.writeText(url)
+                  setCopy("Link copied")
+                } catch {
+                  setCopy(url)
+                }
+              }}
+            >
+              Copy room link
+            </button>
+            <p role="status" style={{ overflowWrap: "anywhere" }}>
+              {copy}
+            </p>
+          </div>
+        )}
+        {focused === false && (
           <p>
             Choose two players for an exhibition or three to six for a round
             robin. When the last seat fills, each pair plays four Matches,
@@ -160,6 +190,7 @@ export function LocalContests({ handle, revisions }: Props) {
               <label>
                 Your revision
                 <select
+                  disabled={busy}
                   value={revision}
                   onChange={(e) => setRevision(e.target.value)}
                 >
@@ -174,17 +205,19 @@ export function LocalContests({ handle, revisions }: Props) {
                 Entry locks your choice. Only your handle and language appear in
                 the field.
               </span>
-              <a href="/workshop">Open Workshop</a>
+              <a href={withRoom("/workshop", invitation)}>Open Workshop</a>
             </div>
           ) : (
-            <a href="/workshop">Submit your first revision in the Workshop</a>
+            <a href={withRoom("/workshop", invitation)}>
+              Submit your first revision in the Workshop
+            </a>
           ))}
         {error && <p role="alert">{error}</p>}
         {offline && (
           <p role="alert">Unable to refresh results. Reconnecting…</p>
         )}
       </section>
-      {!focused && revision && (
+      {focused === false && revision && (
         <section className="app-panel">
           <h2>Host a competition</h2>
           <form
@@ -206,13 +239,14 @@ export function LocalContests({ handle, revisions }: Props) {
               <input
                 required
                 name="name"
+                disabled={busy}
                 maxLength={60}
                 placeholder="Friday cup"
               />
             </label>
             <label>
               Arena
-              <select name="arena">
+              <select name="arena" disabled={busy}>
                 <option value="arena:smoke:v1">Smoke</option>
                 <option value="arena:standard-cross:v1">Standard Cross</option>
               </select>
@@ -220,6 +254,7 @@ export function LocalContests({ handle, revisions }: Props) {
             <label>
               Players
               <select
+                disabled={busy}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value))}
               >
@@ -233,7 +268,8 @@ export function LocalContests({ handle, revisions }: Props) {
             </button>
           </form>
           <p className="workshop-muted">
-            {capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
+            {revisions.find((r) => r.id === revision)?.label} · {capacity}{" "}
+            players · {capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
             {2 * capacity * (capacity - 1)} Matches · No ladder points
           </p>
         </section>
