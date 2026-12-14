@@ -100,6 +100,13 @@ function inspect(row) {
       edgeLoss++
     exits.add(soldierId)
   }
+  // Discount long chains against a single target. Count each ordered
+  // pusher and target once per Match, including any friendly Pushes.
+  const pushPairs = new Set(
+    c.events
+      .filter((e) => e.type === "PUSH_RESOLVED")
+      .map(({ payload: p }) => p.soldierId + "/" + p.targetSoldierId),
+  )
   const first = calls.findIndex((d) => d.contact) + 1
   const xs = [...routes.values()]
   return {
@@ -110,6 +117,7 @@ function inspect(row) {
       initiative: Number(o.winnerPlayerId === slot.initialInitiativePlayerId),
       draws: Number(result === "D"),
       pushes,
+      pushPairs: pushPairs.size,
       blocked,
       backstab,
       noAdvance,
