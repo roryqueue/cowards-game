@@ -1,0 +1,93 @@
+// The local practice service compiles, admits, isolates and reconstructs each Match.
+import assert from "node:assert/strict"
+import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs"
+import { gzipSync } from "node:zlib"
+import {
+  admitPractice,
+  executePractice,
+  verifyPractice,
+} from "../../../apps/runtime-service/src/local.ts"
+import { validatePracticeSource } from "../../../apps/runtime-service/src/local-provider.ts"
+import { dir, schedule, modes, identity } from "./schedule.mjs"
+import { roster } from "./roster.mjs"
+
+const write = (file, data) =>
+  writeFileSync(file, data, { flag: "wx", mode: 0o600 })
+mkdirSync(dir, { recursive: true, mode: 0o700 })
+const [lane = "0", lanes = "1", limit = "288"] = process.argv
+  .slice(2)
+  .map(Number)
+const rows = schedule()
+const startFile = dir + "/start"
+if (!existsSync(startFile)) {
+  try {
+    write(startFile, String(Date.now()))
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e
+  }
+}
+const cutoff = Number(readFileSync(startFile, "utf8")) + 7200000
+const revisions = {},
+  hashes = {},
+  cache = new Map()
+for (const orders of ["json-v1", "structured-v1"]) {
+  revisions[orders] = {}
+  hashes[orders] = {}
+  for (const [name, source] of Object.entries(roster(orders))) {
+    if (!cache.has(source)) {
+      const checked = validatePracticeSource({
+        source,
+        sourceFormat: "typescript",
+        includePrivateArtifact: true,
+      })
+      assert(checked.ok, JSON.stringify(checked.validation?.errors))
+      cache.set(source, { ...checked, source })
+    }
+    revisions[orders][name] = cache.get(source)
+    hashes[orders][name] = cache.get(source).sourceHash
+  }
+}
+const lock = dir + "/roster.json"
+if (!existsSync(lock)) write(lock, JSON.stringify(hashes))
+assert.deepEqual(hashes, JSON.parse(readFileSync(lock)))
+for (const [i, row] of rows.entries()) {
+  if (i >= limit || Math.floor(i / 6) % lanes !== Number(lane)) continue
+  const file = dir + "/" + row.key
+  if (existsSync(file + ".json")) continue
+  const now = Date.now()
+  if (now + 60000 > cutoff) break
+  const match = identity(row, hashes)
+  const rev = revisions[modes[row.arm].orders]
+  const strategies = {
+    bottom: { ...rev[row.bottom], id: match.bottomStrategyRevisionId },
+    top: { ...rev[row.top], id: match.topStrategyRevisionId },
+  }
+  const request = admitPractice({
+    contractVersion: "local-workshop-v1",
+    requestId: row.key,
+    match,
+    strategies,
+  })
+  assert.equal(
+    request.match.initialInitiativePlayerId,
+    row.slot.initialInitiativePlayerId,
+  )
+  write(file + ".json", JSON.stringify(match))
+  try {
+    const { chronicle, finalState } = executePractice(verifyPractice(request))
+    write(file + ".gz", gzipSync(JSON.stringify(chronicle)))
+    const violations = chronicle.events.filter(
+      (e) => e.type === "RUNTIME_VIOLATION",
+    ).length
+    console.log(
+      i,
+      row.key,
+      Date.now() - now,
+      finalState.outcome.type,
+      violations,
+    )
+  } catch (e) {
+    write(file + ".error", String(e))
+    console.error(i, row.key, Date.now() - now, String(e))
+  }
+}
