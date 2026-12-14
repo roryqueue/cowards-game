@@ -1,5 +1,4 @@
-import { ChronicleSchema, type Chronicle } from "@cowards/spec"
-import { createChronicleMetadata } from "@cowards/persistence/quarantine-lifecycle"
+import { parsePracticeChronicle } from "../../../matches/server.js"
 import {
   workshopOwner,
   readRecentSolo,
@@ -24,22 +23,20 @@ export async function GET(request: Request) {
       (r) => r.summary.matches[0]?.matchId === id,
     )
     if (!run || run.summary.status !== "complete") return missing()
-    const artifact = ChronicleSchema.parse(
+    const stored = parsePracticeChronicle(
+      id,
       await readPracticeChronicle(id, process.env),
-    ) as Chronicle
-    const metadata = createChronicleMetadata(artifact)
+    )
+    const { artifact, metadata } = stored
     const blue = "player:workshop-local"
     if (
-      metadata.matchId !== id ||
       metadata.bottomPlayerId !== blue ||
       metadata.topPlayerId !== run.summary.matches[0]?.topPlayerId ||
       artifact.reproducibility.strategyRevisionIds[0] !== run.revisionId ||
-      artifact.reproducibility.seed !== "seed:smoke:001:practice" ||
       metadata.arenaVariantId !==
         (run.arena === "Smoke" ? "arena:smoke:v1" : "arena:standard-cross:v1")
     )
       return missing()
-    const stored = { artifact, metadata }
     const data = buildReadyReplayFromStoredChronicle(stored, {})
     const owner = buildReadyReplayFromStoredChronicle(
       stored,

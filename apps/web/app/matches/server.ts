@@ -257,6 +257,33 @@ const resolvePersistedReplayMatchSetId: ResolveReplayMatchSetId = async ({
   return result.rows[0]?.match_set_id ?? null
 }
 
+// Owner inspection and public replay must agree on the arena and seats.
+export function parsePracticeChronicle(matchId: string, data: unknown) {
+  const artifact = ChronicleSchema.parse(data) as Chronicle
+  const metadata = createChronicleMetadata(artifact)
+  const index = parsePracticeSeriesMatchId(matchId)
+  const slot =
+    index === null ? parseDuelMatchId(matchId) : practiceSeriesSlot(index)
+  if (
+    metadata.matchId !== matchId ||
+    !["arena:smoke:v1", "arena:standard-cross:v1"].includes(
+      metadata.arenaVariantId,
+    ) ||
+    artifact.reproducibility.seed !==
+      (slot?.seed ?? "seed:smoke:001:practice") ||
+    metadata.bottomPlayerId !==
+      (slot?.bottomPlayerId ?? LOCAL_WORKSHOP_PLAYER_ID) ||
+    (slot
+      ? metadata.topPlayerId !== slot.topPlayerId
+      : !["player:opponent:cautious", "player:opponent:reckless"].includes(
+          metadata.topPlayerId,
+        ))
+  ) {
+    throw new Error("Mismatched practice Chronicle.")
+  }
+  return { artifact, metadata }
+}
+
 export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
   const withPool = deps.withPool ?? withDatabasePool
   const createStore = deps.createChronicleStore ?? createPostgresChronicleStore
@@ -293,29 +320,7 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
   const loadPracticeReplay = async (matchId: MatchId) => {
     const data = await readPracticeChronicle(matchId, env, deps.fetchImpl)
     if (data === null) return null
-    const artifact = ChronicleSchema.parse(data) as Chronicle
-    const metadata = createChronicleMetadata(artifact)
-    const index = parsePracticeSeriesMatchId(matchId)
-    const slot =
-      index === null ? parseDuelMatchId(matchId) : practiceSeriesSlot(index)
-    if (
-      metadata.matchId !== matchId ||
-      !["arena:smoke:v1", "arena:standard-cross:v1"].includes(
-        metadata.arenaVariantId,
-      ) ||
-      artifact.reproducibility.seed !==
-        (slot?.seed ?? "seed:smoke:001:practice") ||
-      metadata.bottomPlayerId !==
-        (slot?.bottomPlayerId ?? LOCAL_WORKSHOP_PLAYER_ID) ||
-      (slot
-        ? metadata.topPlayerId !== slot.topPlayerId
-        : !["player:opponent:cautious", "player:opponent:reckless"].includes(
-            metadata.topPlayerId,
-          ))
-    ) {
-      throw new Error("Mismatched practice Chronicle.")
-    }
-    return { artifact, metadata }
+    return parsePracticeChronicle(matchId, data)
   }
 
   const resolveReplayCompetitionContext = async (
