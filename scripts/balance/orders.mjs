@@ -62,7 +62,7 @@ function policy(role, mode) {
   const ring =
     role !== "local" && mode === "json"
       ? "depth(p,box)"
-      : "axes.some(a=>at(c.dx+a.i,c.dy+a.j).contents==='WALL')?0:depth(p,{minX:0,minY:0,maxX:11,maxY:11})"
+      : "axes.some(a=>at(c.dx+a.i,c.dy+a.j)?.contents==='WALL')?0:depth(p,{minX:0,minY:0,maxX:11,maxY:11})"
   const src = pincerSource
     .replace(
       /chosen\.map\(c => \(\{[^]*?\}\)\)/,
