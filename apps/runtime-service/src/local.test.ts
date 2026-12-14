@@ -442,6 +442,35 @@ def soldier_brain(data):
     }
   })
 
+  it("reserves matching modifiers for individual Matches and competitions", () => {
+    for (const tag of [
+      "structured-v1:",
+      "stone-cover-v1:",
+      "structured-v1:stone-cover-v1:",
+    ]) {
+      const blue = { ...bottom, id: "revision:" + tag + "blue" }
+      const orange = { ...top, id: "revision:" + tag + "orange" }
+      const modified = {
+        ...request,
+        strategies: { bottom: blue, top: orange },
+        match: {
+          ...match,
+          bottomStrategyRevisionId: blue.id,
+          topStrategyRevisionId: orange.id,
+        },
+      }
+      expect(admitPractice(modified).bottom.id).toBe(blue.id)
+      for (const scheduled of [seriesRequest(0), rematchRequest(0)]) {
+        expect(() =>
+          admitPractice({
+            ...modified,
+            match: { ...modified.match, matchId: scheduled.match.matchId },
+          }),
+        ).toThrow("JSON and Clear")
+      }
+    }
+  })
+
   it("rejects mismatched series conditions and out-of-range slots before execution", () => {
     const scheduled = seriesRequest(2)
     for (const change of [

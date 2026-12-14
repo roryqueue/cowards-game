@@ -279,7 +279,7 @@ it("Stone cover conceals occupants across the whole shadow but leaves a Push lan
     [push, "EMPTY"],
     [{ ...push, terrainStones: [{ x: 7, y: 5 }] }, "TERRAIN_STONE"],
     [staged(at(8, 6, 5), at(1, 7, 5)), "FRIENDLY_ACTIVE"],
-  ] as const) {
+  ] satisfies [GameState, string][]) {
     expect(observe(state, mode).awarenessGrid.cells[14]?.contents).toBe(
       contents,
     )

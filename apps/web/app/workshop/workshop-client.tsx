@@ -1567,7 +1567,7 @@ export function WorkshopClient({
                     : visibility === "stone-cover-v1"
                       ? "Adjacent terrain stones and STONE Soldiers on either side block sight."
                       : "Adjacent terrain stones and all STONE and ACTIVE Soldiers on either side block sight."}{" "}
-                  The commander sees the whole board at Round selection.
+                  The commander sees the whole board at Round selection.{" "}
                   {visibility !== "clear-v1" && (
                     <>
                       A <code>?</code> in the Soldier’s view means UNKNOWN. That

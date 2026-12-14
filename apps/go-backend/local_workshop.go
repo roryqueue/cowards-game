@@ -352,6 +352,10 @@ func localVisibility(id string) string {
 }
 
 func validPracticeMatch(m runtimeServiceMatch) bool {
+	// The versioned series and its rematches share the frozen JSON / Clear roster.
+	if practiceBatchMatchID.MatchString(m.MatchID) && (localOrders(m.BottomStrategyRevisionID) != "json-v1" || localVisibility(m.BottomStrategyRevisionID) != "clear-v1") {
+		return false
+	}
 	if practiceInitialPlayer(m) == "" || localVisibility(m.BottomStrategyRevisionID) != localVisibility(m.TopStrategyRevisionID) || localOrders(m.BottomStrategyRevisionID) != localOrders(m.TopStrategyRevisionID) ||
 		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || m.BottomStrategyRevisionID == m.TopStrategyRevisionID ||
 		!validateGoCanonicalArena(m.ArenaVariant).OK {

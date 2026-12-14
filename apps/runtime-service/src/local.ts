@@ -178,7 +178,16 @@ export function admitPractice(raw: unknown) {
       initialInitiativePlayerId: condition.initialInitiativePlayerId,
     },
   })
-  matchOrders(match.bottomStrategyRevisionId, match.topStrategyRevisionId)
+  const orders = matchOrders(
+    match.bottomStrategyRevisionId,
+    match.topStrategyRevisionId,
+  )
+  if (
+    parsePracticeSeriesMatchId(match.matchId) !== null &&
+    (orders !== "json-v1" ||
+      revisionVisibility(match.bottomStrategyRevisionId) !== "clear-v1")
+  )
+    throw new Error("Practice series require JSON and Clear.")
   return {
     requestId: request.requestId,
     match,

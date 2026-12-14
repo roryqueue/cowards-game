@@ -14,13 +14,17 @@ export const dynamic = "force-dynamic"
 export default async function WorkshopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ starter?: string; room?: string | string[] }>
+  searchParams: Promise<{
+    series?: string
+    baseline?: string
+    starter?: string
+    room?: string | string[]
+  }>
 }): Promise<JSX.Element> {
-  const room = roomId((await searchParams).room)
+  const query = await searchParams
+  const room = roomId(query.room)
   const starter =
-    !room && localWorkshopEnabled()
-      ? workshopEntry((await searchParams).starter)
-      : ""
+    !room && localWorkshopEnabled() ? workshopEntry(query.starter) : ""
   const owner = await workshopOwner()
   if (!owner)
     redirect(
@@ -52,7 +56,10 @@ export default async function WorkshopPage({
         />
         <WorkshopClient
           starter={starter === "1"}
-          classicDraft={starter === "classic"}
+          classicDraft={
+            starter === "classic" ||
+            (!starter && !room && Boolean(query.series && query.baseline))
+          }
           draftKey={draftKey}
           room={room}
           initialSolo={await readRecentSolo().catch(() => null)}

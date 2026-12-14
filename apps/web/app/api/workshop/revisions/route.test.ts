@@ -174,3 +174,45 @@ describe("/api/workshop/revisions", () => {
     expect(serialized).not.toContain("private-token")
   })
 })
+
+it("forwards the selected order contract on submission even with Clear and leaves legacy requests unmodified", async () => {
+  vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+  vi.stubEnv("COWARDS_REQUIRE_ACCOUNT", "0")
+  vi.stubEnv(
+    "DATABASE_URL",
+    "postgresql://127.0.0.1:55439/cowards_workshop_test",
+  )
+  vi.stubEnv("COWARDS_RUNTIME_SERVICE_URL", "http://127.0.0.1:3108")
+  vi.stubEnv("COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN", "private-token")
+  const provider = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("Stop after inspecting request"))
+  try {
+    for (const settings of [
+      {},
+      { orderContract: "structured-v1" },
+      { orderContract: "structured-v1", visibility: "stone-cover-v1" },
+    ]) {
+      const source = "test source"
+      const response = await POST(
+        new Request("http://127.0.0.1/api/workshop/revisions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ source, ...settings }),
+        }),
+      )
+      expect(response.status).toBe(503)
+      expect(JSON.parse(String(provider.mock.calls.at(-1)?.[1]?.body))).toEqual(
+        {
+          source,
+          sourceFormat: "typescript",
+          includePrivateArtifact: true,
+          ...settings,
+        },
+      )
+    }
+  } finally {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  }
+})

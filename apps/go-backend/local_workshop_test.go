@@ -286,6 +286,27 @@ func seriesExample(m runtimeServiceMatch, slot int) (runtimeServiceMatch, string
 	return m, first
 }
 
+func TestLocalWorkshopRevisionSettings(t *testing.T) {
+	base, _ := localPracticeExample()
+	settings := []string{"", "structured-v1:", "stone-cover-v1:", "full-cover-v1:", "structured-v1:stone-cover-v1:", "structured-v1:full-cover-v1:"}
+	for _, a := range settings {
+		for _, b := range settings {
+			m := base.Match
+			m.BottomStrategyRevisionID = "revision:" + a + "blue"
+			m.TopStrategyRevisionID = "revision:" + b + "orange"
+			if validPracticeMatch(m) != (a == b) {
+				t.Fatalf("unexpected single Match admission for %q / %q", a, b)
+			}
+			for _, id := range []string{testSeriesID, testRematchID} {
+				m.MatchID = "match:" + id + ":0"
+				if validPracticeMatch(m) != (a == "" && b == "") {
+					t.Fatalf("unexpected series admission for %q / %q", a, b)
+				}
+			}
+		}
+	}
+}
+
 func TestLocalWorkshopSeries(t *testing.T) {
 	base, _ := localPracticeExample()
 	for slot := range 20 {
