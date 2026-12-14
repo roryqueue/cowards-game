@@ -5,6 +5,7 @@ import {
   isWithinBounds,
   resolveBackstabBoundary,
   resolveMove,
+  resolveTurn,
 } from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
@@ -416,6 +417,57 @@ if (process.argv.includes("--recordings")) {
         pockets.states[2048].board.soldiers,
       )
     })
+    const breach = matrix.find((r) => r.key === "latch-scout-1-pockets")
+    test(
+      "Latch's safe-looking step opens the landing for a double Backstab",
+      { skip: !existsSync(stemFor(breach) + ".ok") },
+      () => {
+        const { replay } = verify(breach)
+        const initial = replay.states[1911].board
+        const guard = "bottom-soldier-8"
+        const choice = (d) => resolveMove(initial, guard, d)
+        const advance = choice("LEFT")
+        assert(advance.advanced)
+        assert.deepEqual(findBackstabPairs(advance.state), [])
+        assert(!choice("RIGHT").advanced && !choice("DOWN").advanced)
+        assert(choice("UP").advanced)
+        assert.deepEqual(findBackstabPairs(choice("UP").state), [
+          { attackerId: "top-soldier-1", victimId: "bottom-soldier-3" },
+        ])
+        // Leave Blue 8 in place for one Cycle. Keep the four intervening
+        // Advances and Blue 8's next TURN fixed. No further play is projected.
+        function reply(board) {
+          for (const [n, d] of [
+            [1, "LEFT"],
+            [2, "DOWN"],
+            [3, "DOWN"],
+            [6, "DOWN"],
+          ]) {
+            const step = resolveMove(board, "top-soldier-" + n, d)
+            assert(step.advanced)
+            board = step.state
+            assert.deepEqual(findBackstabPairs(board), [])
+          }
+          board = resolveTurn(board, guard, "DOWN").state
+          assert.deepEqual(findBackstabPairs(board), [])
+          return resolveMove(board, "top-soldier-1", "DOWN")
+        }
+        const attack = reply(advance.state)
+        assert(attack.advanced)
+        assert.deepEqual(
+          attack.state.soldiers,
+          replay.states[1943].board.soldiers,
+        )
+        assert.deepEqual(
+          findBackstabPairs(attack.state).map((p) => p.victimId),
+          ["bottom-soldier-2", "bottom-soldier-7"],
+        )
+        assert.equal(
+          reply(resolveTurn(initial, guard, "DOWN").state).events[0].type,
+          "PUSH_BLOCKED",
+        )
+      },
+    )
   }
   const wallTrade = matrix.find((r) => r.key === "scout-local-1-gap4")
   if (wallTrade)
