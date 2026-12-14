@@ -164,6 +164,18 @@ export const readPracticeTestSummary = async (
       summary: seriesSummary(matchSetId, body, matches),
     }
   }
+  return {
+    apiVersion: SERVICE_API_VERSION,
+    kind: "workshopTestSummary",
+    matchSetId,
+    summary: soloSummary(matchSetId, matches),
+  }
+}
+
+function soloSummary(
+  matchSetId: MatchSetId,
+  matches: WorkshopTestSummaryServiceDto["summary"]["matches"],
+): WorkshopTestSummaryServiceDto["summary"] {
   const match = matches[0]
   if (
     !match ||
@@ -178,22 +190,52 @@ export const readPracticeTestSummary = async (
     throw new Error("Mismatched local Workshop Match.")
   }
   return {
-    apiVersion: SERVICE_API_VERSION,
-    kind: "workshopTestSummary",
     matchSetId,
-    summary: {
-      matchSetId,
-      matchCount: 1,
-      matchIds: [match.matchId],
-      matches,
-      status: match.status,
-      scoring: {
-        complete: match.status === "complete",
-        degraded: false,
-        rankings: [],
-      },
+    matchCount: 1,
+    matchIds: [match.matchId],
+    matches,
+    status: match.status,
+    scoring: {
+      complete: match.status === "complete",
+      degraded: false,
+      rankings: [],
     },
   }
+}
+
+export async function readRecentSolo(
+  env: Environment = process.env,
+  fetchImpl: typeof fetch = fetch,
+) {
+  if (!localWorkshopEnabled(env)) return []
+  const data = await readPractice("tests", env, fetchImpl)
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("runs" in data) ||
+    !Array.isArray(data.runs) ||
+    data.runs.length > 12
+  )
+    throw new Error("Invalid solo history")
+  return data.runs.map((row: unknown) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      !("matchSetId" in row) ||
+      typeof row.matchSetId !== "string" ||
+      !practiceSet.test(row.matchSetId) ||
+      !("revisionId" in row) ||
+      !isLocalRevision(row.revisionId) ||
+      !("match" in row)
+    )
+      throw new Error("Invalid practice reference")
+    const matches = WorkshopTestSummarySchema.shape.matches.parse([row.match])
+    return {
+      revisionId: row.revisionId,
+      arena: readArena(row) === "arena:smoke:v1" ? "Smoke" : "Standard Cross",
+      summary: soloSummary(row.matchSetId as MatchSetId, matches),
+    }
+  })
 }
 
 const isLocalRevision = (id: unknown): id is string =>

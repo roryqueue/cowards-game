@@ -281,13 +281,14 @@ export const validateStrategySourceWithCompilation = (
 
   const transpiled = transpileStrategySource(source)
   if (!transpiled.ok) {
-    errors.push(
-      issue(
+    errors.push({
+      ...issue(
         "TRANSPILE_FAILED",
         `Strategy source failed to transpile: ${transpiled.message}`,
         transpileGuidance,
       ),
-    )
+      ...transpiled.location,
+    })
   }
 
   const runtimeVersion =

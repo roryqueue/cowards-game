@@ -46,6 +46,28 @@ type practiceMatchSummary struct {
 	Review         *practiceReview `json:"review,omitempty"`
 }
 
+type soloPractice struct {
+	practiceSeriesRef
+	Match practiceMatchSummary `json:"match"`
+}
+
+func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPractice, error) {
+	rows, err := w.pool.Query(ctx, `select match_set_id,bottom_strategy_revision_id,arena_variant->>'id',
+        id,status,bottom_player_id,top_player_id,chronicle is not null,outcome
+        from local_workshop_matches where id ~ $1 and bottom_player_id=$2
+        and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$3)
+        order by created_at desc,match_set_id desc limit 12`, practiceSingleMatchID.String(), practicePlayer, practiceStrategy(owner))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (soloPractice, error) {
+		var run soloPractice
+		m := &run.Match
+		err := row.Scan(&run.MatchSetID, &run.RevisionID, &run.ArenaVariantID, &m.MatchID, &m.Status, &m.BottomPlayerID, &m.TopPlayerID, &m.HasReplay, &m.Outcome)
+		return run, err
+	})
+}
+
 type practiceTestSummary struct {
 	ArenaVariantID      string                 `json:"arenaVariantId"`
 	Matches             []practiceMatchSummary `json:"matches"`

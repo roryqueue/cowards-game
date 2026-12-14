@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import {
   readPracticeChronicle,
+  readRecentSolo,
   readPracticeSeriesHistory,
   workshopOwner,
 } from "./local-workshop.js"
@@ -30,8 +31,22 @@ describe("Workshop ownership", () => {
   it("forwards the server-resolved owner only to private practice reads", async () => {
     session.mockResolvedValue("private-cookie")
     user.mockResolvedValue({ id: "user:verified", handle: "verified" })
-    const read = vi.fn(async () => Response.json({ series: [], chronicle: {} }))
+    const read = vi.fn(async () =>
+      Response.json({ series: [], runs: [], chronicle: {} }),
+    )
     expect(await readPracticeSeriesHistory(env, read)).toEqual([])
+    expect(await readRecentSolo(env, read)).toEqual([])
+    expect(read).toHaveBeenNthCalledWith(
+      2,
+      env.COWARDS_GO_BACKEND_URL + "/internal/workshop/tests",
+      expect.objectContaining({
+        cache: "no-store",
+        headers: {
+          "x-cowards-internal-token": "internal",
+          "x-cowards-workshop-owner": "user:verified",
+        },
+      }),
+    )
     await readPracticeChronicle(
       "match:match-set:workshop:practice:duel-v1:41875f1e-d2c9-44e8-a868-00a598b9abd6:1",
       env,
@@ -48,7 +63,7 @@ describe("Workshop ownership", () => {
       }),
     )
     expect(read).toHaveBeenNthCalledWith(
-      2,
+      3,
       expect.any(String),
       expect.objectContaining({
         headers: { "x-cowards-internal-token": "internal" },
@@ -68,6 +83,7 @@ describe("Workshop ownership", () => {
     user.mockResolvedValue(null)
     const read = vi.fn()
     expect(await readPracticeSeriesHistory(guestEnabled, read)).toBeNull()
+    await expect(readRecentSolo(guestEnabled, read)).rejects.toThrow()
     expect(read).not.toHaveBeenCalled()
     user.mockRejectedValue(new Error("auth unavailable"))
     await expect(workshopOwner(guestEnabled)).rejects.toThrow(

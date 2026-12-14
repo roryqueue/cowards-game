@@ -120,6 +120,10 @@ func (w *localWorkshop) routes() http.Handler {
 		err := w.pool.QueryRow(r.Context(), "select chronicle from local_workshop_matches where id=$1 and status='complete'", r.PathValue("matchId")).Scan(&artifact)
 		localReply(rw, err, map[string]any{"chronicle": artifact})
 	})
+	mux.HandleFunc("GET /internal/workshop/tests", func(rw http.ResponseWriter, r *http.Request) {
+		matches, err := w.recentSolo(r.Context(), practiceOwner(r))
+		localReply(rw, err, map[string]any{"runs": matches})
+	})
 	mux.HandleFunc("GET /internal/workshop/tests/{matchSetId}", func(rw http.ResponseWriter, r *http.Request) {
 		summary, err := w.practiceSummary(r.Context(), r.PathValue("matchSetId"), practiceOwner(r))
 		localReply(rw, err, summary)

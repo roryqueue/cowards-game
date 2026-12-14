@@ -478,3 +478,15 @@ export const formatMatchOutcome = (match: WorkshopMatchSummary): string => {
       : match.winnerPlayerId
   return winner ? `Winner: ${winner}` : "Complete"
 }
+
+export function soloOutcome(match: WorkshopMatchSummary): string {
+  if (match.status === "pending") return "Queued"
+  if (match.status === "running") return "Playing"
+  if (match.status !== "complete") return "Test failed"
+  const outcome = outcomeRecord(match.outcome)
+  if (outcome?.type === "DRAW") return "Draw"
+  const winner = outcome?.winnerPlayerId ?? match.winnerPlayerId
+  if (winner === match.bottomPlayerId) return "You won"
+  if (winner === match.topPlayerId) return "You lost"
+  return "Complete"
+}

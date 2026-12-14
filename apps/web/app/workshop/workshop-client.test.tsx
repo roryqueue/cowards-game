@@ -11,6 +11,7 @@ import {
   canOpenOwnerReplay,
   checkerMatchesValidation,
   formatMatchOutcome,
+  soloOutcome,
   formatUsedInMatches,
   formatCheckerDiagnosticGuidance,
   formatCheckerDiagnosticHeading,
@@ -526,6 +527,35 @@ describe("Strategy Workshop validation helpers", () => {
       "degraded",
     ] as const)
       expect(getTestRefreshDelay({ ...solo, status }, true)).toBeNull()
+  })
+
+  it("labels solo results from the Workshop player's seat without displaying player IDs", () => {
+    const match = {
+      matchId: "match:solo",
+      status: "complete",
+      bottomPlayerId: "player:workshop-local",
+      topPlayerId: "player:opponent:cautious",
+      hasReplay: true,
+    } as const
+    expect(soloOutcome({ ...match, status: "pending", hasReplay: false })).toBe(
+      "Queued",
+    )
+    expect(soloOutcome({ ...match, status: "running", hasReplay: false })).toBe(
+      "Playing",
+    )
+    expect(
+      soloOutcome({
+        ...match,
+        outcome: { type: "WIN", winnerPlayerId: match.bottomPlayerId },
+      }),
+    ).toBe("You won")
+    expect(
+      soloOutcome({
+        ...match,
+        outcome: { type: "WIN", winnerPlayerId: match.topPlayerId },
+      }),
+    ).toBe("You lost")
+    expect(soloOutcome({ ...match, outcome: { type: "DRAW" } })).toBe("Draw")
   })
 
   it("formats replay handoff rows and blocks failed/system replay links", () => {

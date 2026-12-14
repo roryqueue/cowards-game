@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import type {
   StrategyArtifactSourceFormat,
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
 } from "@cowards/spec"
+import { roomHref } from "../room-invitation.js"
 import styles from "./practice.module.css"
 import { StrategySourceEditor } from "./monaco-editor.js"
 import type {
@@ -22,6 +23,7 @@ import {
   canOpenOwnerReplay,
   checkerMatchesValidation,
   formatMatchOutcome,
+  soloOutcome,
   formatUsedInMatches,
   formatCheckerDiagnosticGuidance,
   formatCheckerDiagnosticHeading,
@@ -54,7 +56,14 @@ import {
   runtimeExhibitionStatusLabel,
 } from "../../lib/runtime-labels.js"
 
+interface SoloRun {
+  revisionId: string
+  arena: string
+  summary: WorkshopTestSummary
+}
 export interface WorkshopClientProps {
+  room?: string
+  initialSolo?: SoloRun[] | null
   initialData: WorkshopInitialData
   localPractice?: boolean
   accountHandle?: string | null
@@ -87,11 +96,29 @@ const normalizeEditorSourceFormat = (
         ? "zig"
         : "typescript"
 
+function StrategyLibrary({
+  collapsible,
+  children,
+}: {
+  collapsible: boolean
+  children: ReactNode
+}) {
+  if (!collapsible) return children
+  return (
+    <details className={styles.library}>
+      <summary>Strategy library</summary>
+      {children}
+    </details>
+  )
+}
+
 export function WorkshopClient({
   initialData,
   localPractice = false,
   accountHandle,
   practiceOpponents = [],
+  room = "",
+  initialSolo = [],
 }: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
   const contactExample = initialData.advancedStrategies.find(
@@ -102,9 +129,6 @@ export function WorkshopClient({
   // Keep the server-rendered draft read-only until React owns the textarea.
   // A paste during hydration can otherwise be merged with the starter source.
   const [editorReady, setEditorReady] = useState(false)
-  useEffect(() => {
-    if (localPractice) setEditorReady(true)
-  }, [localPractice])
   const validationRequest = useRef(0)
   const scheduledCheck = useRef<number | undefined>(undefined)
   const [selectedTemplateId, setSelectedTemplateId] = useState(
@@ -120,6 +144,16 @@ export function WorkshopClient({
     normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
   )
   const [isDirty, setIsDirty] = useState(false)
+  // Keep private drafts in memory. Leaving a dirty Workshop is destructive.
+  useEffect(() => {
+    if (!localPractice || !isDirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [isDirty, localPractice])
   const [validation, setValidation] =
     useState<StrategyRevisionValidationReport | null>(
       firstTemplate?.validation ?? initialData.templateValidation,
@@ -153,7 +187,44 @@ export function WorkshopClient({
   const [selectedPresetId, setSelectedPresetId] = useState(
     initialData.presets[0]?.id ?? "smoke-v1",
   )
-  const [testResult, setTestResult] = useState<WorkshopTestSummary | null>(null)
+  // Restore only launch choices that are still available to this account.
+  // Draft text, labels and notes never go into browser history.
+  useEffect(() => {
+    if (!localPractice) return
+    const saved = window.history.state?.practice
+    if (saved) {
+      const revision = initialData.revisions.find(
+        (r) => r.id === saved.revision,
+      )
+      const opponent = initialData.opponents.find(
+        (o) => o.id === saved.opponent,
+      )
+      const arena = initialData.presets.find((p) => p.id === saved.arena)
+      if (revision) setSelectedRevisionId(revision.id)
+      if (opponent) setSelectedOpponentId(opponent.id)
+      if (arena) setSelectedPresetId(arena.id)
+    }
+    setEditorReady(true)
+  }, [initialData, localPractice])
+  useEffect(() => {
+    if (!editorReady) return
+    window.history.replaceState(
+      {
+        ...window.history.state,
+        practice: {
+          revision: selectedRevisionId,
+          opponent: selectedOpponentId,
+          arena: selectedPresetId,
+        },
+      },
+      "",
+    )
+  }, [editorReady, selectedRevisionId, selectedOpponentId, selectedPresetId])
+  const [solo, setSolo] = useState(initialSolo ?? [])
+  const [gauntlet, setGauntlet] = useState<WorkshopTestSummary | null>(null)
+  const testResult = localPractice ? solo[0]?.summary : gauntlet
+  const inFlight =
+    localPractice && testResult && !isTerminalTestStatus(testResult.status)
   const [launchingTest, setLaunchingTest] = useState(false)
   const [testError, setTestError] = useState("")
 
@@ -243,7 +314,7 @@ export function WorkshopClient({
     launching: launchingTest,
   })
   const canLaunchTest = localPractice
-    ? practiceLaunch.enabled
+    ? practiceLaunch.enabled && !inFlight && editorReady
     : Boolean(selectedRevision?.valid) && !launchingTest
   const checkerDiagnostics = displayedChecker?.diagnostics ?? []
   const validationIssues =
@@ -253,6 +324,16 @@ export function WorkshopClient({
           ...(displayedValidation?.errors ?? []),
           ...(displayedValidation?.warnings ?? []),
         ]
+  const firstProblem =
+    checkerDiagnostics.find((d) => d.severity !== "warning" && d.line) ??
+    checkerDiagnostics.find((d) => d.severity !== "warning") ??
+    validationIssues.find((issue) => issue.severity !== "warning")
+  const lineJump = (line?: number | null, column?: number | null) =>
+    localPractice && line && !validationIsStale ? (
+      <button type="button" onClick={() => focusSource(line, column ?? 1)}>
+        Go to line {line}
+      </button>
+    ) : null
   const selectedStarterMatchesDraft =
     Boolean(selectedStarter) &&
     source === selectedStarter?.source &&
@@ -278,7 +359,6 @@ export function WorkshopClient({
     setSelectedRevisionId("")
     setSubmitMessage("")
     setSubmitError("")
-    setTestError("")
     setChecker(null)
   }
 
@@ -333,11 +413,51 @@ export function WorkshopClient({
     return () => window.clearTimeout(scheduledCheck.current)
   }, [source, sourceFormat, isDirty, localPractice])
 
+  const sourceEditor = useRef<HTMLTextAreaElement>(null)
+  const gutter = useRef<HTMLDivElement>(null)
+  const [wrap, setWrap] = useState(false)
+  useEffect(() => {
+    if (!localPractice) return
+    setWrap(window.matchMedia("(max-width:759px)").matches)
+    const editor = sourceEditor.current!
+    const sync = () => {
+      if (!gutter.current) return
+      gutter.current.style.width = editor.clientWidth + "px"
+      gutter.current.style.transform = "translateY(" + -editor.scrollTop + "px)"
+    }
+    const observer = new ResizeObserver(sync)
+    observer.observe(editor)
+    editor.addEventListener("scroll", sync)
+    return () => {
+      observer.disconnect()
+      editor.removeEventListener("scroll", sync)
+    }
+  }, [localPractice])
+  const focusSource = (line = 1, column = 1) => {
+    if (!localPractice) return
+    window.requestAnimationFrame(() => {
+      const editor = sourceEditor.current
+      if (!editor) return
+      const lines = editor.value.split("\n")
+      const start = lines
+        .slice(0, line - 1)
+        .reduce((offset, text) => offset + text.length + 1, 0)
+      const offset = start + Math.min(column - 1, lines[line - 1]?.length ?? 0)
+      editor.focus({ preventScroll: true })
+      editor.setSelectionRange(offset, offset)
+      const row = gutter.current?.children[line - 1] as HTMLElement | undefined
+      editor.scrollTop = Math.max(0, (row?.offsetTop ?? 0) - 60)
+      if (column === 1) editor.scrollLeft = 0
+      editor.scrollIntoView({ block: "center" })
+    })
+  }
+
   const applyTemplate = (template: WorkshopTemplateSummary) => {
     if (isDirty && !window.confirm(replaceDraftCopy)) {
       return
     }
     replacePracticeDraft()
+    focusSource()
     setSelectedTemplateId(template.id)
     setSelectedAdvancedId("")
     setSelectedStarterId("")
@@ -362,6 +482,7 @@ export function WorkshopClient({
       return
     }
     replacePracticeDraft()
+    focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId(starter.id)
     setSelectedAdvancedId("")
@@ -384,6 +505,7 @@ export function WorkshopClient({
       return
     }
     replacePracticeDraft()
+    focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId(advanced.id)
@@ -404,6 +526,7 @@ export function WorkshopClient({
       return
     }
     replacePracticeDraft()
+    focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
@@ -427,6 +550,16 @@ export function WorkshopClient({
       setValidationSourceFormat(sourceFormat)
     }
     setIsDirty(true)
+  }
+
+  const editMetadata = (set: (value: string) => void, value: string) => {
+    if (localPractice) {
+      draftVersion.current++
+      setSubmitMessage("")
+      setSubmitError("")
+      setIsDirty(true)
+    }
+    set(value)
   }
 
   const submitRevision = async () => {
@@ -592,6 +725,7 @@ export function WorkshopClient({
     const saved = revisions.find((revision) => revision.id === revisionId)
     if (!saved) return
     replacePracticeDraft()
+    focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
@@ -609,30 +743,46 @@ export function WorkshopClient({
     setIsDirty(!localPractice)
   }
 
+  const [readFailures, setReadFailures] = useState(0)
+  const statusRequest = useRef(0)
   const refreshTestStatus = async (matchSetId = testResult?.matchSetId) => {
     if (!matchSetId) {
       return
     }
+    const request = ++statusRequest.current
     try {
       const response = await fetch(
         `/api/workshop/tests/${encodeURIComponent(matchSetId)}`,
+        { cache: "no-store", signal: AbortSignal.timeout(15000) },
       )
-      const body = (await response.json()) as typeof testResult & {
-        error?: string
-      }
-      if (!response.ok || !body) {
-        setTestError(body?.error ?? "Test status could not be loaded.")
+      if ([401, 403, 404].includes(response.status)) {
+        if (request === statusRequest.current) {
+          setReadFailures(-1)
+          setTestError(
+            "Status unavailable. Check your account and refresh status.",
+          )
+        }
         return
       }
+      if (!response.ok) throw new Error()
+      const body = (await response.json()) as WorkshopTestSummary
+      if (body?.matchSetId !== matchSetId) throw new Error()
+      if (request !== statusRequest.current) return
+      setReadFailures(0)
       setTestError("")
-      setTestResult((current) =>
-        current?.matchSetId === matchSetId &&
-        !isTerminalTestStatus(current.status)
-          ? body
-          : current,
-      )
+      if (localPractice)
+        setSolo((previous) =>
+          previous.map((run) =>
+            run.summary.matchSetId === matchSetId
+              ? { ...run, summary: body }
+              : run,
+          ),
+        )
+      else setGauntlet(body)
     } catch {
-      setTestError("Test status could not be loaded. Refresh to try again.")
+      if (request !== statusRequest.current) return
+      setReadFailures((count) => Math.max(0, count) + 1)
+      setTestError("Showing the last known status. Reconnecting automatically…")
     }
   }
 
@@ -640,6 +790,8 @@ export function WorkshopClient({
     if (!selectedRevision || !canLaunchTest) {
       return
     }
+    statusRequest.current++
+    setReadFailures(0)
     setLaunchingTest(true)
     setTestError("")
     try {
@@ -652,14 +804,26 @@ export function WorkshopClient({
           presetId: selectedPresetId,
         }),
       })
-      const body = (await response.json()) as typeof testResult & {
+      const body = (await response.json()) as WorkshopTestSummary & {
         error?: string
       }
       if (!response.ok || !body) {
         setTestError(body?.error ?? "Test launch failed.")
         return
       }
-      setTestResult(body)
+      if (localPractice)
+        setSolo((previous) =>
+          [
+            {
+              revisionId: selectedRevision.id,
+              arena:
+                selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross",
+              summary: body,
+            },
+            ...previous,
+          ].slice(0, 12),
+        )
+      else setGauntlet(body)
     } catch {
       setTestError(
         "Could not confirm the launch. Check your connection and retry.",
@@ -670,14 +834,61 @@ export function WorkshopClient({
   }
 
   useEffect(() => {
-    if (!testResult) return
+    if (!testResult || readFailures < 0 || launchingTest) return
     const delay = getTestRefreshDelay(testResult, localPractice)
     if (delay === null) return
-    const timeout = window.setTimeout(() => {
-      void refreshTestStatus(testResult.matchSetId)
-    }, delay)
+    const timeout = window.setTimeout(
+      () => {
+        void refreshTestStatus(testResult.matchSetId)
+      },
+      Math.min(15000, delay * 2 ** readFailures),
+    )
     return () => window.clearTimeout(timeout)
-  }, [localPractice, testResult])
+  }, [localPractice, testResult, readFailures, launchingTest])
+
+  const soloResult = (
+    { revisionId, arena, summary }: SoloRun,
+    current: boolean,
+  ) => {
+    const match = summary.matches[0]
+    if (!match) return null
+    const opponent = match.topPlayerId.endsWith("cautious")
+      ? "Cautious"
+      : "Reckless"
+    const saved = revisions.find((r) => r.id === revisionId)
+    const revision = saved?.label || "Revision " + revisionId.slice(-8)
+    return (
+      <div className={styles.solo} key={summary.matchSetId}>
+        <strong>
+          {soloOutcome(match)} · vs {opponent}
+        </strong>
+        <span>
+          {revision} · {arena}
+        </span>
+        {canOpenReplay(match) && (
+          <a href={getReplayHref(match.matchId)}>
+            {current ? "Open replay" : "Replay"}
+          </a>
+        )}
+        {current && !isTerminalTestStatus(summary.status) && (
+          <button
+            type="button"
+            onClick={() => void refreshTestStatus(summary.matchSetId)}
+          >
+            Refresh status
+          </button>
+        )}
+        <details>
+          <summary>Details</summary>
+          <p className={current ? "workshop-test-status" : undefined}>
+            {getTestStatusCopy(summary.status)}
+          </p>
+          <p>MatchSet ID: {summary.matchSetId}</p>
+          <p>Match ID: {match.matchId}</p>
+        </details>
+      </div>
+    )
+  }
 
   return (
     <main
@@ -685,339 +896,26 @@ export function WorkshopClient({
         localPractice ? `workshop-shell ${styles.practice}` : "workshop-shell"
       }
     >
+      {localPractice && (
+        <a href="#strategy-source" className={styles.skip}>
+          Skip to editor
+        </a>
+      )}
+      {room && (
+        <p className="app-panel">
+          Validate and submit a revision, then choose it in the room.{" "}
+          <a href={roomHref(room)}>Return to room</a>
+        </p>
+      )}
       <div className="workshop-grid">
-        <aside className="workshop-left workshop-stack">
-          <section className="workshop-panel workshop-header-panel">
-            <div className="workshop-row">
-              <div>
-                <p className="workshop-muted">Coward's Game</p>
-                <h1 className="workshop-title">Strategy Workshop</h1>
-              </div>
-              <span
-                className={`workshop-chip ${getDraftStatusClass(draftState)}`}
-              >
-                {localPractice
-                  ? draftStatus
-                  : draftState === "valid"
-                    ? "Valid"
-                    : draftState === "invalid"
-                      ? "Invalid"
-                      : draftState === "stale"
-                        ? "Stale"
-                        : draftState === "unavailable"
-                          ? "Unavailable"
-                          : "Draft"}
-              </span>
-            </div>
-            <p className="workshop-muted">
-              {localPractice
-                ? accountHandle
-                  ? `@${accountHandle} · Unranked practice`
-                  : "Single-user practice · Sign in to save privately"
-                : "Local Player"}
-            </p>
-            {localPractice && !accountHandle && (
-              <nav className={styles.links} aria-label="Player">
-                <a href="/auth/sign-in">Sign in</a>
-                <a href="/auth/sign-up">Create account</a>
-              </nav>
-            )}
-          </section>
-
-          <section className="workshop-panel workshop-template-panel">
-            <div className="workshop-row">
-              <div>
-                <h2 className="workshop-heading">Advanced Library</h2>
-                <p className="workshop-muted">
-                  Advanced seeds are stronger benchmark templates with
-                  profile-scoped evidence.
-                </p>
-              </div>
-              <span className="workshop-chip">Advanced seed</span>
-            </div>
-            <div className="workshop-list" data-testid="advanced-library">
-              {initialData.advancedStrategies.map((advanced) => (
-                <button
-                  className={`workshop-list-row ${advanced.id === selectedAdvanced?.id ? "active" : ""}`}
-                  aria-pressed={advanced.id === selectedAdvanced?.id}
-                  data-advanced-id={advanced.id}
-                  key={advanced.id}
-                  onClick={() => applyAdvanced(advanced)}
-                  type="button"
-                >
-                  <span className="workshop-sample-title">{advanced.name}</span>
-                  <span className="workshop-muted">
-                    {advanced.primaryArchetype}
-                  </span>
-                  <span className="workshop-muted">{advanced.description}</span>
-                  <span className="workshop-chip-row">
-                    {advanced.tags.map((tag) => (
-                      <span className="workshop-chip valid" key={tag}>
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {selectedAdvanced ? (
-              <div className="starter-detail" data-testid="advanced-detail">
-                <p className="workshop-label">Doctrine notes</p>
-                <ul>
-                  {selectedAdvanced.doctrineNotes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-                <dl className="details-grid">
-                  <dt>archetype</dt>
-                  <dd>{selectedAdvanced.primaryArchetype}</dd>
-                  <dt>hash</dt>
-                  <dd>{selectedAdvanced.sourceHash.slice(0, 16)}</dd>
-                  <dt>bytes</dt>
-                  <dd>{selectedAdvanced.sourceBytes}</dd>
-                  <dt>validation</dt>
-                  <dd>
-                    {selectedAdvanced.validation.valid ? "valid" : "invalid"}
-                  </dd>
-                  <dt>memory</dt>
-                  <dd>
-                    {selectedAdvanced.usesMemory ? "uses memory" : "stateless"}
-                  </dd>
-                </dl>
-                {!localPractice && (
-                  <button
-                    className="primary"
-                    disabled={forkingAdvanced}
-                    type="button"
-                    onClick={() => void forkAdvanced()}
-                  >
-                    {forkingAdvanced ? "Forking..." : "Fork advanced seed"}
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </section>
-
-          <section className="workshop-panel workshop-template-panel">
-            <h2 className="workshop-heading">Starter Library</h2>
-            <div className="workshop-list" data-testid="starter-library">
-              {initialData.starters.map((starter) => (
-                <button
-                  className={`workshop-list-row ${starter.id === selectedStarter?.id ? "active" : ""}`}
-                  aria-pressed={starter.id === selectedStarter?.id}
-                  data-starter-id={starter.id}
-                  key={starter.id}
-                  onClick={() => applyStarter(starter)}
-                  type="button"
-                >
-                  <span className="workshop-sample-title">{starter.name}</span>
-                  <span className="workshop-muted">{starter.description}</span>
-                  <span className="workshop-chip-row">
-                    {starter.tags.map((tag) => (
-                      <span className="workshop-chip valid" key={tag}>
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {selectedStarter ? (
-              <div className="starter-detail" data-testid="starter-detail">
-                <p className="workshop-label">Doctrine notes</p>
-                <ul>
-                  {selectedStarter.doctrineNotes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-                <dl className="details-grid">
-                  <dt>hash</dt>
-                  <dd>{selectedStarter.sourceHash.slice(0, 16)}</dd>
-                  <dt>bytes</dt>
-                  <dd>{selectedStarter.sourceBytes}</dd>
-                  <dt>validation</dt>
-                  <dd>
-                    {selectedStarter.validation.valid ? "valid" : "invalid"}
-                  </dd>
-                  <dt>memory</dt>
-                  <dd>
-                    {selectedStarter.usesMemory ? "uses memory" : "stateless"}
-                  </dd>
-                </dl>
-                {!localPractice && (
-                  <button
-                    className="primary"
-                    disabled={forkingStarter}
-                    type="button"
-                    onClick={() => void forkStarter()}
-                  >
-                    {forkingStarter ? "Forking..." : "Fork to my account"}
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </section>
-
-          <section className="workshop-panel workshop-template-panel">
-            <h2 className="workshop-heading">Sample Strategies</h2>
-            <div className="workshop-list">
-              {initialData.templates.map((template) => (
-                <button
-                  className={`workshop-list-row ${template.id === selectedTemplate?.id ? "active" : ""}`}
-                  aria-pressed={template.id === selectedTemplate?.id}
-                  key={template.id}
-                  onClick={() => applyTemplate(template)}
-                  type="button"
-                >
-                  <span>{template.label}</span>
-                  {template.experimental ? (
-                    <span className="workshop-chip warning">
-                      {sourceFormatLanguageLabel(template.sourceFormat)}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
-            </div>
-            {initialData.samples.length ? (
-              <div
-                className="workshop-list"
-                data-testid="workshop-sample-catalog"
-              >
-                <p className="workshop-label">Starter samples</p>
-                {sampleGroups.starters.map((sample) => (
-                  <button
-                    className={`workshop-list-row ${sample.id === selectedSampleId ? "active" : ""}`}
-                    aria-pressed={sample.id === selectedSampleId}
-                    data-sample-id={sample.id}
-                    data-testid="workshop-sample-row"
-                    key={sample.id}
-                    onClick={() => applySample(sample)}
-                    type="button"
-                  >
-                    <span className="workshop-sample-title">
-                      {sample.label}
-                    </span>
-                    <span className="workshop-muted">{sample.description}</span>
-                    <span className="workshop-chip-row">
-                      {getSampleChipLabels(sample).map((label) => (
-                        <span className="workshop-chip valid" key={label}>
-                          {label}
-                        </span>
-                      ))}
-                    </span>
-                  </button>
-                ))}
-                <p className="workshop-label">Failure-mode samples</p>
-                {sampleGroups.failureModes.map((sample) => (
-                  <button
-                    className={`workshop-list-row ${sample.id === selectedSampleId ? "active" : ""}`}
-                    aria-pressed={sample.id === selectedSampleId}
-                    data-sample-id={sample.id}
-                    data-testid="workshop-sample-row"
-                    key={sample.id}
-                    onClick={() => applySample(sample)}
-                    type="button"
-                  >
-                    <span className="workshop-sample-title">
-                      {sample.label}
-                    </span>
-                    <span className="workshop-muted">{sample.description}</span>
-                    <span className="workshop-chip-row">
-                      {getSampleChipLabels(sample).map((label) => (
-                        <span className="workshop-chip warning" key={label}>
-                          {label}
-                        </span>
-                      ))}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <p className="workshop-muted">{replaceDraftCopy}</p>
-          </section>
-
-          <section className="workshop-panel workshop-revision-panel">
-            <div className="workshop-row">
-              <h2 className="workshop-heading">Revision history</h2>
-              <span className="workshop-chip">Compare</span>
-            </div>
-            {revisions.length === 0 ? (
-              <>
-                <p>No revisions yet</p>
-                <p className="workshop-muted">
-                  Submit a valid draft to create the first immutable revision.
-                </p>
-              </>
-            ) : (
-              <div className="workshop-list">
-                {revisions.map((revision) => (
-                  <div
-                    className={`workshop-list-row ${revision.id === selectedRevisionId ? "active" : ""}`}
-                    key={revision.id}
-                    title={revision.sourceHash}
-                  >
-                    <button
-                      type="button"
-                      disabled={localPractice && (isDirty || submitting)}
-                      onClick={() => setSelectedRevisionId(revision.id)}
-                    >
-                      {revision.label ?? "Untitled revision"}
-                    </button>
-                    <p className="workshop-muted">
-                      {new Date(revision.createdAt).toLocaleString()} ·{" "}
-                      {revision.sourceHash.slice(0, 10)} ·{" "}
-                      {revision.sourceBytes} bytes ·{" "}
-                      {revision.valid ? "valid" : "invalid"} ·{" "}
-                      {localPractice
-                        ? sourceFormatLanguageLabel(revision.sourceFormat)
-                        : (runtimeDisplayLabel(revision) ??
-                          formatUsedInMatches(revision))}
-                    </p>
-                    {(!localPractice || accountHandle) && (
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => void loadRevisionSource(revision.id)}
-                      >
-                        Load source
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            {selectedRevision && previousRevision ? (
-              <div className="starter-detail" data-testid="revision-compare">
-                <p className="workshop-label">Revision comparison</p>
-                <dl className="details-grid">
-                  <dt>current</dt>
-                  <dd>{selectedRevision.sourceHash.slice(0, 12)}</dd>
-                  <dt>previous</dt>
-                  <dd>{previousRevision.sourceHash.slice(0, 12)}</dd>
-                  <dt>byte delta</dt>
-                  <dd>
-                    {selectedRevision.sourceBytes -
-                      previousRevision.sourceBytes}
-                  </dd>
-                  <dt>validation delta</dt>
-                  <dd>
-                    {selectedRevision.valid === previousRevision.valid
-                      ? "unchanged"
-                      : `${previousRevision.valid ? "valid" : "invalid"} -> ${
-                          selectedRevision.valid ? "valid" : "invalid"
-                        }`}
-                  </dd>
-                </dl>
-              </div>
-            ) : null}
-          </section>
-        </aside>
-
         <section className="workshop-center workshop-stack">
           <section className="workshop-panel workshop-stack workshop-editor-panel">
-            <div className="workshop-row">
+            <div className={localPractice ? styles.toolbar : "workshop-row"}>
               <div>
                 <h2 className="workshop-heading">Editor</h2>
+                {localPractice && isDirty && (
+                  <span className="workshop-chip">Unsaved changes</span>
+                )}
                 <span
                   className={`workshop-chip ${getDraftStatusClass(draftState)}`}
                 >
@@ -1027,18 +925,35 @@ export function WorkshopClient({
               <button
                 type="button"
                 disabled={
-                  localPractice && (checking || submitting || submitted)
+                  localPractice &&
+                  (!editorReady || checking || submitting || submitted)
                 }
                 onClick={() => void validateSource()}
               >
                 Validate source
               </button>
             </div>
+            {localPractice &&
+              firstProblem &&
+              !validationIsStale &&
+              !checking && (
+                <div className={styles.problem} role="alert">
+                  <strong>
+                    {firstProblem.message.replace(
+                      /^Strategy source failed to transpile: /,
+                      "",
+                    )}
+                  </strong>
+                  {"line" in firstProblem &&
+                    lineJump(firstProblem.line, firstProblem.column)}
+                </div>
+              )}
             {localPractice && (
               <>
                 <label>
                   <span className="workshop-label">Strategy language</span>
                   <select
+                    autoComplete="off"
                     value={sourceFormat}
                     disabled={!editorReady || submitting}
                     onChange={(event) => {
@@ -1069,10 +984,15 @@ export function WorkshopClient({
               contactExample && (
                 <div className="workshop-row">
                   <p className="workshop-muted">
-                    Try a Strategy that moves into contact early.
+                    {source === firstTemplate?.source
+                      ? "The default example chooses TURN_TO_STONE immediately. "
+                      : ""}
+                    Load Vanguard Pressure to move into contact, then validate,
+                    submit and launch a test against Reckless.
                   </p>
                   <button
                     type="button"
+                    disabled={!editorReady || submitting}
                     onClick={() => applyAdvanced(contactExample)}
                   >
                     Load {contactExample.name}
@@ -1099,48 +1019,80 @@ export function WorkshopClient({
               </p>
             ) : null}
             {localPractice ? (
-              <textarea
-                className="editor-frame workshop-source"
-                aria-label="Strategy source"
-                readOnly={!editorReady}
-                autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                data-language={sourceFormat}
-                style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
-                onKeyDown={(event) => {
-                  if (
-                    event.key !== "Enter" ||
-                    event.nativeEvent.isComposing ||
-                    !editorReady
-                  )
-                    return
-                  const editor = event.currentTarget
-                  const line =
-                    source.slice(0, editor.selectionStart).split("\n").pop() ??
-                    ""
-                  const indent = line.match(/^\s*/)?.[0] ?? ""
-                  const block = line
-                    .trimEnd()
-                    .endsWith(sourceFormat === "python" ? ":" : "{")
-                  if (!indent && !block) return
-                  const pad = block
-                    ? " ".repeat(sourceFormat === "typescript" ? 2 : 4)
-                    : ""
-                  event.preventDefault()
-                  editor.setRangeText(
-                    "\n" + indent + pad,
-                    editor.selectionStart,
-                    editor.selectionEnd,
-                    "end",
-                  )
-                  onSourceChange(editor.value)
-                }}
-                spellCheck={false}
-                wrap="off"
-                value={source}
-                onChange={(event) => onSourceChange(event.target.value)}
-              />
+              <>
+                <label className={styles.wrap}>
+                  <input
+                    type="checkbox"
+                    checked={wrap}
+                    onChange={(event) => setWrap(event.target.checked)}
+                  />{" "}
+                  Wrap lines
+                </label>
+                <div
+                  className={styles.source}
+                  style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
+                >
+                  {/* Match textarea line breaks without writing wrap characters into source. */}
+                  <div
+                    aria-hidden="true"
+                    className={styles.gutter}
+                    ref={gutter}
+                    style={{ whiteSpace: wrap ? "pre-wrap" : "pre" }}
+                  >
+                    {source.split("\n").map((text, index) => (
+                      <div key={index} data-line={index + 1}>
+                        {wrap ? text || " " : " "}
+                      </div>
+                    ))}
+                  </div>
+                  <textarea
+                    id="strategy-source"
+                    ref={sourceEditor}
+                    className="editor-frame workshop-source"
+                    aria-label="Strategy source"
+                    readOnly={!editorReady || submitting}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    data-language={sourceFormat}
+                    style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key !== "Enter" ||
+                        event.nativeEvent.isComposing ||
+                        !editorReady
+                      )
+                        return
+                      const editor = event.currentTarget
+                      const line =
+                        source
+                          .slice(0, editor.selectionStart)
+                          .split("\n")
+                          .pop() ?? ""
+                      const indent = line.match(/^\s*/)?.[0] ?? ""
+                      const block = line
+                        .trimEnd()
+                        .endsWith(sourceFormat === "python" ? ":" : "{")
+                      if (!indent && !block) return
+                      const pad = block
+                        ? " ".repeat(sourceFormat === "typescript" ? 2 : 4)
+                        : ""
+                      event.preventDefault()
+                      editor.setRangeText(
+                        "\n" + indent + pad,
+                        editor.selectionStart,
+                        editor.selectionEnd,
+                        "end",
+                      )
+                      onSourceChange(editor.value)
+                    }}
+                    spellCheck={false}
+                    wrap={wrap ? "soft" : "off"}
+                    value={source}
+                    onChange={(event) => onSourceChange(event.target.value)}
+                  />
+                </div>
+              </>
             ) : (
               <StrategySourceEditor
                 language={sourceFormat}
@@ -1225,9 +1177,19 @@ export function WorkshopClient({
                     data-validation-category={diagnostic.category}
                     key={`${diagnostic.code}-${diagnostic.category}-${index}`}
                   >
-                    <span className="validation-code">
-                      {formatCheckerDiagnosticHeading(diagnostic)}
-                    </span>
+                    {localPractice ? (
+                      <details>
+                        <summary>Technical details</summary>{" "}
+                        <span className="validation-code">
+                          {formatCheckerDiagnosticHeading(diagnostic)}
+                        </span>
+                        <span>{diagnostic.actionability}</span>
+                      </details>
+                    ) : (
+                      <span className="validation-code">
+                        {formatCheckerDiagnosticHeading(diagnostic)}
+                      </span>
+                    )}{" "}
                     {(() => {
                       const guidance =
                         formatCheckerDiagnosticGuidance(diagnostic)
@@ -1240,11 +1202,15 @@ export function WorkshopClient({
                           {guidance.remediation ? (
                             <span>Next: {guidance.remediation}</span>
                           ) : null}
-                          <span>Action: {guidance.actionability}</span>
+                          {!localPractice && (
+                            <span>Action: {guidance.actionability}</span>
+                          )}
                           {guidance.reference ? (
                             <span>Reference: {guidance.reference}</span>
                           ) : null}
-                          {diagnostic.line ? (
+                          {localPractice ? (
+                            lineJump(diagnostic.line, diagnostic.column)
+                          ) : diagnostic.line ? (
                             <span>
                               Line/column: {diagnostic.line}
                               {diagnostic.column ? `:${diagnostic.column}` : ""}
@@ -1269,9 +1235,18 @@ export function WorkshopClient({
                     data-validation-code={issue.code}
                     key={`${issue.code}-${index}`}
                   >
-                    <span className="validation-code">
-                      {formatValidationIssueHeading(issue)}
-                    </span>
+                    {localPractice ? (
+                      <details>
+                        <summary>Technical details</summary>{" "}
+                        <span className="validation-code">
+                          {formatValidationIssueHeading(issue)}
+                        </span>
+                      </details>
+                    ) : (
+                      <span className="validation-code">
+                        {formatValidationIssueHeading(issue)}
+                      </span>
+                    )}{" "}
                     {(() => {
                       const guidance = formatValidationIssueGuidance(issue)
                       return (
@@ -1323,6 +1298,348 @@ export function WorkshopClient({
           </section>
         </section>
 
+        <aside className="workshop-left workshop-stack">
+          <section className="workshop-panel workshop-header-panel">
+            <div className="workshop-row">
+              <div>
+                <p className="workshop-muted">Coward's Game</p>
+                <h1 className="workshop-title">Strategy Workshop</h1>
+              </div>
+              <span
+                className={`workshop-chip ${getDraftStatusClass(draftState)}`}
+              >
+                {localPractice
+                  ? draftStatus
+                  : draftState === "valid"
+                    ? "Valid"
+                    : draftState === "invalid"
+                      ? "Invalid"
+                      : draftState === "stale"
+                        ? "Stale"
+                        : draftState === "unavailable"
+                          ? "Unavailable"
+                          : "Draft"}
+              </span>
+            </div>
+            <p className="workshop-muted">
+              {localPractice
+                ? accountHandle
+                  ? `@${accountHandle} · Unranked practice`
+                  : "Single-user practice · Sign in to save privately"
+                : "Local Player"}
+            </p>
+            {localPractice && !accountHandle && (
+              <nav className={styles.links} aria-label="Player">
+                <a href="/auth/sign-in">Sign in</a>
+                <a href="/auth/sign-up">Create account</a>
+              </nav>
+            )}
+          </section>
+          <section className="workshop-panel workshop-revision-panel">
+            <div className="workshop-row">
+              <h2 className="workshop-heading">Revision history</h2>
+              <span className="workshop-chip">Compare</span>
+            </div>
+            {revisions.length === 0 ? (
+              <>
+                <p>No revisions yet</p>
+                <p className="workshop-muted">
+                  Submit a valid draft to create the first immutable revision.
+                </p>
+              </>
+            ) : (
+              <div className="workshop-list">
+                {revisions.map((revision) => (
+                  <div
+                    className={`workshop-list-row ${revision.id === selectedRevisionId ? "active" : ""}`}
+                    key={revision.id}
+                    title={revision.sourceHash}
+                  >
+                    <button
+                      type="button"
+                      disabled={
+                        localPractice && (!editorReady || isDirty || submitting)
+                      }
+                      onClick={() => setSelectedRevisionId(revision.id)}
+                    >
+                      {revision.label ?? "Untitled revision"}
+                    </button>
+                    <p className="workshop-muted">
+                      {new Date(revision.createdAt).toLocaleString()} ·{" "}
+                      {revision.sourceHash.slice(0, 10)} ·{" "}
+                      {revision.sourceBytes} bytes ·{" "}
+                      {revision.valid ? "valid" : "invalid"} ·{" "}
+                      {localPractice
+                        ? sourceFormatLanguageLabel(revision.sourceFormat)
+                        : (runtimeDisplayLabel(revision) ??
+                          formatUsedInMatches(revision))}
+                    </p>
+                    {(!localPractice || accountHandle) && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void loadRevisionSource(revision.id)}
+                      >
+                        Load source
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {selectedRevision && previousRevision ? (
+              <div className="starter-detail" data-testid="revision-compare">
+                <p className="workshop-label">Revision comparison</p>
+                <dl className="details-grid">
+                  <dt>current</dt>
+                  <dd>{selectedRevision.sourceHash.slice(0, 12)}</dd>
+                  <dt>previous</dt>
+                  <dd>{previousRevision.sourceHash.slice(0, 12)}</dd>
+                  <dt>byte delta</dt>
+                  <dd>
+                    {selectedRevision.sourceBytes -
+                      previousRevision.sourceBytes}
+                  </dd>
+                  <dt>validation delta</dt>
+                  <dd>
+                    {selectedRevision.valid === previousRevision.valid
+                      ? "unchanged"
+                      : `${previousRevision.valid ? "valid" : "invalid"} -> ${
+                          selectedRevision.valid ? "valid" : "invalid"
+                        }`}
+                  </dd>
+                </dl>
+              </div>
+            ) : null}
+          </section>
+          <StrategyLibrary collapsible={localPractice}>
+            {" "}
+            <section className="workshop-panel workshop-template-panel">
+              <div className="workshop-row">
+                <div>
+                  <h2 className="workshop-heading">Advanced Library</h2>
+                  <p className="workshop-muted">
+                    Advanced seeds are stronger benchmark templates with
+                    profile-scoped evidence.
+                  </p>
+                </div>
+                <span className="workshop-chip">Advanced seed</span>
+              </div>
+              <div className="workshop-list" data-testid="advanced-library">
+                {initialData.advancedStrategies.map((advanced) => (
+                  <button
+                    className={`workshop-list-row ${advanced.id === selectedAdvanced?.id ? "active" : ""}`}
+                    aria-pressed={advanced.id === selectedAdvanced?.id}
+                    data-advanced-id={advanced.id}
+                    key={advanced.id}
+                    onClick={() => applyAdvanced(advanced)}
+                    type="button"
+                  >
+                    <span className="workshop-sample-title">
+                      {advanced.name}
+                    </span>
+                    <span className="workshop-muted">
+                      {advanced.primaryArchetype}
+                    </span>
+                    <span className="workshop-muted">
+                      {advanced.description}
+                    </span>
+                    <span className="workshop-chip-row">
+                      {advanced.tags.map((tag) => (
+                        <span className="workshop-chip valid" key={tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {selectedAdvanced ? (
+                <div className="starter-detail" data-testid="advanced-detail">
+                  <p className="workshop-label">Doctrine notes</p>
+                  <ul>
+                    {selectedAdvanced.doctrineNotes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                  <dl className="details-grid">
+                    <dt>archetype</dt>
+                    <dd>{selectedAdvanced.primaryArchetype}</dd>
+                    <dt>hash</dt>
+                    <dd>{selectedAdvanced.sourceHash.slice(0, 16)}</dd>
+                    <dt>bytes</dt>
+                    <dd>{selectedAdvanced.sourceBytes}</dd>
+                    <dt>validation</dt>
+                    <dd>
+                      {selectedAdvanced.validation.valid ? "valid" : "invalid"}
+                    </dd>
+                    <dt>memory</dt>
+                    <dd>
+                      {selectedAdvanced.usesMemory
+                        ? "uses memory"
+                        : "stateless"}
+                    </dd>
+                  </dl>
+                  {!localPractice && (
+                    <button
+                      className="primary"
+                      disabled={forkingAdvanced}
+                      type="button"
+                      onClick={() => void forkAdvanced()}
+                    >
+                      {forkingAdvanced ? "Forking..." : "Fork advanced seed"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </section>
+            <section className="workshop-panel workshop-template-panel">
+              <h2 className="workshop-heading">Starter Library</h2>
+              <div className="workshop-list" data-testid="starter-library">
+                {initialData.starters.map((starter) => (
+                  <button
+                    className={`workshop-list-row ${starter.id === selectedStarter?.id ? "active" : ""}`}
+                    aria-pressed={starter.id === selectedStarter?.id}
+                    data-starter-id={starter.id}
+                    key={starter.id}
+                    onClick={() => applyStarter(starter)}
+                    type="button"
+                  >
+                    <span className="workshop-sample-title">
+                      {starter.name}
+                    </span>
+                    <span className="workshop-muted">
+                      {starter.description}
+                    </span>
+                    <span className="workshop-chip-row">
+                      {starter.tags.map((tag) => (
+                        <span className="workshop-chip valid" key={tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {selectedStarter ? (
+                <div className="starter-detail" data-testid="starter-detail">
+                  <p className="workshop-label">Doctrine notes</p>
+                  <ul>
+                    {selectedStarter.doctrineNotes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                  <dl className="details-grid">
+                    <dt>hash</dt>
+                    <dd>{selectedStarter.sourceHash.slice(0, 16)}</dd>
+                    <dt>bytes</dt>
+                    <dd>{selectedStarter.sourceBytes}</dd>
+                    <dt>validation</dt>
+                    <dd>
+                      {selectedStarter.validation.valid ? "valid" : "invalid"}
+                    </dd>
+                    <dt>memory</dt>
+                    <dd>
+                      {selectedStarter.usesMemory ? "uses memory" : "stateless"}
+                    </dd>
+                  </dl>
+                  {!localPractice && (
+                    <button
+                      className="primary"
+                      disabled={forkingStarter}
+                      type="button"
+                      onClick={() => void forkStarter()}
+                    >
+                      {forkingStarter ? "Forking..." : "Fork to my account"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </section>
+            <section className="workshop-panel workshop-template-panel">
+              <h2 className="workshop-heading">Sample Strategies</h2>
+              <div className="workshop-list">
+                {initialData.templates.map((template) => (
+                  <button
+                    className={`workshop-list-row ${template.id === selectedTemplate?.id ? "active" : ""}`}
+                    aria-pressed={template.id === selectedTemplate?.id}
+                    key={template.id}
+                    onClick={() => applyTemplate(template)}
+                    type="button"
+                  >
+                    <span>{template.label}</span>
+                    {template.experimental ? (
+                      <span className="workshop-chip warning">
+                        {sourceFormatLanguageLabel(template.sourceFormat)}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              {initialData.samples.length ? (
+                <div
+                  className="workshop-list"
+                  data-testid="workshop-sample-catalog"
+                >
+                  <p className="workshop-label">Starter samples</p>
+                  {sampleGroups.starters.map((sample) => (
+                    <button
+                      className={`workshop-list-row ${sample.id === selectedSampleId ? "active" : ""}`}
+                      aria-pressed={sample.id === selectedSampleId}
+                      data-sample-id={sample.id}
+                      data-testid="workshop-sample-row"
+                      key={sample.id}
+                      onClick={() => applySample(sample)}
+                      type="button"
+                    >
+                      <span className="workshop-sample-title">
+                        {sample.label}
+                      </span>
+                      <span className="workshop-muted">
+                        {sample.description}
+                      </span>
+                      <span className="workshop-chip-row">
+                        {getSampleChipLabels(sample).map((label) => (
+                          <span className="workshop-chip valid" key={label}>
+                            {label}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                  <p className="workshop-label">Failure-mode samples</p>
+                  {sampleGroups.failureModes.map((sample) => (
+                    <button
+                      className={`workshop-list-row ${sample.id === selectedSampleId ? "active" : ""}`}
+                      aria-pressed={sample.id === selectedSampleId}
+                      data-sample-id={sample.id}
+                      data-testid="workshop-sample-row"
+                      key={sample.id}
+                      onClick={() => applySample(sample)}
+                      type="button"
+                    >
+                      <span className="workshop-sample-title">
+                        {sample.label}
+                      </span>
+                      <span className="workshop-muted">
+                        {sample.description}
+                      </span>
+                      <span className="workshop-chip-row">
+                        {getSampleChipLabels(sample).map((label) => (
+                          <span className="workshop-chip warning" key={label}>
+                            {label}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <p className="workshop-muted">{replaceDraftCopy}</p>
+            </section>
+          </StrategyLibrary>{" "}
+        </aside>
+
         <aside className="workshop-right workshop-stack">
           <section className="workshop-panel workshop-stack workshop-submit-panel">
             <h2 className="workshop-heading">Submit revision</h2>
@@ -1330,19 +1647,26 @@ export function WorkshopClient({
               <span className="workshop-label">Revision label</span>
               <input
                 value={label}
-                onChange={(event) => setLabel(event.target.value)}
+                autoComplete="off"
+                disabled={localPractice && (!editorReady || submitting)}
+                onChange={(event) => editMetadata(setLabel, event.target.value)}
               />
             </label>
             <label>
               <span className="workshop-label">Notes</span>
               <textarea
                 value={notes}
-                onChange={(event) => setNotes(event.target.value)}
+                autoComplete="off"
+                disabled={localPractice && (!editorReady || submitting)}
+                onChange={(event) => editMetadata(setNotes, event.target.value)}
               />
             </label>
             {displayedSubmitBlockedReason ? (
               <p className="workshop-muted">{displayedSubmitBlockedReason}</p>
             ) : null}
+            {room && submitted && (
+              <a href={roomHref(room)}>Return to room with saved revision</a>
+            )}
             {submitMessage ? <p>{submitMessage}</p> : null}
             {submitError ? <p role="alert">{submitError}</p> : null}
             {accountMessage ? <p>{accountMessage}</p> : null}
@@ -1394,7 +1718,10 @@ export function WorkshopClient({
             <label>
               <span className="workshop-label">Revision</span>
               <select
-                disabled={localPractice && (isDirty || submitting)}
+                disabled={
+                  localPractice && (!editorReady || isDirty || submitting)
+                }
+                autoComplete="off"
                 value={selectedRevisionId}
                 onChange={(event) => setSelectedRevisionId(event.target.value)}
               >
@@ -1414,6 +1741,8 @@ export function WorkshopClient({
             <label>
               <span className="workshop-label">Opponent</span>
               <select
+                autoComplete="off"
+                disabled={localPractice && !editorReady}
                 value={selectedOpponentId}
                 onChange={(event) => setSelectedOpponentId(event.target.value)}
               >
@@ -1429,6 +1758,8 @@ export function WorkshopClient({
                 {localPractice ? "Arena" : "Preset"}
               </span>
               <select
+                autoComplete="off"
+                disabled={localPractice && !editorReady}
                 value={selectedPresetId}
                 onChange={(event) =>
                   setSelectedPresetId(
@@ -1455,14 +1786,28 @@ export function WorkshopClient({
               Launch test
             </button>
             {localPractice ? (
-              <p className="workshop-muted">{practiceLaunch.message}</p>
+              <p className="workshop-muted">
+                {inFlight
+                  ? "Wait for this Match to finish before launching another."
+                  : practiceLaunch.message}
+              </p>
             ) : !canLaunchTest ? (
               <p className="workshop-muted">
                 Select a revision to launch a Workshop test.
               </p>
             ) : null}
+            {initialSolo === null && (
+              <p role="alert">
+                Recent Matches could not be loaded. Reload to retry.
+              </p>
+            )}
             {testError ? <p role="alert">{testError}</p> : null}
-            {testResult ? (
+            {localPractice && solo[0] && !launchingTest && (
+              <div role="status" aria-live="polite">
+                {soloResult(solo[0], true)}
+              </div>
+            )}
+            {!localPractice && testResult && !launchingTest ? (
               <div
                 aria-live="polite"
                 className="workshop-test-result"
@@ -1568,6 +1913,14 @@ export function WorkshopClient({
                 ) : null}
               </div>
             ) : null}
+            {localPractice && solo.length > 1 && (
+              <details className={styles.recent}>
+                <summary>
+                  Recent solo Matches ({solo.length - 1} earlier)
+                </summary>
+                {solo.slice(1).map((run) => soloResult(run, false))}
+              </details>
+            )}
           </section>
           {!localPractice && (
             <WorkshopHeatmap

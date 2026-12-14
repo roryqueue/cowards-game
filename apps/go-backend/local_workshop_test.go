@@ -419,6 +419,21 @@ func setupReadyQueue(t *testing.T) (*localWorkshop, runtimeServiceMatch, func(st
 	return w, base, insert
 }
 
+func TestLocalWorkshopRecentSolo(t *testing.T) {
+	w, base, insert := setupReadyQueue(t)
+	set := strings.TrimSuffix(strings.TrimPrefix(base.MatchID, "match:"), ":0")
+	insert(set, 0, base)
+	m, _ := seriesExample(base, 0)
+	insert(testRematchID, 0, m)
+	rows, err := w.recentSolo(t.Context(), "user:local")
+	if err != nil || len(rows) != 1 || rows[0].Match.MatchID != base.MatchID || rows[0].RevisionID != base.BottomStrategyRevisionID || rows[0].Match.HasReplay {
+		t.Fatalf("wrong practice history: %+v %v", rows, err)
+	}
+	if other, err := w.recentSolo(t.Context(), "user:other"); err != nil || len(other) != 0 {
+		t.Fatalf("shared history: %+v %v", other, err)
+	}
+}
+
 func TestLocalWorkshopSlots(t *testing.T) {
 	ctx := t.Context()
 	w, base, insert := setupReadyQueue(t)

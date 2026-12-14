@@ -229,9 +229,14 @@ describe("validateStrategySource", () => {
   })
 
   it("rejects syntactically invalid source with TRANSPILE_FAILED", () => {
-    expectCode(
-      "export default { selectActivations() {}, soldierBrain() {",
-      "TRANSPILE_FAILED",
+    const source = "export default { selectActivations() {},\n soldierBrain() {"
+    expectCode(source, "TRANSPILE_FAILED")
+    expect(validateStrategySource(source).errors).toContainEqual(
+      expect.objectContaining({
+        code: "TRANSPILE_FAILED",
+        line: 2,
+        column: 18,
+      }),
     )
   })
 
