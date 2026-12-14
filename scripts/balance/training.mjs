@@ -197,15 +197,22 @@ for (const row of selected) {
   if (replay) {
     // A TURN can intentionally keep the same facing. Check whether
     // avoiding failed moves just substituted waiting in place.
-    stats.holds = replay.timeline.filter(
+    const holds = replay.timeline.filter(
       (event, index) =>
         event.type === "TURN_RESOLVED" &&
         event.payload.direction ===
           replay.states[index - 1].board.soldiers.find(
             (s) => s.id === event.payload.soldierId,
           )?.facing,
-    ).length
+    )
+    stats.holds = holds.length
     stats.actions = count("ACTION_EMITTED")
+    // A quiet defender can be hidden by a busy opponent in joint totals.
+    const first = (event) => event.context.actingPlayerId === "player:duel:a"
+    stats.firstHolds = holds.filter((e) => first(events[e.sequence])).length
+    stats.firstActions = events.filter(
+      (e) => e.type === "ACTION_EMITTED" && first(e),
+    ).length
     stats.advances = count("MOVE_ADVANCED")
   }
   results.push(stats)
@@ -233,6 +240,8 @@ if (mode === "report") {
       Object.fromEntries(
         [
           "actions",
+          "firstActions",
+          "firstHolds",
           "advances",
           "holds",
           "walks",
