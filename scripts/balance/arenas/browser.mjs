@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
+import { existsSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { chromium } from "@playwright/test"
 import { dir, setups, study, turns, trackPassage } from "./design.mjs"
 
+const output = process.env.ARENA_VIEW_DIR ?? dir
 const browser = await chromium.launch()
 try {
   for (const [width, height] of [
@@ -12,7 +14,18 @@ try {
     const page = await browser.newPage({ viewport: { width, height } })
     const errors = []
     page.on("pageerror", (e) => errors.push(e.message))
-    await page.goto(pathToFileURL(dir + "/watch.html").href)
+    if (existsSync(output + "/preview.html")) {
+      await page.goto(pathToFileURL(output + "/preview.html").href)
+      assert.equal(
+        await page.locator("#event").textContent(),
+        "Opening preview",
+      )
+      assert.equal(await page.locator("#controls").isVisible(), false)
+      await page
+        .locator("canvas")
+        .screenshot({ path: output + "/preview-" + width + ".png" })
+    }
+    await page.goto(pathToFileURL(output + "/watch.html").href)
     for (const setup of setups) {
       await page
         .getByRole("button", { name: setup.arenaVariant.name, exact: true })
@@ -79,7 +92,7 @@ try {
         ].sort(),
       )
       await page.screenshot({
-        path: dir + "/" + setup.key + "-" + width + ".png",
+        path: output + "/" + setup.key + "-" + width + ".png",
         fullPage: true,
       })
       if (study === "flanks" && ["flanks", "split"].includes(setup.key)) {
@@ -109,7 +122,7 @@ try {
       )
     }
     await page.goto(
-      pathToFileURL(dir + "/watch.html").href +
+      pathToFileURL(output + "/watch.html").href +
         (turns ? "#latch-haven-0-gap4@2346" : "#scout-local-0-wings@1264"),
     )
     await page.waitForFunction(
@@ -160,6 +173,38 @@ try {
         .click()
       assert.equal(await page.locator("#match").inputValue(), "latch-haven-0")
       assert.equal(await entry.count(), 0)
+
+      // Blue 8 at (7,7) faces down on the contracted board until the Backstab.
+      await page.goto(
+        pathToFileURL(output + "/watch.html").href +
+          "#latch-haven-0-pockets@2039",
+      )
+      const canvas = page.locator("canvas")
+      for (const n of [2039, 2041, 2039]) {
+        await page.waitForFunction(
+          (seq) => document.querySelector("#jump").value === String(seq),
+          n,
+        )
+        const palette = await canvas.evaluate((el) => {
+          const data = el
+            .getContext("2d")
+            .getImageData(7 * 72 + 12, 7 * 72 + 12, 48, 48).data
+          const colors = new Set()
+          for (let i = 0; i < data.length; i += 4)
+            colors.add(data[i] * 65536 + data[i + 1] * 256 + data[i + 2])
+          return [colors.has(0x249cff), colors.has(0x9396ae)]
+        })
+        assert.deepEqual(palette, [n === 2039, n === 2041])
+        if (n === 2041)
+          assert.match(
+            await page.locator("#event").textContent(),
+            /Blue 8 .*STONE .*BACKSTAB/,
+          )
+        await canvas.screenshot({
+          path: output + "/blue8-" + n + "-" + width + ".png",
+        })
+        await page.locator(n === 2039 ? "#next" : "#prev").click()
+      }
     }
     if (study === "wall") {
       await page.locator("#clips").selectOption("scout-local-0-gap4@1651")

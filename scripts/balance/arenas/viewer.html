@@ -252,9 +252,9 @@
           <select id="moments"></select>
         </div>
         <p>
-          Blue starts at the bottom. Arrows show facing. Grey Soldiers have
-          turned to STONE. Square blocks are terrain. The gold frame marks the
-          affected Soldier.
+          Blue starts at the bottom. Arrows show ACTIVE Soldiers’ facing. Grey
+          statues are STONE. Number colours show teams. Square blocks are
+          terrain. The gold frame marks the affected Soldier.
         </p>
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
@@ -432,7 +432,7 @@
             ctx.strokeStyle = "#ffda77"
             ctx.strokeRect(x + 3, y + 3, 66, 66)
           }
-          for (const p of sprites[side + art + (d === 4)])
+          for (const p of sprites[side + art][d])
             rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
           if (d < 4) {
             ctx.save()

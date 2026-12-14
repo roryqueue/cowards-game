@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync, writeFileSync, existsSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
-import { pixels } from "../../../apps/web/app/matches/[matchId]/replay/pixel-art.ts"
+import { studySprites } from "./sprites.mjs"
 import { presentation } from "../../../apps/web/app/matches/[matchId]/replay/presentation.ts"
 import {
   matrix,
@@ -57,14 +57,11 @@ const openings = setups.map((s) => ({
   terrain: s.terrainStones,
   pieces: encode({ ...s, bounds: s.initialBounds }, { setup: s })[1],
 }))
-const sprites = {}
-for (const side of ["Blue", "Orange"])
-  for (const art of ["rook", "fox"])
-    for (const stone of [true, false])
-      sprites[side + art + stone] = pixels({ side, art }, stone)
+const sprites = studySprites()
 const data = JSON.stringify({ games, openings, sprites, study })
 assert.doesNotMatch(data, /objective|memory|awareness|private|source|unknown/i)
-const target = dir + "/" + (chosen || "watch") + ".html"
+const target =
+  (process.env.ARENA_VIEW_DIR ?? dir) + "/" + (chosen || "watch") + ".html"
 writeFileSync(
   target,
   readFileSync(new URL("viewer.html", import.meta.url), "utf8").replace(
