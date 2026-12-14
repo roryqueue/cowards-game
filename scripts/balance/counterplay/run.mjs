@@ -9,7 +9,7 @@ import {
 } from "../../../apps/runtime-service/src/local.ts"
 import { validatePracticeSource } from "../../../apps/runtime-service/src/local-provider.ts"
 import { identity } from "./schedule.mjs"
-import { dir, schedule, modes, roster, counter } from "./study.mjs"
+import { dir, schedule, modes, roster, counter, fallback } from "./study.mjs"
 
 const write = (file, data) =>
   writeFileSync(file, data, { flag: "wx", mode: 0o600 })
@@ -38,7 +38,8 @@ if (!existsSync(startFile)) {
   }
 }
 const cutoff =
-  Number(readFileSync(startFile, "utf8")) + (counter ? 1800000 : 7200000)
+  Number(readFileSync(startFile, "utf8")) +
+  (counter || fallback ? 1800000 : 7200000)
 const revisions = {},
   hashes = {},
   cache = new Map()

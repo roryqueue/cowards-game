@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { withLocalFallback } from "./fallback.mjs"
 import { roster as original } from "./roster.mjs"
 import {
   dir as root,
@@ -9,12 +10,28 @@ import {
 // One follow-up selected after seeing Scout vs Pincer and Scout vs Local.
 // Never write its recordings into the main matrix.
 export const counter = process.env.COUNTERPLAY_FOLLOWUP === "1"
-export const dir = counter ? root + "/counter" : root
-export const modes = counter ? { C: settings.C, F: settings.F } : settings
+export const fallback = process.env.COUNTERPLAY_FALLBACK === "1"
+assert(!(fallback && counter), "Select only one study")
+export const dir = fallback
+  ? root + "/fallback"
+  : counter
+    ? root + "/counter"
+    : root
+export const modes = fallback
+  ? { D: settings.D }
+  : counter
+    ? { C: settings.C, F: settings.F }
+    : settings
 export const schedule = () =>
-  counter ? design(["scout-pincer", "scout-local"], ["C", "F"]) : design()
+  fallback
+    ? design(["scout-local", "scout-pincer", "scout-haven"], ["D"])
+    : counter
+      ? design(["scout-pincer", "scout-local"], ["C", "F"])
+      : design()
 export function roster(orders) {
   const base = original(orders)
+  if (fallback && orders === "structured-v1")
+    return { ...base, scout: withLocalFallback(base.scout) }
   if (!counter) return base
   // At most one blind probe per direction from the same square until
   // displacement or the next Activation. Infer failure from position alone.
