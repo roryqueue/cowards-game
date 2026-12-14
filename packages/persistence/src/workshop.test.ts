@@ -1120,7 +1120,9 @@ describe("Workshop service contracts", () => {
     const locks = new Set<unknown>()
     const opponents = new Map<unknown, unknown>()
     const queued: unknown[][] = []
-    let active = false
+    let activeSeries = false
+    let activeSolo = false
+    let total = 0
     let guard = false
     const query = async (sql: string, values: unknown[] = []) => {
       if (sql.includes("from semantic_authority_selection_head"))
@@ -1131,7 +1133,10 @@ describe("Workshop service contracts", () => {
         expect(guard).toBe(true)
         expect(sql).toContain("practice:series-v1:%")
         expect(sql).toContain("practice:rematch-v1:%")
-        return { rowCount: active ? 1 : 0 }
+        expect(values[0]).toBe(WORKSHOP_STRATEGY_ID)
+        expect(typeof values[1]).toBe("boolean")
+        const owned = Number(values[1] ? activeSeries : activeSolo)
+        return { rows: [{ owned, total }], rowCount: 1 }
       }
       if (sql.includes("from strategy_revisions")) {
         return {
@@ -1211,7 +1216,7 @@ describe("Workshop service contracts", () => {
           getInitialInitiativePlayerId(seed, bottomPlayerId, topPlayerId),
         ).toBe(initialInitiativePlayerId)
       }
-      active = true
+      activeSeries = true
       await expect(createLocalWorkshopPractice(pool, input)).rejects.toThrow(
         "already in progress",
       )
@@ -1223,7 +1228,7 @@ describe("Workshop service contracts", () => {
       ).rejects.toThrow("already in progress")
       expect(queued).toHaveLength(20)
       expect(guard).toBe(false)
-      active = false
+      activeSeries = false
       const repeat = await createLocalWorkshopPractice(pool, input)
       expect(repeat.matchSetId).not.toBe(series.matchSetId)
       expect(queued.slice(20).map((row) => row.slice(2))).toEqual(
@@ -1257,7 +1262,7 @@ describe("Workshop service contracts", () => {
           })
         }
       }
-      active = true
+      activeSeries = true
       const single = await createLocalWorkshopPractice(pool, {
         ...input,
         practiceSeries: false,
@@ -1265,6 +1270,20 @@ describe("Workshop service contracts", () => {
       expect(single.matchCount).toBe(1)
       expect(single.matches[0]?.topPlayerId).toBe("player:opponent:reckless")
       expect(single.matchIds).toEqual([`match:${single.matchSetId}:0`])
+      const count = queued.length
+      activeSolo = true
+      await expect(
+        createLocalWorkshopPractice(pool, { ...input, practiceSeries: false }),
+      ).rejects.toThrow("solo Match is already in progress")
+      activeSeries = false
+      total = 101
+      await expect(createLocalWorkshopPractice(pool, input)).rejects.toThrow(
+        "queue is full",
+      )
+      expect(queued).toHaveLength(count)
+      total = 100
+      await createLocalWorkshopPractice(pool, input)
+      expect(queued).toHaveLength(count + 20)
     } finally {
       vi.unstubAllEnvs()
     }
