@@ -111,14 +111,35 @@ export function caption(
             (t) => t.id === s.id && t.status === "ACTIVE",
           ),
       )
-      if (victims.length > 1)
-        return (
-          "Backstab! " +
-          (victims.length === 2
-            ? victims.map((s) => label(data, s.id)).join(" and ")
-            : victims.length + " Soldiers") +
-          " turn to STONE together."
+      if (victims.length > 1) {
+        const [a, b] = victims
+        const pairs = Array.isArray(p.pairs) ? p.pairs : []
+        const hit = (from: string, to: string) =>
+          pairs.some(
+            (pair) =>
+              pair &&
+              typeof pair === "object" &&
+              !Array.isArray(pair) &&
+              pair.attackerId === from &&
+              pair.victimId === to,
+          )
+        if (
+          victims.length === 2 &&
+          a &&
+          b &&
+          hit(a.id, b.id) &&
+          hit(b.id, a.id)
         )
+          return (
+            label(data, a.id) +
+            " and " +
+            label(data, b.id) +
+            " were back-to-back. Both turn to STONE together!"
+          )
+        return (
+          "Backstab! " + victims.length + " Soldiers turn to STONE together."
+        )
+      }
       const pair = Array.isArray(p.pairs) ? p.pairs[0] : null
       if (pair && typeof pair === "object" && !Array.isArray(pair))
         return (
@@ -235,26 +256,20 @@ export function exchanges(data: Recording, visible: Set<number>) {
         : cleanup
           ? "cleanup"
           : last.type
-    const weight = reversal
-      ? 12
-      : push && (scan || payload(event).pushedOffBoard)
-        ? 11
-        : cleanup
-          ? 10
-          : scan
-            ? 9
-            : push
-              ? 8
-              : contraction
-                ? 7
-                : last.type === "SOLDIER_FELL"
-                  ? 6
-                  : last.type === "SOLDIER_STONED" ||
-                      last.type === "RUNTIME_VIOLATION"
-                    ? 5
-                    : event.type === "MOVE_ADVANCED"
-                      ? 2
-                      : 0
+    let weight = 0
+    if (reversal) weight = 12
+    else if (push && (scan || payload(event).pushedOffBoard)) weight = 11
+    else if (cleanup) weight = 10
+    else if (scan) weight = 9
+    else if (push) weight = 8
+    else if (contraction) weight = 7
+    else if (last.type === "SOLDIER_FELL") weight = 6
+    else if (
+      last.type === "SOLDIER_STONED" ||
+      last.type === "RUNTIME_VIOLATION"
+    )
+      weight = 5
+    else if (event.type === "MOVE_ADVANCED") weight = 2
     if (!weight) continue
     const focus = event.context.soldierId ?? replayMomentSoldier(event)
     const beats: Beat[] = []

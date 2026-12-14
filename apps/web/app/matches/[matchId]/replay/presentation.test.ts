@@ -66,3 +66,19 @@ it("fits all simultaneous statues and falls in one frame at their recorded posit
     expect(p.position.y).toBeLessThanOrEqual(frame.bounds.maxY)
   }
 })
+it("follows the public practice opponent across seats", () => {
+  const look = presentation(
+    {
+      ...data.metadata,
+      bottomPlayerId: "player:opponent:corner-lurker",
+      topPlayerId: "player:workshop-local",
+    },
+    false,
+  )
+  expect(look.bottom).toMatchObject({
+    name: "Corner Lurker",
+    art: "fox",
+    side: "Blue",
+  })
+  expect(look.top.art).toBe("rook")
+})

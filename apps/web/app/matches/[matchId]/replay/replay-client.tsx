@@ -219,10 +219,7 @@ export function ReplayClient({
         { label: "status", value: "Local · Unranked" },
         {
           label: "arena",
-          value:
-            data.metadata.arenaVariantId === "arena:standard-cross:v1"
-              ? "Standard Cross"
-              : "Smoke",
+          value: look.arena,
         },
         {
           label: "recording",
@@ -544,7 +541,11 @@ export function ReplayClient({
               min={0}
               max={Math.max(data.timeline.length - 1, 0)}
               value={selectedIndex}
-              onPointerDown={() => setScrubbing(true)}
+              onPointerDown={() => {
+                setPlaying(false)
+                setScrubbing(true)
+              }}
+              onPointerCancel={() => setScrubbing(false)}
               onPointerUp={() => setScrubbing(false)}
               onBlur={() => setScrubbing(false)}
               onChange={(event) => {

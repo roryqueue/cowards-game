@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from "pixi.js"
+import { type Container, Graphics, Sprite, Texture } from "pixi.js"
 import type { Position } from "@cowards/spec"
 import type {
   ReplayBoardModel,
@@ -44,6 +44,18 @@ export class ArcadeAssets {
   }
 }
 
+// Three-bit rows for the eight canonical Soldier numbers.
+const digits = [
+  [],
+  [2, 6, 2, 2, 7],
+  [7, 1, 7, 4, 7],
+  [7, 1, 7, 1, 7],
+  [5, 5, 7, 1, 1],
+  [7, 4, 7, 1, 7],
+  [7, 4, 7, 5, 7],
+  [7, 1, 2, 2, 2],
+  [7, 5, 7, 5, 7],
+]
 const tile = 24
 function landscape(
   rect: Paint,
@@ -367,6 +379,18 @@ export function drawArcade(
         c * 0.27,
       )
       pointer.rotation = angle
+    }
+    const rows = digits[s.badgeNumber]
+    if (rows && (c >= 36 || s.selected || change)) {
+      const badge = assets.get("number" + s.badgeNumber, 5, 7, (r) => {
+        r(0, 0, 5, 7, "#121126")
+        rows.forEach((row, y) => {
+          for (let x = 0; x < 3; x++)
+            if (row & (4 >> x)) r(x + 1, y + 1, 1, 1, "#fff9e7")
+        })
+      })
+      const scale = c >= 36 ? 2 : 1
+      sprite(layer, badge, q.x + c * 0.35, q.y + c * 0.31, 5 * scale, 7 * scale)
     }
     if (blocked)
       mark(overlay, q.x + c * 0.29, q.y - c * 0.26, c * 0.38, 0xff6662)
