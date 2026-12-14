@@ -725,7 +725,10 @@ export function ReplayBoard({
       preferredVictimId,
     )
     const start = window.performance.now()
-    const duration = scrubbing ? 0 : animationDurationMs
+    const duration =
+      scrubbing || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : animationDurationMs
 
     const draw = () => {
       const app = appRef.current

@@ -692,6 +692,22 @@ export function describeReplayMoment(
       return "Blocked. This Action used a Cycle without an Advance."
     case "TURN_RESOLVED":
       return "A turn changes facing without an Advance. Check the square behind the new arrow."
+    case "RUNTIME_VIOLATION":
+      return before
+        ? "Inspect the position before the violation."
+        : "A Strategy violated a runtime limit or contract. Check the public event for the reported category."
+    case "CONTRACTION_RESOLVED":
+      return before
+        ? "Check the outer ring."
+        : "The board shrank. Soldiers outside the new bounds fell."
+    case "SOLDIER_FELL":
+      return before
+        ? "Check this Soldier’s position at the edge."
+        : payload.reason === "BOARD_CONTRACTION"
+          ? "Contraction removed its square."
+          : payload.reason === "PUSHED_OFF_BOARD"
+            ? "A Push sent it off the board."
+            : "The Soldier left the board."
     case "SOLDIER_STONED":
       if (payload.reason === "NO_ADVANCE")
         return "This Soldier ended its Activation without an Advance and became STONE."

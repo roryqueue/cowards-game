@@ -23,6 +23,8 @@ import {
   describeReplayMoment,
 } from "./replay-board-model.js"
 import practiceStyles from "./practice-review.module.css"
+import { matchStory, type Moment } from "./match-story.js"
+import { StoryPanel } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
 import type { PracticeReview } from "./practice-review.js"
 import { ReplayBoard } from "./replay-board.js"
@@ -73,7 +75,43 @@ export function ReplayClient({
   const comparing =
     preview !== null &&
     (changeAt(preview)?.index ?? preview) === selectedIndex + 1
-  const [playing, setPlaying] = useState(false)
+  const story = useMemo(
+    () => (localMatch ? matchStory(data) : null),
+    [localMatch, data],
+  )
+  const [skip, setSkip] = useState(sample)
+  const [tour, setTour] = useState<number | null>(null)
+  const [playing, setPlayback] = useState(false)
+  const setPlaying = (value: boolean) => {
+    setTour(null)
+    setPlayback(value)
+  }
+  const jump = (m: Moment, before = false) => {
+    setPlaying(false)
+    setSelectedSoldierId(
+      m.soldierId ?? replayMomentSoldier(data.timeline[m.index]!),
+    )
+    setPreview(before ? m.index : null)
+    setSelectedIndex(before ? m.index - 1 : m.index)
+    boardRef.current?.scrollIntoView({ block: "start" })
+  }
+  useEffect(() => {
+    if (tour === null || !story) return
+    const index = story.highlights[Math.floor(tour / 2)]
+    if (index === undefined) {
+      setTour(null)
+      return
+    }
+    const before = tour % 2 === 0
+    setSelectedSoldierId(replayMomentSoldier(data.timeline[index]!))
+    setPreview(before ? index : null)
+    setSelectedIndex(before ? index - 1 : index)
+    const timer = window.setTimeout(
+      () => setTour(tour + 1),
+      before ? 1800 : 3200,
+    )
+    return () => window.clearTimeout(timer)
+  }, [tour, story, data])
   const [selectedSoldierId, setSelectedSoldierId] = useState<string | null>(
     changeAt(initialIndex)?.soldierId ?? firstSoldierId(data),
   )
@@ -96,6 +134,7 @@ export function ReplayClient({
     : describeReplayMoment(data, highlighted, comparing)
   const canCompare =
     comparing ||
+    (story !== null && selectedIndex > 0) ||
     activeChange !== undefined ||
     moments.some(
       ({ index }) =>
@@ -188,16 +227,18 @@ export function ReplayClient({
     setPreview(null)
     const interval = window.setInterval(() => {
       setSelectedIndex((current) => {
-        const next = stepReplayIndex(current, 1, data.timeline.length)
+        let next = stepReplayIndex(current, 1, data.timeline.length)
+        while (story && skip && next < story.end && !story.visible.has(next))
+          next++
         if (next === current) {
           window.clearInterval(interval)
-          setPlaying(false)
+          setPlayback(false)
         }
         return next
       })
     }, playbackIntervalMs)
     return () => window.clearInterval(interval)
-  }, [data.timeline.length, playbackIntervalMs, playing])
+  }, [data.timeline.length, playbackIntervalMs, playing, story, skip])
 
   const step = (direction: -1 | 1) => {
     setPlaying(false)
@@ -269,10 +310,19 @@ export function ReplayClient({
             <>
               <p className="replay-label">At this position</p>
               <p>{displaySeats(summary.outcome)}</p>
-              <details>
-                <summary>Final result</summary>
-                <p>{finalOutcome}</p>
-              </details>
+              {story ? (
+                <StoryPanel
+                  story={story}
+                  sample={sample}
+                  data={data}
+                  jump={jump}
+                />
+              ) : (
+                <details>
+                  <summary>Final result</summary>
+                  <p>{finalOutcome}</p>
+                </details>
+              )}
             </>
           )}
           <details open={!localMatch}>
@@ -322,11 +372,56 @@ export function ReplayClient({
             </div>
           ) : null}
 
+          {story && (
+            <div className={practiceStyles.tour}>
+              <button
+                className="primary"
+                onClick={() => {
+                  setPlayback(false)
+                  if (tour !== null) setTour(null)
+                  else {
+                    setTour(0)
+                    boardRef.current?.scrollIntoView({ block: "start" })
+                  }
+                }}
+              >
+                {tour !== null ? "Stop highlights" : "Play highlights"}
+              </button>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={skip}
+                  onChange={(e) => setSkip(e.target.checked)}
+                />
+                Skip idle events
+              </label>
+              <a href={"?sequence=" + selectedEntry.sequence}>
+                Link to #{selectedEntry.sequence}
+              </a>
+            </div>
+          )}
           <div
             className={`replay-arena-placeholder ${practiceReview ? practiceStyles.board : ""}`}
             aria-label="Replay board"
             ref={boardRef}
           >
+            {story && (
+              <div className={practiceStyles.cue}>
+                {tour !== null &&
+                  "Highlight " +
+                    (Math.floor(tour / 2) + 1) +
+                    " / " +
+                    story.highlights.length +
+                    " · "}
+                {comparing ? "Before " : ""}
+                {highlighted.label} ·{" "}
+                {highlighted.type === "MATCH_ENDED"
+                  ? comparing
+                    ? "Who still has ACTIVE Soldiers?"
+                    : story.result
+                  : explanation}
+              </div>
+            )}
             <ReplayBoard
               data={data}
               selectedSequence={selectedEntry.sequence}
@@ -369,7 +464,7 @@ export function ReplayClient({
               <button
                 type="button"
                 aria-label={playing ? "Pause replay" : "Play replay"}
-                onClick={() => setPlaying((current) => !current)}
+                onClick={() => setPlaying(!playing)}
               >
                 {playing ? "Pause replay" : "Play replay"}
               </button>
@@ -475,64 +570,66 @@ export function ReplayClient({
             </p>
           </div>
 
-          <section
-            className="replay-intelligence-panel"
-            aria-label="Replay intelligence annotations"
-            data-testid="replay-intelligence-panel"
-          >
-            <div className="app-section-header compact">
-              <div>
-                <p className="replay-label">
-                  {intelligence.availability} evidence ·{" "}
-                  {intelligence.confidence} confidence
-                </p>
-                <h2>Timeline Intelligence</h2>
-              </div>
-            </div>
-            <p>{intelligence.headline}</p>
-            <p className="replay-muted">{intelligence.summary}</p>
-            <div
-              className="replay-annotation-filters"
-              aria-label="Annotation filters"
+          {!localMatch && (
+            <section
+              className="replay-intelligence-panel"
+              aria-label="Replay intelligence annotations"
+              data-testid="replay-intelligence-panel"
             >
-              {annotationCategories.map((category) => (
-                <button
-                  key={category}
-                  type="button"
-                  aria-pressed={annotationFilter === category}
-                  onClick={() => setAnnotationFilter(category)}
-                >
-                  {category}
-                </button>
-              ))}
-            </div>
-            <div className="replay-annotation-list">
-              {filteredAnnotations.length ? (
-                filteredAnnotations.map((annotation) => (
-                  <article
-                    key={`${annotation.category}:${annotation.sequence}`}
-                    className="replay-annotation-row"
+              <div className="app-section-header compact">
+                <div>
+                  <p className="replay-label">
+                    {intelligence.availability} evidence ·{" "}
+                    {intelligence.confidence} confidence
+                  </p>
+                  <h2>Timeline Intelligence</h2>
+                </div>
+              </div>
+              <p>{intelligence.headline}</p>
+              <p className="replay-muted">{intelligence.summary}</p>
+              <div
+                className="replay-annotation-filters"
+                aria-label="Annotation filters"
+              >
+                {annotationCategories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    aria-pressed={annotationFilter === category}
+                    onClick={() => setAnnotationFilter(category)}
                   >
-                    <button
-                      type="button"
-                      onClick={() => selectSequence(annotation.sequence)}
+                    {category}
+                  </button>
+                ))}
+              </div>
+              <div className="replay-annotation-list">
+                {filteredAnnotations.length ? (
+                  filteredAnnotations.map((annotation) => (
+                    <article
+                      key={`${annotation.category}:${annotation.sequence}`}
+                      className="replay-annotation-row"
                     >
-                      <strong>{annotation.label}</strong>
-                      <span>
-                        #{annotation.sequence} · {annotation.round} ·{" "}
-                        {annotation.activation} · {annotation.cycle}
-                      </span>
-                    </button>
-                    <a href={annotation.href}>Open focus</a>
-                  </article>
-                ))
-              ) : (
-                <p className="replay-muted">
-                  No public annotations match this filter.
-                </p>
-              )}
-            </div>
-          </section>
+                      <button
+                        type="button"
+                        onClick={() => selectSequence(annotation.sequence)}
+                      >
+                        <strong>{annotation.label}</strong>
+                        <span>
+                          #{annotation.sequence} · {annotation.round} ·{" "}
+                          {annotation.activation} · {annotation.cycle}
+                        </span>
+                      </button>
+                      <a href={annotation.href}>Open focus</a>
+                    </article>
+                  ))
+                ) : (
+                  <p className="replay-muted">
+                    No public annotations match this filter.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
 
           <div className="replay-event-list" aria-label="Timeline events">
             {groups.map((round) => (
@@ -556,13 +653,7 @@ export function ReplayClient({
                               : undefined
                           }
                           className="replay-event-row"
-                          onClick={() =>
-                            setSelectedIndex(
-                              data.timeline.findIndex(
-                                (entry) => entry.sequence === event.sequence,
-                              ),
-                            )
-                          }
+                          onClick={() => selectSequence(event.sequence)}
                         >
                           <span>{event.label}</span>
                           <span>#{event.sequence}</span>

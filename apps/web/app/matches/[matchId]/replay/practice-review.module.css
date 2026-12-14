@@ -53,3 +53,45 @@
   color: var(--accent-hover);
   font-weight: 650;
 }
+.report summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: bold;
+  padding: 7px 0;
+}
+.report details {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+.report button {
+  font-size: 13px;
+  margin: 4px 0;
+  padding: 6px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0;
+}
+.tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.tour label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tour input {
+  width: 18px;
+  height: 18px;
+}
+.cue {
+  padding: 9px 12px;
+  border-left: 4px solid var(--accent);
+  background: var(--surface-secondary);
+  font-weight: 600;
+}
