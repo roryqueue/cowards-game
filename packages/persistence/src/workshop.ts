@@ -2249,7 +2249,12 @@ export const createLocalWorkshopPractice = async (
     rematchOpponent?: string | undefined
   },
   owner: string = WORKSHOP_USER_ID,
-): Promise<WorkshopTestSummary & { matchIds: MatchId[] }> => {
+): Promise<
+  WorkshopTestSummary & {
+    matchIds: MatchId[]
+    opponentRevisionId?: StrategyRevisionId
+  }
+> => {
   if (!localWorkshopEnabled()) {
     throw new WorkshopInputError("Local practice is unavailable.")
   }
@@ -2289,7 +2294,7 @@ export const createLocalWorkshopPractice = async (
           seed,
         },
       ]
-  const matches = await withTransaction(pool, async (client) => {
+  const queued = await withTransaction(pool, async (client) => {
     // All launchers share the same queue. Serialize the short admission check
     // with competition entry so simultaneous requests cannot overbook it.
     await client.query(
@@ -2396,14 +2401,19 @@ export const createLocalWorkshopPractice = async (
         hasReplay: false,
       })
     }
-    return pending
+    return {
+      matches: pending,
+      ...(!series
+        ? { opponentRevisionId: opponents.get(slots[0]!.slug)! }
+        : {}),
+    }
   })
   return {
     matchSetId,
     status: "pending",
-    matchIds: matches.map(({ matchId }) => matchId),
-    matchCount: matches.length,
-    matches,
+    matchIds: queued.matches.map(({ matchId }) => matchId),
+    matchCount: queued.matches.length,
+    ...queued,
     scoring: { complete: false, degraded: false, rankings: [] },
   }
 }

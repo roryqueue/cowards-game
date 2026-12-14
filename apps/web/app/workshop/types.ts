@@ -171,6 +171,13 @@ export interface WorkshopErrorResponse {
   error: string
 }
 
+export type SoloSummary = WorkshopTestSummary & { opponentRevisionId?: string }
+export interface SoloRun {
+  revisionId: string
+  arena: string
+  summary: SoloSummary
+}
+
 export interface SeriesRef {
   arenaVariantId: "arena:smoke:v1" | "arena:standard-cross:v1"
   rematchOpponent?: string

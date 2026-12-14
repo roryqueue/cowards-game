@@ -14,6 +14,7 @@ import {
 } from "@cowards/spec"
 
 import type {
+  SoloSummary,
   PracticeSeries,
   SeriesRef,
   PracticeReview,
@@ -168,14 +169,15 @@ export const readPracticeTestSummary = async (
     apiVersion: SERVICE_API_VERSION,
     kind: "workshopTestSummary",
     matchSetId,
-    summary: soloSummary(matchSetId, matches),
+    summary: soloSummary(matchSetId, matches, body),
   }
 }
 
 function soloSummary(
   matchSetId: MatchSetId,
   matches: WorkshopTestSummaryServiceDto["summary"]["matches"],
-): WorkshopTestSummaryServiceDto["summary"] {
+  row: object,
+): SoloSummary {
   const match = matches[0]
   if (
     !match ||
@@ -189,7 +191,16 @@ function soloSummary(
   ) {
     throw new Error("Mismatched local Workshop Match.")
   }
+  // Older services can omit this field. Keep the Match inspectable, but
+  // never substitute today's opponent for an unknown historical revision.
+  const id = "opponentRevisionId" in row ? row.opponentRevisionId : null
   return {
+    ...(typeof id === "string" &&
+    /^strategy-revision:(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
+      id,
+    )
+      ? { opponentRevisionId: id }
+      : {}),
     matchSetId,
     matchCount: 1,
     matchIds: [match.matchId],
@@ -233,7 +244,7 @@ export async function readRecentSolo(
     return {
       revisionId: row.revisionId,
       arena: readArena(row) === "arena:smoke:v1" ? "Smoke" : "Standard Cross",
-      summary: soloSummary(row.matchSetId as MatchSetId, matches),
+      summary: soloSummary(row.matchSetId as MatchSetId, matches, row),
     }
   })
 }

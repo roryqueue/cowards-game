@@ -1268,6 +1268,9 @@ describe("Workshop service contracts", () => {
         practiceSeries: false,
       })
       expect(single.matchCount).toBe(1)
+      expect(single.opponentRevisionId).toBe(queued.at(-1)![7])
+      expect(single.opponentRevisionId).not.toBe(queued[0]![7])
+      expect(series).not.toHaveProperty("opponentRevisionId")
       expect(single.matches[0]?.topPlayerId).toBe("player:opponent:reckless")
       expect(single.matchIds).toEqual([`match:${single.matchSetId}:0`])
       const count = queued.length

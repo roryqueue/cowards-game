@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestLocalWorkshopConfiguration(t *testing.T) {
@@ -449,6 +451,13 @@ func TestLocalWorkshopRecentSolo(t *testing.T) {
 	rows, err := w.recentSolo(t.Context(), "user:local")
 	if err != nil || len(rows) != 1 || rows[0].Match.MatchID != base.MatchID || rows[0].RevisionID != base.BottomStrategyRevisionID || rows[0].Match.HasReplay {
 		t.Fatalf("wrong practice history: %+v %v", rows, err)
+	}
+	summary, err := w.practiceSummary(t.Context(), set, "user:local")
+	if err != nil || rows[0].OpponentRevisionID != base.TopStrategyRevisionID || summary.OpponentRevisionID != base.TopStrategyRevisionID {
+		t.Fatalf("solo opponent missing from history or status: %+v %+v %v", rows, summary, err)
+	}
+	if _, err := w.practiceSummary(t.Context(), set, "user:other"); err != pgx.ErrNoRows {
+		t.Fatalf("shared status: %v", err)
 	}
 	if other, err := w.recentSolo(t.Context(), "user:other"); err != nil || len(other) != 0 {
 		t.Fatalf("shared history: %+v %v", other, err)

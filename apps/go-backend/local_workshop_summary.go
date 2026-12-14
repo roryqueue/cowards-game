@@ -48,12 +48,13 @@ type practiceMatchSummary struct {
 
 type soloPractice struct {
 	practiceSeriesRef
-	Match practiceMatchSummary `json:"match"`
+	OpponentRevisionID string               `json:"opponentRevisionId,omitempty"`
+	Match              practiceMatchSummary `json:"match"`
 }
 
 func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPractice, error) {
 	rows, err := w.pool.Query(ctx, `select match_set_id,bottom_strategy_revision_id,arena_variant->>'id',
-        id,status,bottom_player_id,top_player_id,chronicle is not null,outcome
+        id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,top_strategy_revision_id
         from local_workshop_matches where id ~ $1 and bottom_player_id=$2
         and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$3)
         order by created_at desc,match_set_id desc limit 12`, practiceSingleMatchID.String(), practicePlayer, practiceStrategy(owner))
@@ -63,7 +64,7 @@ func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPra
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (soloPractice, error) {
 		var run soloPractice
 		m := &run.Match
-		err := row.Scan(&run.MatchSetID, &run.RevisionID, &run.ArenaVariantID, &m.MatchID, &m.Status, &m.BottomPlayerID, &m.TopPlayerID, &m.HasReplay, &m.Outcome)
+		err := row.Scan(&run.MatchSetID, &run.RevisionID, &run.ArenaVariantID, &m.MatchID, &m.Status, &m.BottomPlayerID, &m.TopPlayerID, &m.HasReplay, &m.Outcome, &run.OpponentRevisionID)
 		return run, err
 	})
 }
@@ -72,6 +73,7 @@ type practiceTestSummary struct {
 	ArenaVariantID      string                 `json:"arenaVariantId"`
 	Matches             []practiceMatchSummary `json:"matches"`
 	RevisionID          string                 `json:"revisionId,omitempty"`
+	OpponentRevisionID  string                 `json:"opponentRevisionId,omitempty"`
 	OpponentRevisionIDs []string               `json:"opponentRevisionIds,omitempty"`
 }
 
@@ -118,7 +120,9 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id, owner string) (
 		if arena != summary.ArenaVariantID {
 			return nil, errors.New("mixed practice arenas")
 		}
-		if batch != nil {
+		if batch == nil {
+			summary.OpponentRevisionID = opponent
+		} else {
 			if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {
 				return nil, errors.New("invalid practice series condition")
 			}

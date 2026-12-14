@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createMatchReplayServer } from "../app/matches/server.js"
 import {
   readPracticeTestSummary,
+  readRecentSolo,
   workshopRuntimeEndpoint,
 } from "./local-workshop.js"
 
@@ -39,6 +40,39 @@ describe("local Workshop service reads", () => {
     )
     expect(dto?.summary.matches).toEqual([match])
     expect(dto?.summary.scoring.rankings).toEqual([])
+  })
+
+  it("keeps only valid solo opponent IDs across owner history and status", async () => {
+    const valid =
+      "strategy-revision:structured-v1:stone-cover-v1:" + "a".repeat(64)
+    for (const opponentRevisionId of [
+      valid,
+      undefined,
+      "private",
+      { source: "private" },
+    ]) {
+      const row = {
+        matchSetId,
+        revisionId:
+          "strategy-revision:workshop:typescript:structured-v1:stone-cover-v1:" +
+          "b".repeat(64),
+        arenaVariantId: "arena:smoke:v1",
+        opponentRevisionId,
+        source: "private",
+        match: { ...match, awarenessGrid: "private" },
+      }
+      const [run] = await readRecentSolo(env, async () =>
+        Response.json({ runs: [row] }),
+      )
+      const status = await readPracticeTestSummary(matchSetId, env, async () =>
+        Response.json({ ...row, matches: [row.match] }),
+      )
+      expect(run?.summary.opponentRevisionId).toBe(
+        opponentRevisionId === valid ? valid : undefined,
+      )
+      expect(status?.summary).toEqual(run?.summary)
+      expect(JSON.stringify([run, status])).not.toContain("private")
+    }
   })
 
   it("does not contact an external host, a non-practice ID, or a production database", async () => {
