@@ -1,3 +1,4 @@
+import { readWriteBody } from "../../../../lib/local-write.js"
 import { practiceRematchOffset } from "@cowards/spec"
 import {
   allowLocalWorkshopWrite,
@@ -14,10 +15,9 @@ import type {
 const isWorkshopInputError = (error: unknown): error is Error =>
   error instanceof Error && error.name === "WorkshopInputError"
 
-const readLaunchRequest = async (
-  request: Request,
-): Promise<WorkshopLaunchTestRequest | WorkshopErrorResponse> => {
-  const body = await request.json().catch(() => null)
+const readLaunchRequest = (
+  body: Record<string, unknown>,
+): WorkshopLaunchTestRequest | WorkshopErrorResponse => {
   if (!body || typeof body !== "object")
     return { error: "Expected a launch request." }
   if (
@@ -59,7 +59,9 @@ export async function POST(request: Request): Promise<Response> {
     )
   const owner = await workshopOwner()
   if (!owner) return workshopSignInRequired()
-  const body = await readLaunchRequest(request)
+  const input = await readWriteBody(request, "match", owner.id)
+  if (input instanceof Response) return input
+  const body = readLaunchRequest(input)
   if ("error" in body) {
     return Response.json(body, { status: 400 })
   }

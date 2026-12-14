@@ -10,7 +10,8 @@ import (
 	"testing"
 )
 
-func TestLocalWorkshopCompetition(t *testing.T) {
+func setupCompetition(t *testing.T) *localWorkshop {
+	t.Helper()
 	ctx := t.Context()
 	w, _ := setupPracticeQueue(t)
 	for i := 1; i <= 3; i++ {
@@ -27,6 +28,37 @@ func TestLocalWorkshopCompetition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return w
+}
+
+func TestLocalWorkshopRoomQuota(t *testing.T) {
+	ctx := t.Context()
+	w := setupCompetition(t)
+	for room := 1; room <= 6; room++ {
+		id, err := w.enterLocal(ctx, "user:p1", localEntryRequest{Action: "create", Name: "Cup", Arena: "arena:smoke:v1", Capacity: 3, Revision: "rev1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, seat := range []int{2, 3} {
+			_, err = w.enterLocal(ctx, fmt.Sprintf("user:p%d", seat), localEntryRequest{Action: "join", ID: id, Revision: fmt.Sprintf("rev%d", seat)})
+			if room == 6 && seat == 3 {
+				if !errors.Is(err, errQueueFull) {
+					t.Fatalf("expected a full queue, got %v", err)
+				}
+				var seats, matches int
+				if err = w.pool.QueryRow(ctx, "select (select count(*) from local_entries where event_id=$1),(select count(*) from local_workshop_matches)", id).Scan(&seats, &matches); err != nil || seats != 2 || matches != 60 {
+					t.Fatalf("partial admission: %d seats, %d Matches, %v", seats, matches, err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestLocalWorkshopCompetition(t *testing.T) {
+	ctx := t.Context()
+	w := setupCompetition(t)
 	req := localEntryRequest{Action: "create", Name: "Cup", Arena: "arena:standard-cross:v1", Capacity: 3, Revision: "rev2"}
 	if _, err := w.enterLocal(ctx, "user:p1", req); !errors.Is(err, errLocalEntry) {
 		t.Fatalf("other player's revision: %v", err)

@@ -1,6 +1,10 @@
+import { readWriteBody } from "../../../lib/local-write.js"
 import { localWorkshopEnabled } from "../../../lib/workshop-read-service-adapter.js"
 import { getAccountSessionId } from "../../../lib/account-service-adapter.js"
-import { allowLocalWorkshopWrite } from "../../../lib/local-workshop.js"
+import {
+  allowLocalWorkshopWrite,
+  workshopOwner,
+} from "../../../lib/local-workshop.js"
 import { SESSION_COOKIE_NAME } from "../../../lib/competitive-session.js"
 
 async function forward(request: Request) {
@@ -8,6 +12,14 @@ async function forward(request: Request) {
   const write = request.method === "POST"
   if (write && !allowLocalWorkshopWrite(request))
     return new Response(null, { status: 403 })
+  let body: string | undefined
+  if (write) {
+    const owner = await workshopOwner()
+    if (!owner?.handle) return new Response(null, { status: 401 })
+    const input = await readWriteBody(request, "room", owner.id)
+    if (input instanceof Response) return input
+    body = JSON.stringify(input)
+  }
   const token = process.env.COWARDS_GO_BACKEND_INTERNAL_TOKEN
   const base = process.env.COWARDS_GO_BACKEND_URL
   if (!token || !base) return new Response(null, { status: 503 })
@@ -37,7 +49,7 @@ async function forward(request: Request) {
             }
           : {}),
       },
-      ...(write ? { body: await request.text() } : {}),
+      ...(body ? { body } : {}),
     })
     if (!result.ok) return new Response(null, { status: result.status })
     return Response.json(await result.json(), {

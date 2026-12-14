@@ -2221,27 +2221,33 @@ export const createLocalWorkshopPractice = async (
         },
       ]
   const matches = await withTransaction(pool, async (client) => {
-    if (series) {
-      // Serialize admission even when the queue is empty and has no row to lock.
-      await client.query(
-        "select pg_advisory_xact_lock(hashtext('cowards-game:local-practice-series:' || $1))",
-        [owner],
-      )
-      const active = await client.query(
-        `select 1 from local_workshop_matches
-         join strategy_revisions sr on sr.id = case when bottom_player_id = 'player:workshop-local'
+    // All launchers share the same queue. Serialize the short admission check
+    // with competition entry so simultaneous requests cannot overbook it.
+    await client.query(
+      "select pg_advisory_xact_lock(hashtext('cowards-game:local-queue-admission'))",
+    )
+    const active = await client.query(
+      `select count(*)::int as total,
+        count(*) filter(where sr.strategy_id=$1 and m.match_set_id like 'match-set:workshop:practice:%'
+          and m.match_set_id not like 'match-set:workshop:practice:duel-v1:%'
+          and (m.match_set_id like 'match-set:workshop:practice:series-v1:%'
+             or m.match_set_id like 'match-set:workshop:practice:rematch-v1:%')=$2)::int as owned
+       from local_workshop_matches m
+       left join strategy_revisions sr on sr.id = case when bottom_player_id = 'player:workshop-local'
            then bottom_strategy_revision_id else top_strategy_revision_id end
-         where sr.strategy_id = $1
-           and (match_set_id like 'match-set:workshop:practice:series-v1:%'
-             or match_set_id like 'match-set:workshop:practice:rematch-v1:%')
-           and status in ('pending', 'running') limit 1`,
-        [workshopStrategyId(owner)],
+       where m.status in ('pending','running')`,
+      [workshopStrategyId(owner), series],
+    )
+    if (active.rows[0].owned)
+      throw new WorkshopInputError(
+        series
+          ? "A practice series is already in progress."
+          : "A solo Match is already in progress.",
       )
-      if (active.rowCount)
-        throw new WorkshopInputError(
-          "A practice series is already in progress.",
-        )
-    }
+    if (active.rows[0].total + slots.length > 120)
+      throw new WorkshopInputError(
+        "The local queue is full. Try again after some Matches finish.",
+      )
     // Check ownership before loading any source or private artifact. Treat
     // foreign and unknown revisions alike, even for a direct API call.
     const owned = await client.query(

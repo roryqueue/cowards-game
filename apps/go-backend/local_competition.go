@@ -54,6 +54,7 @@ type localEntryRequest struct {
 	Revision string `json:"revision"`
 }
 
+var errQueueFull = errors.New("local queue limit reached")
 var errLocalEntry = errors.New("invalid or closed competition entry")
 
 func (w *localWorkshop) registerCompetitions(mux *http.ServeMux) {
@@ -83,6 +84,10 @@ func (w *localWorkshop) registerCompetitions(mux *http.ServeMux) {
 			return
 		}
 		id, err := w.enterLocal(r.Context(), user.ID, req)
+		if errors.Is(err, errQueueFull) {
+			http.Error(rw, "Wait for Matches to finish and try again.", 429)
+			return
+		}
 		if errors.Is(err, errLocalEntry) {
 			http.Error(rw, "Check your revision, available seats and competition status.", 409)
 			return
@@ -110,6 +115,11 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
 		return "", err
 	}
 	defer tx.Rollback(ctx)
+	// The practice writer takes this same transaction lock. Roll back the
+	// entire entry, including all pairs, if the room would exceed capacity.
+	if _, err = tx.Exec(ctx, "select pg_advisory_xact_lock(hashtext('cowards-game:local-queue-admission'))"); err != nil {
+		return "", err
+	}
 	id := req.ID
 	var capacity int
 	var arena string
@@ -171,6 +181,21 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
 	}
 	if err != nil {
 		return "", err
+	}
+	var full bool
+	err = tx.QueryRow(ctx, `with active as (
+    select match_set_id from local_workshop_matches where status in ('pending','running')
+   )
+   select (select count(*) from active)>120 or exists (
+     select 1 from active m join local_duels d on d.set_id=m.match_set_id
+     join local_entries e on e.event_id=d.event_id
+     group by e.user_id having count(*)>60
+   )`).Scan(&full)
+	if err != nil {
+		return "", err
+	}
+	if full {
+		return "", errQueueFull
 	}
 	return id, tx.Commit(ctx)
 }

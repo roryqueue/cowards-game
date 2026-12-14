@@ -101,11 +101,13 @@ export function LocalContests({ handle, revisions }: Props) {
       })
       if (!response.ok) {
         setError(
-          response.status === 409
-            ? "Entry unavailable. Check the selected revision and open seats."
-            : response.status === 401
-              ? "Sign in again to enter."
-              : "Unable to reach the organizer. Try again.",
+          response.status === 429
+            ? "The local limit was reached. Wait a minute or for Matches to finish, then try again."
+            : response.status === 409
+              ? "Entry unavailable. Check the selected revision and open seats."
+              : response.status === 401
+                ? "Sign in again to enter."
+                : "Unable to reach the organizer. Try again.",
         )
         return
       }

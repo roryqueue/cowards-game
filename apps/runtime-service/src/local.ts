@@ -441,8 +441,7 @@ export function createPracticeServer() {
       )
         return send(res, 403, { ok: false })
       const authorized = privateArtifactRequestAuthorized(req, token)
-      if (req.url === "/local/execute-match" && !authorized)
-        return send(res, 403, { ok: false })
+      if (!authorized) return send(res, 403, { ok: false })
       const data = object(
         JSON.parse(
           await readBody(
@@ -452,8 +451,6 @@ export function createPracticeServer() {
         ),
       )
       if (req.url === "/validate-strategy") {
-        if (data.includePrivateArtifact === true && !authorized)
-          return send(res, 403, { ok: false })
         try {
           const result = timePractice("validate", () =>
             validatePracticeSource(data),

@@ -1,3 +1,4 @@
+import { readWriteBody } from "../../../../lib/local-write.js"
 import { Buffer } from "node:buffer"
 import {
   allowLocalWorkshopWrite,
@@ -122,7 +123,8 @@ export async function POST(request: Request): Promise<Response> {
     )
   const owner = await workshopOwner()
   if (!owner) return workshopSignInRequired()
-  const body: unknown = await request.json().catch(() => null)
+  const body = await readWriteBody(request, "compiler", owner.id)
+  if (body instanceof Response) return body
   if (
     !isRecord(body) ||
     typeof body.source !== "string" ||

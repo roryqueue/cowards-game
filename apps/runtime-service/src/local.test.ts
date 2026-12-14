@@ -159,19 +159,33 @@ describe("loopback practice runtime", () => {
         ).toBe(400)
         const path = "/validate-strategy"
         const data = { sourceFormat: "typescript", source }
+        expect((await post(path, data)).status).toBe(403)
         expect(
           (await post(path, data, { origin: "https://example.org" })).status,
         ).toBe(403)
         expect(
-          (await post(path, { ...data, sourceFormat: "unknown" })).status,
+          (await post(path, { ...data, sourceFormat: "unknown" }, credentials))
+            .status,
         ).toBe(422)
         expect(
-          (await post(path, { ...data, source: "export default {" })).status,
+          (
+            await post(
+              path,
+              { ...data, source: "export default {" },
+              credentials,
+            )
+          ).status,
         ).toBe(422)
         expect(
-          (await post(path, { ...data, source: "a".repeat(65537) })).status,
+          (
+            await post(
+              path,
+              { ...data, source: "a".repeat(65537) },
+              credentials,
+            )
+          ).status,
         ).toBe(422)
-        const result = await (await post(path, data)).json()
+        const result = await (await post(path, data, credentials)).json()
         expect(result).toMatchObject({
           ok: true,
           metadata: { tags: expect.arrayContaining(["local-practice"]) },

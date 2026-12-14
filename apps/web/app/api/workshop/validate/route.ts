@@ -1,3 +1,4 @@
+import { readWriteBody } from "../../../../lib/local-write.js"
 import {
   allowLocalWorkshopWrite,
   workshopOwner,
@@ -181,7 +182,16 @@ const runtimeServiceValidateStrategy = async (
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(45_000),
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(process.env.COWARDS_LOCAL_WORKSHOP === "1"
+          ? {
+              "x-cowards-private-artifact-token":
+                process.env.COWARDS_RUNTIME_SERVICE_PRIVATE_ARTIFACT_TOKEN ??
+                "",
+            }
+          : {}),
+      },
       body: JSON.stringify({ sourceFormat, source }),
     })
   } catch {
@@ -244,11 +254,10 @@ export async function POST(request: Request): Promise<Response> {
       { error: "Expected a local Workshop JSON request." },
       { status: 403 },
     )
-  if (!(await workshopOwner())) return workshopSignInRequired()
-  const body = (await request.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null
+  const owner = await workshopOwner()
+  if (!owner) return workshopSignInRequired()
+  const body = await readWriteBody(request, "compiler", owner.id)
+  if (body instanceof Response) return body
   if (!body || typeof body.source !== "string") {
     return Response.json(
       { error: "source is required" } satisfies WorkshopErrorResponse,

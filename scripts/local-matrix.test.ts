@@ -30,7 +30,7 @@ async function post(path: string, body: unknown, authenticated = true) {
   return (await response.json()) as Record<string, unknown>
 }
 const validatePracticeSource = (input: Record<string, unknown>) =>
-  post("/validate-strategy", input, input.includePrivateArtifact === true)
+  post("/validate-strategy", input)
 async function executePractice(input: ReturnType<typeof request>) {
   const result = await post("/local/execute-match", input)
   expect(result.ok).toBe(true)
