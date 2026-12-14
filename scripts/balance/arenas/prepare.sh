@@ -3,8 +3,10 @@
 set -euo pipefail
 umask 077
 base=cbfdef9e3bc3257f908f6c0bce3d4c01b3b03771
-dest=.strategy-lab/arenas/snapshot
-mkdir -p .strategy-lab/arenas
+study=.strategy-lab/arenas
+if [[ ${ARENA_PASSAGES:-} == 1 ]]; then study=.strategy-lab/passages; fi
+dest=$study/snapshot
+mkdir -p "$study"
 mkdir "$dest"
 # Root Vitest discovers tests in ignored directories too.
 git archive "$base" package.json tsconfig.json tsconfig.base.json packages \

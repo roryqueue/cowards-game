@@ -17,7 +17,8 @@ function patch(path, changes) {
   }
   writeFileSync(file, text)
 }
-const records = setups.slice(1).map((s) => ({
+const labs = setups.filter((s) => s.key !== "smoke")
+const records = labs.map((s) => ({
   ...s.arenaVariant,
   version: "v1",
   status: "active",
@@ -30,9 +31,7 @@ patch("packages/spec/src/arena-catalog-v1-37.ts", [
   ["  arenas: [\n", "  arenas: [\n    ..." + JSON.stringify(records) + ",\n"],
 ])
 const starts = Object.fromEntries(
-  setups
-    .slice(1)
-    .map((s) => [s.arenaVariant.id, s.soldiers.map((p) => p.position)]),
+  labs.map((s) => [s.arenaVariant.id, s.soldiers.map((p) => p.position)]),
 )
 const helper = `
 const starts = ${JSON.stringify(starts)}

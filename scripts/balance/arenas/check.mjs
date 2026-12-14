@@ -3,9 +3,21 @@ import test from "node:test"
 import { resolveMove } from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
-import { createCandidateInitialGameStateV119 as create } from "../../../.strategy-lab/arenas/snapshot/packages/engine/src/kernel/create-initial-state.ts"
-import { validateCanonicalArena } from "../../../.strategy-lab/arenas/snapshot/packages/spec/src/semantic-integrity.ts"
-import { groups, matrix, setups, original } from "./design.mjs"
+const { createCandidateInitialGameStateV119: create } = await import(
+  snapshot + "packages/engine/src/kernel/create-initial-state.ts"
+)
+const { validateCanonicalArena } = await import(
+  snapshot + "packages/spec/src/semantic-integrity.ts"
+)
+import {
+  groups,
+  matrix,
+  setups,
+  original,
+  passages,
+  snapshot,
+  checkControls,
+} from "./design.mjs"
 import { checkOpening, verify } from "./verify.mjs"
 
 import { readFileSync, existsSync } from "node:fs"
@@ -15,7 +27,9 @@ import { parsePracticeChronicle } from "../../../apps/web/app/matches/replay-rea
 import { publicReplay } from "../counterplay/evidence.mjs"
 import { digest } from "../counterplay/schedule.mjs"
 import { createCandidateInitialGameStateV119 as ordinary } from "../../../packages/engine/src/kernel/create-initial-state.ts"
-import { resolveContraction } from "../../../.strategy-lab/arenas/snapshot/packages/engine/src/contraction.ts"
+const { resolveContraction } = await import(
+  snapshot + "packages/engine/src/contraction.ts"
+)
 
 test("matched conditions, identities and geometry", () => {
   assert.equal(groups.length, 24)
@@ -53,6 +67,26 @@ test("matched conditions, identities and geometry", () => {
       }
     }
   }
+  if (passages) {
+    const [wings, both, center, flanks] = setups
+    for (const arm of setups) assert.deepEqual(arm.soldiers, wings.soldiers)
+    assert.deepEqual(
+      center.terrainStones.map((p) => p.x),
+      [3, 8, 3, 8],
+    )
+    assert.deepEqual(
+      flanks.terrainStones.map((p) => p.x),
+      [4, 7, 4, 7],
+    )
+    assert.deepEqual(
+      [...center.terrainStones, ...flanks.terrainStones].sort(
+        (a, b) => a.y - b.y || a.x - b.x,
+      ),
+      both.terrainStones,
+    )
+    assert.equal(matrix.filter((r) => !r.reused).length, 48)
+    return
+  }
   const [smoke, gates, wings, both] = setups
   assert.deepEqual(gates.soldiers, smoke.soldiers)
   assert.deepEqual(both.soldiers, wings.soldiers)
@@ -63,7 +97,7 @@ test("matched conditions, identities and geometry", () => {
   )
 })
 test("reject bad positions, swapped identities and ordinary admission", () => {
-  for (const row of groups[0].slice(1)) {
+  for (const row of groups[0].filter((r) => r.setup.key !== "smoke")) {
     const { match, slot } = row
     for (const p of [row.setup.soldiers[0].position, { x: 12, y: 1 }]) {
       assert(
@@ -104,20 +138,28 @@ test("both canonical openings are unchanged", () => {
     assert(create(input).ok)
   }
 })
-test("Gates erode at contraction four and five", () => {
-  const row = matrix[1]
-  let { state } = create({
-    ...row.match,
-    initialInitiativePlayerId: row.slot.initialInitiativePlayerId,
+if (passages)
+  test("original control recordings match the frozen manifest", checkControls)
+for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
+  test(row.setup.key + " erodes on the expected contractions", () => {
+    const rings = {
+      gates: [8, 8, 8, 4, 0],
+      both: [8, 8, 8, 4, 0],
+      center: [4, 4, 4, 0, 0],
+      flanks: [4, 4, 4, 4, 0],
+    }
+    let { state } = create({
+      ...row.match,
+      initialInitiativePlayerId: row.slot.initialInitiativePlayerId,
+    })
+    // Keep one Soldier of each side on the final two files to reach every ring.
+    state.soldiers[0].position = { x: 5, y: 6 }
+    state.soldiers[8].position = { x: 6, y: 5 }
+    for (const count of rings[row.setup.key]) {
+      state = resolveContraction(state).state
+      assert.equal(state.terrainStones.length, count)
+    }
   })
-  // Keep one Soldier of each side on the final two files to reach every ring.
-  state.soldiers[0].position = { x: 5, y: 6 }
-  state.soldiers[8].position = { x: 6, y: 5 }
-  for (const count of [8, 8, 8, 4, 0]) {
-    state = resolveContraction(state).state
-    assert.equal(state.terrainStones.length, count)
-  }
-})
 if (process.argv.includes("--recordings")) {
   for (const row of groups[0])
     test(
@@ -146,23 +188,24 @@ if (process.argv.includes("--recordings")) {
     )
   // Counterfactual for the report. No guest call, follow-on Cycle or payoff.
   const pin = matrix.find((r) => r.key === "local-haven-0-gates")
-  test(
-    "Local can Advance only by pushing Blue 4 at #1138",
-    { skip: !existsSync(".strategy-lab/arenas/" + pin.key + ".ok") },
-    () => {
-      const { replay } = verify(pin)
-      const board = replay.states[1137].board
-      const tryMove = (dir) => resolveMove(board, "bottom-soldier-1", dir)
-      const up = tryMove("UP")
-      assert(up.advanced)
-      assert.equal(up.events[0].payload.targetSoldierId, "bottom-soldier-4")
-      for (const dir of ["LEFT", "RIGHT", "DOWN"])
-        assert(!tryMove(dir).advanced)
-      const loss = replay.projection.events[1250]
-      assert.equal(loss.payload.reason, "NO_ADVANCE")
-      assert.equal(loss.payload.soldierId, "bottom-soldier-1")
-    },
-  )
+  if (pin)
+    test(
+      "Local can Advance only by pushing Blue 4 at #1138",
+      { skip: !existsSync(".strategy-lab/arenas/" + pin.key + ".ok") },
+      () => {
+        const { replay } = verify(pin)
+        const board = replay.states[1137].board
+        const tryMove = (dir) => resolveMove(board, "bottom-soldier-1", dir)
+        const up = tryMove("UP")
+        assert(up.advanced)
+        assert.equal(up.events[0].payload.targetSoldierId, "bottom-soldier-4")
+        for (const dir of ["LEFT", "RIGHT", "DOWN"])
+          assert(!tryMove(dir).advanced)
+        const loss = replay.projection.events[1250]
+        assert.equal(loss.payload.reason, "NO_ADVANCE")
+        assert.equal(loss.payload.soldierId, "bottom-soldier-1")
+      },
+    )
   for (const key of ["smoke", "standard-cross"]) {
     const file = ".strategy-lab/counterplay/E-scout-local-" + key + "-0.gz"
     test(

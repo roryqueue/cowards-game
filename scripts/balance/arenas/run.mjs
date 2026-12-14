@@ -3,12 +3,22 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { gzipSync, gunzipSync } from "node:zlib"
 import {
-  admitPractice,
-  executePractice,
-  verifyPractice,
-} from "../../../.strategy-lab/arenas/snapshot/apps/runtime-service/src/local.ts"
-import { validatePracticeSource } from "../../../.strategy-lab/arenas/snapshot/apps/runtime-service/src/local-provider.ts"
-import { dir, groups, matrix, orders, original, sources } from "./design.mjs"
+  dir,
+  groups,
+  matrix,
+  orders,
+  original,
+  sources,
+  snapshot,
+  checkControls,
+  passages,
+} from "./design.mjs"
+const { admitPractice, executePractice, verifyPractice } = await import(
+  snapshot + "apps/runtime-service/src/local.ts"
+)
+const { validatePracticeSource } = await import(
+  snapshot + "apps/runtime-service/src/local-provider.ts"
+)
 import { verify } from "./verify.mjs"
 
 const [mode, lane = "0", lanes = "1"] = process.argv.slice(2)
@@ -26,16 +36,20 @@ if (mode === "study") {
       +lane >= 0 &&
       +lane < +lanes,
   )
-  for (const row of groups[0])
+  for (const row of groups[0].filter((row) => !row.reused))
     assert(existsSync(dir + "/" + row.key + ".ok"), "Complete pilot first")
 }
+const scheduled = groups.map((group) => group.filter((row) => !row.reused))
+if (!single) checkControls()
 const selected = single
   ? [matrix.find((r) => r.key === lane)]
   : pilot
-    ? groups[0]
+    ? scheduled[0]
     : repeat
-      ? [groups[0][1], groups[0][3]]
-      : groups
+      ? passages
+        ? scheduled[0]
+        : [groups[0][1], groups[0][3]]
+      : scheduled
           .slice(1)
           .filter((_, i) => i % lanes === +lane)
           .flat()

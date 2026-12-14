@@ -2,8 +2,10 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { digest } from "../counterplay/schedule.mjs"
-import { publicReplay } from "../../../.strategy-lab/arenas/snapshot/scripts/balance/counterplay/evidence.mjs"
-import { dir, original } from "./design.mjs"
+const { publicReplay } = await import(
+  snapshot + "scripts/balance/counterplay/evidence.mjs"
+)
+import { snapshot, stemFor, original } from "./design.mjs"
 
 export function checkOpening(board, row) {
   const { setup, slot } = row
@@ -31,7 +33,7 @@ export function checkOpening(board, row) {
 }
 export function verify(
   row,
-  raw = gunzipSync(readFileSync(dir + "/" + row.key + ".gz")),
+  raw = gunzipSync(readFileSync(stemFor(row) + ".gz")),
 ) {
   const c = JSON.parse(raw)
   const r = c.reproducibility,
