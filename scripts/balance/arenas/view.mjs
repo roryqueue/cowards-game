@@ -10,8 +10,11 @@ import {
   stemFor,
   checkControls,
   study,
+  turns,
+  trackPassage,
 } from "./design.mjs"
 import { game, encode } from "./frames.mjs"
+import { pocketEntries } from "./pockets.mjs"
 import { openFiles, passage } from "./passage.mjs"
 import { verify } from "./verify.mjs"
 
@@ -31,10 +34,13 @@ if (chosen !== "preview")
       top: row.top,
     })
     let midline
-    if (study === "wall") {
+    if (trackPassage) {
       const { crossed, changes } = passage(replay)
       midline = {
         changes: [[0, openFiles(replay.states[0].board).length], ...changes],
+        ...(turns
+          ? { pockets: pocketEntries(replay).map((e) => e.sequence) }
+          : {}),
         first: [...crossed.values()].map((v) => v.sequence),
       }
     }

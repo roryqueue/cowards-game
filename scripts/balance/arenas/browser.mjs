@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
 import { chromium } from "@playwright/test"
-import { dir, setups, study } from "./design.mjs"
+import { dir, setups, study, turns, trackPassage } from "./design.mjs"
 
 const browser = await chromium.launch()
 try {
@@ -31,8 +31,10 @@ try {
         await page.locator("#stamp").textContent(),
         /null|undefined/,
       )
-      if (study === "wall") {
-        const width = { wings: 12, flanks: 10, gap2: 2, gap4: 4 }[setup.key]
+      if (trackPassage) {
+        const width = { wings: 12, flanks: 10, gap2: 2, gap4: 4, pockets: 4 }[
+          setup.key
+        ]
         assert.equal(
           await page.locator("#passage").textContent(),
           "Open midline columns · " + width,
@@ -107,19 +109,25 @@ try {
       )
     }
     await page.goto(
-      pathToFileURL(dir + "/watch.html").href + "#scout-local-0-wings@1264",
+      pathToFileURL(dir + "/watch.html").href +
+        (turns ? "#latch-haven-0-gap4@2346" : "#scout-local-0-wings@1264"),
     )
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1264",
+      (n) => document.querySelector("#jump").value === n,
+      turns ? "2346" : "1264",
     )
     await page.locator("#skip").check()
     await page.locator("#speed").selectOption("720")
     await page.locator("#play").click()
     await page.waitForFunction(
-      () => document.querySelector("#jump").value === "1385",
+      (n) => document.querySelector("#jump").value === n,
+      turns ? "2347" : "1385",
     )
     await page.locator("#play").click()
-    assert.match(await page.locator("#event").textContent(), /NO ADVANCE/)
+    assert.match(
+      await page.locator("#event").textContent(),
+      turns ? /BOARD CONTRACTION/ : /NO ADVANCE/,
+    )
     for (const clip of await page.locator("#clips option").all()) {
       const target = await clip.getAttribute("value")
       if (!target) continue
@@ -132,6 +140,26 @@ try {
         await page.locator("#match").inputValue(),
         target.split("-").slice(0, 3).join("-"),
       )
+    }
+    if (turns) {
+      await page.locator("#clips").selectOption("latch-haven-0-pockets@2033")
+      const entry = page
+        .locator("#moments optgroup option")
+        .filter({ hasText: "Pocket" })
+      assert.equal(await entry.count(), 1)
+      await page
+        .locator("#moments")
+        .selectOption(await entry.getAttribute("value"))
+      assert.equal(await page.locator("#jump").inputValue(), "2038")
+      assert.equal(
+        await page.locator("#event").textContent(),
+        "Orange 7 pushes Blue 5",
+      )
+      await page
+        .getByRole("button", { name: "Four-wide wall", exact: true })
+        .click()
+      assert.equal(await page.locator("#match").inputValue(), "latch-haven-0")
+      assert.equal(await entry.count(), 0)
     }
     if (study === "wall") {
       await page.locator("#clips").selectOption("scout-local-0-gap4@1651")

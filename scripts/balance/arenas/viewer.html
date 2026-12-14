@@ -330,6 +330,8 @@
                   j,
                 ),
               )
+            if (game.midline.pockets?.includes(n))
+              lanes.append(new Option("#" + n + " · Pocket · " + text, j))
             if (game.midline.first.includes(n))
               lanes.append(new Option("#" + n + " · " + text, j))
           }
@@ -339,6 +341,9 @@
             el("moments").add(new Option("#" + n + " · " + text, j))
         })
         if (lanes.children.length) el("moments").add(lanes, 1)
+        if (study === "turns")
+          document.querySelector('label[for="moments"]').textContent =
+            "Pockets, crossings and exchanges"
         if (study === "wall")
           document.querySelector('label[for="moments"]').textContent =
             "Crossings, openings and exchanges"
@@ -500,59 +505,71 @@
         seek(+el("jump").value)
       }
       const clips =
-        study === "wall"
+        study === "turns"
           ? [
-              ["scout-local-1-gap4@1380", "Four · The extra lane"],
-              ["scout-local-1-gap2@1232", "Two · Stranded across the wall"],
-              [
-                "pincer-haven-1-gap2@1816",
-                "Two · Three Pushes behind the wall",
-              ],
-              ["pincer-haven-1-gap4@731", "Four · Three backs exposed"],
-              ["pincer-haven-1-gap4@1621", "Four · The same trap on the left"],
-              ["scout-local-0-gap2@164", "Two · Counterflow"],
-              ["scout-local-0-gap4@1651", "Four · The last column"],
-              ["scout-pincer-3-gap2@717", "Two · Four Soldiers seal the gap"],
-              ["scout-pincer-0-wings@294", "Wings · A costly Push"],
-              ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
+              ["latch-haven-0-pockets@2033", "Pockets · The reply to Haven"],
+              ["latch-haven-0-gap4@2033", "Four-wide · The missing landing"],
+              ["latch-haven-0-gap4@2346", "Four-wide · An exposed back"],
             ]
-          : study === "flanks"
+          : study === "wall"
             ? [
-                ["pincer-haven-2-split@270", "Split · The return Push"],
-                ["pincer-haven-2-split@598", "Split · Two exposed backs"],
-                ["pincer-haven-1-deep@2569", "Deep · The last opening"],
-                ["local-pincer-2-split@695", "Split · An opening behind Blue"],
-                ["local-pincer-2-deep@809", "Deep · A costly landing"],
-                ["scout-local-0-split@668", "Split · A trade in the middle"],
-                ["scout-haven-0-deep@3452", "Deep · Both on the edge"],
-                ["scout-local-2-deep@1903", "Deep · A long pause"],
-                ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
-                ["pincer-haven-1-flanks@1984", "Wide Flanks · Waiting"],
+                ["scout-local-1-gap4@1380", "Four · The extra lane"],
+                ["scout-local-1-gap2@1232", "Two · Stranded across the wall"],
+                [
+                  "pincer-haven-1-gap2@1816",
+                  "Two · Three Pushes behind the wall",
+                ],
+                ["pincer-haven-1-gap4@731", "Four · Three backs exposed"],
+                [
+                  "pincer-haven-1-gap4@1621",
+                  "Four · The same trap on the left",
+                ],
+                ["scout-local-0-gap2@164", "Two · Counterflow"],
+                ["scout-local-0-gap4@1651", "Four · The last column"],
+                ["scout-pincer-3-gap2@717", "Two · Four Soldiers seal the gap"],
                 ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+                ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
               ]
-            : study === "passages"
+            : study === "flanks"
               ? [
-                  ["pincer-haven-1-center@1563", "Five against one"],
-                  ["scout-pincer-0-flanks@1332", "Three at once"],
-                  ["scout-haven-1-center@2567", "A vanishing lead"],
-                  ["pincer-haven-1-flanks@1984", "Waiting for contraction"],
-                  ["scout-local-0-center@1222", "Two backs, one Push"],
-                  ["scout-local-2-center@352", "Down the middle"],
-                  ["scout-local-2-flanks@584", "Turning the tables"],
-                  ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+                  ["pincer-haven-2-split@270", "Split · The return Push"],
+                  ["pincer-haven-2-split@598", "Split · Two exposed backs"],
+                  ["pincer-haven-1-deep@2569", "Deep · The last opening"],
                   [
-                    "scout-pincer-0-both@252",
-                    "Gates + Wings · Crossing threats",
+                    "local-pincer-2-split@695",
+                    "Split · An opening behind Blue",
                   ],
+                  ["local-pincer-2-deep@809", "Deep · A costly landing"],
+                  ["scout-local-0-split@668", "Split · A trade in the middle"],
+                  ["scout-haven-0-deep@3452", "Deep · Both on the edge"],
+                  ["scout-local-2-deep@1903", "Deep · A long pause"],
+                  ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
+                  ["pincer-haven-1-flanks@1984", "Wide Flanks · Waiting"],
+                  ["scout-pincer-0-wings@294", "Wings · A costly Push"],
                 ]
-              : [
-                  ["scout-pincer-0-wings@294", "A costly Push"],
-                  ["scout-pincer-0-both@252", "Crossing threats"],
-                  ["scout-local-1-both@1987", "Two open backs"],
-                  ["pincer-haven-0-both@1698", "The chase"],
-                  ["local-haven-0-gates@1138", "One way out"],
-                  ["scout-local-0-gates@1633", "A long wait"],
-                ]
+              : study === "passages"
+                ? [
+                    ["pincer-haven-1-center@1563", "Five against one"],
+                    ["scout-pincer-0-flanks@1332", "Three at once"],
+                    ["scout-haven-1-center@2567", "A vanishing lead"],
+                    ["pincer-haven-1-flanks@1984", "Waiting for contraction"],
+                    ["scout-local-0-center@1222", "Two backs, one Push"],
+                    ["scout-local-2-center@352", "Down the middle"],
+                    ["scout-local-2-flanks@584", "Turning the tables"],
+                    ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+                    [
+                      "scout-pincer-0-both@252",
+                      "Gates + Wings · Crossing threats",
+                    ],
+                  ]
+                : [
+                    ["scout-pincer-0-wings@294", "A costly Push"],
+                    ["scout-pincer-0-both@252", "Crossing threats"],
+                    ["scout-local-1-both@1987", "Two open backs"],
+                    ["pincer-haven-0-both@1698", "The chase"],
+                    ["local-haven-0-gates@1138", "One way out"],
+                    ["scout-local-0-gates@1633", "A long wait"],
+                  ]
       for (const [target, name] of clips) {
         if (games.some((g) => target.startsWith(g.key + "@")))
           el("clips").add(new Option(name, target))

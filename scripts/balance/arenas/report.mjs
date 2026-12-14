@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
+import { causes } from "../execute.ts"
+import { pocketEntries } from "./pockets.mjs"
 import { passage } from "./passage.mjs"
 import { laneChange } from "./lanes.mjs"
 import { decisions, metrics } from "../counterplay/evidence.mjs"
@@ -8,6 +10,9 @@ import { digest } from "../counterplay/schedule.mjs"
 import {
   dir,
   groups,
+  hashes,
+  turns,
+  trackPassage,
   original,
   orders,
   setups,
@@ -18,9 +23,8 @@ import {
 } from "./design.mjs"
 
 checkControls()
-const verifyWall =
-  study === "wall" ? (await import("./verify.mjs")).verify : null
-function wallStats(replay, calls, routes) {
+const verifyWall = trackPassage ? (await import("./verify.mjs")).verify : null
+function wallStats(replay, calls, routes, row) {
   const { crossed, through, sealedAt } = passage(replay)
   const first = [...crossed.values()]
   assert.deepEqual(
@@ -39,6 +43,7 @@ function wallStats(replay, calls, routes) {
           (e.type === "SOLDIER_STONED" && e.payload.reason === "BACKSTAB")),
     )
   return {
+    ...(turns ? turningStats(replay, row, crossed) : {}),
     midlinePushes: calls.filter(
       (c) => c.effect === "PUSH_RESOLVED" && (c.toY === 5 || c.toY === 6),
     ).length,
@@ -63,6 +68,62 @@ function wallStats(replay, calls, routes) {
     sealedActions: tail,
     quietSeals: Number(quiet),
     quietSealedActions: quiet ? tail : 0,
+  }
+}
+function turningStats(replay, row, crossed) {
+  const entries = pocketEntries(replay)
+  const stats = {
+    pocketStarts: Number(entries.length > 0),
+    pocketAdvances: entries.filter((e) => !e.pushed).length,
+    pushedIntoPocket: entries.filter((e) => e.pushed).length,
+  }
+  if (row.a !== "latch") return stats
+  const ours = (id) => id.startsWith(row.bottom === "latch" ? "bottom" : "top")
+  const ids = new Set(row.setup.soldiers.map((s) => s.id).filter(ours))
+  const events = replay.projection.events
+  const own = causes(events, ids)
+  const lastChange = events.findLast((e) =>
+    [
+      "CONTRACTION_RESOLVED",
+      "SOLDIER_FELL",
+      "SOLDIER_STONED",
+      "ACTION_EMITTED",
+    ].includes(e.type),
+  )
+  const guardKills = events.filter((e) => {
+    if (
+      e.type !== "SOLDIER_STONED" ||
+      e.payload.reason !== "BACKSTAB" ||
+      ours(e.payload.soldierId)
+    )
+      return false
+    const { position } = replay.states[e.sequence].board.soldiers.find(
+      (s) => s.id === e.payload.soldierId,
+    )
+    return position.y === (row.bottom === "latch" ? 7 : 4)
+  }).length
+  assert.equal(
+    own.active,
+    replay.states
+      .at(-1)
+      .board.soldiers.filter((s) => ours(s.id) && s.status === "ACTIVE").length,
+  )
+  return {
+    ...stats,
+    latchPushes: own.pushes,
+    guardKills,
+    latchBackstabLoss: own.backstab,
+    latchNoAdvance: own.noAdvance,
+    latchContraction: own.contraction,
+    latchPushedOff: own.pushed,
+    latchCrossings: [...crossed.keys()].filter(ours).length,
+    latchSurvivors: own.active,
+    contractionWins: Number(
+      events.at(-1).payload.winnerPlayerId ===
+        row.slot[row.bottom === "latch" ? "bottomPlayerId" : "topPlayerId"] &&
+        (lastChange?.type === "CONTRACTION_RESOLVED" ||
+          lastChange?.payload.reason === "BOARD_CONTRACTION"),
+    ),
   }
 }
 const read = (file) => JSON.parse(readFileSync(file))
@@ -220,7 +281,7 @@ function inspect(row) {
     stats: {
       ...(followup ? widened : {}),
       ...(verifyWall
-        ? wallStats(verifyWall(row, raw).replay, calls, routes)
+        ? wallStats(verifyWall(row, raw).replay, calls, routes, row)
         : {}),
       ...(study === "flanks"
         ? {
@@ -253,71 +314,76 @@ for (const group of groups) {
   const matches = group.map(inspect)
   if (matches.every(Boolean)) complete.push(matches)
 }
-const summary = {}
-for (const [i, s] of setups.entries()) {
-  const games = complete.map((g) => g[i])
-  if (!games.length) break
-  const stats = Object.fromEntries(
-    Object.keys(games[0].stats).map((k) => [
-      k,
-      games.reduce((sum, g) => sum + g.stats[k], 0),
-    ]),
-  )
-  const contacts = games.map((g) => g.first).filter(Boolean)
-  const series = {}
-  for (const { key, result } of games) {
-    const [a, b, n] = key.split("-")
-    const line = (series[a + "-" + b] ??= Array(4).fill("·"))
-    line[n] = result
-  }
-  summary[s.key] = {
-    ...stats,
-    contactStarts: contacts.length,
-    median: median(contacts),
-    ...(followup
-      ? { medianLongestHold: median(games.map((g) => g.longest)) }
-      : {}),
-    series: Object.fromEntries(
-      Object.entries(series).map(([k, v]) => [k, v.join("")]),
-    ),
-  }
-}
-const comparisons = {}
-for (const [i, j] of [
-  [0, 1],
-  [2, 3],
-  [0, 2],
-  [1, 3],
-  [0, 3],
-  ...(followup ? [[1, 2]] : []),
-]) {
-  let changed = 0,
-    reversals = 0,
-    morePairs = 0,
-    fewerNoAdvance = 0,
-    different = 0
-  for (const group of complete) {
-    const a = group[i],
-      b = group[j]
-    if (b.stats.pushPairs > a.stats.pushPairs) morePairs++
-    if (b.stats.noAdvance < a.stats.noAdvance) fewerNoAdvance++
-    if (a.result !== b.result) {
-      changed++
-      if (![a.result, b.result].includes("D")) reversals++
-    }
-    if (
-      a.trace.length !== b.trace.length ||
-      a.trace.some((t, k) => t !== b.trace[k])
+function summarize(sample) {
+  const summary = {}
+  for (const [i, s] of setups.entries()) {
+    const games = sample.map((g) => g[i])
+    if (!games.length) break
+    const stats = Object.fromEntries(
+      Object.keys(games[0].stats).map((k) => [
+        k,
+        games.reduce((sum, g) => sum + g.stats[k], 0),
+      ]),
     )
-      different++
+    const contacts = games.map((g) => g.first).filter(Boolean)
+    const series = {}
+    for (const { key, result } of games) {
+      const [a, b, n] = key.split("-")
+      const line = (series[a + "-" + b] ??= Array(4).fill("·"))
+      line[n] = result
+    }
+    summary[s.key] = {
+      ...stats,
+      contactStarts: contacts.length,
+      median: median(contacts),
+      ...(followup
+        ? { medianLongestHold: median(games.map((g) => g.longest)) }
+        : {}),
+      series: Object.fromEntries(
+        Object.entries(series).map(([k, v]) => [k, v.join("")]),
+      ),
+    }
   }
-  comparisons[setups[i].key + " to " + setups[j].key] = {
-    different,
-    changed,
-    reversals,
-    ...(followup ? { morePairs, fewerNoAdvance } : {}),
+  const comparisons = {}
+  for (const [i, j] of turns
+    ? [[0, 1]]
+    : [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], ...(followup ? [[1, 2]] : [])]) {
+    let changed = 0,
+      reversals = 0,
+      morePairs = 0,
+      fewerNoAdvance = 0,
+      different = 0
+    for (const group of sample) {
+      const a = group[i],
+        b = group[j]
+      if (b.stats.pushPairs > a.stats.pushPairs) morePairs++
+      if (b.stats.noAdvance < a.stats.noAdvance) fewerNoAdvance++
+      if (a.result !== b.result) {
+        changed++
+        if (![a.result, b.result].includes("D")) reversals++
+      }
+      if (
+        a.trace.length !== b.trace.length ||
+        a.trace.some((t, k) => t !== b.trace[k])
+      )
+        different++
+    }
+    comparisons[setups[i].key + " to " + setups[j].key] = {
+      different,
+      changed,
+      reversals,
+      ...(followup ? { morePairs, fewerNoAdvance } : {}),
+    }
   }
+  return { completeGroups: sample.length, summary, comparisons }
 }
+const challenger = (g) => g[0].key.startsWith("latch-")
+const analysis = turns
+  ? {
+      originalField: summarize(complete.filter((g) => !challenger(g))),
+      latch: summarize(complete.filter(challenger)),
+    }
+  : summarize(complete)
 const repeats = []
 for (const a of attempts) {
   const file = dir + "/" + a.key + ".identical"
@@ -329,12 +395,18 @@ for (const a of attempts) {
 }
 const counts = {}
 for (const a of attempts) counts[a.status] = (counts[a.status] ?? 0) + 1
+const reused = new Set(
+  groups
+    .flat()
+    .filter((r) => r.reused)
+    .map((r) => r.setup.key),
+)
 const results = {
   counts,
   ...(followup
     ? {
-        reused: groups[0].filter((r) => r.reused).map((r) => r.setup.key),
-        newLayouts: groups[0].filter((r) => !r.reused).map((r) => r.setup.key),
+        reused: [...reused],
+        newLayouts: setups.map((s) => s.key).filter((k) => !reused.has(k)),
         newStarts: attempts.filter((a) => !a.reused && a.status !== "missing")
           .length,
       }
@@ -342,13 +414,12 @@ const results = {
   completeGroups: complete.length,
   repeats,
   elapsedSeconds: Math.ceil((end - start) / 1000),
-  summary,
-  comparisons,
+  ...analysis,
 }
 console.log(JSON.stringify(results, null, 2))
 const manifest = {
   ...results,
-  hashes: original.hashes[orders],
+  hashes,
   orders,
   visibility: "stone-cover-v1",
   starts: original.starts,

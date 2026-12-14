@@ -31,6 +31,7 @@ import { checkOpening, verify } from "./verify.mjs"
 import { readFileSync, existsSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { game } from "./frames.mjs"
+import { pocketEntries } from "./pockets.mjs"
 import { openFiles, passage } from "./passage.mjs"
 import { laneChange } from "./lanes.mjs"
 import { parsePracticeChronicle } from "../../../apps/web/app/matches/replay-ready.ts"
@@ -365,6 +366,57 @@ if (process.argv.includes("--recordings")) {
         )
       },
     )
+  if (turns) {
+    test("only the pocket permits Haven's Push and Latch's immediate reply", () => {
+      const [straight, pockets] = groups[0].map((row) => verify(row).replay)
+      const before = straight.states[2037].board
+      const revised = pockets.states[2037].board
+      // Blue 7 faces differently. Test the landing on both recorded
+      // positions by toggling only the terrain, keeping facing fixed.
+      assert.deepEqual(
+        before.soldiers.map((s) => s.position),
+        revised.soldiers.map((s) => s.position),
+      )
+      assert.deepEqual(
+        before.soldiers
+          .filter((s, i) => s.facing !== revised.soldiers[i].facing)
+          .map((s) => s.id),
+        ["bottom-soldier-7"],
+      )
+      assert.deepEqual(before.bounds, revised.bounds)
+      assert.deepEqual(pocketEntries(straight), [])
+      assert.deepEqual(pocketEntries(pockets), [
+        { sequence: 2038, id: "bottom-soldier-5", pushed: true },
+      ])
+      const push = (board) => resolveMove(board, "top-soldier-7", "RIGHT")
+      for (const board of [before, revised]) {
+        const without = { ...board, terrainStones: revised.terrainStones }
+        const withStone = {
+          ...without,
+          terrainStones: [...without.terrainStones, { x: 8, y: 6 }],
+        }
+        assert.equal(push(withStone).events[0].type, "PUSH_BLOCKED")
+        assert.equal(push(without).events[0].type, "PUSH_RESOLVED")
+      }
+      assert.equal(straight.projection.events[2038].type, "TURN_RESOLVED")
+      const first = push(revised)
+      assert.equal(first.events[0].type, "PUSH_RESOLVED")
+      assert.deepEqual(findBackstabPairs(first.state), [
+        { attackerId: "top-soldier-7", victimId: "bottom-soldier-8" },
+      ])
+      const after = resolveBackstabBoundary(first.state, "cycle-end").state
+      assert.deepEqual(after.soldiers, pockets.states[2041].board.soldiers)
+      const reply = resolveMove(after, "bottom-soldier-2", "UP")
+      assert(reply.advanced)
+      assert.deepEqual(findBackstabPairs(reply.state), [
+        { attackerId: "bottom-soldier-2", victimId: "top-soldier-7" },
+      ])
+      assert.deepEqual(
+        resolveBackstabBoundary(reply.state, "cycle-end").state.soldiers,
+        pockets.states[2048].board.soldiers,
+      )
+    })
+  }
   const wallTrade = matrix.find((r) => r.key === "scout-local-1-gap4")
   if (wallTrade)
     test(
