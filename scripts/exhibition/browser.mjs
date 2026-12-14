@@ -1,7 +1,7 @@
 // Inspect a completed fixture session offline. No compiler or runtime needed.
 import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
-import { readFileSync } from "node:fs"
+import { readFileSync, mkdirSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { soldiers, matrix } from "./design.mjs"
 
@@ -10,6 +10,8 @@ assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
 assert(["report", "feedback/alpha", "feedback/beta"].includes(target))
 const dir = ".strategy-lab/exhibition/" + name + "/" + target + "/"
 const feedback = target.startsWith("feedback")
+const captures = ".strategy-lab/exhibition/" + name + "/checks/" + target + "/"
+mkdirSync(captures, { recursive: true, mode: 0o700 })
 const url = pathToFileURL(dir + "index.html").href
 for (const file of [
   "index.html",
@@ -59,7 +61,7 @@ try {
       .evaluateAll((links) => links.map((el) => el.href))
     if (!feedback) assert(clips.length >= 3)
     await page.screenshot({
-      path: dir + "results-" + width + ".png",
+      path: captures + "results-" + width + ".png",
       fullPage: true,
     })
     for (const [i, href] of links.entries()) {
@@ -79,6 +81,11 @@ try {
           box.x + box.width <= width &&
           box.y + box.height <= height,
       )
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("canvas").getContext("2d").isContextLost(),
+      )
+      assert.deepEqual(errors, [])
       const cells = await canvas.evaluate((el) => {
         const ctx = el.getContext("2d"),
           cells = []
@@ -113,7 +120,7 @@ try {
       )
       if (i === 4) {
         await page.screenshot({
-          path: dir + "opening-" + width + ".png",
+          path: captures + "opening-" + width + ".png",
           fullPage: true,
         })
         await page.locator("#play").click()

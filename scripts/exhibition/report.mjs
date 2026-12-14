@@ -78,7 +78,19 @@ export function feedback(dir, state) {
       const dest = path + "/" + file
       const text =
         typeof content === "string" ? content : JSON.stringify(content, null, 2)
-      if (existsSync(dest))
+      if (state.revision) {
+        if (file === "results.json")
+          assert.equal(
+            hash(text),
+            hash(
+              readFileSync(
+                dir + "/private/issued/" + seat + "/" + file,
+                "utf8",
+              ),
+            ),
+          )
+        writeFileSync(dest, text)
+      } else if (existsSync(dest))
         assert.equal(
           hash(readFileSync(dest, "utf8")),
           hash(text),
@@ -88,6 +100,7 @@ export function feedback(dir, state) {
     }
     console.log(path + "/index.html")
   }
+  if (state.revision) return
   if (state.feedback) assert.deepEqual(state.feedback, receipts)
   else {
     state.feedback = receipts
@@ -141,8 +154,18 @@ function practice(before, after, seat, alias) {
   )
 }
 function exchange(before, after, seat, alias) {
+  const paired = arenas.filter((arena) =>
+    [before, after].every((rows) =>
+      score(
+        group(
+          rows.filter((r) => r.a === seat),
+          arena,
+        ),
+      ),
+    ),
+  )
   const choices = before
-    .filter((r) => r.a === seat && r.status === "ok")
+    .filter((r) => r.a === seat && paired.includes(r.arena))
     .map((r) => {
       const next = after.find((t) => t.group === r.group)
       if (next?.status !== "ok") return
@@ -178,7 +201,24 @@ function highlight(final) {
           return [{ r, n, text, follow, start: frames[Math.max(0, i - 3)][0] }]
         }),
   )
-  const clip = moments.find((m) => m.follow) ?? moments[0]
+  const clip =
+    moments.find((m) => m.follow) ??
+    moments[0] ??
+    final.flatMap((r) => {
+      if (r.status !== "ok") return []
+      const frames = r.view.frames
+      const i = frames.findIndex((f) => f[1].includes("BACKSTAB"))
+      return i < 0
+        ? []
+        : [
+            {
+              r,
+              n: frames[i][0],
+              text: frames[i][1],
+              start: frames[Math.max(0, i - 3)][0],
+            },
+          ]
+    })[0]
   if (!clip) return ""
   const { r, n, text, follow, start } = clip
   return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p></article>`

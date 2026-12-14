@@ -169,6 +169,7 @@ export function viewer(rows) {
  for (const [target, name] of clips)`,
     )
     .replace("Arena study", "Local replay")
+    .replace("game?.art[", "game?.art?.[")
     .replace(
       "ARENA STUDY · V2.2",
       '<a style="color:#ffda77" href="index.html">← RESULTS · V2.4</a>',

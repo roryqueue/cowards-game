@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { gunzipSync } from "node:zlib"
 import {
   readFileSync,
   writeFileSync,
@@ -117,9 +118,18 @@ export function load(dir, live = true) {
         "Schedule or entrant mismatch",
       )
     }
+  // Refuse to launch against a damaged earlier stage. Offline reports can
+  // still diagnose the missing condition and show unrelated groups.
+  if (live)
+    for (const [key, attempt] of Object.entries(state.attempts)) {
+      if (!attempt.sha) continue
+      const bytes = gunzipSync(readFileSync(dir + "/raw/" + key + ".gz"))
+      assert.equal(digest(bytes), attempt.sha, "Changed Chronicle")
+    }
   if (state.feedback && live)
     for (const seat of seats) {
-      const path = dir + "/feedback/" + seat + "/"
+      const path =
+        dir + (state.revision ? "/private/issued/" : "/feedback/") + seat + "/"
       assert.equal(
         hash({
           "watch.html": readFileSync(path + "watch.html", "utf8"),
@@ -255,6 +265,16 @@ export function freeze(dir, state, stage) {
   assert(!state.stop && ["initial", "revision"].includes(stage))
   if (state[stage]) return
   const data = manifest(state, stage)
+  // Preserve the issued packet verbatim even if the viewer is rebuilt later.
+  if (stage === "revision") {
+    assert(state.feedback)
+    for (const seat of seats) {
+      const path = dir + "/private/issued/" + seat + "/"
+      ensure(path)
+      for (const file of ["index.html", "watch.html", "results.json"])
+        write(path + file, readFileSync(dir + "/feedback/" + seat + "/" + file))
+    }
+  }
   write(dir + "/" + stage + ".json", data)
   state[stage] = hash(data)
   save(dir, state)
