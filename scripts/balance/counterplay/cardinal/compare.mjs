@@ -73,6 +73,15 @@ for (const [group, starts] of Object.entries(
     const { entry, stats, trace } = read(path(row))
     assert.equal(entry[0], row.key)
     assert.equal(entry[2], "ok")
+    // Count repeat sightings once per actor and public board within each Match.
+    // Also collapse multiple sightings within the same Activation.
+    const looks = trace.filter((t) => t.reveal)
+    stats.distinctBoards = new Set(
+      looks.map((t) => t.board + "/" + t.stamp.split("/")[2]),
+    ).size
+    stats.activationsWithLooks = new Set(
+      looks.map((t) => t.stamp.split("/")[0]),
+    ).size
     const game = { ...row, result: entry[3], stats }
     games.push(game)
     records[row.arm] = { result: entry[3], trace }
@@ -119,6 +128,15 @@ for (const arm of arms) {
   totals[arm] = {
     ...stats,
     withBlocks: count(series, (g) => g.stats.blocked > 0),
+    looksByPair: Object.fromEntries(
+      Object.keys(matchup).map((pair) => [
+        pair,
+        sum(
+          series.filter((g) => g.a + "-" + g.b === pair),
+          "enemyRevealed",
+        ),
+      ]),
+    ),
     wins: Object.fromEntries(
       ["scout", "local", "pincer", "haven", "draw"].map((s) => [
         s,

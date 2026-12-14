@@ -4,7 +4,7 @@
 
 ## v2.0 decision
 
-The [v1.43 study](v1.43.md) tested all six local combinations. The [earlier plan](v1.41.md) favored Structured orders. The [fallback retest](v1.43-fallback.md) supports retaining JSON with Clear for now. Compare the revised Structured starter with JSON in the [player trial](../docs/counterplay-trial.md). Preserve JSON for existing revisions and historical replay. Leave the default and release decision open.
+The [v1.43 study](v1.43.md) tested all six local combinations. The [earlier plan](v1.41.md) favored Structured orders. The [fallback retest](v1.43-fallback.md) supports retaining JSON with Clear for now. For the [cover decision](v1.43-cardinal.md), hold Structured orders fixed and compare Clear with existing Stone cover. The separate [order trial](../docs/counterplay-trial.md) compares the revised Structured starter with JSON under Clear. Preserve JSON for existing revisions and historical replay. Leave the default and release decision open.
 
 ## 1. Test the first two revisions
 

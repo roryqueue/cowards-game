@@ -48,3 +48,28 @@ The runner assigns both G and H for the same start to one lane. The 96 reservati
 - `geometry.mjs` applies every visibility mask to the exact same pre-Action boards from D. It counts how many actual successful Pushes in D would have had an unseen destination. It also checks for a visible enemy with an empty rear reachable in one or two ordinary moves on a stationary board, respecting the reversal rule and remaining Cycles. These are opportunities on frozen positions. They cannot predict the intervening moves or score another Match.
 
 Keep raw recordings, observations and inspection output private. From inside the snapshot, `node --import tsx scripts/balance/counterplay/inspect.mjs scout-local-smoke-0 GH 312` checks a matched pair. For public playback use `node --import tsx scripts/balance/counterplay/replay.mjs G-scout-local-smoke-0@312 H-scout-local-smoke-0@312`.
+
+## Original run and recovery
+
+The [recorded study](../../../../.planning/v1.43-cardinal.md) had a Docker startup and cleanup failure on `H-local-pincer-smoke-1`. The [manifest](../../../../.planning/v1.43-cardinal.json) keeps that system error under `attempts` and the successful replacement under `recovery`. A clean run needs no replacement.
+
+To reproduce the analysis of the retained recordings on this computer, run the commands below inside `.strategy-lab/cardinal`. The parent directory has 95 original recordings. The recovery directory contains copies of those 95 plus the one replacement. The recovery run inherited the original roster and start time and used `node --import tsx ../scripts/balance/counterplay/run.mjs --only H-local-pincer-smoke-1` before adding the other recordings. Match identity was checked against the original reservation. Keep the original evidence intact.
+
+```sh
+node --import tsx audit.mjs DEF
+(
+  cd recovery || exit 1
+  mkdir -p audit
+  cp ../audit/[DEF]-*.json audit/
+  node --import tsx ../scripts/balance/counterplay/report.mjs --verify
+  node --import tsx ../audit.mjs GH
+  node --import tsx ../compare.mjs
+  for file in audit/[GH]-*.json; do
+    if [ "$file" != audit/H-local-pincer-smoke-1.json ]; then cp "$file" ../audit/; fi
+  done
+)
+node --import tsx compare.mjs
+node --import tsx scripts/balance/counterplay/run.mjs --repeat G-scout-local-smoke-0 H-scout-local-smoke-0
+```
+
+The parent comparison includes 47 complete starts. The recovery comparison includes all 48. The final two sample Matches are checks for identical Chronicle bytes and carry no scores.
