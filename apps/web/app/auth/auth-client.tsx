@@ -1,7 +1,7 @@
 "use client"
 
 import { withRoom, roomHref } from "../room-invitation.js"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 interface AuthClientProps {
   room?: string
@@ -9,6 +9,9 @@ interface AuthClientProps {
 }
 
 export function AuthClient({ mode, room = "" }: AuthClientProps) {
+  // A native submit before hydration discards controlled fields and focus.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
   const [username, setUsername] = useState("")
   const [handle, setHandle] = useState("")
   const [displayName, setDisplayName] = useState("")
@@ -109,6 +112,7 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
           <label>
             <span className="workshop-label">Username</span>
             <input
+              disabled={!ready || submitting}
               autoComplete="username"
               id="username"
               aria-invalid={!!errors.username}
@@ -127,6 +131,7 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
               <label>
                 <span className="workshop-label">Public handle</span>
                 <input
+                  disabled={!ready || submitting}
                   autoComplete="nickname"
                   id="handle"
                   aria-invalid={!!errors.handle}
@@ -143,6 +148,7 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
               <label>
                 <span className="workshop-label">Display name</span>
                 <input
+                  disabled={!ready || submitting}
                   autoComplete="name"
                   id="displayName"
                   aria-invalid={!!errors.displayName}
@@ -163,6 +169,7 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
           <label>
             <span className="workshop-label">Password</span>
             <input
+              disabled={!ready || submitting}
               autoComplete={
                 mode === "sign-in" ? "current-password" : "new-password"
               }
@@ -189,7 +196,11 @@ export function AuthClient({ mode, room = "" }: AuthClientProps) {
             </p>
           ) : null}
           {error ? <p role="alert">{error}</p> : null}
-          <button className="primary" disabled={submitting} type="submit">
+          <button
+            className="primary"
+            disabled={!ready || submitting}
+            type="submit"
+          >
             {submitting
               ? "Working..."
               : mode === "sign-in"

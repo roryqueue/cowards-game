@@ -15,6 +15,10 @@ type FixtureCatalogResponse = {
 // software WebGL can share the first request on a cold CI runner.
 test.setTimeout(60_000)
 
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+})
+
 const screenshotOptions = {
   timeout: 15_000,
   animations: "disabled" as const,

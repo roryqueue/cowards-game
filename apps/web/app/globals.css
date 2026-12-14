@@ -730,7 +730,7 @@ textarea.workshop-source {
 
 .replay-board-host {
   position: relative;
-  width: min(100%, 720px, max(248px, 100dvh - 300px));
+  width: min(100%, 720px);
   aspect-ratio: 1 / 1;
   flex: 0 0 auto;
   overflow: hidden;
@@ -1710,7 +1710,7 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 560px, max(248px, 100dvh - 300px));
+    width: min(100%, 560px);
   }
 }
 
@@ -1779,7 +1779,7 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 560px, max(248px, 100dvh - 300px));
+    width: min(100%, 560px);
   }
 }
 
@@ -1924,7 +1924,7 @@ textarea.workshop-source {
   }
 
   .replay-board-host {
-    width: min(100%, 440px, max(248px, 100dvh - 230px));
+    width: min(100%, 440px);
     height: auto;
   }
 
@@ -2187,6 +2187,17 @@ textarea.workshop-source {
 .series-panel .series-choose {
   white-space: normal;
   margin: 4px 0 8px;
+}
+
+/* Local play keeps controls in view. The full-size public evidence viewer
+   keeps its established board projection and inspection scale. */
+.replay-page[data-local] .replay-board-host {
+  max-width: max(248px, 100dvh - 300px);
+}
+@media (max-width: 759px) {
+  .replay-page[data-local] .replay-board-host {
+    max-width: max(248px, 100dvh - 230px);
+  }
 }
 
 @media (max-height: 720px), (max-width: 759px) {

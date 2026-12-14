@@ -680,6 +680,10 @@ export function ReplayBoard({
     const observer = new ResizeObserver(redraw)
 
     const boot = async () => {
+      // Strict Mode can dispose and remount this effect on the same canvas.
+      // Let cleanup cancel the first init before Pixi owns a WebGL context.
+      await Promise.resolve()
+      if (destroyed) return
       await app.init({
         antialias: true,
         autoDensity: false,

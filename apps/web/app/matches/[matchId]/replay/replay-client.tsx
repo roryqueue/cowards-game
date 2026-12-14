@@ -217,7 +217,7 @@ export function ReplayClient({
   }
 
   return (
-    <main className="replay-page">
+    <main className="replay-page" data-local={localMatch || undefined}>
       <header className="replay-header">
         <div>
           <p className="replay-product-label">Coward&apos;s Game</p>

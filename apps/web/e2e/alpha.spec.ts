@@ -83,6 +83,35 @@ async function practice(page: Page, standard: boolean) {
   )
 }
 
+test("compiled friends server limits writes and exposes only local routes", async ({
+  request,
+}) => {
+  test.skip(process.env.COWARDS_LOCAL_SERVE !== "1", "Compiled launcher only")
+  const home = await request.get("/")
+  expect(home.headers()["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  )
+  expect(home.headers()["referrer-policy"]).toBe("same-origin")
+  expect((await request.get("/api/test-support/replay-fixture")).status()).toBe(
+    404,
+  )
+  expect(
+    (
+      await request.post("/api/auth/sign-in", {
+        data: { username: "x".repeat(4096) },
+      })
+    ).status(),
+  ).toBe(413)
+  expect(
+    (
+      await request.post("/api/auth/sign-out", {
+        headers: { origin: "https://example.org" },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403)
+})
+
 test("independent accounts practice, enter, score and replay a complete exhibition", async ({
   page,
   browser,
@@ -455,7 +484,7 @@ test("Workshop keeps edits protected and restores a working editor on Back", asy
   await expect(editor).toBeFocused()
   expect(
     await editor.evaluate((e) => (e as HTMLTextAreaElement).selectionStart),
-  ).toBe(7)
+  ).toBe("def bad(".indexOf("("))
 })
 
 test("a delayed room form preserves choices and the invitation survives sign-up and submission", async ({
