@@ -12,6 +12,10 @@ The [limited-cover comparison](v1.43-cardinal.md) explains the choice of wider s
 
 The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange](../docs/local-alpha.md#watch-a-match) or switch to Classic for inspection. The [optional spectator check](../docs/playtest.md#optional-spectator-check) asks whether viewers can predict a consequence, explain a reversal and choose another Match.
 
+## v2.2.1 · Soldier training
+
+[Soldier training](../docs/soldier-training.md) is implemented locally. Cautious and Reckless use a shared, editable TypeScript helper in new solo Matches. The Workshop offers both examples and the helper separately. The original recording, previous revisions and fixed series retain their original decisions.
+
 ## Proposed next milestone
 
 [v2.2 · Arena and formation experiments](v2.2.md) compares terrain and deployment independently before deciding which layouts belong in regular play. The model competition remains a longer-term goal.

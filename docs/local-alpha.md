@@ -24,7 +24,7 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 4. Choose **Change signal to 2**, then **Save & run**. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
 5. **Rematch** selects a recent solo setup. **Test draft from this start** runs the current draft from the opening. Later positions can change. Inspection covers the latest 12 solo Matches. Comparison prefers matching settings on the same arena, side, initiative and opponent. A separate settings comparison is labeled when the built-in opponent has identical code under both formats. Public replay links show the board and keep the Soldier’s view private.
 
-**Watch a recorded Match** on Home opens the original Vanguard Pressure vs Reckless on Smoke without an account. **Play highlights**, **First Backstab** and **See before** let you study facing. **Play this Strategy** preserves JSON / Clear. Run Vanguard, then change centerBias from 1 to 8 and compare the first Backstab.
+**Watch a recorded Match** on Home opens Vanguard Pressure vs trained Reckless on Smoke without an account. **Play highlights**, **First Backstab** and **See before** let you study facing. **Play this Strategy** preserves JSON / Clear. Run Vanguard, then change centerBias from 1 to 8 and compare Blue choice 37. Which Soldier opens Round 3?
 
 Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels completion. To resume after a reload choose **Recover draft**. A signed-in browser keeps one encrypted recovery copy per account, including the label and notes. Editing a new draft replaces it. Recovery requires browser storage and the same running server. Only submitted revisions survive a server restart. Guest practice has no private recovery. Use separate profiles for different players.
 
@@ -32,12 +32,18 @@ For independent sessions on a disposable stack see the [facilitator guide](playt
 
 ## Watch a Match
 
-Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. In the sample, try **First Push → Rewind exchange** and look at the two arrows after the shove. Step through [#475](http://127.0.0.1:3000/matches/vanguard/replay?sequence=475) to #478 to separate the Push, Advance and Cycle-end Backstab.
+Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. Try [#498](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=498), where Blue pushes a teammate into position for a Backstab. Then rewind [#938](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=938) to watch Orange use the edge against Blue. Old links to the [original recording](http://127.0.0.1:3000/matches/vanguard/replay?sequence=476) keep their original events.
 
 - **Arcade** shows a foundry on Smoke and a forest on Standard Cross. Blue starts at the bottom with a single stripe. Orange starts at the top with two studs. A helmet or fox ears identify each team across seat swaps within a pairing. The cream arrow shows facing. A grey statue is a STONE Soldier. Mossy blocks are terrain. A red cross on a standing Soldier means blocked, a cross on a vacated square marks a fall.
 - **Classic** shows numbered pieces and STONE diamonds. On compact boards select a Soldier to see the number in the inspector. Switch looks at any point. **Motion → System** follows reduced motion, **On** enables effects and **Off** holds still frames. Browser storage remembers these choices when available.
 - **Play replay** follows the timeline at the selected speed. Clear **Skip idle events** to include lifecycle events. Step buttons always move one event. Drag the slider to seek, or choose a timeline row. **See before** and **Show result** compare positions. **Link to #** opens that public event. Copy the address to share it on this installation.
 - **Final result** reveals the outcome, totals, event links and next steps. **Practice changes** opens the solo side’s losses. Use **Edit Strategy** for an owned Match to inspect decisions in the Workshop. Only public side or opponent names appear on solo replays. The public recording names its two fixed Strategies.
+
+### Try Soldier training
+
+Open **Soldier training · TypeScript** near the editor. Load an editable solo opponent with the current visibility and orders. Cautious aims for the interior. Reckless seeks side contact and tries uncertain Pushes. To keep a TypeScript draft, choose **Append trainedStep** and call the helper inside your brain. See the [author guide](soldier-training.md) for examples and limits.
+
+New single Matches use the trained opponents. The fixed twenty-Match series and four-Match rematches keep the old versions. Replaying a previous Match never changes it. Launching a new solo Match from an older replay uses the current opponent, so a comparison across different opponent revisions is unavailable.
 
 ## Keep or port an existing Strategy
 

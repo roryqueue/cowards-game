@@ -4,7 +4,7 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 ## Play before registering
 
-On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against Reckless without an account or a queue wait. Try **Play highlights**. The recording and **Play this Strategy** keep the original JSON / Clear matchup. For your first new Strategy, choose **Play Scout with Stone cover** on Home and sign in. **Run Scout vs Cautious** starts a Standard Cross Match. Inspect Blue’s eighth choice, change signal 1 to 2 and compare the routes. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
+On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against trained Reckless without an account or a queue wait. Try **Play highlights**. The recording and **Play this Strategy** use JSON / Clear. For your first new Strategy, choose **Play Scout with Stone cover** on Home and sign in. **Run Scout vs Cautious** starts a Standard Cross Match. Inspect Blue’s eighth choice, change signal 1 to 2 and compare the routes. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
 
 ## Play with friends locally
 
@@ -34,7 +34,7 @@ pnpm dev
 
 Open [Strategy Workshop](http://127.0.0.1:3000/workshop). New local drafts start with **Structured orders · Stone cover**. The Commander can send a target and a signal from 0 to 15. Each Soldier gets a fresh 5×5 view each Cycle. A hidden square may be occupied. Select a language and edit its starter, choose **Validate source**, then **Submit revision**. Select an opponent and choose **Launch test**. When the Match completes, choose **Open replay**.
 
-**Watch a Match in Arcade.** Open the [public Smoke recording](http://127.0.0.1:3000/matches/vanguard/replay) and pick a team. Choose **Play highlights**, or jump to **First Push** and hit **Rewind exchange**. Pause at [#475](http://127.0.0.1:3000/matches/vanguard/replay?sequence=475). What happens to Orange 4 if Blue 3 moves right? Step forward three times to check. **Classic** switches to numbered pieces without changing the event. **Motion** follows your system preference unless you choose On or Off.
+**Watch a Match in Arcade.** Pick a team in the [public Smoke recording](http://127.0.0.1:3000/matches/vanguard-trained/replay) and choose **Play highlights**. Pause [before the edge Push](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=937). Where can Orange 7 go after taking Blue 5’s square? Step forward or use **Rewind exchange** at #938. **Classic** switches to numbered pieces without changing the event. **Motion** follows your system preference unless you choose On or Off.
 
 [Replay controls and team markers](docs/local-alpha.md#watch-a-match) · [Art and timing guide](docs/replay-art.md) · [Try Scout on Standard Cross](docs/local-alpha.md#your-first-two-strategies)
 
@@ -43,6 +43,10 @@ The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. It
 - The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal service tokens each time and keeps an installation-specific PostgreSQL password outside the repository.
 - Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
 - `pnpm dev:local` provisions a private native PostgreSQL cluster on port 5432 and skips Redis. For an existing native database, supply its loopback `DATABASE_URL`. See [native setup](docs/local-alpha.md#native-postgresql). Docker is still required for Strategy isolation.
+
+### Give Soldiers basic training
+
+Open **Soldier training · TypeScript** in the local Workshop. Load Cautious to defend the interior or Reckless to chase contact. Change a weight and run the same matchup again. **Append trainedStep** adds the shared helper to a TypeScript draft without replacing the existing brain. Call it where you want a fallback. [Author guide and tournament](docs/soldier-training.md) · [Original Smoke recording](http://127.0.0.1:3000/matches/vanguard/replay)
 
 ### Compare Strategy Revisions
 
@@ -55,7 +59,7 @@ The fixed practice series uses **JSON · Clear** throughout.
 3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
 4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.
 
-A full series covers Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on the selected arena. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
+The fixed series retains the original Cautious and Reckless for comparisons. A full series covers those two, Centerline Bully, Corner Lurker and Backstab Hunter on the selected arena. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
 
 Each player may queue one active series or rematch. System errors never count as losses. Both runs must finish successfully on the same arena to compare them. Full series compare all 20 positions. A rematch compares only the matching four positions from a full series or another rematch against the same opponent revision. Rows show the baseline result first. A win beats a draw, and a draw beats a loss.
 

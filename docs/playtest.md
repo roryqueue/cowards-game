@@ -39,11 +39,11 @@ Triage lost work, privacy errors and blocked launches first. Then rank repeated 
 
 ## Optional spectator check
 
-Keep this separate from onboarding. With consent and a fresh browser profile, allow about three minutes on the public Vanguard Pressure recording. Leave the result closed. Avoid explaining the sprites or rules first.
+Keep this separate from onboarding. With consent and a fresh browser profile, allow about three minutes on the [original Vanguard Pressure recording](http://127.0.0.1:3187/matches/vanguard/replay). The Home page now features the trained opponent with different event numbers. Leave the result closed. Avoid explaining the sprites or rules first.
 
 1. At the opening ask “Who’s playing? Which side will you follow? Show me one Soldier on that side and tell me where it faces.”
 2. Open event #475. Ask “Blue 3 is heading right. What do you expect to happen to Orange 4?” Note the prediction before advancing.
 3. Step to #478. Ask “Who gained or lost a Soldier? Why did a move that helped Blue also cost Blue a Soldier?” Let the viewer rewind. Check whether they notice both exposed backs and the simultaneous change from 6–6 to 5–5 ACTIVE.
-4. Say “That’s all. You can stop or watch another Match.” Offer a second public recording if available. Note what they choose without prompting a preference.
+4. Say “That’s all. You can stop or watch another Match.” Offer [the same opening against trained Reckless](http://127.0.0.1:3187/matches/vanguard-trained/replay). Note what they choose without prompting a preference.
 
 Record only an anonymous code, preset, viewport, answers, any help and voluntary choice. If a second Match is unavailable mark the choice unobserved. Keep these human observations separate from browser checks.
