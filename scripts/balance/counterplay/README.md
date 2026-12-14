@@ -13,7 +13,7 @@ node --import tsx scripts/balance/counterplay/run.mjs --repeat A-scout-local-smo
 
 The six pilot reservations count. Each lane takes whole groups of six. The original run started lanes 1 and 2 during the pilot and resumed lane 0 afterward. For a slower host choose fewer lanes and pass 144 as the third argument to prioritize Scout–Local, Pincer–Haven and Scout–Pincer. The clock starts before compilation and survives restarts. Stop at two hours, leaving a minute for the final in-flight job. Reservations prevent replaying a failed slot. A missing file, an interrupted job, a system error and a player violation are distinct. Report only complete groups. The two explicit repeat checks compare uncompressed Chronicle bytes and never add scores.
 
-For the single post hoc counter, use a separate 30-minute budget. The two settings are C and F. Compare Scout against Pincer and Local, retaining both arenas and all starts. The separate directory and revision lock prevent pooling these runs with the main matrix.
+For the single post hoc counter, use a separate 30-minute budget. The two settings are C and F. Compare Scout against Pincer and Local, retaining both arenas and all starts. The separate directory and revision lock prevent pooling these runs with the main matrix. Compare the two summary files under `table.C.scoutByOpponent` and `table.F.scoutByOpponent`.
 
 ```sh
 (

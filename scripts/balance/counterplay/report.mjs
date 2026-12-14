@@ -107,7 +107,21 @@ for (const a of arms) {
         tally(games.filter((g) => fn(g) === k)),
       ]),
     )
+  const scoutByOpponent = {}
+  for (const opponent of ["pincer", "local"]) {
+    const series = games.filter((g) => g.a === "scout" && g.b === opponent)
+    const calls = series.flatMap((g) =>
+      g.actions.filter((d) => d.brief[1] === "scout"),
+    )
+    scoutByOpponent[opponent] = {
+      results: outcomes(series),
+      blind: count(calls, (d) => d.brief[11] === "UNKNOWN"),
+      blocked: count(calls, (d) => d.brief[10] === "PUSH_BLOCKED"),
+      repeats: count(calls, (d) => d.repeatBlock),
+    }
+  }
   table[a] = {
+    scoutByOpponent,
     ...tally(games),
     ...Object.fromEntries(
       Object.keys(games[0].stats).map((k) => [k, sum(games, k)]),
@@ -226,7 +240,8 @@ console.log({
 console.table(
   Object.fromEntries(
     arms.map((a) => {
-      const { arena, start, styles, matchups, ...rest } = table[a] ?? {}
+      const { arena, start, styles, matchups, scoutByOpponent, ...rest } =
+        table[a] ?? {}
       return [a, rest]
     }),
   ),
