@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Coward’s Game · Action replay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 1060px;
+      padding: clamp(14px, 3vw, 42px);
+      background: #f7f4eb;
+      color: #182d2a;
+      font:
+        16px/1.45 system-ui,
+        sans-serif;
+    }
+    header {
+      border-bottom: 2px solid;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+    }
+    h1 {
+      font:
+        700 clamp(30px, 4vw, 48px)/1.1 Georgia,
+        serif;
+      margin: 12px 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: clamp(20px, 4vw, 52px);
+      align-items: center;
+    }
+    #board {
+      display: grid;
+      aspect-ratio: 1;
+      gap: 1px;
+      background: #cacbc1;
+      border: 4px solid #233a34;
+    }
+    #board span {
+      background: #fffdf6;
+      display: grid;
+      place-items: center;
+    }
+    #board span.alt {
+      background: #eeeee3;
+    }
+    i {
+      display: flex;
+      place-content: center;
+      align-items: center;
+      width: 83%;
+      height: 83%;
+      border-radius: 50%;
+      font: 700 clamp(13px, 2vw, 25px)/1 Arial;
+      color: white;
+    }
+    .blue {
+      background: #216780;
+    }
+    .orange {
+      background: #aa472c;
+    }
+    i.stone {
+      border-radius: 18%;
+    }
+    i.rock {
+      background: #626d66;
+      border-radius: 12%;
+    }
+    i.actor {
+      outline: 3px solid #dfaa1b;
+      outline-offset: 1px;
+    }
+    aside {
+      min-width: 0;
+    }
+    #teams {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    b {
+      color: white;
+      padding: 4px 9px;
+      border-radius: 4px;
+      text-transform: capitalize;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 9px 12px;
+      border: 1px solid;
+      border-radius: 7px;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #e2e4dc;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    #show {
+      color: white;
+      background: #193f35;
+      width: 100%;
+      margin: 14px 0;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    input {
+      width: 100%;
+      accent-color: #216780;
+      margin: 20px 0;
+    }
+    small {
+      display: block;
+      color: #475c55;
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+    #result {
+      min-height: 3em;
+      margin: 0;
+    }
+    @media (max-width: 720px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      header {
+        margin-bottom: 14px;
+      }
+      i {
+        font-size: 4vw;
+      }
+      #board {
+        max-width: 520px;
+        width: 100%;
+        margin: auto;
+      }
+    }
+  </style>
+  <header>
+    <strong>COWARD’S GAME</strong>
+    <p>LOCAL REPLAY &nbsp; / &nbsp; v1.43</p>
+  </header>
+  <main>
+    <section>
+      <div
+        id="board"
+        role="img"
+        aria-label="Board before the selected Action"
+      ></div>
+      <small
+        >Gold ring marks the acting Soldier. Arrows show facing. ◆ means STONE.
+        Gray squares are terrain. Coordinates start at the upper left of the
+        original board.</small
+      >
+    </section>
+    <aside>
+      <div id="teams">
+        <b class="blue" id="blue"></b><b class="orange" id="orange"></b>
+      </div>
+      <h1 id="arena"></h1>
+      <p id="mode"></p>
+      <h2 id="when"></h2>
+      <div id="who"></div>
+      <button id="show">Reveal Action</button>
+      <p id="result" aria-live="polite"></p>
+      <input type="range" min="0" aria-label="Action index" id="slide" />
+      <nav>
+        <button id="start">Start</button><button id="prev">Previous</button
+        ><button id="next">Next</button><button id="focus">Study moment</button>
+      </nav>
+      <small
+        >Each step shows the public board before an Action. Intervening events
+        are applied between steps. This view omits private observations.</small
+      >
+      <small id="match"></small>
+    </aside>
+  </main>
+  <script>
+    const data = /*REPLAY*/ null
+    const el = (id) => document.getElementById(id)
+    const put = (id, t) => (el(id).textContent = t)
+    put("arena", data.arena)
+    put("blue", "Blue · " + data.bottom)
+    put("orange", "Orange · " + data.top)
+    put("match", data.id)
+    put(
+      "mode",
+      (data.orders === "json-v1" ? "JSON" : "Structured orders") +
+        " / " +
+        {
+          "clear-v1": "Clear",
+          "stone-cover-v1": "Stone cover",
+          "full-cover-v1": "Full cover",
+        }[data.visibility],
+    )
+    let current
+    const last = data.frames.length - 1
+    el("slide").max = last
+    function paint(index) {
+      current = Math.max(0, Math.min(index, last))
+      const f = data.frames[current],
+        n = 12 - 2 * f.inset,
+        board = el("board")
+      board.replaceChildren()
+      board.style.gridTemplateColumns = board.style.gridTemplateRows =
+        "repeat(" + n + ", minmax(0, 1fr))"
+      for (let y = f.inset; y < f.inset + n; y++)
+        for (let x = f.inset; x < f.inset + n; x++) {
+          const square = document.createElement("span")
+          square.title = "(" + x + "," + y + ")"
+          if ((x + y) % 2) square.className = "alt"
+          const s = f.pieces.find((p) => p[1] === x && p[2] === y)
+          if (s || f.terrain.some((t) => t[0] === x && t[1] === y)) {
+            const token = document.createElement("i")
+            token.className = s
+              ? (s[0].startsWith("bottom") ? "blue" : "orange") +
+                (s[3] === "STONE" ? " stone" : "") +
+                (s[0] === f.actor ? " actor" : "")
+              : "rock"
+            token.textContent = s
+              ? { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→", STONE: "◆" }[s[3]]
+              : ""
+            square.title += s ? " " + s[0] + " " + s[3] : " terrain"
+            square.append(token)
+          }
+          board.append(square)
+        }
+      el("slide").value = current
+      put("when", f.label)
+      const actor = f.pieces.find((p) => p[0] === f.actor)
+      put(
+        "who",
+        "#" +
+          f.i +
+          (actor
+            ? " · " + f.actor + " at (" + actor[1] + "," + actor[2] + ")"
+            : ""),
+      )
+      el("prev").disabled = current === 0
+      el("next").disabled = current === last
+      el("show").disabled = !actor
+      put("result", actor ? "What do you expect this Soldier to do?" : "")
+      el("show").onclick = () => put("result", f.description)
+    }
+    el("slide").oninput = (e) => paint(+e.target.value)
+    el("start").onclick = () => paint(0)
+    el("focus").onclick = () => paint(data.index)
+    el("prev").onclick = () => paint(current - 1)
+    el("next").onclick = () => paint(current + 1)
+    paint(data.index)
+  </script>
+</html>
