@@ -52,10 +52,12 @@ function request(
   b: Language,
   arena: (typeof arenas)[number],
   index: number,
+  roster = revisions,
 ) {
   const slot = duelSlot(index)
-  const seatA = { ...revisions.get(a)!, id: "revision:first:" + a }
-  const seatB = { ...revisions.get(b)!, id: "revision:second:" + b }
+  const prefix = roster === revisions ? "revision:" : "revision:structured-v1:"
+  const seatA = { ...roster.get(a)!, id: prefix + "first:" + a }
+  const seatB = { ...roster.get(b)!, id: prefix + "second:" + b }
   const [bottom, top] =
     slot.bottomPlayerId === "player:duel:a" ? [seatA, seatB] : [seatB, seatA]
   return {
@@ -148,6 +150,79 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
         ).not.toContain("bytesBase64")
       }
     }, 220000)
+    it("runs identical Structured orders through all four guest protocols", async () => {
+      const scouts = new Map<Language, StrategyRevision>()
+      for (const sourceFormat of languages) {
+        const template = listPracticeTemplates().find(
+          (t) => t.sourceFormat === sourceFormat,
+        )!.structuredSource!
+        // Equivalent JSON numbers and a different key order in each guest.
+        const source = template
+          .replace(
+            "targetX: 5, targetY: 5, signal: 1",
+            "signal: -0, targetY: 5.0, targetX: 5e0",
+          )
+          .replace(
+            '"targetX": 5, "targetY": 5, "signal": 1',
+            '"signal": -0.0, "targetY": 5e0, "targetX": 5',
+          )
+          .replace(
+            '"targetX":5,"targetY":5,"signal":1',
+            '"targetY":5e0,"signal":-0,"targetX":5.0',
+          )
+          .replace(
+            String.raw`\"targetX\":5,\"targetY\":5,\"signal\":1`,
+            String.raw`\"signal\":-0.0,\"targetX\":5e0,\"targetY\":5`,
+          )
+        expect(source).not.toBe(template)
+        const result = await validatePracticeSource({
+          sourceFormat,
+          source,
+          includePrivateArtifact: true,
+          orderContract: "structured-v1",
+        })
+        scouts.set(
+          sourceFormat,
+          StrategyRevisionSchema.parse({
+            ...result,
+            source,
+            id: "revision:structured-v1:" + sourceFormat,
+          }),
+        )
+      }
+      const input = request("typescript", "python", arenas[0]!, 0, scouts)
+      const first = await executePractice(input)
+      expect(await executePractice(input)).toEqual(first)
+      const second = await executePractice(
+        request("rust", "zig", arenas[0]!, 0, scouts),
+      )
+      for (const chronicle of [first, second]) {
+        expect(createReplay(chronicle).ok).toBe(true)
+        expect(
+          chronicle.events.some((e) => e.type === "RUNTIME_VIOLATION"),
+        ).toBe(false)
+        expect(JSON.stringify(projectPublicChronicle(chronicle))).not.toMatch(
+          /targetX|targetY|signal|strategyMemory|soldierMemory|objectivePayload|sourceArtifact|soldier_brain/i,
+        )
+        const observations = chronicle.events.filter(
+          (e) => e.type === "AWARENESS_GRID_OBSERVED",
+        )
+        expect(observations.length).toBeGreaterThan(2)
+        for (const e of observations) {
+          const value = chronicle.private!.byPlayerId[
+            e.context.actingPlayerId!
+          ]![e.privateRef!] as { objectivePayload: unknown }
+          expect(JSON.stringify(value.objectivePayload)).toBe(
+            '{"targetX":5,"targetY":5,"signal":0}',
+          )
+        }
+      }
+      const trace = (c: typeof first) =>
+        c.events
+          .filter((e) => e.type === "ACTION_EMITTED")
+          .map((e) => e.payload)
+      expect(trace(second)).toEqual(trace(first))
+    }, 600000)
     for (const { a, b } of pairs) {
       for (const arena of arenas) {
         it.each([0, 1, 2, 3])(

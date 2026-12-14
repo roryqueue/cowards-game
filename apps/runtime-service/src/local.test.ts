@@ -17,6 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   admitPractice,
+  checkStructuredOpening,
   createPracticeServer,
   executePractice,
   verifyPractice,
@@ -120,6 +121,51 @@ describe("loopback practice runtime", () => {
     expect(createPracticeServer).toThrow("configuration")
   })
 
+  it("rejects mixed order contracts before opening containers", () => {
+    const id = "revision:structured-v1:bottom"
+    expect(() =>
+      admitPractice({
+        ...request,
+        match: { ...match, bottomStrategyRevisionId: id },
+        strategies: { bottom: { ...bottom, id }, top },
+      }),
+    ).toThrow("same order")
+  })
+
+  it.runIf(docker)(
+    "checks only the opening prefix and reports invalid retained fields",
+    () => {
+      const opening = (objective: string) =>
+        validatePracticeSource(
+          {
+            sourceFormat: "typescript",
+            source: source.replace(
+              /activationOrders: input.mySoldiers.*\n/,
+              `activationOrders: [{soldierId:input.mySoldiers[0].id, objective:${objective}},null],\n`,
+            ),
+          },
+          checkStructuredOpening,
+        )
+      expect(opening("{targetY:11,signal:15,targetX:2}").ok).toBe(true)
+      for (const bad of [
+        "{targetX:5,targetY:5,signal:4,hidden:1}",
+        "{targetX:5,targetY:5,signal:16}",
+        "null",
+      ]) {
+        expect(opening(bad)).toMatchObject({
+          ok: false,
+          validation: {
+            errors: [
+              {
+                message: expect.stringMatching(/activationOrders.0.objective/),
+              },
+            ],
+          },
+        })
+      }
+    },
+    180000,
+  )
   it("rejects unsupported local capacity", () => {
     vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "3")
     expect(createPracticeServer).toThrow("COWARDS_LOCAL_MATCH_SLOTS")
