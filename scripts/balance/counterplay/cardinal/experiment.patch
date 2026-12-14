@@ -1,0 +1,93 @@
+--- a/packages/spec/src/local-settings.ts
++++ b/packages/spec/src/local-settings.ts
+@@ -3,4 +3,6 @@
+ export const visibilityLabels = {
+   "clear-v1": "Clear",
++  "cardinal-stone-v1": "Cardinal stones",
++  "cardinal-full-v1": "Cardinal all",
+   "stone-cover-v1": "Stone cover",
+   "full-cover-v1": "Full cover",
+@@ -13,4 +15,6 @@
+   if (id.includes(":stone-cover-v1:")) return "stone-cover-v1"
+   if (id.includes(":full-cover-v1:")) return "full-cover-v1"
++  if (id.includes(":cardinal-stone-v1:")) return "cardinal-stone-v1"
++  if (id.includes(":cardinal-full-v1:")) return "cardinal-full-v1"
+   return "clear-v1"
+ }
+--- a/packages/engine/src/runtime-inputs.ts
++++ b/packages/engine/src/runtime-inputs.ts
+@@ -81,4 +81,6 @@
+   }
+   if (visibility === "clear-v1") return { cells }
++  const cardinal = visibility === "cardinal-stone-v1" || visibility === "cardinal-full-v1"
++  const active = visibility === "full-cover-v1" || visibility === "cardinal-full-v1"
+   // Every outer offset has a single possible adjacent blocker. Halving
+   // toward zero maps each three-cell fan to its cardinal and each corner
+@@ -89,9 +91,10 @@
+       if (contents === "WALL" || Math.max(Math.abs(dx), Math.abs(dy)) !== 2)
+         return cell
++      if (cardinal && dx !== 0 && dy !== 0) return cell
+       const blocker =
+         cells[12 + Math.trunc(dy / 2) * 5 + Math.trunc(dx / 2)]!.contents
+       if (
+         blocker.endsWith("_STONE") ||
+-        (visibility === "full-cover-v1" && blocker.endsWith("_ACTIVE"))
++        (active && blocker.endsWith("_ACTIVE"))
+       )
+         return { dx, dy, absoluteX, absoluteY, contents: "UNKNOWN" }
+--- a/scripts/balance/counterplay/schedule.mjs
++++ b/scripts/balance/counterplay/schedule.mjs
+@@ -17,4 +17,6 @@
+   ),
+ )
++modes.G = { orders: "structured-v1", visibility: "cardinal-stone-v1" }
++modes.H = { orders: "structured-v1", visibility: "cardinal-full-v1" }
+ const pairs = [
+   "scout-local",
+--- a/scripts/balance/counterplay/study.mjs
++++ b/scripts/balance/counterplay/study.mjs
+@@ -12,5 +12,5 @@
+ export const counter = process.env.COUNTERPLAY_FOLLOWUP === "1"
+ export const fallback = process.env.COUNTERPLAY_FALLBACK === "1"
+-assert(!(fallback && counter), "Select only one study")
++assert(!counter && !fallback, "Cardinal experiment only")
+ export const dir = fallback
+   ? root + "/fallback"
+@@ -22,5 +22,5 @@
+   : counter
+     ? { C: settings.C, F: settings.F }
+-    : settings
++    : { G: settings.G, H: settings.H }
+ export const schedule = () =>
+   fallback
+@@ -28,5 +28,5 @@
+     : counter
+       ? design(["scout-pincer", "scout-local"], ["C", "F"])
+-      : design()
++      : design(undefined, ["G", "H"])
+ export function roster(orders) {
+   const base = original(orders)
+--- a/scripts/balance/counterplay/run.mjs
++++ b/scripts/balance/counterplay/run.mjs
+@@ -46,5 +46,5 @@
+ const cutoff =
+   Number(readFileSync(startFile, "utf8")) +
+-  (counter || fallback ? 1800000 : 7200000)
++  45 * 60 * 1000
+ const revisions = {},
+   hashes = {},
+@@ -67,4 +67,5 @@
+   }
+ }
++assert.deepEqual(hashes, JSON.parse(readFileSync(".planning/v1.43-manifest.json")).hashes)
+ const lock = dir + "/roster.json"
+ if (!existsSync(lock)) write(lock, JSON.stringify(hashes))
+--- a/scripts/balance/counterplay/replay.html
++++ b/scripts/balance/counterplay/replay.html
+@@ -212,4 +212,6 @@
+         {
+           "clear-v1": "Clear",
++          "cardinal-stone-v1": "Cardinal stones",
++          "cardinal-full-v1": "Cardinal all",
+           "stone-cover-v1": "Stone cover",
+           "full-cover-v1": "Full cover",
