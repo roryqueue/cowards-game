@@ -12,6 +12,7 @@ import {
   study,
 } from "./design.mjs"
 import { game, encode } from "./frames.mjs"
+import { openFiles, passage } from "./passage.mjs"
 import { verify } from "./verify.mjs"
 
 const chosen = process.argv[2]
@@ -29,7 +30,16 @@ if (chosen !== "preview")
       bottom: row.bottom,
       top: row.top,
     })
+    let midline
+    if (study === "wall") {
+      const { crossed, changes } = passage(replay)
+      midline = {
+        changes: [[0, openFiles(replay.states[0].board).length], ...changes],
+        first: [...crossed.values()].map((v) => v.sequence),
+      }
+    }
     games.push({
+      midline,
       ...game(row, replay, study === "flanks"),
       art: [look.bottom.art, look.top.art],
     })

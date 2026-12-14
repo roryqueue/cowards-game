@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
+import { passage } from "./passage.mjs"
 import { laneChange } from "./lanes.mjs"
 import { decisions, metrics } from "../counterplay/evidence.mjs"
 import { digest } from "../counterplay/schedule.mjs"
@@ -17,6 +18,53 @@ import {
 } from "./design.mjs"
 
 checkControls()
+const verifyWall =
+  study === "wall" ? (await import("./verify.mjs")).verify : null
+function wallStats(replay, calls, routes) {
+  const { crossed, through, sealedAt } = passage(replay)
+  const first = [...crossed.values()]
+  assert.deepEqual(
+    [...crossed].filter(([, v]) => v.phase === 1).map(([id, v]) => [id, v.x]),
+    [...routes],
+  )
+  const tail =
+    sealedAt === null ? 0 : calls.filter((c) => c.seq > sealedAt).length
+  // A closed crossing can still leave opponents together in one half.
+  const quiet =
+    tail > 0 &&
+    !replay.projection.events.some(
+      (e) =>
+        e.sequence > sealedAt &&
+        (e.type === "PUSH_RESOLVED" ||
+          (e.type === "SOLDIER_STONED" && e.payload.reason === "BACKSTAB")),
+    )
+  return {
+    midlinePushes: calls.filter(
+      (c) => c.effect === "PUSH_RESOLVED" && (c.toY === 5 || c.toY === 6),
+    ).length,
+    midlineBackstabs: replay.projection.events.filter((e) => {
+      if (e.type !== "SOLDIER_STONED" || e.payload.reason !== "BACKSTAB")
+        return false
+      const { position } = replay.states[e.sequence].board.soldiers.find(
+        (s) => s.id === e.payload.soldierId,
+      )
+      return position.y === 5 || position.y === 6
+    }).length,
+    firstPhaseCrossed: routes.size,
+    firstPhaseEmpty: Number(!routes.size),
+    noCrossing: Number(!crossed.size),
+    bothCrossed: Number(new Set(first.map((v) => v.blue)).size === 2),
+    through: through.size,
+    bothThrough: Number(
+      new Set([...through].map((id) => id.startsWith("bottom"))).size === 2,
+    ),
+    noThrough: Number(!through.size),
+    sealed: Number(tail > 0),
+    sealedActions: tail,
+    quietSeals: Number(quiet),
+    quietSealedActions: quiet ? tail : 0,
+  }
+}
 const read = (file) => JSON.parse(readFileSync(file))
 const attempts = [],
   complete = []
@@ -171,6 +219,9 @@ function inspect(row) {
     longest,
     stats: {
       ...(followup ? widened : {}),
+      ...(verifyWall
+        ? wallStats(verifyWall(row, raw).replay, calls, routes)
+        : {}),
       ...(study === "flanks"
         ? {
             switches: switches.size,

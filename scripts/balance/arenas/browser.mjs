@@ -31,6 +31,13 @@ try {
         await page.locator("#stamp").textContent(),
         /null|undefined/,
       )
+      if (study === "wall") {
+        const width = { wings: 12, flanks: 10, gap2: 2, gap4: 4 }[setup.key]
+        assert.equal(
+          await page.locator("#passage").textContent(),
+          "Open midline columns · " + width,
+        )
+      }
       const canvas = page.locator("canvas")
       const box = await canvas.boundingBox()
       assert(
@@ -124,6 +131,23 @@ try {
       assert.equal(
         await page.locator("#match").inputValue(),
         target.split("-").slice(0, 3).join("-"),
+      )
+    }
+    if (study === "wall") {
+      await page.locator("#clips").selectOption("scout-local-0-gap4@1651")
+      assert.equal(
+        await page.locator("#passage").textContent(),
+        "Open midline columns · 1",
+      )
+      await page.locator("#next").click()
+      assert.equal(
+        await page.locator("#passage").textContent(),
+        "Midline sealed",
+      )
+      await page.locator("#start").click()
+      assert.equal(
+        await page.locator("#passage").textContent(),
+        "Open midline columns · 4",
       )
     }
     assert.deepEqual(errors, [])

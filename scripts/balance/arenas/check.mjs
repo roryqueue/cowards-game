@@ -25,6 +25,7 @@ import { checkOpening, verify } from "./verify.mjs"
 import { readFileSync, existsSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { game } from "./frames.mjs"
+import { openFiles, passage } from "./passage.mjs"
 import { laneChange } from "./lanes.mjs"
 import { parsePracticeChronicle } from "../../../apps/web/app/matches/replay-ready.ts"
 import { publicReplay } from "../counterplay/evidence.mjs"
@@ -219,6 +220,28 @@ for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
       assert.equal(state.terrainStones.length, count)
     }
   })
+if (study === "wall") {
+  test("only immovable occupants close a column on either middle row", () => {
+    const board = setups[2]
+    const soldiers = [
+      { position: { x: 5, y: 5 }, status: "STONE" },
+      { position: { x: 6, y: 6 }, status: "ACTIVE" },
+      { position: { x: 6, y: 7 }, status: "STONE" },
+    ]
+    const count = (list) =>
+      openFiles({
+        bounds: board.initialBounds,
+        terrainStones: board.terrainStones,
+        soldiers: list,
+      })
+    assert.deepEqual(count([]), [5, 6])
+    assert.deepEqual(count(soldiers), [6])
+    assert.deepEqual(
+      count(soldiers.map((s) => ({ ...s, status: "STONE" }))),
+      [],
+    )
+  })
+}
 if (study === "flanks") {
   test("lane switches require an adjacent lateral Advance through the midline opening", () => {
     for (const y of [5, 6]) {
@@ -248,6 +271,30 @@ if (process.argv.includes("--recordings")) {
       row.key + " reconstructs identically and keeps observations private",
       () => {
         const { c, replay } = verify(row)
+        if (study === "wall") {
+          const { crossed, through, changes } = passage(replay)
+          if (row.setup.key === "gap2") {
+            assert.equal(crossed.get("bottom-soldier-4").sequence, 79)
+            assert.equal(crossed.has("top-soldier-1"), false)
+            assert.equal(through.size, 5)
+          }
+          if (row.setup.key === "gap4") {
+            assert.deepEqual(changes, [
+              [754, 3],
+              [1252, 2],
+              [1393, 1],
+              [1653, 0],
+            ])
+            assert.equal(openFiles(replay.states.at(-1).board).length, 0)
+          }
+          const initial = openFiles(replay.states[0].board)
+          let width = initial.length
+          for (const [, next] of changes) {
+            assert(next < width)
+            width = next
+          }
+          for (const { x } of crossed.values()) assert(initial.includes(x))
+        }
         const mark = study === "flanks"
         const first = game(row, replay, mark)
         assert.deepEqual(first, game(row, verify(row).replay, mark))

@@ -222,6 +222,7 @@
       <aside>
         <h1></h1>
         <div id="stamp"></div>
+        <div id="passage" hidden></div>
         <div id="event" aria-live="polite"></div>
         <div id="controls">
           <input id="range" aria-label="Replay position" type="range" min="0" />
@@ -311,14 +312,36 @@
         el("jump").max = frames.at(-1)[0]
         el("moments").replaceChildren(new Option("Jump to an exchange", ""))
         const lanes = document.createElement("optgroup")
-        lanes.label = "First lane changes · Phase 1"
+        lanes.label = game?.midline
+          ? "First crossings and changes in width"
+          : "First lane changes · Phase 1"
         frames.forEach(([n, text, , , , , , , highlight], j) => {
+          if (game?.midline && n > 0) {
+            const change = game.midline.changes.find(([seq]) => seq === n)
+            if (change)
+              lanes.append(
+                new Option(
+                  "#" +
+                    n +
+                    " · " +
+                    (change[1]
+                      ? "Open columns " + change[1]
+                      : "Midline sealed"),
+                  j,
+                ),
+              )
+            if (game.midline.first.includes(n))
+              lanes.append(new Option("#" + n + " · " + text, j))
+          }
           if (highlight === 2)
             lanes.append(new Option("#" + n + " · " + text, j))
           if (highlight === 1)
             el("moments").add(new Option("#" + n + " · " + text, j))
         })
         if (lanes.children.length) el("moments").add(lanes, 1)
+        if (study === "wall")
+          document.querySelector('label[for="moments"]').textContent =
+            "Crossings, openings and exchanges"
         if (study === "flanks")
           document.querySelector('label[for="moments"]').textContent =
             "Lane changes (" + lanes.children.length + "), Pushes and losses"
@@ -341,6 +364,13 @@
           (phase ? " · Phase " + phase : "") +
           (round ? " · Round " + round : "") +
           (cycle != null ? " · Cycle " + (cycle + 1) : "")
+        el("passage").hidden = !game?.midline
+        if (game?.midline) {
+          const [, width] = game.midline.changes.findLast(([seq]) => seq <= n)
+          el("passage").textContent = width
+            ? "Open midline columns · " + width
+            : "Midline sealed"
+        }
         el("event").textContent = text
         el("range").value = index
         el("jump").value = n
@@ -470,40 +500,50 @@
         seek(+el("jump").value)
       }
       const clips =
-        study === "flanks"
+        study === "wall"
           ? [
-              ["pincer-haven-2-split@270", "Split · The return Push"],
-              ["pincer-haven-2-split@598", "Split · Two exposed backs"],
-              ["pincer-haven-1-deep@2569", "Deep · The last opening"],
-              ["local-pincer-2-split@695", "Split · An opening behind Blue"],
-              ["local-pincer-2-deep@809", "Deep · A costly landing"],
-              ["scout-local-0-split@668", "Split · A trade in the middle"],
-              ["scout-haven-0-deep@3452", "Deep · Both on the edge"],
-              ["scout-local-2-deep@1903", "Deep · A long pause"],
-              ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
-              ["pincer-haven-1-flanks@1984", "Wide Flanks · Waiting"],
+              ["scout-local-0-gap2@164", "Two · Counterflow"],
+              ["scout-local-0-gap4@1651", "Four · The last column"],
               ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+              ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
             ]
-          : study === "passages"
+          : study === "flanks"
             ? [
-                ["pincer-haven-1-center@1563", "Five against one"],
-                ["scout-pincer-0-flanks@1332", "Three at once"],
-                ["scout-haven-1-center@2567", "A vanishing lead"],
-                ["pincer-haven-1-flanks@1984", "Waiting for contraction"],
-                ["scout-local-0-center@1222", "Two backs, one Push"],
-                ["scout-local-2-center@352", "Down the middle"],
-                ["scout-local-2-flanks@584", "Turning the tables"],
+                ["pincer-haven-2-split@270", "Split · The return Push"],
+                ["pincer-haven-2-split@598", "Split · Two exposed backs"],
+                ["pincer-haven-1-deep@2569", "Deep · The last opening"],
+                ["local-pincer-2-split@695", "Split · An opening behind Blue"],
+                ["local-pincer-2-deep@809", "Deep · A costly landing"],
+                ["scout-local-0-split@668", "Split · A trade in the middle"],
+                ["scout-haven-0-deep@3452", "Deep · Both on the edge"],
+                ["scout-local-2-deep@1903", "Deep · A long pause"],
+                ["scout-pincer-0-flanks@1332", "Wide Flanks · Three at once"],
+                ["pincer-haven-1-flanks@1984", "Wide Flanks · Waiting"],
                 ["scout-pincer-0-wings@294", "Wings · A costly Push"],
-                ["scout-pincer-0-both@252", "Gates + Wings · Crossing threats"],
               ]
-            : [
-                ["scout-pincer-0-wings@294", "A costly Push"],
-                ["scout-pincer-0-both@252", "Crossing threats"],
-                ["scout-local-1-both@1987", "Two open backs"],
-                ["pincer-haven-0-both@1698", "The chase"],
-                ["local-haven-0-gates@1138", "One way out"],
-                ["scout-local-0-gates@1633", "A long wait"],
-              ]
+            : study === "passages"
+              ? [
+                  ["pincer-haven-1-center@1563", "Five against one"],
+                  ["scout-pincer-0-flanks@1332", "Three at once"],
+                  ["scout-haven-1-center@2567", "A vanishing lead"],
+                  ["pincer-haven-1-flanks@1984", "Waiting for contraction"],
+                  ["scout-local-0-center@1222", "Two backs, one Push"],
+                  ["scout-local-2-center@352", "Down the middle"],
+                  ["scout-local-2-flanks@584", "Turning the tables"],
+                  ["scout-pincer-0-wings@294", "Wings · A costly Push"],
+                  [
+                    "scout-pincer-0-both@252",
+                    "Gates + Wings · Crossing threats",
+                  ],
+                ]
+              : [
+                  ["scout-pincer-0-wings@294", "A costly Push"],
+                  ["scout-pincer-0-both@252", "Crossing threats"],
+                  ["scout-local-1-both@1987", "Two open backs"],
+                  ["pincer-haven-0-both@1698", "The chase"],
+                  ["local-haven-0-gates@1138", "One way out"],
+                  ["scout-local-0-gates@1633", "A long wait"],
+                ]
       for (const [target, name] of clips) {
         if (games.some((g) => target.startsWith(g.key + "@")))
           el("clips").add(new Option(name, target))
