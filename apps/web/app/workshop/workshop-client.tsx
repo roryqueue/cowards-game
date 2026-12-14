@@ -397,6 +397,9 @@ export function WorkshopClient({
   const selectedRevision = revisions.find(
     (revision) => revision.id === selectedRevisionId,
   )
+  const structuredPractice = selectedRevision
+    ? selectedRevision.id.includes(":structured-v1:")
+    : structured
   const practiceLaunch = getPracticeLaunchState({
     revision: selectedRevision,
     dirty: isDirty,
@@ -1414,13 +1417,13 @@ export function WorkshopClient({
                 </label>
                 {structured ? (
                   <div className={styles.hint}>
-                    <strong>Structured orders</strong>
                     <span>
-                      Choose each soldierId with an optional objective. Give
-                      exactly three integers. targetX and targetY must lie
-                      inside the current board, including its edges. signal is
-                      0–15. Omit objective for no order. Null, extra fields,
-                      fractions and strings fail.
+                      <strong>Structured orders.</strong> Each soldierId can
+                      have an optional objective with exactly three integers.
+                      Use targetX and targetY inside the current board,
+                      including its edges, and signal from 0 to 15. Omit
+                      objective for no advice. Null, extra fields, fractions and
+                      strings fail.
                     </span>
                     <span>
                       You define the signal. The target stays fixed while the
@@ -1642,11 +1645,7 @@ export function WorkshopClient({
           </section>
 
           {localPractice &&
-            ((
-              selectedRevision
-                ? selectedRevision.id.includes(":structured-v1:")
-                : structured
-            ) ? (
+            (structuredPractice ? (
               <section className="workshop-panel">
                 <h2 className="workshop-heading">Structured orders</h2>
                 <p>
@@ -2240,7 +2239,7 @@ export function WorkshopClient({
             >
               Submit revision
             </button>
-            {localPractice && (
+            {localPractice && !structuredPractice && (
               <a href="#practice-series">Compare revisions over 20 Matches →</a>
             )}
             {!localPractice && (

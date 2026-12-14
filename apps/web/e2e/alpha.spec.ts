@@ -730,7 +730,10 @@ test("Structured orders survive editing, private recovery, practice and a matchi
     await register(phone)
     const old = await submit(phone, "typescript")
     await page.goto("/workshop")
-    const format = page.getByLabel("Order format", { exact: true })
+    const format = page.getByRole("combobox", {
+      name: "Order format",
+      exact: true,
+    })
     await expect(format).toHaveValue("json-v1")
     await format.selectOption("structured-v1")
     const editor = page.getByLabel("Strategy source", { exact: true })
@@ -773,13 +776,13 @@ test("Structured orders survive editing, private recovery, practice and a matchi
     ).toBe(409)
     await phone.goto("/workshop")
     await phone
-      .getByLabel("Order format", { exact: true })
+      .getByRole("combobox", { name: "Order format", exact: true })
       .selectOption("structured-v1")
     const orange = await submit(phone, "python", true)
     expect(orange.id).toContain(":structured-v1:")
-    await expect(phone.getByLabel("Order format", { exact: true })).toHaveValue(
-      "structured-v1",
-    )
+    await expect(
+      phone.getByRole("combobox", { name: "Order format", exact: true }),
+    ).toHaveValue("structured-v1")
     await practice(phone, false)
     await phone.goto(room)
     await phone.getByLabel("Your revision").selectOption(orange.id)

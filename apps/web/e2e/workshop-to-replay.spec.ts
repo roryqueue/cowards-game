@@ -37,7 +37,7 @@ for (const scenario of ["edit", "exception", "contact", "structured"]) {
       if (structured) {
         await page.setViewportSize({ width: 390, height: 844 })
         await page
-          .getByLabel("Order format", { exact: true })
+          .getByRole("combobox", { name: "Order format", exact: true })
           .selectOption("structured-v1")
         await page
           .getByRole("combobox", { name: /Opponent/ })
