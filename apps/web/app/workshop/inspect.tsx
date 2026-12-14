@@ -1,4 +1,4 @@
-import { revisionLabel } from "./local-draft.js"
+import { revisionLabel, settingsForRevision } from "./local-draft.js"
 import { useState } from "react"
 import {
   boardCell,
@@ -165,8 +165,22 @@ export function Inspect({
       const before = prior ? await inspect(prior).catch(() => null) : null
       if (!before || !samePosition(before, after)) {
         setPair([after])
+        // Start at a recorded wide shadow when available. No board inference.
+        const shadow =
+          settingsForRevision(after.revision).visibility === "stone-cover-v1"
+            ? after.actions.findIndex(
+                (move) =>
+                  (move.cells?.filter((cell) => cell.contents === "UNKNOWN")
+                    .length ?? 0) >= 3,
+              )
+            : -1
+        setIndex(Math.max(0, shadow))
         setMessage(
-          "No compatible earlier revision available. Change the code and run the same setup to compare.",
+          shadow >= 0
+            ? "Look for the shadow at Blue choice " +
+                (shadow + 1) +
+                ". What changes after that Action?"
+            : "Change the code and run the same setup to compare revisions.",
         )
       } else {
         const first = firstDifference(before, after)
@@ -262,6 +276,13 @@ export function Inspect({
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            disabled={index + 1 >= choices.length}
+            onClick={() => setIndex(index + 1)}
+          >
+            Next choice
+          </button>
           {firstHidden >= 0 && (
             <button
               type="button"

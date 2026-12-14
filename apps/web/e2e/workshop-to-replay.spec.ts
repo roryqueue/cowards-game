@@ -11,26 +11,30 @@ test.skip(
 test.use({ trace: "off" })
 
 for (const scenario of [
+  "default",
   "edit",
   "exception",
   "contact",
   "structured",
   "stone",
 ]) {
+  const fresh = scenario === "default"
   const stone = scenario === "stone"
   const structured = scenario === "structured"
   const failure = scenario === "exception"
   const contact = scenario === "contact"
   test(
-    stone
-      ? "Guest Stone cover runs JSON from a canonical start"
-      : structured
-        ? "Guest Structured orders play against a compatible opponent"
-        : failure
-          ? "Thrown Strategy exception yields a public violation replay"
-          : contact
-            ? "Vanguard Pressure and Reckless provide all three contact examples"
-            : "Edited revision completes a Go-owned practice Match and replays after reload",
+    fresh
+      ? "Guest starts with Scout and wide Stone cover"
+      : stone
+        ? "Guest Stone cover runs JSON from a canonical start"
+        : structured
+          ? "Guest Structured orders play against a compatible opponent"
+          : failure
+            ? "Thrown Strategy exception yields a public violation replay"
+            : contact
+              ? "Vanguard Pressure and Reckless provide all three contact examples"
+              : "Edited revision completes a Go-owned practice Match and replays after reload",
     async ({ page }) => {
       test.setTimeout(300_000)
       const marker = "private-editor-" + randomUUID()
@@ -43,19 +47,37 @@ for (const scenario of [
       await expect(
         page.getByText("Ready to submit", { exact: true }),
       ).toHaveCount(0)
+      const orders = page.getByRole("combobox", {
+        name: "Order format",
+        exact: true,
+      })
+      const sight = page.getByRole("combobox", {
+        name: "Visibility",
+        exact: true,
+      })
+      await expect(orders).toHaveValue("structured-v1")
+      await expect(sight).toHaveValue("stone-cover-v1")
+      await expect(
+        page.getByRole("button", { name: "Recover draft" }),
+      ).toHaveCount(0)
+      if (scenario === "edit" || contact) {
+        await page
+          .getByRole("button", { name: "Load JSON / Clear starter" })
+          .click()
+      }
+      if (!fresh)
+        await page
+          .getByRole("combobox", { name: "Arena", exact: true })
+          .selectOption("smoke-v1")
       if (stone) {
         await page.setViewportSize({ width: 390, height: 844 })
-        await page
-          .getByRole("combobox", { name: "Visibility", exact: true })
-          .selectOption("stone-cover-v1")
-        page.once("dialog", (d) => d.accept())
+        await orders.selectOption("json-v1")
+        await page.getByText(/Orders and sight/).click()
         await page.getByRole("button", { name: /Load Peek/ }).click()
       }
       if (structured) {
         await page.setViewportSize({ width: 390, height: 844 })
-        await page
-          .getByRole("combobox", { name: "Order format", exact: true })
-          .selectOption("structured-v1")
+        await sight.selectOption("clear-v1")
         await page
           .getByRole("combobox", { name: /Opponent/ })
           .selectOption({ label: "Reckless" })
@@ -80,7 +102,7 @@ for (const scenario of [
       })
       const draft = await editor.inputValue()
       const source =
-        failure || contact || structured || stone
+        fresh || failure || contact || structured || stone
           ? draft + "\n// " + marker
           : draft.replace(
               "input.soldierMemory",
@@ -101,8 +123,8 @@ for (const scenario of [
       const revision = await revisionResponse
       expect(revision.status()).toBe(201)
       const revisionId = (await revision.json()).revision.id
-      expect(revisionId.includes(":stone-cover-v1:")).toBe(stone)
-      expect(revisionId.includes(":structured-v1:")).toBe(structured)
+      expect(revisionId.includes(":stone-cover-v1:")).toBe(stone || fresh)
+      expect(revisionId.includes(":structured-v1:")).toBe(structured || fresh)
       await expect(page.getByText("Revision submitted")).toBeVisible()
       const launchResponse = page.waitForResponse(
         (r) =>
@@ -155,7 +177,10 @@ for (const scenario of [
       await expect(
         page.getByRole("slider", { name: "Replay timeline" }),
       ).toBeVisible()
-      await expectFullStart(page)
+      await expectFullStart(
+        page,
+        fresh ? "arena:standard-cross:v1" : "arena:smoke:v1",
+      )
       const html = await response!.text()
       for (const name of [
         marker,
@@ -203,7 +228,7 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   const history = page.waitForResponse((r) =>
     r.url().endsWith("/api/workshop/series"),
   )
-  await page.goto("/workshop")
+  await page.goto("/workshop?starter=classic")
   expect((await history).ok()).toBe(true)
   const panel = page.getByRole("region", { name: "Practice series" })
   const launch = panel.getByRole("button", { name: "Run 20 Matches" })

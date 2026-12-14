@@ -455,7 +455,11 @@ test("Workshop keeps edits protected and restores a working editor on Back", asy
   await page.goBack()
   await expect(editor).toBeEditable({ timeout: 30000 })
   await expect(arena).toHaveValue("standard-v1")
-  await expect(page.locator(".series-panel")).toContainText("Standard Cross")
+  await expect(
+    page.getByRole("button", {
+      name: /Save & run · Cautious \/ Standard Cross/,
+    }),
+  ).toBeVisible()
   await page
     .getByRole("combobox", { name: "Strategy language", exact: true })
     .selectOption("python")
@@ -629,6 +633,12 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await page.waitForURL("**/workshop?starter=1")
   const editor = page.locator("#strategy-source")
   await expect(editor).toHaveValue(/"centerBias": 1/)
+  await expect(
+    page.getByRole("combobox", { name: "Order format", exact: true }),
+  ).toHaveValue("json-v1")
+  await expect(
+    page.getByRole("combobox", { name: "Visibility", exact: true }),
+  ).toHaveValue("clear-v1")
   const started = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api/workshop/tests") &&
@@ -648,6 +658,12 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await page.getByText("Final result", { exact: true }).click()
   await page.getByRole("link", { name: "Rematch", exact: true }).click()
   await expect(editor).toHaveValue(/"centerBias": 1/)
+  await expect(
+    page.getByRole("combobox", { name: "Order format", exact: true }),
+  ).toHaveValue("json-v1")
+  await expect(
+    page.getByRole("combobox", { name: "Visibility", exact: true }),
+  ).toHaveValue("clear-v1")
   await click("Change centerBias to 8")
   await expect(editor).toHaveValue(/"centerBias": 8/)
   await expect(page.getByText(/Encrypted draft saved/)).toBeVisible()
@@ -728,14 +744,17 @@ test("Structured orders survive editing, private recovery, practice and a matchi
   try {
     await register(page)
     await register(phone)
-    const old = await submit(phone, "typescript")
+    await phone.goto("/workshop?starter=classic")
+    const old = await submit(phone, "typescript", true)
     await page.goto("/workshop")
     const format = page.getByRole("combobox", {
       name: "Order format",
       exact: true,
     })
-    await expect(format).toHaveValue("json-v1")
-    await format.selectOption("structured-v1")
+    await expect(format).toHaveValue("structured-v1")
+    await expect(
+      page.getByRole("combobox", { name: "Visibility", exact: true }),
+    ).toHaveValue("stone-cover-v1")
     const editor = page.getByLabel("Strategy source", { exact: true })
     const example = await editor.inputValue()
     expect(example).toContain("targetX")
@@ -775,9 +794,6 @@ test("Structured orders survive editing, private recovery, practice and a matchi
       ).status(),
     ).toBe(409)
     await phone.goto("/workshop")
-    await phone
-      .getByRole("combobox", { name: "Order format", exact: true })
-      .selectOption("structured-v1")
     const orange = await submit(phone, "python", true)
     expect(orange.id).toContain(":structured-v1:")
     await expect(
@@ -794,6 +810,7 @@ test("Structured orders survive editing, private recovery, practice and a matchi
       await page.request.get("/api/local-competitions?id=" + id)
     ).json()
     expect(event.orderContract).toBe("structured-v1")
+    expect(event.visibility).toBe("stone-cover-v1")
     expect(event.matches).toHaveLength(4)
     await page
       .getByRole("link", { name: "Replay", exact: true })
@@ -823,11 +840,9 @@ test("Full cover keeps the actual board and recorded sight together for the owne
   await register(page)
   await page.goto("/workshop")
   const sight = page.getByRole("combobox", { name: "Visibility", exact: true })
-  await expect(sight).toHaveValue("clear-v1")
-  await page
-    .getByRole("combobox", { name: "Order format", exact: true })
-    .selectOption("structured-v1")
+  await expect(sight).toHaveValue("stone-cover-v1")
   await sight.selectOption("full-cover-v1")
+  await page.getByText(/Orders and sight/).click()
   page.once("dialog", (d) => d.accept())
   await page.getByRole("button", { name: /Load Peek/ }).click()
   const blue = await submit(page, "typescript", true)
@@ -875,4 +890,153 @@ test("Full cover keeps the actual board and recorded sight together for the owne
     .first()
     .click()
   await expect(page).toHaveURL(/replay\?sequence=\d+/)
+})
+
+test("Scout takes a new route after an owner inspects the shadow and edits the signal", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(420000)
+  page.setDefaultTimeout(45000)
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const editor = page.locator("#strategy-source")
+  const orders = page.getByRole("combobox", {
+    name: "Order format",
+    exact: true,
+  })
+  const sight = page.getByRole("combobox", { name: "Visibility", exact: true })
+  await page.goto("/learn")
+  await page.getByRole("link", { name: "Run Scout vs Cautious" }).click()
+  await page.getByRole("link", { name: "Create account", exact: true }).click()
+  const name = "scout" + randomUUID().slice(0, 8)
+  for (const id of ["username", "handle", "displayName", "password"])
+    await page
+      .locator("#" + id)
+      .fill(id === "password" ? "A1" + randomUUID() : name)
+  await button("Create account").click()
+  await page.waitForURL("**/workshop?starter=new")
+  await expect(editor).toHaveValue(/signal: 1/)
+  await expect(orders).toHaveValue("structured-v1")
+  await expect(sight).toHaveValue("stone-cover-v1")
+  const original = await editor.inputValue()
+  const launched = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await button("Run Scout vs Cautious").click()
+  const response = await launched
+  const id = response.request().postDataJSON().revisionId
+  expect(id).toContain(":structured-v1:stone-cover-v1:")
+  const { matchIds } = await response.json()
+  const watch = page.getByRole("link", { name: "Watch latest Match →" })
+  await expect(watch).toBeVisible({ timeout: 180000 })
+  await watch.click()
+  await expectFullStart(page, "arena:standard-cross:v1")
+  await expect(page.locator(".replay-header")).toContainText(
+    "Structured orders · Stone cover",
+  )
+  expect(await page.content()).not.toMatch(
+    /UNKNOWN|awarenessGrid|targetX|objectivePayload|soldierMemory|strategyMemory/,
+  )
+  await page.getByText("Final result", { exact: true }).click()
+  await page.getByRole("link", { name: "Edit Strategy", exact: true }).click()
+  await expect(
+    page
+      .locator(".workshop-test-panel")
+      .getByRole("combobox", { name: "Revision", exact: true }),
+  ).toHaveValue(id)
+  await button("Inspect my decisions").click()
+  const choices = page.getByRole("combobox", { name: "Blue choice" })
+  await expect(choices).toHaveValue("7")
+  const seen = page.getByLabel("Recorded perception")
+  await expect(seen.locator('span[data-shadow="true"]')).toHaveCount(3)
+  await expect(seen.locator("span").nth(3)).toHaveText("?")
+  await expect(
+    page.getByLabel("Actual board", { exact: true }).locator("span").nth(3),
+  ).toHaveText("#")
+  await button("Next choice").click()
+  await expect(choices).toHaveValue("8")
+  await expect(seen.locator("span").nth(2)).toHaveText("#")
+  const other = await browser.newPage()
+  try {
+    await register(other)
+    expect(
+      (
+        await other.request.get(
+          "/api/workshop/inspect?match=" + encodeURIComponent(matchIds[0]),
+        )
+      ).status(),
+    ).toBe(404)
+  } finally {
+    await other.close()
+  }
+  await button("Change signal to 2").click()
+  await expect(editor).toHaveValue(original.replace("signal: 1", "signal: 2"))
+  await page.getByRole("button", { name: /Save & run · Cautious/ }).click()
+  await expect(button("Compare revisions")).toBeVisible({ timeout: 180000 })
+  await button("Compare revisions").click()
+  await expect(
+    page.getByText(/First different Soldier or Action at Blue choice 8/),
+  ).toBeVisible()
+  await expect(page.getByText("MOVE RIGHT", { exact: true })).toBeVisible()
+  await expect(page.getByText("TURN UP", { exact: true })).toBeVisible()
+  await expect(seen).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(
+    await page.evaluate(() => window.document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
+  const sourceURL =
+    "/api/account/revisions/" + encodeURIComponent(id) + "/source"
+  expect(await (await page.request.get(sourceURL)).text()).toBe(original)
+  await watch.click()
+  await expectFullStart(page, "arena:standard-cross:v1")
+})
+
+test("porting a legacy copy preserves source, rejects stale checks and protects edits", async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  await register(page)
+  await page.goto("/workshop?starter=classic")
+  const saved = await submit(page, "typescript", true)
+  expect(saved.id).not.toMatch(/structured-v1|cover-v1/)
+  const editor = page.locator("#strategy-source")
+  const original = await editor.inputValue()
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const orders = page.getByRole("combobox", {
+    name: "Order format",
+    exact: true,
+  })
+  const sight = page.getByRole("combobox", { name: "Visibility", exact: true })
+  await page.goto("/workshop")
+  await button("Load source").click()
+  await expect(editor).toHaveValue(original)
+  await expect(orders).toHaveValue("json-v1")
+  await expect(sight).toHaveValue("clear-v1")
+  await button("Validate source").click()
+  await expect(button("Submit revision")).toBeEnabled({ timeout: 60000 })
+  await button("Keep code and switch to Structured orders").click()
+  await expect(button("Submit revision")).toBeDisabled()
+  await expect(editor).toHaveValue(original)
+  await sight.selectOption("stone-cover-v1")
+  await expect(editor).toHaveValue(original)
+  const name = "Ported copy"
+  await page.getByLabel("Revision label").fill(name)
+  page.once("dialog", (d) => d.dismiss())
+  await orders.selectOption("json-v1")
+  await expect(orders).toHaveValue("structured-v1")
+  await expect(editor).toHaveValue(original)
+  await expect(page.getByLabel("Revision label")).toHaveValue(name)
+  const ported = await submit(page, "typescript", true)
+  expect(ported.id).toContain(":structured-v1:stone-cover-v1:")
+  expect(await (await page.request.get(saved.url)).text()).toBe(original)
+  await sight.selectOption("full-cover-v1")
+  page.once("dialog", (d) => d.accept())
+  await page.getByRole("button", { name: /New Scout/ }).click()
+  await expect(editor).toHaveValue(/signal: 1/)
+  await expect(sight).toHaveValue("stone-cover-v1")
+  await expect(button("Submit revision")).toBeDisabled()
 })
