@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.3
-milestone_name: Coach your team
+milestone: v2.4
+milestone_name: Local exhibition rehearsal
 status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
+
+**[v2.4 rehearsed locally](v2.4-local.md#local-result) · December 14, 2026.** [Operator guide](../docs/local-exhibition.md) · [Author brief](../docs/exhibition-brief.md). Open `.strategy-lab/exhibition/rehearsal/report/index.html` or `.strategy-lab/exhibition/rehearsal/demo.webm`. All 40 starts and two identical unscored repeats completed in 14m 47s of the 45-minute execution budget. Scout stayed at 0/8 and Reckless went from 4/8 to 3/8 against Cautious. Revised Reckless swept Scout 8–0. Scripted fixtures only. The ignored `blank` session has no submissions. Any future model comparison needs its own attributable files. The arena author trial stays paused.
 
 **[v2.3 implemented locally](v2.3.md#local-implementation) · December 14, 2026.** Open **Workshop → Coach your team** for a private lineup, a replay moment, a tactical edit or pasted proposal, and an explicit decision. The [Blue 5 example](../docs/local-alpha.md#coach-your-team) trades one fewer Backstab for one more loss to contraction. The local launcher adds the coaching table on startup. The engine, competition rules and fixed series are unchanged. The [voluntary coaching check](../docs/playtest.md#optional-coaching-check) remains open. The arena author trial stays paused. Publishing and release remain with the owner.
 

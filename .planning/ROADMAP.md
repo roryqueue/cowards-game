@@ -34,9 +34,9 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 [Coaching](v2.3.md) is implemented for private local teams. [Try a recorded decision](../docs/local-alpha.md#coach-your-team) with a trained example or a pasted proposal. The [voluntary coaching check](../docs/playtest.md#optional-coaching-check) remains open.
 
-## Proposed next session
+## v2.4 · Local exhibition rehearsal
 
-[v2.4 · Local exhibition rehearsal](v2.4-local.md) tests a fixed training budget and a final matchup with local files and labelled fixtures. It produces no public ranking.
+[Rehearsed with scripted fixtures](v2.4-local.md#local-result). The [offline workflow](../docs/local-exhibition.md) supports two local TypeScript submissions and one revision per entrant. A future comparison needs separately supplied attributable entries. No model evaluation, unseen layouts or publication took place.
 
 The separate new-author trial and Latch revision remain paused.
 
