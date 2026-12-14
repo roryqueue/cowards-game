@@ -20,6 +20,7 @@ import {
   setups,
   original,
   study,
+  turns,
   followup,
   snapshot,
   stemFor,
@@ -41,9 +42,12 @@ const { resolveContraction } = await import(
 )
 
 test("matched conditions, identities and geometry", () => {
-  assert.equal(groups.length, 24)
-  assert.equal(new Set(matrix.map((r) => r.match.matchId)).size, 96)
-  assert.equal(new Set(setups.map((s) => s.hash)).size, 4)
+  assert.equal(groups.length, turns ? 40 : 24)
+  assert.equal(
+    new Set(matrix.map((r) => r.match.matchId)).size,
+    turns ? 80 : 96,
+  )
+  assert.equal(new Set(setups.map((s) => s.hash)).size, turns ? 2 : 4)
   for (const group of groups) {
     for (const row of group) {
       const { match, slot, setup } = row
@@ -75,6 +79,35 @@ test("matched conditions, identities and geometry", () => {
           assert(!setup.terrainStones.some((p) => p.y === next && p.x === x))
       }
     }
+  }
+  if (turns) {
+    const [four, pockets] = setups
+    assert.deepEqual(pockets.soldiers, four.soldiers)
+    assert.equal(pockets.terrainStones.length, 14)
+    assert.deepEqual(
+      four.terrainStones.filter((p) => !pockets.terrainStones.includes(p)),
+      [
+        { x: 3, y: 5 },
+        { x: 8, y: 6 },
+      ],
+    )
+    for (const layout of setups)
+      assert.deepEqual(
+        openFiles({ ...layout, bounds: layout.initialBounds }),
+        [4, 5, 6, 7],
+      )
+    assert.equal(matrix.filter((r) => !r.reused).length, 56)
+    assert.equal(matrix.filter((r) => r.a === "latch" && !r.reused).length, 32)
+    for (const name of ["haven", "scout", "local", "pincer"]) {
+      const series = groups
+        .map((g) => g[0])
+        .filter((r) => r.a === "latch" && r.b === name)
+      assert.deepEqual(
+        series.map((r) => r.slot.ordinal),
+        [0, 1, 2, 3],
+      )
+    }
+    return
   }
   if (study === "wall") {
     const [empty, posts, two, four] = setups
@@ -212,6 +245,7 @@ for (const row of groups[0].filter((r) => r.setup.terrainStones.length))
       deep: [4, 4, 4, 0, 0],
       gap2: [16, 12, 8, 4, 0],
       gap4: [12, 8, 4, 0, 0],
+      pockets: [10, 6, 2, 0, 0],
     }
     let { state } = create({
       ...row.match,
@@ -325,7 +359,7 @@ if (process.argv.includes("--recordings")) {
           )
         assert.throws(() =>
           verify(
-            matrix[(matrix.indexOf(row) + 1) % 4],
+            matrix[(matrix.indexOf(row) + 1) % setups.length],
             Buffer.from(JSON.stringify(c)),
           ),
         )

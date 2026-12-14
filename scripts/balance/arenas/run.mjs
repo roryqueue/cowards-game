@@ -6,8 +6,7 @@ import {
   dir,
   groups,
   matrix,
-  orders,
-  original,
+  hashes,
   sources,
   snapshot,
   checkControls,
@@ -74,7 +73,7 @@ for (const [name, source] of Object.entries(sources)) {
     includePrivateArtifact: true,
   })
   assert(checked.ok, "Compilation failed for " + name)
-  assert.equal(checked.sourceHash, original.hashes[orders][name])
+  assert.equal(checked.sourceHash, hashes[name])
   revisions[name] = { ...checked, source }
   console.log(name, checked.sourceHash)
 }

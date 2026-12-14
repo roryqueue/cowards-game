@@ -8,7 +8,7 @@ export const study =
   process.env.ARENA_STUDY ??
   (process.env.ARENA_PASSAGES === "1" ? "passages" : "arenas")
 assert(
-  ["arenas", "passages", "flanks", "wall"].includes(study),
+  ["arenas", "passages", "flanks", "wall", "turns"].includes(study),
   "Unknown arena study",
 )
 export const followup = study !== "arenas"
@@ -26,10 +26,29 @@ assert.deepEqual(
   original.hashes[orders],
 )
 
+export const turns = study === "turns"
+export const trackPassage = turns || study === "wall"
+export const hashes = { ...original.hashes[orders] }
+if (turns) {
+  sources.latch = readFileSync(new URL("./latch.ts", import.meta.url), "utf8")
+  hashes.latch =
+    "23b41887796e8807197165b4980c5825bf710437f2b6c5653f7041839391fe95"
+  assert.equal(digest(sources.latch), hashes.latch)
+}
+
 const gates = [5, 6].flatMap((y) => [3, 4, 7, 8].map((x) => ({ x, y })))
 const wings = [0, 1, 2, 3, 8, 9, 10, 11]
 const rows = [2, 3, 4, 5, 6, 7, 8, 9]
 const controls = schedule(undefined, ["E"]).filter((r) => r.arena === "smoke")
+if (turns) {
+  const challengers = schedule(
+    ["latch-haven", "latch-scout", "latch-local", "latch-pincer"],
+    ["E"],
+  ).filter((r) => r.arena === "smoke")
+  // Pilot the new entrant on both maps. Complete the old field separately.
+  controls.unshift(challengers.shift())
+  controls.push(...challengers)
+}
 function setup(key, name, columns, terrainStones) {
   const initialBounds = controls[0].arenaVariant.initialBounds
   const soldiers = ["bottom", "top"].flatMap((side) =>
@@ -88,13 +107,20 @@ const wall = (key, name, width) => {
     [5, 6].flatMap((y) => columns.map((x) => ({ x, y }))),
   )
 }
+const four = wall("gap4", "Four-wide wall", 4)
 const layouts = {
-  wall: [
-    baseline[2],
-    flanks,
-    wall("gap2", "Two-wide wall", 2),
-    wall("gap4", "Four-wide wall", 4),
+  turns: [
+    four,
+    setup(
+      "pockets",
+      "Turning Pockets",
+      wings,
+      four.terrainStones.filter(
+        ({ x, y }) => !((x === 3 && y === 5) || (x === 8 && y === 6)),
+      ),
+    ),
   ],
+  wall: [baseline[2], flanks, wall("gap2", "Two-wide wall", 2), four],
   arenas: baseline,
   passages: [
     baseline[2],
@@ -116,6 +142,7 @@ const layouts = {
 }
 export const setups = layouts[study]
 const controlsFrom = {
+  turns: { gap4: "wall" },
   arenas: {},
   passages: { wings: "arenas", both: "arenas" },
   flanks: { wings: "arenas", flanks: "passages" },
@@ -129,11 +156,11 @@ export const groups = controls.map((control) =>
       group,
       key: group + "-" + setup.key,
       setup,
-      reused: controlsFrom[setup.key],
+      reused: control.a === "latch" ? undefined : controlsFrom[setup.key],
       arena: setup.key === "smoke" ? "smoke" : setup.arenaVariant.id,
       arenaVariant: setup.arenaVariant,
     }
-    return { ...row, match: identity(row, original.hashes) }
+    return { ...row, match: identity(row, { [orders]: hashes }) }
   }),
 )
 export const matrix = groups.flat()
@@ -144,16 +171,18 @@ export function checkControls() {
   if (!followup) return
   const manifest = JSON.parse(
     readFileSync(
-      controlsFrom.flanks
-        ? ".planning/v2.2-passages.json"
-        : ".planning/v2.2-manifest.json",
+      turns
+        ? ".planning/v2.2-wall.json"
+        : controlsFrom.flanks
+          ? ".planning/v2.2-passages.json"
+          : ".planning/v2.2-manifest.json",
     ),
   )
   assert.deepEqual(manifest.hashes, original.hashes[orders])
   assert.equal(manifest.orders, orders)
   assert.equal(manifest.visibility, "stone-cover-v1")
   const reused = matrix.filter((row) => row.reused)
-  assert.equal(reused.length, 48)
+  assert.equal(reused.length, turns ? 24 : 48)
   for (const row of reused) {
     const file = stemFor(row)
     const reservation = JSON.parse(readFileSync(file + ".json"))
