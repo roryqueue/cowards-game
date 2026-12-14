@@ -1,6 +1,6 @@
 # Coward’s Game
 
-Two players write Strategies, submit immutable Strategy Revisions and watch their Soldiers compete on a shrinking board. The core loop is to edit, submit, run a MatchSet, inspect the Chronicle and improve the next revision. A Match accepts no human commands or live model inference.
+Two players field immutable Strategy Revisions and watch their Soldiers compete on a shrinking board. [Coaches](../docs/local-alpha.md#coach-your-team) can tune a trained example, review a pasted proposal or program directly. The core loop is to edit, submit, run a MatchSet, inspect the Chronicle and improve the next revision. A Match accepts no human commands or live model inference.
 
 New local Strategies start with [Structured orders and Stone cover](../CowardsGameSpec_LocalPlay_v2.0.md). The [local alpha](../docs/local-alpha.md) runs single Matches, practice series, exhibitions and round robins. A competition holds two to six accounts. Each pair plays four Matches on the chosen arena. This development stack has no counted authority.
 

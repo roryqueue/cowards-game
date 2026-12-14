@@ -6,6 +6,12 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against trained Reckless without an account or a queue wait. Try **Play highlights**. The recording and **Play this Strategy** use JSON / Clear. For your first new Strategy, choose **Play Scout with Stone cover** on Home and sign in. **Run Scout vs Cautious** starts a Standard Cross Match. Inspect Blue’s eighth choice, change signal 1 to 2 and compare the routes. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
 
+## Coach without coding
+
+In the signed-in [Workshop](http://127.0.0.1:3000/workshop), choose **Coach your team**. Name your team, choose Reckless, and watch a solo Match against Cautious. Pin an event, say what you want to change and choose how to judge it. Try a tactical adjustment or review a pasted proposal. You decide which revision to field.
+
+[Try the Blue 5 exchange](docs/local-alpha.md#coach-your-team) or use the four-language editor directly. Local coaching is private. The game never calls an outside agent.
+
 ## Play with friends locally
 
 Start Docker, use the Node version in `.nvmrc`, pnpm 11.1.2 and Go 1.25 or later, then run `pnpm install --frozen-lockfile` and `pnpm serve:friends`. Create separate accounts in different browser profiles on this computer. Submit a Strategy in TypeScript, Python, Rust or Zig. Open [Competitions](http://127.0.0.1:3000/competitions) to host or join an unranked exhibition or round robin.

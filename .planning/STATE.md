@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.2
-milestone_name: Arena and formation experiments
-status: study_complete
+milestone: v2.3
+milestone_name: Coach your team
+status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
+
+**[v2.3 implemented locally](v2.3.md#local-implementation) · December 14, 2026.** Open **Workshop → Coach your team** for a private lineup, a replay moment, a tactical edit or pasted proposal, and an explicit decision. The [Blue 5 example](../docs/local-alpha.md#coach-your-team) trades one fewer Backstab for one more loss to contraction. The local launcher adds the coaching table on startup. The engine, competition rules and fixed series are unchanged. The [voluntary coaching check](../docs/playtest.md#optional-coaching-check) remains open. The arena author trial stays paused. Publishing and release remain with the owner.
 
 **[v2.2.3 implemented locally](v2.2.3.md#local-verification) · December 14, 2026.** The [offline study viewer](../docs/replay-art.md#offline-arena-viewer) shows directional ACTIVE Soldiers and grey STONE. [Solo rematches](../docs/soldier-training.md#comparing-solo-matches) warn about changed or unknown opponent versions. Comparison skips incompatible runs and prefers matching settings. No migration, opponent retuning or change to the fixed series. Publishing and release remain with the owner.
 

@@ -16,6 +16,29 @@ The first build downloads the compiler and runner images and toolchains. Keep th
 
 Use the same host name and port throughout. Separate profiles keep cookies and drafts apart. Tabs in the same profile share the signed-in account. Use disposable credentials and play only with people you trust on this machine. Anyone with access to the host, its database or Docker can inspect private data. The compiled server binds to 127.0.0.1 and allows only local play routes. Keep it and the internal services off public networks. Do not forward the ports or share a tunnel. For development with hot reload, use `pnpm dev:friends` instead.
 
+## Coach your team
+
+Open **Workshop → Coach your team** after signing in. The launcher adds a private notebook to the local database on startup. No new keys or services are needed. A fresh account can start without visiting the code editor.
+
+1. Name the team and describe one principle, such as “Leave an escape route for every Soldier.” Choose a saved revision or let **Create team** save a trained TypeScript example. Choose **Reckless**, **Standard Cross**, **Cautious** and **Play baseline** for the example below.
+2. Choose **Watch from start**. Seek to #581, then choose **Coach this moment**. You can also use **Final result → Backstabs** or the **Public event** menu in coaching. The caption is a recorded fact. Your instruction is an idea to test. Try “Give opponents more space so they can’t reach our rear.” Choose **Blue caught from behind** and **Save coaching moment**.
+3. Choose **Give contact more space**. Reckless changes only `pressure` from 6 to −5. This makes close contact less attractive and can give up a useful Push. Inspect **Source diff** if curious. Choose **Validate & save candidate**, then **Run candidate from this start**.
+4. Read the two outcomes, open the first differing Actions, then follow the next relevant event in each replay. Both start from the same opening with Blue at the bottom and acting first. Later positions can differ. The original event might never happen again.
+5. Record a reason and choose **Keep current**, **Field candidate** or **Revise again**. Keeping returns you to the Match list. Revising lets you try another idea from the same saved moment. Fielding changes the team for future choices. **Lineup & decisions** shows up to 12 choices and can restore a prior revision. Even a winning candidate stays on the bench until you field it.
+6. **Review room entry** prefills the normal competition form. Review the revision, orders, visibility, arena and seats before entering. Changing your lineup leaves all existing entries and Matches untouched.
+
+**One observed exchange.** Both Matches used Structured orders and Stone cover. At Blue choice 49 (#543), Blue 5 moved left from (6,6) instead of up. Orange 6 turned left in the original and down in the trial (#549). In the original, Orange 6 caught Blue 5 from behind at #581. In the trial Blue 4 caught Orange 2 at #602 before Orange 6 finally caught Blue 5 at #645. Blue suffered six Backstabs instead of seven but lost one ACTIVE Soldier to contraction instead of zero. Cautious won both Matches, finishing with five ACTIVE in the original and three in the trial. Is buying time for Blue 4 worth risking the rim?
+
+**Which starts count?** Coaching uses completed Matches with your fielded revision among your latest 12 solo runs. The server checks the exact opponent revision, settings, arena, seat and seed. If an opponent changed or the original dropped out of recent history, run a fresh baseline and pin a new event. The frozen JSON / Clear series is a separate experiment. Blue falls can include a STONE Soldier falling later. Blue lost to contraction counts Soldiers who were ACTIVE immediately before the rim disappeared.
+
+### Review an outside proposal
+
+Open **Work with an outside agent**. Read the preview before copying. It includes your instruction, a public event, the measure, language, setup and rules. **Include my saved source** adds only your fielded code. Remove any secrets from what you choose to share, including comments. No account credentials, private Soldier views, memories, objective payloads or opposing source are added by the game. You decide whether and where to paste the brief.
+
+Use **Paste a proposed revision** for a full file in the same language, then inspect the diff. Saving runs the usual isolated checks. Invalid code stays editable. The proposal and the direct editor use separate encrypted browser drafts, recoverable with the same account, browser and launcher session. If the team changed in another tab, copy the proposal for review, reload and compare it with the new lineup before resubmitting. An older proposal must be deliberately discarded before a new paste.
+
+Automatic changes require the exact current trained Reckless or Cautious source. To write your own Strategy or edit Scout’s signal, return to **Strategy Workshop**. Use **Field a saved revision** to select an existing revision. Inspect private Soldier observations only through the Workshop’s owner review.
+
 ## Your first two Strategies
 
 1. Open [Home](http://127.0.0.1:3000/). Choose a prediction in the staged lesson, then rewind. The arrow shows facing. A sideways Push can displace a Soldier. An ACTIVE enemy directly behind it at a Cycle check turns it to STONE. Contraction removes the outer ring.

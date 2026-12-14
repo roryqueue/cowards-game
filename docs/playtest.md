@@ -2,6 +2,12 @@
 
 Run one build with 10–15 people who have never played. Aim for a mix of first-time, occasional and regular programmers. Use about 20 minutes per person. Stop a session whenever they want to stop. Keep the same introduction, time limits and starting page. Record a new cohort after a change.
 
+## Optional coaching check
+
+Allow ten minutes with a willing newcomer and a disposable account. Let them stop whenever they want. Start at **Coach your team**. Say “You’re coaching Blue. Watch what happens and decide what you’d like your team to do differently. You can use the suggestions or bring a proposal.”
+
+Observe without explaining the controls. After their first decision ask “Which moment mattered? What did you expect to gain, what could you lose and what did the replay show?” Record their words, whether they chose a revision and any help they needed. Leave a minute free without suggesting another Match. Record a spontaneous replay or new Match separately from a prompted retry. Ask whether they enjoyed the decision and why. Avoid collecting code, handles or private drafts. Keep participant observations separate from automated journeys.
+
 ## Prepare and reset
 
 Use a separate checkout with the pinned Node, pnpm, Go and Docker versions in the [local guide](local-alpha.md). Run `pnpm install --frozen-lockfile`. If the v1.39.2 practice images aren’t installed, run `bash scripts/build-practice-images.sh` when no other launcher is using them.
