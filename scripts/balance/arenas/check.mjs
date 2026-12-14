@@ -17,6 +17,7 @@ import {
   study,
   followup,
   snapshot,
+  stemFor,
   checkControls,
 } from "./design.mjs"
 import { checkOpening, verify } from "./verify.mjs"
@@ -246,6 +247,48 @@ if (process.argv.includes("--recordings")) {
         )
       },
     )
+  // Hold the reconstructed position fixed and substitute only the original
+  // posts for a single Action. Neither probe runs an alternative Match.
+  if (study === "flanks")
+    for (const [key, n, target] of [
+      ["pincer-haven-2-split", 275, "top-soldier-4"],
+      ["pincer-haven-1-deep", 2597, "top-soldier-8"],
+    ]) {
+      const row = matrix.find((r) => r.key === key)
+      test(
+        key + " opens a Push landing at #" + n,
+        { skip: !existsSync(stemFor(row) + ".ok") },
+        () => {
+          const { replay } = verify(row)
+          const board = replay.states[n - 1].board
+          const event = replay.projection.events[n]
+          assert.equal(event.type, "PUSH_RESOLVED")
+          assert.equal(event.payload.soldierId, "bottom-soldier-3")
+          assert.equal(event.payload.targetSoldierId, target)
+          const terrainStones = setups.find(
+            (s) => s.key === "flanks",
+          ).terrainStones
+          for (const p of terrainStones) {
+            assert(isWithinBounds(p, board.bounds))
+            assert(
+              !board.soldiers.some(
+                (s) => s.position?.x === p.x && s.position.y === p.y,
+              ),
+            )
+          }
+          const push = (terrain) =>
+            resolveMove(
+              { ...board, terrainStones: terrain },
+              event.payload.soldierId,
+              "RIGHT",
+            )
+          const actual = push(board.terrainStones)
+          assert(actual.advanced)
+          assert.equal(actual.events[0].payload.targetSoldierId, target)
+          assert.equal(push(terrainStones).events[0].type, "PUSH_BLOCKED")
+        },
+      )
+    }
   const chase = matrix.find((r) => r.key === "pincer-haven-1-center")
   if (chase)
     test(
