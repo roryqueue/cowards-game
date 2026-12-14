@@ -1,0 +1,86 @@
+export const fields = [
+  ["mySoldiers", "Your Soldiers at selection. Check status before choosing."],
+  ["enemySoldiers", "Enemy Soldiers at selection. Check facing and position."],
+  ["activationCount", "Number of orders to return for this Round."],
+  [
+    "board.bounds",
+    "Current edges at selection. Check minX, maxX, minY and maxY.",
+  ],
+  ["self.facing", "Current Soldier’s direction in the brain."],
+  [
+    "awarenessGrid.cells",
+    "Local observations in the brain. Each cell has dx, dy and contents.",
+  ],
+  [
+    "self.lastSuccessfulMoveDirection",
+    "Last successful move. An immediate reversal is blocked.",
+  ],
+] as const
+export function suggestions(language: string) {
+  return fields.map(([field, help]) => {
+    const expression =
+      language === "python"
+        ? "input" +
+          field
+            .split(".")
+            .map((k) => '["' + k + '"]')
+            .join("")
+        : language === "typescript"
+          ? "input." + field
+          : JSON.stringify(field.split(".").at(-1))
+    return { expression, help }
+  })
+}
+
+export function changedLines(before: string, after: string) {
+  const a = before.split("\n"),
+    b = after.split("\n")
+  let start = 0,
+    end = 0
+  while (start < a.length && a[start] === b[start]) start++
+  while (
+    end < Math.min(a.length, b.length) - start &&
+    a[a.length - end - 1] === b[b.length - end - 1]
+  )
+    end++
+  return {
+    start,
+    removed: a.slice(start, a.length - end),
+    added: b.slice(start, b.length - end),
+  }
+}
+
+// A learning sequence, not a difficulty ranking. Each goal can be checked in
+// the series condition rows or by opening a matching public Chronicle.
+export const challenges = [
+  [
+    "cautious",
+    "Movement",
+    "Cautious turns its own Soldiers to STONE. Finish a Match without losing a Soldier to no Advance.",
+  ],
+  [
+    "reckless",
+    "Resist Pushes",
+    "Reckless walks straight ahead. Keep every Soldier on the board against a Push in one Match. Check the falls in replay.",
+  ],
+  [
+    "centerline-bully",
+    "Survive contraction",
+    "Centerline Bully contests the middle. Reach the first contraction with at least two Soldiers still ACTIVE after it.",
+  ],
+  [
+    "corner-lurker",
+    "Flank",
+    "Corner Lurker defends near corners. Get behind one defender for a Backstab. Check the victim’s arrow in replay.",
+  ],
+  [
+    "backstab-hunter",
+    "Protect your facing",
+    "Backstab Hunter looks for exposed backs. Finish one Match without suffering a Backstab.",
+  ],
+  [
+    "",
+    "Adapt",
+    "Face all five styles. Win at least once from the top and once from the bottom with the same revision.",
+  ],
+] as const

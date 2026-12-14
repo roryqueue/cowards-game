@@ -30,6 +30,7 @@ const pages = new Set([
   "/competitions",
   "/api/workshop/revisions",
   "/api/workshop/series",
+  "/api/workshop/inspect",
   "/api/local-competitions",
 ])
 const writes = new Set([

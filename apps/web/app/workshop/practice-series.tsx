@@ -1,5 +1,6 @@
 "use client"
 
+import { Challenges } from "./challenges.js"
 import { useEffect, useRef, useState } from "react"
 import type {
   MatchSetPresetId,
@@ -492,6 +493,13 @@ export function PracticeSeriesPanel({
           initiative orders
         </p>
       </div>
+      <Challenges
+        disabled={launching}
+        select={(slug) => {
+          setRematch(slug)
+          format.current?.focus()
+        }}
+      />
       <div className="series-launch">
         <label>
           <span className="workshop-label">Practice format</span>

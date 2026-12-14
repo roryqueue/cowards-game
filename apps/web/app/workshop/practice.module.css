@@ -224,3 +224,89 @@
 .hint button {
   min-height: 42px;
 }
+.inspect {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.position,
+.columns pre {
+  background: white;
+  border-radius: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 480px;
+  overflow: auto;
+}
+.position h3 {
+  margin: 4px 0;
+}
+.position a {
+  display: inline-block;
+  padding: 4px;
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  max-width: 190px;
+  margin: 8px 0;
+}
+.cells span {
+  background: #edf1ed;
+  text-align: center;
+  padding: 4px;
+  font-weight: bold;
+}
+.cells [data-unit="ENEMY"] {
+  background: #b54b24;
+  color: white;
+}
+.cells [data-unit="FRIENDLY"],
+.cells [data-unit="SELF"] {
+  background: #116a8a;
+  color: white;
+}
+.help summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 6px 0;
+}
+.help button {
+  margin: 4px 2px;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
+.source textarea:global(.workshop-source) {
+  background: transparent;
+  color: transparent;
+  position: relative;
+  caret-color: white;
+}
+.source textarea::selection {
+  background: #407acf77;
+  color: transparent;
+}
+.gutter {
+  color: #edf2f7;
+}
+@media (forced-colors: active) {
+  .gutter {
+    display: none;
+  }
+  .source textarea:global(.workshop-source) {
+    color: CanvasText;
+    caret-color: auto;
+  }
+}
+@media (max-width: 759px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -6,6 +6,8 @@ import type {
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
 } from "@cowards/spec"
+import { Inspect } from "./inspect.js"
+import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
 import { usePrivateDraft } from "./private-draft.js"
 import { roomHref } from "../room-invitation.js"
 import styles from "./practice.module.css"
@@ -489,6 +491,21 @@ export function WorkshopClient({
 
   const sourceEditor = useRef<HTMLTextAreaElement>(null)
   const gutter = useRef<HTMLDivElement>(null)
+  const [completion, setCompletion] = useState<string | null>(null)
+  const [reference, setReference] = useState("")
+  const insert = (value: string) => {
+    const el = sourceEditor.current
+    if (!el || el.readOnly) return
+    el.setRangeText(
+      value,
+      Math.max(0, el.selectionStart - (completion?.length ?? 0)),
+      el.selectionEnd,
+      "end",
+    )
+    onSourceChange(el.value)
+    setCompletion(null)
+    el.focus()
+  }
   const [wrap, setWrap] = useState(false)
   useEffect(() => {
     if (!localPractice) return
@@ -497,7 +514,8 @@ export function WorkshopClient({
     const sync = () => {
       if (!gutter.current) return
       gutter.current.style.width = editor.clientWidth + "px"
-      gutter.current.style.transform = "translateY(" + -editor.scrollTop + "px)"
+      gutter.current.style.transform =
+        "translate(" + -editor.scrollLeft + "px," + -editor.scrollTop + "px)"
     }
     const observer = new ResizeObserver(sync)
     observer.observe(editor)
@@ -815,6 +833,7 @@ export function WorkshopClient({
     setSelectedAdvancedId("")
     setSelectedSampleId("")
     setSource(body)
+    setReference(body)
     const language = normalizeEditorSourceFormat(saved.sourceFormat)
     setSourceFormat(language)
     setValidationSourceFormat(language)
@@ -931,7 +950,7 @@ export function WorkshopClient({
     launchingTest ||
     quick ||
     !!inFlight
-  async function runDraft(useStarter = false) {
+  async function runDraft(useStarter = false, repeat?: SoloRun) {
     if (disabledRun || runningQuick.current) return
     if (useStarter && (!contactExample || isDirty)) return
     const input =
@@ -943,8 +962,21 @@ export function WorkshopClient({
             notes: "",
           }
         : { source, sourceFormat, label, notes }
-    const presetId = useStarter ? "smoke-v1" : selectedPresetId
-    const opponentId = useStarter ? "opponent:reckless" : selectedOpponentId
+    if (repeat) configure(repeat)
+    const presetId = repeat
+      ? repeat.arena === "Smoke"
+        ? "smoke-v1"
+        : "standard-v1"
+      : useStarter
+        ? "smoke-v1"
+        : selectedPresetId
+    const opponentId = repeat
+      ? repeat.summary.matches[0]?.topPlayerId.endsWith("reckless")
+        ? "opponent:reckless"
+        : "opponent:cautious"
+      : useStarter
+        ? "opponent:reckless"
+        : selectedOpponentId
     if (useStarter) {
       replacePracticeDraft()
       setSource(input.source)
@@ -988,6 +1020,15 @@ export function WorkshopClient({
   }
   const latest = solo[0]
   const recentMatch = latest?.summary.matches[0]
+  const previousSolo = solo
+    .slice(1)
+    .find(
+      (run) =>
+        run.arena === latest?.arena &&
+        run.revisionId !== latest.revisionId &&
+        run.summary.status === "complete" &&
+        run.summary.matches[0]?.topPlayerId === recentMatch?.topPlayerId,
+    )
   const configure = (run: SoloRun) => {
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
     setSelectedOpponentId(
@@ -1181,6 +1222,15 @@ export function WorkshopClient({
             )}
             <a href="#strategy-source">Go to code</a>
           </div>
+          {latest && recentMatch && canOpenReplay(recentMatch) && (
+            <Inspect
+              key={recentMatch.matchId}
+              id={recentMatch.matchId}
+              prior={previousSolo?.summary.matches[0]?.matchId}
+              onTest={() => void runDraft(false, latest)}
+              disabled={disabledRun}
+            />
+          )}
         </section>
       )}
       <div className="workshop-grid">
@@ -1227,6 +1277,7 @@ export function WorkshopClient({
                             '"centerBias": 1',
                             '"centerBias": 8',
                           )
+                          setReference(source)
                           onSourceChange(next)
                           setLabel("Vanguard · center 8")
                           focusSource(
@@ -1352,6 +1403,22 @@ export function WorkshopClient({
             ) : null}
             {localPractice ? (
               <>
+                <SourceHelp language={sourceFormat} insert={insert} />
+                {completion !== null && (
+                  <Completion
+                    key={sourceFormat}
+                    language={sourceFormat}
+                    prefix={completion}
+                    insert={insert}
+                    close={() => {
+                      setCompletion(null)
+                      sourceEditor.current?.focus()
+                    }}
+                  />
+                )}
+                {reference && isDirty && (
+                  <Diff before={reference} after={source} />
+                )}
                 <label className={styles.wrap}>
                   <input
                     type="checkbox"
@@ -1373,7 +1440,7 @@ export function WorkshopClient({
                   >
                     {source.split("\n").map((text, index) => (
                       <div key={index} data-line={index + 1}>
-                        {wrap ? text || " " : " "}
+                        {text ? paint(text, sourceFormat === "python") : " "}
                       </div>
                     ))}
                   </div>
@@ -1389,6 +1456,19 @@ export function WorkshopClient({
                     data-language={sourceFormat}
                     style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
                     onKeyDown={(event) => {
+                      if (
+                        event.ctrlKey &&
+                        event.code === "Space" &&
+                        !event.currentTarget.readOnly
+                      ) {
+                        event.preventDefault()
+                        setCompletion(
+                          source
+                            .slice(0, event.currentTarget.selectionStart)
+                            .match(/[\w.]*$/)?.[0] ?? "",
+                        )
+                        return
+                      }
                       if (
                         event.key !== "Enter" ||
                         event.nativeEvent.isComposing ||

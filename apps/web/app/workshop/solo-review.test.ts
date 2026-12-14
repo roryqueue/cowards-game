@@ -1,0 +1,46 @@
+import { expect, it } from "vitest"
+import { practiceOpponents } from "@cowards/spec"
+import { firstRecording } from "../learn/recording.js"
+import { summarizeSolo, samePosition, firstDifference } from "./solo-review.js"
+import { challenges, changedLines, suggestions } from "./practice-tools.js"
+
+const sample = firstRecording()
+if (sample.status !== "ready") throw Error("recording missing")
+it("rejects public inspection, never synthesizes private cells and matches conditions", () => {
+  expect(summarizeSolo(sample, sample)).toBeNull()
+  const before = summarizeSolo(sample, {
+    ...sample,
+    mode: "owner",
+    ownerPlayerId: sample.metadata.bottomPlayerId,
+  })!
+  expect(before.actions.length).toBeGreaterThan(1)
+  expect(
+    before.actions.every(
+      (a) => a.cells === null && a.soldier.startsWith("bottom-"),
+    ),
+  ).toBe(true)
+  const after = {
+    ...before,
+    revision: "another",
+    actions: before.actions.slice(0, -1),
+  }
+  expect(firstDifference(before, after)).toBe(after.actions.length)
+  for (const key of ["side", "arena", "opponent", "opponentRevision", "seed"]) {
+    expect(samePosition(before, { ...after, [key]: "changed" })).toBe(false)
+  }
+})
+it("covers each opponent, handles inserted lines and completes language-specific API access", () => {
+  expect(challenges.map(([slug]) => slug)).toEqual([
+    ...practiceOpponents.map((o) => o.slug),
+    "",
+  ])
+  expect(changedLines("a\nb", "a\nc\nb")).toEqual({
+    start: 1,
+    removed: [],
+    added: ["c"],
+  })
+  expect(suggestions("typescript")[0]?.expression).toBe("input.mySoldiers")
+  expect(suggestions("python")[0]?.expression).toBe('input["mySoldiers"]')
+  for (const language of ["rust", "zig"])
+    expect(suggestions(language)[0]?.expression).toBe('"mySoldiers"')
+})
