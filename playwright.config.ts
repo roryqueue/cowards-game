@@ -11,62 +11,67 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  webServer: {
-    command: `pnpm --dir apps/web exec next dev --port ${webServerPort} ${process.env.COWARDS_LOCAL_WORKSHOP === "1" ? "--hostname 127.0.0.1" : ""}`,
-    url: baseURL,
-    reuseExistingServer:
-      !process.env.CI && process.env.COWARDS_LOCAL_WORKSHOP !== "1",
-    timeout: 120_000,
-    env: {
-      PLAYWRIGHT_TEST: "1",
-      ...(process.env.COWARDS_RUNTIME_SERVICE_URL
-        ? {
-            COWARDS_RUNTIME_SERVICE_URL:
-              process.env.COWARDS_RUNTIME_SERVICE_URL,
-          }
-        : {}),
-      ...(process.env.COWARDS_GO_BACKEND_URL
-        ? { COWARDS_GO_BACKEND_URL: process.env.COWARDS_GO_BACKEND_URL }
-        : {}),
-      ...(process.env.COWARDS_GO_ACCOUNT_REVISIONS
-        ? {
-            COWARDS_GO_ACCOUNT_REVISIONS:
-              process.env.COWARDS_GO_ACCOUNT_REVISIONS,
-          }
-        : {}),
-      ...(process.env.COWARDS_GO_PUBLIC_READS
-        ? { COWARDS_GO_PUBLIC_READS: process.env.COWARDS_GO_PUBLIC_READS }
-        : {}),
-      ...(process.env.COWARDS_PROVIDER_VALIDATION_SECRET
-        ? {
-            COWARDS_PROVIDER_VALIDATION_SECRET:
-              process.env.COWARDS_PROVIDER_VALIDATION_SECRET,
-          }
-        : {}),
-      ...(process.env.COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID
-        ? {
-            COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID:
-              process.env.COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID,
-          }
-        : {}),
-      ...(process.env.DATABASE_URL
-        ? { DATABASE_URL: process.env.DATABASE_URL }
-        : {}),
-      ...(process.env.REDIS_URL ? { REDIS_URL: process.env.REDIS_URL } : {}),
-      ...(process.env.COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH
-        ? {
-            COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH:
-              process.env.COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH,
-          }
-        : {}),
-      ...(process.env.COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH
-        ? {
-            COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH:
-              process.env.COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH,
-          }
-        : {}),
-    },
-  },
+  webServer:
+    process.env.COWARDS_LOCAL_SERVE === "1"
+      ? undefined
+      : {
+          command: `pnpm --dir apps/web exec next dev --port ${webServerPort} ${process.env.COWARDS_LOCAL_WORKSHOP === "1" ? "--hostname 127.0.0.1" : ""}`,
+          url: baseURL,
+          reuseExistingServer:
+            !process.env.CI && process.env.COWARDS_LOCAL_WORKSHOP !== "1",
+          timeout: 120_000,
+          env: {
+            PLAYWRIGHT_TEST: "1",
+            ...(process.env.COWARDS_RUNTIME_SERVICE_URL
+              ? {
+                  COWARDS_RUNTIME_SERVICE_URL:
+                    process.env.COWARDS_RUNTIME_SERVICE_URL,
+                }
+              : {}),
+            ...(process.env.COWARDS_GO_BACKEND_URL
+              ? { COWARDS_GO_BACKEND_URL: process.env.COWARDS_GO_BACKEND_URL }
+              : {}),
+            ...(process.env.COWARDS_GO_ACCOUNT_REVISIONS
+              ? {
+                  COWARDS_GO_ACCOUNT_REVISIONS:
+                    process.env.COWARDS_GO_ACCOUNT_REVISIONS,
+                }
+              : {}),
+            ...(process.env.COWARDS_GO_PUBLIC_READS
+              ? { COWARDS_GO_PUBLIC_READS: process.env.COWARDS_GO_PUBLIC_READS }
+              : {}),
+            ...(process.env.COWARDS_PROVIDER_VALIDATION_SECRET
+              ? {
+                  COWARDS_PROVIDER_VALIDATION_SECRET:
+                    process.env.COWARDS_PROVIDER_VALIDATION_SECRET,
+                }
+              : {}),
+            ...(process.env.COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID
+              ? {
+                  COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID:
+                    process.env.COWARDS_OWNER_DEBUG_REQUESTER_PLAYER_ID,
+                }
+              : {}),
+            ...(process.env.DATABASE_URL
+              ? { DATABASE_URL: process.env.DATABASE_URL }
+              : {}),
+            ...(process.env.REDIS_URL
+              ? { REDIS_URL: process.env.REDIS_URL }
+              : {}),
+            ...(process.env.COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH
+              ? {
+                  COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH:
+                    process.env.COWARDS_V1_37_BROWSER_PROOF_HANDOFF_PATH,
+                }
+              : {}),
+            ...(process.env.COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH
+              ? {
+                  COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH:
+                    process.env.COWARDS_V1_37_BROWSER_PROOF_OBSERVATIONS_PATH,
+                }
+              : {}),
+          },
+        },
   projects: [
     {
       name: "desktop",

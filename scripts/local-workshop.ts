@@ -7,22 +7,23 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { createDatabasePool } from "@cowards/persistence/db"
 import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
+import { workshopConnection } from "./workshop-credentials.js"
 import { setupWorkshopDatabase } from "./local-workshop-db.js"
 import { runPreflight } from "./preflight.js"
 
 if (process.env.NODE_ENV === "production")
   throw new Error("Local practice only")
 const testing = process.argv.includes("--test")
+const serve = process.argv.includes("--serve")
+if (serve && process.env.COWARDS_REQUIRE_ACCOUNT !== "1")
+  throw new Error("The compiled friends server requires accounts.")
 const benchmark = testing && process.argv.includes("--benchmark")
 const runtimeOrigin = testing
   ? "http://127.0.0.1:3108"
   : "http://127.0.0.1:3107"
 const goOrigin = testing ? "http://127.0.0.1:8088" : "http://127.0.0.1:8087"
-const composeDatabase =
-  "postgresql://cowards:cowards@127.0.0.1:55432/cowards_workshop"
-const database = checkWorkshopDatabase(
-  process.env.DATABASE_URL ?? composeDatabase,
-)
+const composeDatabase = process.env.DATABASE_URL ?? workshopConnection().href
+const database = checkWorkshopDatabase(composeDatabase)
 if (testing) database.pathname = "/cowards_workshop_test"
 const secret = () => randomBytes(32).toString("hex")
 const env = {
@@ -147,6 +148,40 @@ async function run() {
       "practice-ms startup",
       Math.round(globalThis.performance.now() - startTime),
     )
+  if (serve) {
+    const webEnv = {
+      ...env,
+      NODE_ENV: "production",
+      COWARDS_LOCAL_SERVE: "1",
+      NEXT_TELEMETRY_DISABLED: "1",
+    }
+    execFileSync(
+      "pnpm",
+      [
+        "exec",
+        "tsc",
+        "-b",
+        "packages/spec",
+        "packages/runtime-js",
+        "packages/persistence",
+        "packages/service",
+      ],
+      { stdio: "inherit" },
+    )
+    execFileSync("pnpm", ["--dir", "apps/web", "exec", "next", "build"], {
+      env: webEnv,
+      stdio: "inherit",
+    })
+    if (stopping) return
+    start(
+      process.execPath,
+      ["--import", "tsx", "friends-server.mjs", testing ? "3187" : "3000"],
+      "apps/web",
+      webEnv,
+    )
+    if (!testing) return
+    await ready("http://127.0.0.1:3187")
+  }
   if (testing) {
     start(
       "pnpm",
@@ -167,6 +202,7 @@ async function run() {
       ".",
       {
         ...env,
+        ...(serve ? { COWARDS_LOCAL_SERVE: "1" } : {}),
         PLAYWRIGHT_TEST: "1",
         RUN_SERVICE_E2E: "1",
         PLAYWRIGHT_BASE_URL: "http://127.0.0.1:3187",

@@ -4,10 +4,10 @@ services:
     image: postgres:18
     environment:
       POSTGRES_USER: cowards
-      POSTGRES_PASSWORD: cowards
+      POSTGRES_PASSWORD: "${COWARDS_POSTGRES_PASSWORD:?Run pnpm workshop:up}"
       POSTGRES_DB: cowards_workshop
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:${COWARDS_WORKSHOP_PG_PORT:-55432}:5432"
     volumes:
       - workshop-data:/var/lib/postgresql
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:8
     ports:
-      - "127.0.0.1:56379:6379"
+      - "127.0.0.1:${COWARDS_WORKSHOP_REDIS_PORT:-56379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
