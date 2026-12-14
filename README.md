@@ -2,6 +2,10 @@
 
 Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
+## Play before registering
+
+On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against Reckless without an account or a queue wait. Try **Play highlights**. Then choose **Play this Strategy**, sign in and run your own copy. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).
+
 ## Play with friends locally
 
 Start Docker, use the Node version in `.nvmrc`, pnpm 11.1.2 and Go 1.25 or later, then run `pnpm install --frozen-lockfile` and `pnpm serve:friends`. Create separate accounts in different browser profiles on this computer. Submit a Strategy in TypeScript, Python, Rust or Zig. Open [Competitions](http://127.0.0.1:3000/competitions) to host or join an unranked exhibition or round robin.
@@ -41,7 +45,7 @@ The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. It
 ### Compare Strategy Revisions
 
 1. Submit a Strategy or select a saved revision. Under **Practice format**, choose a full series for **Run 20 Matches** or one opponent for **Run 4 Matches**.
-2. Keep local services running. The queue plays one Match at a time. You can edit during a run or return to **Recent series** after closing the tab. Unsaved edits live only in that tab.
+2. Keep local services running. The queue plays one Match at a time. You can edit during a run or return to **Recent series** after closing the tab. Signed-in drafts are encrypted in the same browser while that launcher is running. Submit before a restart. Guest edits live only in that tab.
 3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
 4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.
 

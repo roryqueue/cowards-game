@@ -17,6 +17,9 @@ const testing = process.argv.includes("--test")
 const serve = process.argv.includes("--serve")
 if (serve && process.env.COWARDS_REQUIRE_ACCOUNT !== "1")
   throw new Error("The compiled friends server requires accounts.")
+const playtest = process.argv.includes("--playtest")
+if (playtest && (!testing || !serve || !process.env.DATABASE_URL))
+  throw new Error("Use pnpm playtest with the temporary database.")
 const benchmark = testing && process.argv.includes("--benchmark")
 const runtimeOrigin = testing
   ? "http://127.0.0.1:3108"
@@ -111,9 +114,23 @@ async function run() {
       await admin.end()
     }
   }
-  execFileSync("bash", ["scripts/build-practice-images.sh"], {
-    stdio: "inherit",
-  })
+  // A parallel playtest uses the already installed images without rebuilding
+  // tags used by a running friends server.
+  if (playtest) {
+    execFileSync(
+      "docker",
+      [
+        "image",
+        "inspect",
+        "cowards-practice-compiler:v1.39.2",
+        "cowards-practice-runtime:v1.39.2",
+      ],
+      { stdio: "ignore" },
+    )
+  } else
+    execFileSync("bash", ["scripts/build-practice-images.sh"], {
+      stdio: "inherit",
+    })
   const binary = join(temp, "workshop-go")
   execFileSync("go", ["build", "-tags", "localworkshop", "-o", binary, "."], {
     cwd: "apps/go-backend",
@@ -179,7 +196,7 @@ async function run() {
       "apps/web",
       webEnv,
     )
-    if (!testing) return
+    if (!testing || playtest) return
     await ready("http://127.0.0.1:3187")
   }
   if (testing) {
