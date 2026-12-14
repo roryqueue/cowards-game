@@ -256,6 +256,9 @@ export async function POST(request: Request): Promise<Response> {
     )
   const owner = await workshopOwner()
   if (!owner) return workshopSignInRequired()
+  const expected = request.headers.get("x-workshop-account")
+  if (expected !== null && expected !== (owner.handle ?? ""))
+    return workshopSignInRequired()
   const body = await readWriteBody(request, "compiler", owner.id)
   if (body instanceof Response) return body
   if (!body || typeof body.source !== "string") {

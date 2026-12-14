@@ -65,6 +65,14 @@ export default async function AccountPage(): Promise<JSX.Element> {
               )}
             </div>
           </div>
+          {!user && !accountUnavailable && (
+            <script
+              dangerouslySetInnerHTML={{
+                __html:
+                  'if ("BroadcastChannel" in window) { const channel = new BroadcastChannel("workshop-session"); channel.postMessage("changed"); channel.close() }',
+              }}
+            />
+          )}
           {accountUnavailable || revisionsUnavailable ? (
             <p role="alert">Account service unavailable. Try again shortly.</p>
           ) : (

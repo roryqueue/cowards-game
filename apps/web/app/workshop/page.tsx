@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto"
 import { workshopOwner, readRecentSolo } from "../../lib/local-workshop.js"
 import { roomId, withRoom } from "../room-invitation.js"
 import { redirect } from "next/navigation.js"
@@ -24,6 +25,13 @@ export default async function WorkshopPage({
     )
   const initialData = await getWorkshopInitialData(owner.id)
   if (localWorkshopEnabled()) {
+    const token = process.env.COWARDS_GO_BACKEND_INTERNAL_TOKEN
+    const draftKey =
+      owner.handle && token
+        ? createHmac("sha256", token)
+            .update("workshop-draft-v1/" + owner.id)
+            .digest("base64")
+        : undefined
     return (
       <>
         {/* History can restore cached HTML without attaching React handlers.
@@ -38,6 +46,8 @@ export default async function WorkshopPage({
           }}
         />
         <WorkshopClient
+          starter={starter}
+          draftKey={draftKey}
           room={room}
           initialSolo={await readRecentSolo().catch(() => null)}
           localPractice

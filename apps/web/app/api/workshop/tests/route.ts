@@ -59,6 +59,9 @@ export async function POST(request: Request): Promise<Response> {
     )
   const owner = await workshopOwner()
   if (!owner) return workshopSignInRequired()
+  const expected = request.headers.get("x-workshop-account")
+  if (expected !== null && expected !== (owner.handle ?? ""))
+    return workshopSignInRequired()
   const input = await readWriteBody(request, "match", owner.id)
   if (input instanceof Response) return input
   const body = readLaunchRequest(input)

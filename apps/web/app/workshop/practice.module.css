@@ -187,3 +187,40 @@
     display: none;
   }
 }
+.first,
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  background: #e2f1ed;
+  border: 1px solid #abcfc9;
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.first .links {
+  align-items: center;
+}
+.first strong {
+  font-size: 20px;
+}
+.first p,
+.hint span {
+  margin: 4px 0;
+  color: #364b46;
+  font-size: 14px;
+}
+.hint {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 12px;
+}
+.hint span {
+  flex: 1 1 200px;
+}
+.first button,
+.hint button {
+  min-height: 42px;
+}

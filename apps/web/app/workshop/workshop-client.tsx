@@ -6,6 +6,7 @@ import type {
   StrategyRevisionValidationReport,
   WorkshopCheckerResponse,
 } from "@cowards/spec"
+import { usePrivateDraft } from "./private-draft.js"
 import { roomHref } from "../room-invitation.js"
 import styles from "./practice.module.css"
 import { StrategySourceEditor } from "./monaco-editor.js"
@@ -62,6 +63,8 @@ interface SoloRun {
   summary: WorkshopTestSummary
 }
 export interface WorkshopClientProps {
+  starter?: boolean
+  draftKey?: string | undefined
   room?: string
   initialSolo?: SoloRun[] | null
   initialData: WorkshopInitialData
@@ -114,6 +117,8 @@ function StrategyLibrary({
 
 export function WorkshopClient({
   initialData,
+  starter = false,
+  draftKey,
   localPractice = false,
   accountHandle,
   practiceOpponents = [],
@@ -125,6 +130,14 @@ export function WorkshopClient({
     ({ id, validation }) =>
       id === "advanced:vanguard-pressure" && validation.valid,
   )
+  const starting = starter ? contactExample : undefined
+  const [quick, setQuick] = useState(false)
+  const [quickMessage, setQuickMessage] = useState("")
+  const runningQuick = useRef(false)
+  const accountHeaders = {
+    "content-type": "application/json",
+    ...(localPractice ? { "x-workshop-account": accountHandle ?? "" } : {}),
+  }
   const draftVersion = useRef(0)
   // Keep the server-rendered draft read-only until React owns the textarea.
   // A paste during hydration can otherwise be merged with the starter source.
@@ -138,16 +151,18 @@ export function WorkshopClient({
   const [selectedAdvancedId, setSelectedAdvancedId] = useState("")
   const [selectedSampleId, setSelectedSampleId] = useState("")
   const [source, setSource] = useState(
-    firstTemplate?.source ?? initialData.templateSource,
+    starting?.source ?? firstTemplate?.source ?? initialData.templateSource,
   )
   const [sourceFormat, setSourceFormat] = useState<WorkshopEditorSourceFormat>(
     normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
   )
   const [isDirty, setIsDirty] = useState(false)
-  // Keep private drafts in memory. Leaving a dirty Workshop is destructive.
+  // Preserve the unload warning even when browser storage is unavailable.
+  const switching = useRef(false)
   useEffect(() => {
     if (!localPractice || !isDirty) return
     const warn = (event: BeforeUnloadEvent) => {
+      if (switching.current) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -167,8 +182,58 @@ export function WorkshopClient({
       normalizeEditorSourceFormat(firstTemplate?.sourceFormat),
     )
   const [checking, setChecking] = useState(false)
-  const [label, setLabel] = useState("Workshop revision")
+  const [label, setLabel] = useState(starting?.name ?? "Workshop revision")
   const [notes, setNotes] = useState("")
+  const draft = usePrivateDraft(draftKey, accountHandle, isDirty, {
+    source,
+    sourceFormat,
+    label,
+    notes,
+  })
+  useEffect(() => {
+    if (!localPractice) return
+    const element = document.getElementById("private-workshop")!
+    const hide = () => {
+      element.hidden = true
+    }
+    const verify = async () => {
+      if (document.hidden) {
+        hide()
+        return
+      }
+      const response = await fetch("/api/workshop/revisions", {
+        cache: "no-store",
+      }).catch(() => null)
+      if (
+        response?.ok &&
+        response.headers.get("x-workshop-account") === (accountHandle ?? "")
+      ) {
+        if (!document.hidden) element.hidden = false
+      } else if (response?.ok || response?.status === 401) {
+        switching.current = true
+        window.location.reload()
+      } else if (!document.hidden) {
+        window.setTimeout(() => void verify(), 2000)
+      }
+    }
+    const session = new BroadcastChannel("workshop-session")
+    session.onmessage = () => {
+      hide()
+      void verify()
+    }
+    document.addEventListener("visibilitychange", verify)
+    window.addEventListener("pagehide", hide)
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) void verify()
+    }
+    window.addEventListener("pageshow", restore)
+    return () => {
+      window.removeEventListener("pageshow", restore)
+      session.close()
+      document.removeEventListener("visibilitychange", verify)
+      window.removeEventListener("pagehide", hide)
+    }
+  }, [localPractice, accountHandle])
   const [revisions, setRevisions] = useState(initialData.revisions)
   const [selectedRevisionId, setSelectedRevisionId] = useState(
     localPractice ? "" : (initialData.revisions[0]?.id ?? ""),
@@ -182,10 +247,10 @@ export function WorkshopClient({
   const [forkingStarter, setForkingStarter] = useState(false)
   const [forkingAdvanced, setForkingAdvanced] = useState(false)
   const [selectedOpponentId, setSelectedOpponentId] = useState(
-    initialData.opponents[0]?.id ?? "",
+    starting ? "opponent:reckless" : (initialData.opponents[0]?.id ?? ""),
   )
   const [selectedPresetId, setSelectedPresetId] = useState(
-    initialData.presets[0]?.id ?? "smoke-v1",
+    starting ? "smoke-v1" : (initialData.presets[0]?.id ?? "smoke-v1"),
   )
   // Restore only launch choices that are still available to this account.
   // Draft text, labels and notes never go into browser history.
@@ -314,7 +379,7 @@ export function WorkshopClient({
     launching: launchingTest,
   })
   const canLaunchTest = localPractice
-    ? practiceLaunch.enabled && !inFlight && editorReady
+    ? practiceLaunch.enabled && !quick && !inFlight && editorReady
     : Boolean(selectedRevision?.valid) && !launchingTest
   const checkerDiagnostics = displayedChecker?.diagnostics ?? []
   const validationIssues =
@@ -370,7 +435,7 @@ export function WorkshopClient({
     setChecker(null)
   }
 
-  const validateSource = async (nextSource = source) => {
+  const validateSource = async (nextSource = source, format = sourceFormat) => {
     window.clearTimeout(scheduledCheck.current)
     const request = ++validationRequest.current
     setChecking(true)
@@ -378,8 +443,8 @@ export function WorkshopClient({
     try {
       const response = await fetch("/api/workshop/validate", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: nextSource, sourceFormat }),
+        headers: accountHeaders,
+        body: JSON.stringify({ source: nextSource, sourceFormat: format }),
       })
       const body = (await response.json()) as {
         checker?: WorkshopCheckerResponse
@@ -399,7 +464,8 @@ export function WorkshopClient({
       setValidation(body.validation)
       setChecker(body.checker ?? null)
       setValidationSource(nextSource)
-      setValidationSourceFormat(sourceFormat)
+      setValidationSourceFormat(format)
+      return body.validation.valid
     } catch {
       if (request !== validationRequest.current) return
       setChecker(null)
@@ -570,8 +636,13 @@ export function WorkshopClient({
     set(value)
   }
 
-  const submitRevision = async () => {
-    if (!submitEnabled) {
+  const submitRevision = async (checked?: {
+    source: string
+    sourceFormat: WorkshopEditorSourceFormat
+    label: string
+    notes: string
+  }) => {
+    if (!checked && !submitEnabled) {
       return
     }
     const version = draftVersion.current
@@ -581,8 +652,8 @@ export function WorkshopClient({
     try {
       const response = await fetch("/api/workshop/revisions", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source, sourceFormat, label, notes }),
+        headers: accountHeaders,
+        body: JSON.stringify(checked ?? { source, sourceFormat, label, notes }),
       })
       const body = (await response.json()) as {
         error?: string
@@ -601,9 +672,14 @@ export function WorkshopClient({
       setSelectedRevisionId(body.revision.id)
       setValidation(body.validation ?? body.revision.validation)
       setChecker(null)
-      setValidationSource(source)
-      if (localPractice) setIsDirty(false)
+      setValidationSource(checked?.source ?? source)
+      setValidationSourceFormat(checked?.sourceFormat ?? sourceFormat)
+      if (localPractice) {
+        if (isDirty) draft.clear()
+        setIsDirty(false)
+      }
       setSubmitMessage("Revision submitted")
+      return body.revision
     } catch {
       if (version === draftVersion.current)
         setSubmitError("Could not submit the revision. Try again.")
@@ -794,10 +870,17 @@ export function WorkshopClient({
     }
   }
 
-  const launchTest = async () => {
-    if (!selectedRevision || !canLaunchTest) {
+  const launchTest = async (run?: {
+    revisionId: string
+    opponentId: string
+    presetId: string
+  }) => {
+    if (!run && (!selectedRevision || !canLaunchTest)) {
       return
     }
+    const revisionId = run?.revisionId ?? selectedRevision!.id
+    const presetId = run?.presetId ?? selectedPresetId
+    const opponentId = run?.opponentId ?? selectedOpponentId
     statusRequest.current++
     setReadFailures(0)
     setLaunchingTest(true)
@@ -805,11 +888,11 @@ export function WorkshopClient({
     try {
       const response = await fetch("/api/workshop/tests", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: accountHeaders,
         body: JSON.stringify({
-          revisionId: selectedRevision.id,
-          opponentId: selectedOpponentId,
-          presetId: selectedPresetId,
+          revisionId,
+          opponentId,
+          presetId,
         }),
       })
       const body = (await response.json()) as WorkshopTestSummary & {
@@ -823,24 +906,122 @@ export function WorkshopClient({
         setSolo((previous) =>
           [
             {
-              revisionId: selectedRevision.id,
-              arena:
-                selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross",
+              revisionId,
+              arena: presetId === "smoke-v1" ? "Smoke" : "Standard Cross",
               summary: body,
             },
             ...previous,
           ].slice(0, 12),
         )
       else setGauntlet(body)
+      return true
     } catch {
       setTestError(
-        "Could not confirm the launch. Check your connection and retry.",
+        "Could not confirm the launch. Reload history before retrying.",
       )
     } finally {
       setLaunchingTest(false)
     }
   }
 
+  const disabledRun =
+    !editorReady ||
+    checking ||
+    submitting ||
+    launchingTest ||
+    quick ||
+    !!inFlight
+  async function runDraft(useStarter = false) {
+    if (disabledRun || runningQuick.current) return
+    if (useStarter && (!contactExample || isDirty)) return
+    const input =
+      useStarter && contactExample
+        ? {
+            source: contactExample.source,
+            sourceFormat: "typescript" as const,
+            label: contactExample.name,
+            notes: "",
+          }
+        : { source, sourceFormat, label, notes }
+    const presetId = useStarter ? "smoke-v1" : selectedPresetId
+    const opponentId = useStarter ? "opponent:reckless" : selectedOpponentId
+    if (useStarter) {
+      replacePracticeDraft()
+      setSource(input.source)
+      setSourceFormat(input.sourceFormat)
+      setLabel(input.label)
+      setNotes("")
+      setSelectedOpponentId(opponentId)
+      setSelectedPresetId(presetId)
+    }
+    runningQuick.current = true
+    setQuick(true)
+    const version = draftVersion.current
+    try {
+      setQuickMessage("Validating in isolation…")
+      if (
+        !(await validateSource(input.source, input.sourceFormat)) ||
+        version !== draftVersion.current
+      ) {
+        setQuickMessage(
+          "Check the editor and validation messages before running.",
+        )
+        return
+      }
+      setQuickMessage("Saving an immutable revision…")
+      const revision = await submitRevision(input)
+      if (!revision || version !== draftVersion.current) {
+        setQuickMessage("Submission stopped. Check the revision panel.")
+        return
+      }
+      setQuickMessage("Queuing one Match…")
+      const ok = await launchTest({
+        revisionId: revision.id,
+        opponentId,
+        presetId,
+      })
+      setQuickMessage(ok ? "" : "Check Practice Match for the launch status.")
+    } finally {
+      setQuick(false)
+      runningQuick.current = false
+    }
+  }
+  const latest = solo[0]
+  const recentMatch = latest?.summary.matches[0]
+  const configure = (run: SoloRun) => {
+    setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
+    setSelectedOpponentId(
+      run.summary.matches[0]?.topPlayerId.endsWith("reckless")
+        ? "opponent:reckless"
+        : "opponent:cautious",
+    )
+  }
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!editorReady || opened.current) return
+    opened.current = true
+    const query = new URLSearchParams(window.location.search)
+    const id = query.get("edit")
+    if (!id) return
+    const run = initialSolo?.find((r) => r.summary.matches[0]?.matchId === id)
+    if (
+      !run ||
+      !accountHandle ||
+      !revisions.some((r) => r.id === run.revisionId)
+    ) {
+      setQuickMessage(
+        "This Match isn’t in your recent solo history. Choose a saved revision to practice.",
+      )
+      return
+    }
+    configure(run)
+    void loadRevisionSource(run.revisionId)
+    setQuickMessage(
+      query.has("rematch")
+        ? "Same setup selected. Run the saved version or make a change first."
+        : "Edit a copy, then run it against the same opponent.",
+    )
+  }, [editorReady])
   useEffect(() => {
     if (!testResult || readFailures < 0 || launchingTest) return
     const delay = getTestRefreshDelay(testResult, localPractice)
@@ -900,6 +1081,7 @@ export function WorkshopClient({
 
   return (
     <main
+      id={localPractice ? "private-workshop" : undefined}
       className={
         localPractice ? `workshop-shell ${styles.practice}` : "workshop-shell"
       }
@@ -914,6 +1096,92 @@ export function WorkshopClient({
           Validate and submit a revision, then choose it in the room.{" "}
           <a href={roomHref(room)}>Return to room</a>
         </p>
+      )}
+      {localPractice && accountHandle && contactExample && (
+        <section className={styles.first} aria-label="Solo practice">
+          <div>
+            <strong>
+              {inFlight
+                ? "Soldiers in play"
+                : recentMatch
+                  ? soloOutcome(recentMatch) + " · " + latest?.arena
+                  : "Your first Match"}
+            </strong>
+            {recentMatch && latest ? (
+              <p>
+                {recentMatch.topPlayerId.endsWith("reckless")
+                  ? "Reckless"
+                  : "Cautious"}{" "}
+                · Blue starts at the bottom and acts first.{" "}
+                {inFlight
+                  ? "This can take a minute. The replay will appear here."
+                  : recentMatch.status === "failed_system"
+                    ? "System failure. No result. Try again when the service recovers."
+                    : ""}
+              </p>
+            ) : (
+              <p>
+                Run Vanguard Pressure against Reckless on Smoke. We’ll validate
+                and save a TypeScript revision, then play one Match.
+              </p>
+            )}
+            {quickMessage && <p role="status">{quickMessage}</p>}
+            {draft.status && <p>{draft.status}</p>}
+          </div>
+          <div className={styles.links}>
+            {draft.saved && !isDirty && (
+              <>
+                <button
+                  disabled={disabledRun}
+                  onClick={() => {
+                    const item = draft.saved!
+                    onSourceChange(item.source)
+                    setSourceFormat(item.sourceFormat)
+                    setLabel(item.label)
+                    setNotes(item.notes)
+                    focusSource()
+                  }}
+                >
+                  Recover draft
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm("Discard the recovered draft?"))
+                      draft.clear()
+                  }}
+                >
+                  Discard draft
+                </button>
+              </>
+            )}
+            {recentMatch && canOpenReplay(recentMatch) && (
+              <a href={getReplayHref(recentMatch.matchId)}>
+                Watch latest Match →
+              </a>
+            )}
+            {!isDirty && (!recentMatch || starter) && (
+              <button
+                className="primary"
+                disabled={disabledRun}
+                onClick={() => void runDraft(true)}
+              >
+                Run Vanguard vs Reckless
+              </button>
+            )}
+            {latest && recentMatch && !isDirty && (
+              <button
+                disabled={disabledRun}
+                onClick={() => {
+                  configure(latest)
+                  void loadRevisionSource(latest.revisionId)
+                }}
+              >
+                Edit latest Strategy
+              </button>
+            )}
+            <a href="#strategy-source">Go to code</a>
+          </div>
+        </section>
       )}
       <div className="workshop-grid">
         <section className="workshop-center workshop-stack">
@@ -941,6 +1209,55 @@ export function WorkshopClient({
                 Validate source
               </button>
             </div>
+            {localPractice && accountHandle && (
+              <div className={styles.hint}>
+                {contactExample &&
+                  sourceFormat === "typescript" &&
+                  source === contactExample.source && (
+                    <>
+                      <strong>What if you race for the center?</strong>
+                      <span>
+                        Change centerBias from 1 to 8. The first Backstab might
+                        happen later. Compare both replays to find out.
+                      </span>
+                      <button
+                        disabled={quick || submitting}
+                        onClick={() => {
+                          const next = source.replace(
+                            '"centerBias": 1',
+                            '"centerBias": 8',
+                          )
+                          onSourceChange(next)
+                          setLabel("Vanguard · center 8")
+                          focusSource(
+                            next
+                              .slice(0, next.indexOf('"centerBias"'))
+                              .split("\n").length,
+                            17,
+                          )
+                        }}
+                      >
+                        Change centerBias to 8
+                      </button>
+                    </>
+                  )}
+                <button
+                  className="primary"
+                  disabled={disabledRun}
+                  onClick={() => void runDraft()}
+                >
+                  Save &amp; run ·{" "}
+                  {selectedOpponentId.endsWith("reckless")
+                    ? "Reckless"
+                    : "Cautious"}{" "}
+                  /{" "}
+                  {selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross"}
+                </button>
+                <span>
+                  Validates and submits the code below, then runs one Match.
+                </span>
+              </div>
+            )}
             {localPractice &&
               firstProblem &&
               !validationIsStale &&
@@ -963,7 +1280,7 @@ export function WorkshopClient({
                   <select
                     autoComplete="off"
                     value={sourceFormat}
-                    disabled={!editorReady || submitting}
+                    disabled={!editorReady || quick || submitting}
                     onChange={(event) => {
                       const starter = initialData.templates.find(
                         (item) => item.sourceFormat === event.target.value,
@@ -989,7 +1306,8 @@ export function WorkshopClient({
             )}
             {localPractice &&
               sourceFormat === "typescript" &&
-              contactExample && (
+              contactExample &&
+              (!accountHandle || source !== contactExample.source) && (
                 <div className="workshop-row">
                   <p className="workshop-muted">
                     {source === firstTemplate?.source
@@ -1000,8 +1318,14 @@ export function WorkshopClient({
                   </p>
                   <button
                     type="button"
-                    disabled={!editorReady || submitting}
-                    onClick={() => applyAdvanced(contactExample)}
+                    disabled={!editorReady || quick || submitting}
+                    onClick={() => {
+                      applyAdvanced(contactExample)
+                      if (accountHandle && !isDirty) {
+                        setSelectedOpponentId("opponent:reckless")
+                        setSelectedPresetId("smoke-v1")
+                      }
+                    }}
                   >
                     Load {contactExample.name}
                   </button>
@@ -1058,7 +1382,7 @@ export function WorkshopClient({
                     ref={sourceEditor}
                     className="editor-frame workshop-source"
                     aria-label="Strategy source"
-                    readOnly={!editorReady || submitting}
+                    readOnly={!editorReady || quick || submitting}
                     autoCapitalize="off"
                     autoCorrect="off"
                     autoComplete="off"
@@ -1656,7 +1980,9 @@ export function WorkshopClient({
               <input
                 value={label}
                 autoComplete="off"
-                disabled={localPractice && (!editorReady || submitting)}
+                disabled={
+                  localPractice && (!editorReady || quick || submitting)
+                }
                 onChange={(event) => editMetadata(setLabel, event.target.value)}
               />
             </label>
@@ -1665,7 +1991,9 @@ export function WorkshopClient({
               <textarea
                 value={notes}
                 autoComplete="off"
-                disabled={localPractice && (!editorReady || submitting)}
+                disabled={
+                  localPractice && (!editorReady || quick || submitting)
+                }
                 onChange={(event) => editMetadata(setNotes, event.target.value)}
               />
             </label>
@@ -1681,7 +2009,7 @@ export function WorkshopClient({
             {accountError ? <p role="alert">{accountError}</p> : null}
             <button
               className="primary"
-              disabled={!submitEnabled}
+              disabled={!submitEnabled || quick}
               type="button"
               onClick={() => void submitRevision()}
             >

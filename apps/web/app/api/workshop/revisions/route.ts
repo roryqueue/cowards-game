@@ -111,7 +111,12 @@ export async function GET(): Promise<Response> {
   const data = await workshopServer.getInitialData(owner.id)
   return Response.json(
     { revisions: data.revisions },
-    { headers: { "cache-control": "private, no-store" } },
+    {
+      headers: {
+        "cache-control": "private, no-store",
+        "x-workshop-account": owner.handle ?? "",
+      },
+    },
   )
 }
 
@@ -123,6 +128,9 @@ export async function POST(request: Request): Promise<Response> {
     )
   const owner = await workshopOwner()
   if (!owner) return workshopSignInRequired()
+  const expected = request.headers.get("x-workshop-account")
+  if (expected !== null && expected !== (owner.handle ?? ""))
+    return workshopSignInRequired()
   const body = await readWriteBody(request, "compiler", owner.id)
   if (body instanceof Response) return body
   if (
