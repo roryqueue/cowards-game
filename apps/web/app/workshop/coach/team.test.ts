@@ -8,15 +8,26 @@ const data = firstRecording(undefined, "trained")
 if (data.status !== "ready") throw Error()
 const [revision, opponentRevisionId] =
   data.projection.reproducibility.strategyRevisionIds
-const run = {
-  revisionId: revision,
+const run: SoloRun = {
+  revisionId: revision!,
   arena: "Smoke",
   summary: {
     status: "complete",
-    opponentRevisionId,
-    matches: [{ ...data.metadata, hasReplay: true }],
+    matchSetId: "test",
+    matchCount: 1,
+    scoring: { complete: true, degraded: false, rankings: [] },
+    opponentRevisionId: opponentRevisionId!,
+    matches: [
+      {
+        matchId: data.metadata.matchId,
+        bottomPlayerId: data.metadata.bottomPlayerId,
+        topPlayerId: data.metadata.topPlayerId,
+        status: "complete",
+        hasReplay: true,
+      },
+    ],
   },
-} as SoloRun
+}
 const record = evidence(data, run)!
 const other = revision!.slice(0, -4) + "abcd"
 const ids = new Set([revision!, other])

@@ -1329,6 +1329,7 @@ export function WorkshopClient({
             </div>
           </div>
           <div className={styles.links}>
+            <a href="/workshop/coach">Coach your team →</a>
             {draft.saved && !isDirty && (
               <>
                 <button

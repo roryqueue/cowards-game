@@ -124,7 +124,7 @@ export function Proposal({
         <button
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(text)
+              await window.navigator.clipboard.writeText(text)
               setCopy("Copied")
             } catch {
               setCopy("Select the preview and copy it manually.")

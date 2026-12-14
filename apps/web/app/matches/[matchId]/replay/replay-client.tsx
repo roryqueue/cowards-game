@@ -37,7 +37,7 @@ import { Scenery } from "./scenery.js"
 import { presentation } from "./presentation.js"
 import { usePresentation, Scoreboard } from "./presentation-controls.js"
 import { activeCounts, caption, type Exchange } from "./exchanges.js"
-import { StoryPanel } from "./story-panel.js"
+import { StoryPanel, coachHref } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
 import type { PracticeReview } from "./practice-review.js"
 import { ReplayBoard } from "./replay-board.js"
@@ -492,6 +492,22 @@ export function ReplayClient({
               <a href={"?sequence=" + selectedEntry.sequence}>
                 Link to #{selectedEntry.sequence}
               </a>
+              {!sample &&
+                data.metadata.matchId.startsWith(
+                  "match:match-set:workshop:practice:",
+                ) &&
+                data.metadata.matchId.split(":").length === 6 &&
+                story.visible.has(selectedIndex) &&
+                selectedEntry.privacy === "public" && (
+                  <a
+                    href={coachHref(
+                      data.metadata.matchId,
+                      selectedEntry.sequence,
+                    )}
+                  >
+                    Coach this moment
+                  </a>
+                )}
             </div>
           )}
           <div

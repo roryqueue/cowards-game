@@ -64,6 +64,11 @@ export function LocalContests({ handle, revisions }: Props) {
   const [capacity, setCapacity] = useState(2)
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id")
+    const preferred = new URLSearchParams(window.location.search).get(
+      "revision",
+    )
+    if (!id && preferred && revisions.some((r) => r.id === preferred))
+      setRevision(preferred)
     setTarget(id ?? "")
     let active = true
     let timer: number

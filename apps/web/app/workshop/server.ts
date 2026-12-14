@@ -1,3 +1,4 @@
+import type { Notebook } from "./coach/team.js"
 import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { createDatabasePool } from "@cowards/persistence/db"
 import {
@@ -238,18 +239,14 @@ export const readNotebook = (owner: string) =>
   withDatabasePool(async (pool) => {
     const { rows } = await pool.query<{
       version: number
-      notebook: import("./coach/team.js").Notebook
+      notebook: Notebook
     }>("select version, notebook from local_coaching where owner_id=$1", [
       owner,
     ])
     return rows[0] ?? { version: 0, notebook: null }
   })
 
-export const saveNotebook = (
-  owner: string,
-  version: number,
-  book: import("./coach/team.js").Notebook,
-) =>
+export const saveNotebook = (owner: string, version: number, book: Notebook) =>
   withDatabasePool(async (pool) => {
     const result =
       version === 0

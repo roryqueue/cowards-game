@@ -3,6 +3,11 @@ import { stats, type Story, type Moment } from "./match-story.js"
 import type { ReplayReadyDto } from "../../types.js"
 import styles from "./practice-review.module.css"
 
+export function coachHref(id: string, sequence: number) {
+  return (
+    "/workshop/coach?match=" + encodeURIComponent(id) + "&sequence=" + sequence
+  )
+}
 export function StoryPanel({
   story,
   data,
@@ -60,6 +65,19 @@ export function StoryPanel({
                 <div>
                   <button onClick={() => jump(m, true)}>Before</button>{" "}
                   <button onClick={() => jump(m, false)}>Event</button>
+                  {!sample &&
+                    !isDuelMatchId(data.metadata.matchId) &&
+                    parsePracticeSeriesMatchId(data.metadata.matchId) ===
+                      null && (
+                      <a
+                        href={coachHref(
+                          data.metadata.matchId,
+                          data.timeline[m.index]!.sequence,
+                        )}
+                      >
+                        Coach this event
+                      </a>
+                    )}
                 </div>
               </div>
             ))}

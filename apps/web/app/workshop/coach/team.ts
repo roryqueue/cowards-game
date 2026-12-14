@@ -84,8 +84,7 @@ export function applyCommand(
       !moment ||
       !measure ||
       !run ||
-      run.opening.revision !== book.current ||
-      book.candidate
+      run.opening.revision !== book.current
     )
       return null
     return {
