@@ -183,7 +183,15 @@ for (const model of models.slice(1)) {
     }
     counts[reason] = (counts[reason] ?? 0) + 1
   }
+  const delta = matched.map(
+    (group) => group[models.indexOf(model)].variety - group[0].variety,
+  )
   console.log("first fork vs JSON", model, counts)
+  console.log("matched variety vs JSON", model, {
+    higher: delta.filter((d) => d > 0).length,
+    equal: delta.filter((d) => d === 0).length,
+    lower: delta.filter((d) => d < 0).length,
+  })
 }
 console.log("attempts", rows.size, "complete starts", common.length)
 for (const [key, row] of rows)
