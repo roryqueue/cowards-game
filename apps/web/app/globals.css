@@ -2206,6 +2206,11 @@ textarea.workshop-source {
   }
 }
 
+/* Keep coaching feedback visible while the proposal is in view. */
+.site-shell:has([data-coaching]) .site-header {
+  position: static;
+}
+
 /* Replay cabinet. Keep the canvas projection identical between art presets. */
 .replay-settings,
 .replay-settings label,

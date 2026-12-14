@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Diff } from "../source-tools.js"
 import { settingsForRevision } from "../local-draft.js"
 import { usePrivateDraft } from "../private-draft.js"
@@ -27,6 +27,7 @@ export function Proposal({
   const [source, setSource] = useState("")
   const [error, setError] = useState("")
   const [include, setInclude] = useState(false)
+  const proposalPanel = useRef<HTMLDetailsElement>(null)
   const [paste, setPaste] = useState("")
   const [copy, setCopy] = useState("")
   const [choice, setChoice] = useState("")
@@ -60,6 +61,12 @@ export function Proposal({
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
   }, [paste])
+  // Reveal a recovered draft once the source loads. Keep the panel open
+  // when the owner discards it so the next paste stays in reach.
+  useEffect(() => {
+    if (source && draft.saved && !paste && proposalPanel.current)
+      proposalPanel.current.open = true
+  }, [source, draft.saved, paste])
   if (error) return <p role="alert">{error}</p>
   if (!source) return <p>Reading your saved Strategy…</p>
   const options = tactics(format, source, examples)
@@ -135,7 +142,7 @@ export function Proposal({
         </button>{" "}
         <span role="status">{copy}</span>
       </details>
-      <details open={!options.length || !!paste || !!draft.saved || undefined}>
+      <details ref={proposalPanel} open={!options.length || undefined}>
         <summary>Paste a proposed revision · {format}</summary>
         <p>
           Use the full file. This draft is separate from the Workshop editor.

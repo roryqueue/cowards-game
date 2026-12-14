@@ -286,7 +286,7 @@ export function Coach({
       : rematchNotice(baseline, opponents)
     : "The original Match is outside your recent solo history."
   return (
-    <main className={s.page}>
+    <main className={s.page} data-coaching>
       <nav className={s.row}>
         <a href="/workshop">← Strategy Workshop</a>
         <small>Private · @{handle} · Unranked</small>
