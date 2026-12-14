@@ -1,0 +1,239 @@
+import assert from "node:assert/strict"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { gunzipSync } from "node:zlib"
+import { decisions, metrics } from "../counterplay/evidence.mjs"
+import { digest } from "../counterplay/schedule.mjs"
+import { dir, groups, original, orders, setups } from "./design.mjs"
+
+const read = (file) => JSON.parse(readFileSync(file))
+const attempts = [],
+  complete = []
+const start = Number(readFileSync(dir + "/start"))
+let end = start
+function inspect(row) {
+  const { key, match, setup, slot } = row
+  const stem = dir + "/" + key
+  const record = { key, matchId: match.matchId }
+  attempts.push(record)
+  if (!existsSync(stem + ".json")) {
+    record.status = "missing"
+    return
+  }
+  const reservation = read(stem + ".json")
+  assert.deepEqual(reservation.match, match)
+  assert.equal(reservation.setupHash, setup.hash)
+  if (existsSync(stem + ".json.error")) {
+    record.status = "system"
+    return
+  }
+  const status = existsSync(stem + ".violation") ? "violation" : "ok"
+  if (!existsSync(stem + "." + status)) {
+    record.status = "unfinished"
+    return
+  }
+  const { hash, violations, end: done } = read(stem + "." + status)
+  end = Math.max(end, done)
+  const raw = gunzipSync(readFileSync(stem + ".gz"))
+  assert.equal(hash, digest(raw))
+  const c = JSON.parse(raw)
+  assert.equal(c.reproducibility.matchId, match.matchId)
+  assert.equal(
+    violations,
+    c.events.filter((e) => e.type === "RUNTIME_VIOLATION").length,
+  )
+  Object.assign(record, { status, hash, violations })
+  if (violations) return
+  const o = c.events.at(-1).payload
+  assert(["WIN", "DRAW"].includes(o.type))
+  const result =
+    o.type === "DRAW" ? "D" : o.winnerPlayerId === "player:duel:a" ? "W" : "L"
+  record.result = result
+  const calls = decisions(c, row)
+  const { pushes, blocked, backstab, noAdvance, contraction } = metrics(
+    c,
+    calls,
+  )
+  let repeats = 0,
+    failed = 0,
+    holds = 0,
+    edgeLoss = 0
+  const prior = new Map(),
+    routes = new Map(),
+    exits = new Set()
+  for (const d of calls) {
+    const last = prior.get(d.soldier)
+    if (["MOVE_BLOCKED", "PUSH_BLOCKED"].includes(d.effect)) {
+      failed++
+      if (
+        last &&
+        last.phase === d.phase &&
+        last.round === d.round &&
+        last.cycle + 1 === d.cycle &&
+        last.x === d.x &&
+        last.y === d.y &&
+        last.direction === d.direction &&
+        ["MOVE_BLOCKED", "PUSH_BLOCKED"].includes(last.effect)
+      )
+        repeats++
+    }
+    prior.set(d.soldier, d)
+    if (d.type === "TURN" && d.direction === d.facing) holds++
+    if (
+      d.phase === 1 &&
+      !routes.has(d.soldier) &&
+      ["MOVE_ADVANCED", "PUSH_RESOLVED"].includes(d.effect) &&
+      (d.soldier.startsWith("bottom")
+        ? d.y === 6 && d.toY === 5
+        : d.y === 5 && d.toY === 6)
+    )
+      routes.set(d.soldier, d.x)
+  }
+  for (const e of c.events) {
+    if (!["SOLDIER_STONED", "SOLDIER_FELL"].includes(e.type)) continue
+    const { soldierId, reason } = e.payload
+    if (
+      !exits.has(soldierId) &&
+      reason === "BOARD_CONTRACTION" &&
+      e.context.phaseNumber === 1 &&
+      /[18]$/.test(soldierId)
+    )
+      edgeLoss++
+    exits.add(soldierId)
+  }
+  const first = calls.findIndex((d) => d.contact) + 1
+  const xs = [...routes.values()]
+  return {
+    result,
+    first,
+    stats: {
+      bottom: Number(o.winnerPlayerId === slot.bottomPlayerId),
+      initiative: Number(o.winnerPlayerId === slot.initialInitiativePlayerId),
+      draws: Number(result === "D"),
+      pushes,
+      blocked,
+      backstab,
+      noAdvance,
+      contraction,
+      edgeLoss,
+      failed,
+      repeats,
+      holds,
+      calls: calls.length,
+      center: xs.filter((x) => x === 5 || x === 6).length,
+      outside: xs.filter((x) => x <= 2 || x >= 9).length,
+    },
+    trace: calls.map((d) => d.stamp),
+    key,
+  }
+}
+for (const group of groups) {
+  const matches = group.map(inspect)
+  if (matches.every(Boolean)) complete.push(matches)
+}
+const summary = {}
+for (const [i, s] of setups.entries()) {
+  const games = complete.map((g) => g[i])
+  if (!games.length) break
+  const stats = Object.fromEntries(
+    Object.keys(games[0].stats).map((k) => [
+      k,
+      games.reduce((sum, g) => sum + g.stats[k], 0),
+    ]),
+  )
+  const contacts = games
+    .map((g) => g.first)
+    .filter(Boolean)
+    .sort((a, b) => a - b)
+  const mid = (contacts.length - 1) / 2
+  const series = {}
+  for (const { key, result } of games) {
+    const [a, b, n] = key.split("-")
+    const line = (series[a + "-" + b] ??= Array(4).fill("·"))
+    line[n] = result
+  }
+  summary[s.key] = {
+    ...stats,
+    contactStarts: contacts.length,
+    median: contacts.length
+      ? (contacts[Math.floor(mid)] + contacts[Math.ceil(mid)]) / 2
+      : null,
+    series: Object.fromEntries(
+      Object.entries(series).map(([k, v]) => [k, v.join("")]),
+    ),
+  }
+}
+const comparisons = {}
+for (const [i, j] of [
+  [0, 1],
+  [2, 3],
+  [0, 2],
+  [1, 3],
+  [0, 3],
+]) {
+  let changed = 0,
+    reversals = 0,
+    different = 0
+  for (const group of complete) {
+    const a = group[i],
+      b = group[j]
+    if (a.result !== b.result) {
+      changed++
+      if (![a.result, b.result].includes("D")) reversals++
+    }
+    if (
+      a.trace.length !== b.trace.length ||
+      a.trace.some((t, k) => t !== b.trace[k])
+    )
+      different++
+  }
+  comparisons[setups[i].key + " to " + setups[j].key] = {
+    different,
+    changed,
+    reversals,
+  }
+}
+const repeats = []
+for (const a of attempts) {
+  const file = dir + "/" + a.key + ".identical"
+  if (!existsSync(file)) continue
+  const check = read(file)
+  assert.equal(a.hash, check.hash)
+  repeats.push(a.key)
+  end = Math.max(end, check.end)
+}
+const counts = {}
+for (const a of attempts) counts[a.status] = (counts[a.status] ?? 0) + 1
+const results = {
+  counts,
+  completeGroups: complete.length,
+  repeats,
+  elapsedSeconds: Math.ceil((end - start) / 1000),
+  summary,
+  comparisons,
+}
+console.log(JSON.stringify(results, null, 2))
+const manifest = {
+  ...results,
+  hashes: original.hashes[orders],
+  orders,
+  visibility: "stone-cover-v1",
+  starts: original.starts,
+  setupHashes: Object.fromEntries(setups.map((s) => [s.key, s.hash])),
+  columns: [
+    "key",
+    "matchId",
+    "status",
+    "result",
+    "violations",
+    "chronicleSha256",
+  ],
+  attempts: attempts.map((a) => [
+    a.key,
+    a.matchId,
+    a.status,
+    a.result,
+    a.violations,
+    a.hash,
+  ]),
+}
+writeFileSync(dir + "/results.json", JSON.stringify(manifest, null, 2) + "\n")
