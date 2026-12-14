@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef } from "react"
 import {
   Application,
+  Ticker,
   Container as PixiContainer,
   Graphics,
   Text,
@@ -663,6 +664,8 @@ const renderBoard = (
     child.destroy({ children: true })
   }
   app.stage.addChild(root)
+  // Service deferred Pixi housekeeping on redraw, including after an idle tab.
+  if (!Ticker.system.started) Ticker.system.update()
   app.render()
 }
 
@@ -723,6 +726,7 @@ export function ReplayBoard({
       // Let cleanup cancel the first init before Pixi owns a WebGL context.
       await Promise.resolve()
       if (destroyed) return
+      const firstRenderer = Ticker.system.count === 0
       await app.init({
         autoStart: false,
         antialias: true,
@@ -737,6 +741,10 @@ export function ReplayBoard({
         app.destroy({ removeView: false }, { children: true })
         return
       }
+      // autoStart controls the application ticker. Pixi also registers two
+      // system callbacks (scheduler and synthetic pointer motion). We use
+      // static hit targets. Don't stop the clock if another renderer uses it.
+      if (firstRenderer && Ticker.system.count === 2) Ticker.system.stop()
       assets.current = new ArcadeAssets()
       appRef.current = app
       app.canvas.setAttribute("aria-label", "Replay board canvas")

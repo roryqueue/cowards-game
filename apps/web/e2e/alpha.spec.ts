@@ -1062,6 +1062,26 @@ test("public Arcade exchanges stay in sync with Classic, manual seeks and motion
   await expect(page.getByText("Blue wins", { exact: true })).not.toBeVisible()
   await button("Classic").click()
   await expectFullStart(page)
+  // With the automatic Pixi ticker disabled a settled compiled board has
+  // no frame loop. Development tooling can schedule unrelated frames.
+  if (process.env.COWARDS_LOCAL_SERVE === "1") {
+    await expect(canvas).toHaveAttribute("data-animating", "false")
+    const requests = await page.evaluate(async () => {
+      const original = window.requestAnimationFrame
+      let count = 0
+      window.requestAnimationFrame = (fn) => {
+        count++
+        return original.call(window, fn)
+      }
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 350))
+        return count
+      } finally {
+        window.requestAnimationFrame = original
+      }
+    })
+    expect(requests).toBeLessThan(3)
+  }
   await page.emulateMedia({ reducedMotion: "reduce" })
   await button("First Push").click()
   await button("See before").click()
