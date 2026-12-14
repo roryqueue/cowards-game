@@ -147,7 +147,11 @@ describe("loopback practice runtime", () => {
           checkStructuredOpening,
         )
       expect(opening("{targetY:11,signal:15,targetX:2}").ok).toBe(true)
+      expect(opening("{targetX:11,targetY:0,signal:0}").ok).toBe(true)
       for (const bad of [
+        "{targetX:12,targetY:0,signal:1}",
+        "{targetX:5,targetY:-1,signal:1}",
+        "{targetX:5,targetY:5,signal:-1}",
         "{targetX:5,targetY:5,signal:4,hidden:1}",
         "{targetX:5,targetY:5,signal:16}",
         "null",
