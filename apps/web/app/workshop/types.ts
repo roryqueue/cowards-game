@@ -122,6 +122,7 @@ export type WorkshopInitialData = WorkshopSnapshot & {
 }
 
 export interface WorkshopSubmitRequest {
+  orderContract?: import("@cowards/spec").LocalOrderContract | undefined
   source: string
   sourceFormat?: StrategyArtifactSourceFormat | undefined
   runtime?: StrategyRevision["runtime"] | undefined

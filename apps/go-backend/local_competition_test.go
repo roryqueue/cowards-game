@@ -159,3 +159,34 @@ func TestLocalWorkshopAccountEligibility(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalWorkshopRoomContract(t *testing.T) {
+	ctx := t.Context()
+	w := setupCompetition(t)
+	for i := 1; i <= 2; i++ {
+		if _, err := w.pool.Exec(ctx, `insert into strategy_revisions(id,strategy_id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,locked_at)
+ select $1,strategy_id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata,now() from strategy_revisions where id=$2`, fmt.Sprintf("revision:structured-v1:%d", i), fmt.Sprintf("rev%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, err := w.enterLocal(ctx, "user:p1", localEntryRequest{Action: "create", Name: "Orders", Arena: "arena:smoke:v1", Capacity: 2, Revision: "revision:structured-v1:1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	join := localEntryRequest{Action: "join", ID: id, Revision: "rev2"}
+	if _, err = w.enterLocal(ctx, "user:p2", join); !errors.Is(err, errLocalEntry) {
+		t.Fatalf("mixed entry: %v", err)
+	}
+	events, err := w.competitions(ctx, id)
+	if err != nil || len(events) != 1 || events[0].Orders != "structured-v1" || len(events[0].Players) != 1 || len(events[0].Matches) != 0 {
+		t.Fatal("mixed entry changed the room", events, err)
+	}
+	join.Revision = "revision:structured-v1:2"
+	if _, err = w.enterLocal(ctx, "user:p2", join); err != nil {
+		t.Fatal(err)
+	}
+	events, err = w.competitions(ctx, id)
+	if err != nil || len(events[0].Matches) != 4 {
+		t.Fatal("missing structured exhibition", err)
+	}
+}

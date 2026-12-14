@@ -240,7 +240,7 @@ export async function readRecentSolo(
 
 const isLocalRevision = (id: unknown): id is string =>
   typeof id === "string" &&
-  /^strategy-revision:workshop:(typescript|python|rust|zig):[0-9a-f]{64}$/.test(
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?[0-9a-f]{64}$/.test(
     id,
   )
 

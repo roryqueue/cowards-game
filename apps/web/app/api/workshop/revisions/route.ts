@@ -1,3 +1,4 @@
+import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
 import { readWriteBody } from "../../../../lib/local-write.js"
 import { Buffer } from "node:buffer"
 import {
@@ -157,6 +158,15 @@ export async function POST(request: Request): Promise<Response> {
     )
   }
 
+  if (
+    body.orderContract !== undefined &&
+    body.orderContract !== "json-v1" &&
+    !(body.orderContract === "structured-v1" && localWorkshopEnabled())
+  )
+    return Response.json(
+      { error: "Unsupported order format." },
+      { status: 400 },
+    )
   const sourceFormat = body.sourceFormat ?? "typescript"
   if (Buffer.byteLength(body.source) > STRATEGY_SOURCE_BYTES)
     return Response.json(
@@ -181,6 +191,9 @@ export async function POST(request: Request): Promise<Response> {
         source: body.source,
         sourceFormat,
         ...runtimeValidation,
+        ...(body.orderContract === "structured-v1"
+          ? { orderContract: body.orderContract }
+          : {}),
         ...(typeof body.label === "string" ? { label: body.label } : {}),
         ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
       } satisfies WorkshopSubmitRequest,

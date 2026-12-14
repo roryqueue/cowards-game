@@ -14,6 +14,7 @@ interface Game {
   attempt: number
 }
 interface Contest {
+  orderContract: string
   id: string
   name: string
   capacity: number
@@ -198,7 +199,10 @@ export function LocalContests({ handle, revisions }: Props) {
                 >
                   {revisions.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.label}
+                      {r.label} ·{" "}
+                      {r.id.includes(":structured-v1:")
+                        ? "Structured orders"
+                        : "JSON"}
                     </option>
                   ))}
                 </select>
@@ -289,12 +293,15 @@ export function LocalContests({ handle, revisions }: Props) {
         ).length
         const complete = matches.filter((m) => m.status === "complete").length
         const member = event.players.some((p) => p.handle === handle)
+        const structured = event.orderContract === "structured-v1"
+        const compatible = structured === revision.includes(":structured-v1:")
         const open = event.capacity > event.players.length
         return (
           <section className="app-panel" key={event.id}>
             <div className="app-section-header">
               <div>
                 <p className="workshop-muted">
+                  {structured ? "Structured orders" : "JSON"} ·{" "}
                   {arenaName(event.arena)} ·{" "}
                   {event.capacity === 2 ? "Exhibition" : "Round robin"} ·{" "}
                   {event.players.length} / {event.capacity} players
@@ -305,11 +312,17 @@ export function LocalContests({ handle, revisions }: Props) {
               </div>
               <div className="app-actions">
                 {!focused && <a href={href(event.id)}>View room</a>}
+                {open && revision && !member && !compatible && (
+                  <p>
+                    Choose a {structured ? "Structured orders" : "JSON"}{" "}
+                    revision to join.
+                  </p>
+                )}
                 {open && revision && !member && (
                   <button
                     type="button"
                     className="primary"
-                    disabled={busy}
+                    disabled={busy || !compatible}
                     onClick={() =>
                       void submit({ action: "join", id: event.id, revision })
                     }

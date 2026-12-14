@@ -16,6 +16,7 @@ import (
 
 // No deployment credentials or counted tables are used by this build.
 type localEvent struct {
+	Orders    string          `json:"orderContract"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Arena     string          `json:"arena"`
@@ -162,7 +163,9 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
     where r.id=$3 and s.owner_user_id=$4 and s.id=$5 and r.locked_at is not null
     and r.metadata->'tags' @> '["local-practice"]'::jsonb and r.validation->>'valid'='true'
     and r.runtime#>>'{language,id}' in ('typescript','python','rust','zig')
-    and r.runtime->>'abiVersion'=$6`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI)
+    and r.runtime->>'abiVersion'=$6
+    and not exists (select 1 from local_entries x where x.event_id=$1
+      and (position(':structured-v1:' in x.revision_id)>0) <> (position(':structured-v1:' in r.id)>0))`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI)
 		if e != nil {
 			return "", e
 		}
@@ -298,6 +301,9 @@ func (w *localWorkshop) competitions(ctx context.Context, id string) ([]localEve
 		e.Players, err = pgx.CollectRows(rows, pgx.RowToStructByPos[localSeat])
 		if err != nil {
 			return nil, err
+		}
+		if len(e.Players) > 0 {
+			e.Orders = localOrders(e.Players[0].Revision)
 		}
 		if len(e.Players) == e.Capacity {
 			if err = e.results(ctx, tx); err != nil {

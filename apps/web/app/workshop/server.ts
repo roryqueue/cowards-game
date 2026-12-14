@@ -158,6 +158,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
       const revision = revisionBuilder(
         {
           source: request.source,
+          orderContract: request.orderContract,
           sourceFormat,
           runtime: request.runtime,
           validation,
