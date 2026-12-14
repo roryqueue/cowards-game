@@ -18,7 +18,9 @@ The [replay handoff](v2.1.md) is implemented locally. [Watch the Smoke exchange]
 
 ## v2.2 · Arena and formation experiments
 
-The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wide Flanks trials](v2.2-flanks.md), [wall trials](v2.2-wall.md) and [Turning Pockets with Latch](v2.2-turns.md) are complete. Keep Turning Pockets for author trials, the original four-wide wall as a control and two-wide for routing tests. Test a Latch revision against Scout and Local. Prioritize empty Wings for spectators and Split Posts for an author trial against Local. Retain Wide Flanks as a counterplay challenge. Drop Deep Posts and keep the original Gates layouts as routing tests. Reserve separate unseen layouts for evaluation. No promotion is scheduled.
+The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wide Flanks trials](v2.2-flanks.md), [wall trials](v2.2-wall.md) and [Turning Pockets with Latch](v2.2-turns.md) are complete. Work is paused.
+
+**[Turning Pockets is first for author testing](v2.2-turns.md#next-author-trial)** with the original four-wide wall as the control. Split Posts is second. Keep empty Wings first for spectators and two-wide for routing tests. Retain Wide Flanks as a counterplay challenge. Drop Deep Posts and keep the original Gates layouts as routing tests. Reserve separate unseen layouts for evaluation. No promotion is scheduled.
 
 ## 1. Test the first two revisions
 
