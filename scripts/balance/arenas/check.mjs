@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { findBackstabPairs, isWithinBounds, resolveMove } from "@cowards/engine"
+import {
+  findBackstabPairs,
+  isWithinBounds,
+  resolveBackstabBoundary,
+  resolveMove,
+} from "@cowards/engine"
 import { CANONICAL_ARENA_CATALOG_V1_37 as official } from "@cowards/spec"
 import { admitPractice } from "../../../apps/runtime-service/src/local.ts"
 const { createCandidateInitialGameStateV119: create } = await import(
@@ -324,6 +329,54 @@ if (process.argv.includes("--recordings")) {
             Buffer.from(JSON.stringify(c)),
           ),
         )
+      },
+    )
+  const wallTrade = matrix.find((r) => r.key === "scout-local-1-gap4")
+  if (wallTrade)
+    test(
+      "Orange 7 can punish every immediate Advance at both openings",
+      { skip: !existsSync(stemFor(wallTrade) + ".ok") },
+      () => {
+        const { replay } = verify(wallTrade)
+        const attackerId = "top-soldier-7"
+        // Keep the intervening moves and Orange's reply fixed. These are
+        // movement probes only. No Strategy runs and no later score is inferred.
+        for (const [n, victimId, options, other, dir] of [
+          [1393, "bottom-soldier-3", ["RIGHT"], "top-soldier-1", "DOWN"],
+          [
+            1615,
+            "bottom-soldier-2",
+            ["RIGHT", "DOWN"],
+            "bottom-soldier-7",
+            "RIGHT",
+          ],
+        ]) {
+          const board = replay.states[n - 1].board
+          assert(!resolveMove(board, attackerId, "DOWN").advanced)
+          const step = (b, id, d) => {
+            const move = resolveMove(b, id, d)
+            assert(move.advanced)
+            return resolveBackstabBoundary(move.state, "cycle-end").state
+          }
+          assert.deepEqual(
+            ["LEFT", "RIGHT", "UP", "DOWN"].filter(
+              (d) => resolveMove(board, victimId, d).advanced,
+            ),
+            options,
+          )
+          for (const d of options) {
+            const next = step(step(board, victimId, d), other, dir)
+            if (d === "RIGHT") {
+              const seq = n === 1393 ? 1405 : 1626
+              assert.deepEqual(next.soldiers, replay.states[seq].board.soldiers)
+            }
+            const reply = resolveMove(next, attackerId, "DOWN")
+            assert(reply.advanced)
+            assert.deepEqual(findBackstabPairs(reply.state), [
+              { attackerId, victimId },
+            ])
+          }
+        }
       },
     )
   // Hold the reconstructed position fixed and substitute only the original
