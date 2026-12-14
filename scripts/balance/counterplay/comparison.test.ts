@@ -89,3 +89,44 @@ test.each(["UNKNOWN", "TERRAIN_STONE", "WALL"])(
     expect(d.contact).toBe(true)
   },
 )
+
+test("a repeated direction counts only within the same stationary Activation", () => {
+  const cells = Array.from({ length: 25 }, (_, i) => ({
+    dx: (i % 5) - 2,
+    dy: Math.floor(i / 5) - 2,
+    absoluteX: i % 5,
+    absoluteY: Math.floor(i / 5),
+    contents: "EMPTY",
+    facing: "DOWN",
+  }))
+  cells[13]!.contents = "ENEMY_ACTIVE"
+  cells[14]!.contents = "UNKNOWN"
+  const events = [0, 1, 2].flatMap((i) => {
+    const context = {
+      soldierId: "top-soldier-1",
+      activationId: i < 2 ? "1:1:1" : "1:2:1",
+      actingPlayerId: "player:duel:b",
+      cycleIndex: i % 2,
+    }
+    return [
+      { type: "AWARENESS_GRID_OBSERVED", context, privateRef: "view" },
+      {
+        type: "ACTION_EMITTED",
+        context,
+        sequence: 3 * i + 1,
+        payload: { action: { type: "MOVE", direction: "RIGHT" } },
+      },
+      { type: "PUSH_BLOCKED" },
+    ]
+  })
+  const actions = decisions(
+    {
+      events,
+      private: {
+        byPlayerId: { "player:duel:b": { view: { awarenessGrid: { cells } } } },
+      },
+    },
+    { b: "local", arm: "F" },
+  )
+  expect(actions.filter((d) => d.repeatBlock).map((d) => d.seq)).toEqual([4])
+})
