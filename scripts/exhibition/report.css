@@ -1,0 +1,145 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #131222;
+  color: #faf7ee;
+  font:
+    16px/1.48 system-ui,
+    sans-serif;
+  max-width: 980px;
+  margin: auto;
+  padding: clamp(14px, 4vw, 38px);
+}
+header {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #4d4567;
+  padding-bottom: 15px;
+}
+header span,
+p,
+small {
+  color: #c0bad7;
+}
+h1,
+h2 {
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+h1 {
+  font-size: clamp(32px, 5vw, 54px);
+  margin: 32px 0 14px;
+}
+h2 {
+  margin: 36px 0 14px;
+  font-size: 24px;
+}
+a {
+  color: #80e5ff;
+  text-underline-offset: 4px;
+  font-weight: 650;
+}
+a:hover,
+a:focus,
+b {
+  color: #ffda77;
+}
+table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  border-bottom: 1px solid #443f5c;
+  padding: 12px 9px;
+}
+th {
+  font-size: 0.85em;
+  color: #bbb4d0;
+}
+td b {
+  white-space: nowrap;
+  display: inline-block;
+}
+@media (max-width: 620px) {
+  table {
+    font-size: 13px;
+  }
+  td,
+  th {
+    padding: 10px 4px;
+  }
+  header {
+    font-size: 10px;
+  }
+  h2 {
+    font-size: 21px;
+  }
+}
+h3 {
+  margin: 12px 0;
+  font-size: 19px;
+}
+.columns,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 22px;
+}
+.cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.columns section,
+article,
+.warning {
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: #24213a;
+  overflow-wrap: anywhere;
+}
+article {
+  border-top: 3px solid #6bc7ef;
+  font-size: 15px;
+}
+article:first-child {
+  border-color: #ffad6c;
+}
+article p {
+  margin: 10px 0;
+}
+.game {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid #45405c;
+}
+.game strong {
+  color: #ffda77;
+}
+.warning {
+  border: 2px solid #ffad6c;
+}
+summary {
+  color: #80e5ff;
+  cursor: pointer;
+}
+details {
+  margin: 10px 0 26px;
+}
+@media (max-width: 760px) {
+  .cards,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  body {
+    overflow-wrap: anywhere;
+  }
+}

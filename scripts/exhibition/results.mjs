@@ -1,0 +1,177 @@
+import assert from "node:assert/strict"
+import { existsSync, readFileSync } from "node:fs"
+import { game } from "../balance/arenas/frames.mjs"
+import { studySprites } from "../balance/arenas/sprites.mjs"
+import { matrix, protocol, soldiers } from "./design.mjs"
+import { read } from "./session.mjs"
+import { verify, rawBytes, rawPath } from "./evidence.mjs"
+
+export const arenas = ["smoke", "standard-cross"]
+export const arenaName = (arena) =>
+  arena === "smoke" ? "Smoke" : "Standard Cross"
+export const condition = (row) =>
+  (row.bottom === row.a ? "Blue" : "Orange") +
+  " · " +
+  (row.slot.initialInitiativePlayerId === "player:duel:a" ? "first" : "second")
+export const points = { W: 1, D: 0.5, L: 0 }
+export function score(rows, reverse = false) {
+  if (
+    rows.length !== 4 ||
+    rows.some((r) => r.status !== "ok" || !Object.hasOwn(points, r.result)) ||
+    new Set(rows.map(condition)).size !== 4 ||
+    new Set(rows.map((r) => [r.stage, r.a, r.b, r.arena].join("/"))).size !== 1
+  )
+    return null
+  const count = (value) => rows.filter((r) => r.result === value).length
+  const wins = count(reverse ? "L" : "W"),
+    draws = count("D"),
+    losses = 4 - wins - draws
+  return { wins, draws, losses, points: wins + draws / 2 }
+}
+export const total = (groups) =>
+  groups.length === 2 && groups.every(Boolean)
+    ? (groups[0].points + groups[1].points) / 8
+    : null
+
+function project(row, replay, names) {
+  const { stage, a, arena, slot, arenaVariant } = row
+  const events = replay.projection.events
+  const key = [
+    stage,
+    a,
+    slot.ordinal,
+    arena === "smoke" ? "smoke" : "cross",
+  ].join("-")
+  const setup = { soldiers, terrainStones: arenaVariant.terrainStones }
+  const view = game(
+    { ...row, key, setup, bottom: names[row.bottom], top: names[row.top] },
+    replay,
+  )
+  const actions = events
+    .filter(
+      (e) =>
+        e.type === "ACTION_EMITTED" &&
+        e.context.actingPlayerId === "player:duel:a",
+    )
+    .map((e) => {
+      const { type, direction } = e.payload.action
+      return {
+        sequence: e.sequence,
+        text: [
+          e.context.soldierId
+            .replace("bottom-soldier-", "Blue ")
+            .replace("top-soldier-", "Orange "),
+          type,
+          direction,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      }
+    })
+  const side = row.bottom === a ? "bottom" : "top"
+  const count = (type, reason) =>
+    events.filter(
+      (e) =>
+        e.type === type &&
+        e.payload.soldierId?.startsWith(side) &&
+        (!reason || e.payload.reason === reason),
+    ).length
+  const summary = {
+    pushes: count("PUSH_RESOLVED"),
+    backstabsTaken: count("SOLDIER_STONED", "BACKSTAB"),
+    noAdvance: count("SOLDIER_STONED", "NO_ADVANCE"),
+  }
+  return { view, actions, summary }
+}
+export function results(dir, state, stage) {
+  const manifest = stage === "final" ? "revision" : stage
+  const rows = state[manifest]
+    ? read(dir + "/" + manifest + ".json").rows.filter((r) => r.stage === stage)
+    : matrix(stage)
+  return rows.map((row) => {
+    const attempt = state.attempts[row.key]
+    if (!attempt) return { ...row, status: "missing" }
+    if (!["ok", "player violation"].includes(attempt.status))
+      return { ...row, status: attempt.status }
+    if (!existsSync(rawPath(dir, row.key)))
+      return { ...row, status: "missing recording" }
+    try {
+      const { record, replay } = verify(row, rawBytes(dir, row.key))
+      assert.deepEqual(record, attempt)
+      const { alpha, beta } = state.entries[manifest]
+      const names = {
+        alpha: alpha.alias,
+        beta: beta.alias,
+        cautious: "Cautious",
+      }
+      return { ...row, ...record, ...project(row, replay, names) }
+    } catch {
+      return { ...row, status: "integrity failure" }
+    }
+  })
+}
+export function repeats(dir, state) {
+  return protocol().repeats.map((key) => {
+    const check = state.attempts["repeat-" + key]
+    if (!check) return "missing"
+    if (!check.sha) return check.status
+    try {
+      const bytes = rawBytes(dir, key)
+      if (
+        bytes.equals(rawBytes(dir, "repeat-" + key)) &&
+        check.sha === state.attempts[key].sha
+      )
+        return "identical"
+    } catch {
+      return "missing recording"
+    }
+    return "integrity failure"
+  })
+}
+export function viewer(rows) {
+  const games = rows.filter((r) => r.view).map((r) => r.view)
+  const openings = matrix("initial")
+    .filter((r) => r.a === "alpha" && !r.slot.ordinal)
+    .map((r) => ({
+      name: r.arenaVariant.name,
+      key: r.arena === "smoke" ? "smoke" : "cross",
+      terrain: r.arenaVariant.terrainStones,
+      pieces: soldiers.map(
+        ({ position: { x, y }, facing }) =>
+          (12 * y + x) * 5 + (facing === "UP" ? 0 : 2),
+      ),
+    }))
+  const data = JSON.stringify({
+    games,
+    openings,
+    sprites: studySprites(),
+    study: "arenas",
+  }).replaceAll("<", "\\u003c")
+  assert.doesNotMatch(
+    data,
+    /"(objective|objectivePayload|strategyMemory|soldierMemory|awarenessGrid|source|privateRef|private|diagnostics|UNKNOWN)"/i,
+  )
+  // Use the offline viewer without importing any of the historical study data.
+  const template = readFileSync(
+    new URL("../balance/arenas/viewer.html", import.meta.url),
+    "utf8",
+  )
+  assert(template.includes("/*DATA*/") && template.includes("const clips ="))
+  return template
+    .replace(
+      /const clips =[\s\S]*?for \(const \[target, name\] of clips\)/,
+      `const clips = []
+ for(const option of el("match").options){
+ const g=games.find(g=>g.key.startsWith(option.value+"-"))
+ const [stage,,n]=option.value.split("-")
+ option.textContent=stage+" · "+n+" · "+g.bottom+" vs "+g.top
+ }
+ for (const [target, name] of clips)`,
+    )
+    .replace("Arena study", "Local replay")
+    .replace(
+      "ARENA STUDY · V2.2",
+      '<a style="color:#ffda77" href="index.html">← RESULTS · V2.4</a>',
+    )
+    .replace(/\/\*DATA\*\/\s*null/, () => data)
+}
