@@ -1,6 +1,7 @@
 // One Workshop server per installation. This budget covers expensive writes,
 // never replay, status reads or sign-out. The queue also checks active jobs in SQL.
 const policies = {
+  coach: { bytes: 4096, total: 180, player: 60 },
   account: { bytes: 4096, total: 30, player: 0 },
   compiler: { bytes: 512 * 1024, total: 60, player: 15 },
   match: { bytes: 4096, total: 60, player: 12 },

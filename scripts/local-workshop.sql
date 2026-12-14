@@ -97,3 +97,10 @@ create table if not exists local_duels (
   foreign key(event_id,a) references local_entries(event_id,seat),
   foreign key(event_id,b) references local_entries(event_id,seat)
 );
+
+-- One private notebook per account. No source, observations or room entries.
+create table if not exists local_coaching (
+  owner_id text primary key references users(id),
+  version integer not null check (version > 0),
+  notebook jsonb not null
+);

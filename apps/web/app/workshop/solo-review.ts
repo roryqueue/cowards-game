@@ -30,7 +30,7 @@ export function boardCell(
 
 export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
   const story = matchStory(data)
-  const { metadata, timeline, states } = data
+  const { metadata, timeline } = data
   if (
     !story ||
     owner.mode !== "owner" ||
@@ -40,52 +40,7 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
     return null
   const { strategyRevisionIds, seed } = data.projection.reproducibility
   if (strategyRevisionIds.length !== 2) return null
-  const actions = timeline.flatMap((entry, index) => {
-    if (
-      entry.type !== "ACTION_EMITTED" ||
-      entry.context.actingPlayerId !== metadata.bottomPlayerId
-    )
-      return []
-    const observation = owner.timeline[index - 1]
-    const state = states[index - 1]
-    if (!state || state.sequence !== entry.sequence - 1) return []
-    const soldier = state.board.soldiers.find(
-      (s) =>
-        s.id === entry.context.soldierId &&
-        s.ownerPlayerId === metadata.bottomPlayerId,
-    )
-    if (!soldier?.position) return []
-    const payload = entry.payload
-    const action =
-      payload && typeof payload === "object" && !Array.isArray(payload)
-        ? payload.action
-        : null
-    if (!action || typeof action !== "object" || Array.isArray(action))
-      return []
-    const grid =
-      observation?.type === "AWARENESS_GRID_OBSERVED" &&
-      observation.context.actingPlayerId === metadata.bottomPlayerId &&
-      observation.sequence === state.sequence &&
-      observation.context.activationId === entry.context.activationId &&
-      observation.context.cycleIndex === entry.context.cycleIndex &&
-      observation.context.soldierId === soldier.id
-        ? getOwnerAwarenessGridInspection(owner, observation)
-        : null
-    return [
-      {
-        sequence: entry.sequence,
-        phase: entry.context.phaseNumber,
-        round: entry.context.roundNumber,
-        cycle: entry.context.cycleIndex,
-        board: grid ? state.board : null,
-        soldier: soldier.id,
-        position: soldier.position,
-        facing: soldier.facing,
-        action: [action.type, action.direction].filter(Boolean).join(" "),
-        cells: grid?.cells ?? null,
-      },
-    ]
-  })
+  const actions = blueChoices(data, owner)
   const first = story.events.Backstabs[0]
   // A single Cycle check can catch Soldiers on both teams.
   const caught = new Set(
@@ -140,9 +95,13 @@ export function samePosition(a: SoloReview, b: SoloReview) {
 }
 export function firstDifference(a: SoloReview, b: SoloReview) {
   if (!samePosition(a, b)) return -1
-  for (let i = 0; i < Math.max(a.actions.length, b.actions.length); i++) {
-    const left = a.actions[i],
-      right = b.actions[i]
+  return differentChoice(a.actions, b.actions)
+}
+type RecordedChoice = Pick<SoloReview["actions"][number], "soldier" | "action">
+export function differentChoice(a: RecordedChoice[], b: RecordedChoice[]) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const left = a[i],
+      right = b[i]
     if (
       !left ||
       !right ||
@@ -152,4 +111,57 @@ export function firstDifference(a: SoloReview, b: SoloReview) {
       return i
   }
   return -1
+}
+
+export function blueChoices(
+  { timeline, states, metadata }: ReplayReadyDto,
+  owner?: ReplayReadyDto,
+) {
+  return timeline.flatMap((entry, index) => {
+    if (
+      entry.type !== "ACTION_EMITTED" ||
+      entry.context.actingPlayerId !== metadata.bottomPlayerId
+    )
+      return []
+    const observation = owner?.timeline[index - 1]
+    const state = states[index - 1]
+    if (!state || state.sequence !== entry.sequence - 1) return []
+    const soldier = state.board.soldiers.find(
+      (s) =>
+        s.id === entry.context.soldierId &&
+        s.ownerPlayerId === metadata.bottomPlayerId,
+    )
+    if (!soldier?.position) return []
+    const payload = entry.payload
+    const action =
+      payload && typeof payload === "object" && !Array.isArray(payload)
+        ? payload.action
+        : null
+    if (!action || typeof action !== "object" || Array.isArray(action))
+      return []
+    const grid =
+      owner &&
+      observation?.type === "AWARENESS_GRID_OBSERVED" &&
+      observation.context.actingPlayerId === metadata.bottomPlayerId &&
+      observation.sequence === state.sequence &&
+      observation.context.activationId === entry.context.activationId &&
+      observation.context.cycleIndex === entry.context.cycleIndex &&
+      observation.context.soldierId === soldier.id
+        ? getOwnerAwarenessGridInspection(owner, observation)
+        : null
+    return [
+      {
+        sequence: entry.sequence,
+        phase: entry.context.phaseNumber,
+        round: entry.context.roundNumber,
+        cycle: entry.context.cycleIndex,
+        board: grid ? state.board : null,
+        soldier: soldier.id,
+        position: soldier.position,
+        facing: soldier.facing,
+        action: [action.type, action.direction].filter(Boolean).join(" "),
+        cells: grid?.cells ?? null,
+      },
+    ]
+  })
 }

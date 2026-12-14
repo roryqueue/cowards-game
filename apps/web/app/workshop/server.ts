@@ -231,3 +231,35 @@ export const workshopServer = createWorkshopServer()
 
 export const getWorkshopInitialData = (owner?: string) =>
   workshopServer.getInitialData(owner)
+
+// The caller resolves the session and builds the bounded notebook from
+// validated commands. A stale browser tab must never overwrite a decision.
+export const readNotebook = (owner: string) =>
+  withDatabasePool(async (pool) => {
+    const { rows } = await pool.query<{
+      version: number
+      notebook: import("./coach/team.js").Notebook
+    }>("select version, notebook from local_coaching where owner_id=$1", [
+      owner,
+    ])
+    return rows[0] ?? { version: 0, notebook: null }
+  })
+
+export const saveNotebook = (
+  owner: string,
+  version: number,
+  book: import("./coach/team.js").Notebook,
+) =>
+  withDatabasePool(async (pool) => {
+    const result =
+      version === 0
+        ? await pool.query(
+            "insert into local_coaching (owner_id,version,notebook) values ($1,1,$2) on conflict do nothing",
+            [owner, book],
+          )
+        : await pool.query(
+            "update local_coaching set notebook=$2, version=version+1 where owner_id=$1 and version=$3",
+            [owner, book, version],
+          )
+    return result.rowCount === 1
+  })
