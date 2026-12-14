@@ -1,3 +1,4 @@
+import type { LocalOrderContract } from "@cowards/spec"
 import type {
   MatchSetId,
   RuntimeViolationType,
@@ -123,7 +124,7 @@ export type WorkshopInitialData = WorkshopSnapshot & {
 }
 
 export interface WorkshopSubmitRequest {
-  orderContract?: import("@cowards/spec").LocalOrderContract | undefined
+  orderContract?: LocalOrderContract | undefined
   source: string
   sourceFormat?: StrategyArtifactSourceFormat | undefined
   runtime?: StrategyRevision["runtime"] | undefined

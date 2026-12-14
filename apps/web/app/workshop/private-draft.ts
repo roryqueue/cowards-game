@@ -1,7 +1,8 @@
+import type { LocalOrderContract } from "@cowards/spec"
 import { useEffect, useState } from "react"
 
 type Draft = {
-  orderContract?: import("@cowards/spec").LocalOrderContract | undefined
+  orderContract?: LocalOrderContract | undefined
   source: string
   sourceFormat: "typescript" | "python" | "rust" | "zig"
   label: string

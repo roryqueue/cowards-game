@@ -1,5 +1,10 @@
-import { CANONICAL_ARENA_CATALOG_V1_37 } from "@cowards/spec"
+import {
+  CANONICAL_ARENA_CATALOG_V1_37,
+  parseRetainedSelection,
+  type StrategyResult,
+} from "@cowards/spec"
 import { describe, expect, it } from "vitest"
+import { projectMatchMachineForHash } from "./kernel/validate.js"
 import { MATCH_KERNEL } from "./kernel/driver.js"
 import type { StrategyRuntime } from "./types.js"
 import { runUnrankedMatchV119 } from "./unranked-match.js"
@@ -47,6 +52,18 @@ describe("local unranked Match", () => {
     }
   })
 
+  it("keeps request history in Unicode code point order for short and long Matches", () => {
+    const machine = MATCH_KERNEL.createMachineV119(input)
+    const ids = Array.from(
+      { length: 500 },
+      (_, i) => "effect:v1.19:" + String(500 - i).padStart(64, "0"),
+    )
+    const ordered = (consumedRequestIds: string[]) =>
+      projectMatchMachineForHash({ ...machine, consumedRequestIds })
+        .consumedRequestIds
+    expect(ordered(ids)).toEqual([...ids].reverse())
+    expect(ordered(["😀", "\ue000", "a"])).toEqual(["a", "\ue000", "😀"])
+  })
   it("leaves a failed runtime attempt unscored", () => {
     const execution = runUnrankedMatchV119({
       ...input,
@@ -65,8 +82,6 @@ describe("local unranked Match", () => {
     })
   })
 })
-
-import { parseRetainedSelection, type StrategyResult } from "@cowards/spec"
 
 const structured = {
   ...input,

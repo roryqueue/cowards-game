@@ -256,13 +256,18 @@ export const projectMatchMachineForHash = (machine: MatchMachine) => ({
     terminalReason: slot.terminalReason ?? null,
   })),
   consumedRequestIds:
-    machine.semanticTuple.tupleId ===
-    CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
+    machine.semanticTuple.tupleId === CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
       ? {
           commitment: requestIdHistoryCommitment(machine.consumedRequestIds),
           count: machine.consumedRequestIds.length,
         }
-      : [...machine.consumedRequestIds].sort(codePointCompare),
+      : // Every transition hashes the growing request history twice. Native
+        // UTF-16 order is code point order unless there are surrogate pairs.
+        [...machine.consumedRequestIds].sort(
+          machine.consumedRequestIds.some((id) => /[\uD800-\uDBFF]/.test(id))
+            ? codePointCompare
+            : undefined,
+        ),
 })
 
 export const hashMatchMachine = (machine: MatchMachine): string =>
@@ -346,8 +351,7 @@ export const validateMachine = (
     return integrityFailure("KERNEL_SEMANTIC_TUPLE_INVALID")
   }
   if (
-    machine.semanticTuple.tupleId ===
-      CANDIDATE_KERNEL_V119_SEMANTIC_TUPLE_ID &&
+    machine.semanticTuple.tupleId === CANDIDATE_KERNEL_V119_SEMANTIC_TUPLE_ID &&
     machine.state.initialInitiativePlayerId !== machine.state.players[0].id &&
     machine.state.initialInitiativePlayerId !== machine.state.players[1].id
   ) {
@@ -731,8 +735,7 @@ export const expectedEffectRequestId = (
   suffix: string,
 ): string => {
   const version =
-    machine.semanticTuple.tupleId ===
-    CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
+    machine.semanticTuple.tupleId === CANDIDATE_KERNEL_V117_SEMANTIC_TUPLE_ID
       ? "v1.17"
       : machine.semanticTuple.tupleId ===
           CANDIDATE_KERNEL_V119_SEMANTIC_TUPLE_ID

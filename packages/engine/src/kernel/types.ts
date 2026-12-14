@@ -1,3 +1,4 @@
+import type { LocalOrderContract } from "@cowards/spec"
 import {
   CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE,
   CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE_ID,
@@ -190,7 +191,7 @@ export interface KernelRecorderMaterial {
 }
 
 export interface MatchMachine {
-  readonly localOrders?: import("@cowards/spec").LocalOrderContract
+  readonly localOrders?: LocalOrderContract
   readonly executionMode: "match" | "activation"
   readonly state: GameState
   readonly initialState: GameState
