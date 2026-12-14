@@ -8,7 +8,8 @@ import { dir, original } from "./design.mjs"
 export function checkOpening(board, row) {
   const { setup, slot } = row
   assert.deepEqual(board.bounds, setup.initialBounds)
-  assert.deepEqual(board.terrainStones, setup.terrainStones)
+  const byRow = (a, b) => a.y - b.y || a.x - b.x
+  assert.deepEqual(board.terrainStones.toSorted(byRow), setup.terrainStones)
   assert.equal(board.soldiers.length, 16)
   for (const expected of setup.soldiers) {
     const soldier = board.soldiers.find((s) => s.id === expected.id)
@@ -46,7 +47,8 @@ export function verify(
   assert.equal(c.events.at(-1).type, "MATCH_ENDED")
   const replay = publicReplay(c) // Includes bounds checks on every reconstructed frame.
   checkOpening(replay.states[0].board, row)
-  assert.deepEqual(replay.states.at(-1).board, c.snapshots.at(-1).board)
+  for (const snapshot of c.snapshots)
+    assert.deepEqual(replay.states[snapshot.sequence].board, snapshot.board)
   const hash = digest(raw)
   const violations = c.events.filter(
     (e) => e.type === "RUNTIME_VIOLATION",
