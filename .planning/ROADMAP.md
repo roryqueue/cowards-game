@@ -26,7 +26,15 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 **[Turning Pockets is first for author testing](v2.2-turns.md#next-author-trial)** with the original four-wide wall as the control. Split Posts is second. Keep empty Wings first for spectators and two-wide for routing tests. Retain Wide Flanks as a counterplay challenge. Drop Deep Posts and keep the original Gates layouts as routing tests. Reserve separate unseen layouts for evaluation. No promotion is scheduled.
 
-## 1. Test the first two revisions
+## Proposed next sessions
+
+1. [v2.2.3 · Replay and rematch fixes](v2.2.3.md) restores the research viewer’s STONE sprites, clarifies facing and checks opponent versions before offering comparisons.
+2. [v2.3 · Coach your team](v2.3.md) lets a human explain a decision, try one tactical change and choose a revision to field. Players can edit directly or review a pasted proposal.
+3. [v2.4 · Local exhibition rehearsal](v2.4-local.md) tests a fixed training budget and a final matchup with local files and labelled fixtures. It produces no public ranking.
+
+These are fresh-session prompts. The separate new-author trial and Latch revision remain paused.
+
+## Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.
 
