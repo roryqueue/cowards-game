@@ -75,7 +75,7 @@ export const challenges = [
   [
     "corner-lurker",
     "Flank",
-    "Corner Lurker defends near corners. Get behind one defender for a Backstab. Check the victim’s arrow in replay.",
+    "Corner Lurker defends near corners. Get behind one defender for a Backstab. Step back before impact. Check the victim’s pose in Arcade or the arrow in Classic.",
   ],
   [
     "backstab-hunter",

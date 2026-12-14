@@ -385,7 +385,8 @@ export function ReplayClient({
               Pressure. Orange is Reckless.{" "}
               {recording === "original" ? (
                 <>
-                  This is the original opponent.{" "}
+                  This is the original opponent. New solo Matches use trained
+                  Reckless.{" "}
                   <a href="/matches/vanguard-trained/replay">
                     Watch trained Reckless →
                   </a>{" "}

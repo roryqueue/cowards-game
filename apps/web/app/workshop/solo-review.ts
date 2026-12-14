@@ -1,8 +1,4 @@
-import {
-  localRevisionModifiers,
-  revisionVisibility,
-  revisionOrders,
-} from "@cowards/spec/local-settings"
+import { opponentCode } from "./solo-compatibility.js"
 import type { FullBoardSnapshot } from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
 import { matchStory, stats } from "../matches/[matchId]/replay/match-story.js"
@@ -122,31 +118,16 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
   }
 }
 export type SoloReview = NonNullable<ReturnType<typeof summarizeSolo>>
-// The same opponent source can use either order format. Compare its digest
-// across settings, never a historical seed against a trained opponent.
 function sameOpponent(a: SoloReview, b: SoloReview) {
-  if (!a.opponentRevision || a.opponent !== b.opponent) return false
-  if (a.opponentRevision === b.opponentRevision) return true
   if (
+    a.opponent !== b.opponent ||
     !["player:opponent:cautious", "player:opponent:reckless"].includes(
       a.opponent,
     )
   )
     return false
-  const base = (r: SoloReview) => {
-    const prefix =
-      "strategy-revision:" +
-      localRevisionModifiers(
-        revisionOrders(r.revision),
-        revisionVisibility(r.revision),
-      )
-    const digest = r.opponentRevision.slice(prefix.length)
-    return r.opponentRevision.startsWith(prefix) &&
-      /^[0-9a-f]{64}$/.test(digest)
-      ? digest
-      : null
-  }
-  return !!base(a) && base(a) === base(b)
+  const code = opponentCode(a.revision, a.opponentRevision)
+  return !!code && code === opponentCode(b.revision, b.opponentRevision)
 }
 export function samePosition(a: SoloReview, b: SoloReview) {
   return (

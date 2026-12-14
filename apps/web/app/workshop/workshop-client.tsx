@@ -22,6 +22,7 @@ import {
   type DraftSettings,
 } from "./local-draft.js"
 import { peekSource } from "./peek.js"
+import { previousSolo, rematchNotice } from "./solo-compatibility.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
 import { usePrivateDraft } from "./private-draft.js"
@@ -29,6 +30,8 @@ import { roomHref } from "../room-invitation.js"
 import styles from "./practice.module.css"
 import { StrategySourceEditor } from "./monaco-editor.js"
 import type {
+  SoloRun,
+  SoloSummary,
   WorkshopSampleSummary,
   WorkshopInitialData,
   WorkshopTemplateSummary,
@@ -75,11 +78,6 @@ import {
   runtimeExhibitionStatusLabel,
 } from "../../lib/runtime-labels.js"
 
-interface SoloRun {
-  revisionId: string
-  arena: string
-  summary: WorkshopTestSummary
-}
 export interface WorkshopClientProps {
   classicDraft?: boolean
   starter?: boolean
@@ -371,6 +369,7 @@ export function WorkshopClient({
     )
   }, [editorReady, selectedRevisionId, selectedOpponentId, selectedPresetId])
   const [solo, setSolo] = useState(initialSolo ?? [])
+  const [reviewId, setReviewId] = useState<string>()
   const [gauntlet, setGauntlet] = useState<WorkshopTestSummary | null>(null)
   const testResult = localPractice ? solo[0]?.summary : gauntlet
   const inFlight =
@@ -1031,7 +1030,7 @@ export function WorkshopClient({
         return
       }
       if (!response.ok) throw new Error()
-      const body = (await response.json()) as WorkshopTestSummary
+      const body = (await response.json()) as SoloSummary
       if (body?.matchSetId !== matchSetId) throw new Error()
       if (request !== statusRequest.current) return
       setReadFailures(0)
@@ -1077,14 +1076,15 @@ export function WorkshopClient({
           presetId,
         }),
       })
-      const body = (await response.json()) as WorkshopTestSummary & {
+      const body = (await response.json()) as SoloSummary & {
         error?: string
       }
       if (!response.ok || !body) {
         setTestError(body?.error ?? "Test launch failed.")
         return
       }
-      if (localPractice)
+      if (localPractice) {
+        setReviewId(undefined)
         setSolo((previous) =>
           [
             {
@@ -1095,7 +1095,7 @@ export function WorkshopClient({
             ...previous,
           ].slice(0, 12),
         )
-      else setGauntlet(body)
+      } else setGauntlet(body)
       return true
     } catch {
       setTestError(
@@ -1160,27 +1160,19 @@ export function WorkshopClient({
       runningQuick.current = false
     }
   }
-  const latest = solo[0]
-  const recentMatch = latest?.summary.matches[0]
-  const candidates = solo
-    .slice(1)
-    .filter(
-      (run) =>
-        run.arena === latest?.arena &&
-        run.revisionId !== latest.revisionId &&
-        run.summary.status === "complete" &&
-        run.summary.matches[0]?.topPlayerId === recentMatch?.topPlayerId,
-    )
-  // Prefer a matched revision even if a different experiment ran more recently.
-  const previousSolo =
-    candidates.find((run) => {
-      if (!latest) return false
-      const a = settingsForRevision(run.revisionId)
-      const b = settingsForRevision(latest.revisionId)
-      return (
-        a.visibility === b.visibility && a.orderContract === b.orderContract
-      )
-    }) ?? candidates[0]
+  // An edit link can point to an earlier replay. Keep inspection and
+  // "Test draft from this start" tied to that Match until the next launch.
+  const reviewIndex = Math.max(
+    0,
+    solo.findIndex((run) => run.summary.matches[0]?.matchId === reviewId),
+  )
+  const reviewed = solo[reviewIndex]
+  const recentMatch = reviewed?.summary.matches[0]
+  const earlier = solo.slice(reviewIndex + 1)
+  const prior = reviewed && previousSolo(reviewed, earlier)
+  const notice = reviewed ? rematchNotice(reviewed, initialData.opponents) : ""
+  const launchNotice =
+    recentMatch?.topPlayerId === "player:" + selectedOpponentId ? notice : ""
   const configure = (run: SoloRun) => {
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
     setSelectedOpponentId(
@@ -1207,12 +1199,13 @@ export function WorkshopClient({
       )
       return
     }
+    setReviewId(id)
     configure(run)
     void loadRevisionSource(run.revisionId)
     setQuickMessage(
       query.has("rematch")
-        ? "Same setup selected. Run the saved version or make a change first."
-        : "Edit a copy, then run it against the same opponent.",
+        ? "Arena selected. Run the saved Strategy or edit a copy."
+        : "Edit a copy to try another solo Match.",
     )
   }, [editorReady])
   useEffect(() => {
@@ -1303,15 +1296,15 @@ export function WorkshopClient({
                 {inFlight
                   ? "Soldiers in play"
                   : recentMatch
-                    ? soloOutcome(recentMatch) + " · " + latest?.arena
+                    ? soloOutcome(recentMatch) + " · " + reviewed?.arena
                     : "Your first Match"}
               </strong>
-              {recentMatch && latest ? (
+              {recentMatch && reviewed ? (
                 <p>
                   {recentMatch.topPlayerId.endsWith("reckless")
                     ? "Reckless"
                     : "Cautious"}{" "}
-                  · {revisionLabel(latest.revisionId)} · Blue starts at the
+                  · {revisionLabel(reviewed.revisionId)} · Blue starts at the
                   bottom and acts first.{" "}
                   {inFlight
                     ? "This can take a minute. The replay will appear here."
@@ -1324,7 +1317,7 @@ export function WorkshopClient({
                   {isScoutOpening
                     ? "Blue is heading for (5,5) on Standard Cross. The stone hides three squares. What will Scout see after stepping right?"
                     : isVanguard
-                      ? "Play the recorded Vanguard Pressure Strategy on Smoke against Reckless."
+                      ? "Play Vanguard Pressure on Smoke against trained Reckless."
                       : "Save & run plays the code in your editor against the selected opponent."}{" "}
                   <span className={styles.settingLine}>
                     {settingsLabel({ orderContract, visibility })} · Unranked
@@ -1366,7 +1359,9 @@ export function WorkshopClient({
             )}
             {recentMatch && canOpenReplay(recentMatch) && (
               <a href={getReplayHref(recentMatch.matchId)}>
-                Watch latest Match →
+                {reviewIndex
+                  ? "Watch selected Match →"
+                  : "Watch latest Match →"}
               </a>
             )}
             {(isScoutOpening ||
@@ -1385,15 +1380,17 @@ export function WorkshopClient({
                     : "Run Vanguard vs Reckless"}
                 </button>
               )}
-            {latest && recentMatch && !isDirty && (
+            {reviewed && recentMatch && !isDirty && (
               <button
                 disabled={disabledRun}
                 onClick={() => {
-                  configure(latest)
-                  void loadRevisionSource(latest.revisionId)
+                  configure(reviewed)
+                  void loadRevisionSource(reviewed.revisionId)
                 }}
               >
-                Edit latest Strategy
+                {reviewIndex
+                  ? "Edit selected Strategy"
+                  : "Edit latest Strategy"}
               </button>
             )}
             <a href="#strategy-source">Go to code</a>
@@ -1403,12 +1400,19 @@ export function WorkshopClient({
               </small>
             )}
           </div>
-          {latest && recentMatch && canOpenReplay(recentMatch) && (
+          {reviewed && recentMatch && canOpenReplay(recentMatch) && (
             <Inspect
               key={recentMatch.matchId}
               id={recentMatch.matchId}
-              prior={previousSolo?.summary.matches[0]?.matchId}
-              onTest={() => void runDraft(latest)}
+              prior={prior?.summary.matches[0]?.matchId}
+              crossSetting={
+                !!prior &&
+                prior.summary.opponentRevisionId !==
+                  reviewed.summary.opponentRevisionId
+              }
+              hasEarlier={earlier.length > 0}
+              notice={notice}
+              onTest={() => void runDraft(reviewed)}
               disabled={disabledRun}
             />
           )}
@@ -1512,7 +1516,8 @@ export function WorkshopClient({
                   {selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross"}
                 </button>
                 <span>
-                  Validates and submits the code below, then runs one Match.
+                  {launchNotice ||
+                    "Validates and submits the code below, then runs one Match."}
                 </span>
               </div>
             )}
@@ -2679,7 +2684,8 @@ export function WorkshopClient({
               <p className="workshop-muted">
                 {inFlight
                   ? "Wait for this Match to finish before launching another."
-                  : practiceLaunch.message}
+                  : practiceLaunch.message}{" "}
+                {launchNotice}
               </p>
             ) : !canLaunchTest ? (
               <p className="workshop-muted">

@@ -934,9 +934,18 @@ test("Scout takes a new route after an owner inspects the shadow and edits the s
   const response = await launched
   const id = response.request().postDataJSON().revisionId
   expect(id).toContain(":structured-v1:stone-cover-v1:")
-  const { matchIds } = await response.json()
+  const { matchIds, matchSetId, opponentRevisionId } = await response.json()
+  expect(opponentRevisionId).toMatch(
+    /^strategy-revision:structured-v1:stone-cover-v1:[0-9a-f]{64}$/,
+  )
+  const statusUrl = "/api/workshop/tests/" + encodeURIComponent(matchSetId)
   const watch = page.getByRole("link", { name: "Watch latest Match →" })
   await expect(watch).toBeVisible({ timeout: 180000 })
+  const status = await page.request.get(statusUrl)
+  expect(await status.json()).toMatchObject({
+    status: "complete",
+    opponentRevisionId,
+  })
   await watch.click()
   await expectFullStart(page, "arena:standard-cross:v1")
   await expect(button("Play highlights")).toBeVisible()
@@ -971,6 +980,7 @@ test("Scout takes a new route after an owner inspects the shadow and edits the s
   const other = await browser.newPage()
   try {
     await register(other)
+    expect((await other.request.get(statusUrl)).status()).toBe(404)
     expect(
       (
         await other.request.get(
@@ -996,6 +1006,20 @@ test("Scout takes a new route after an owner inspects the shadow and edits the s
   expect(
     await page.evaluate(() => window.document.body.scrollWidth),
   ).toBeLessThanOrEqual(390)
+  // A stale or inconsistent earlier record must leave the new run inspectable.
+  await page.route("**/api/workshop/inspect?*", async (route) => {
+    if (
+      new URL(route.request().url()).searchParams.get("match") !== matchIds[0]
+    )
+      return route.continue()
+    const response = await route.fetch()
+    const review = await response.json()
+    await route.fulfill({ json: { ...review, opponentRevision: "unverified" } })
+  })
+  await page.goto("/workshop")
+  await button("Compare revisions").click()
+  await expect(page.getByText(/recorded Match conditions differ/)).toBeVisible()
+  await expect(seen).toHaveCount(1)
   const sourceURL =
     "/api/account/revisions/" + encodeURIComponent(id) + "/source"
   expect(await (await page.request.get(sourceURL)).text()).toBe(original)

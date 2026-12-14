@@ -144,11 +144,17 @@ function Position({
 export function Inspect({
   id,
   prior,
+  crossSetting,
+  hasEarlier,
+  notice,
   onTest,
   disabled,
 }: {
   id: string
   prior: string | undefined
+  crossSetting: boolean
+  hasEarlier: boolean
+  notice: string
   onTest: () => void
   disabled: boolean
 }) {
@@ -176,11 +182,16 @@ export function Inspect({
             : -1
         setIndex(Math.max(0, shadow))
         setMessage(
-          shadow >= 0
-            ? "Look for the shadow at Blue choice " +
+          (prior
+            ? before
+              ? "The recorded Match conditions differ. Showing this Match only. "
+              : "The earlier Match couldn’t be loaded. Showing this Match only. "
+            : "") +
+            (shadow >= 0
+              ? "Look for the shadow at Blue choice " +
                 (shadow + 1) +
                 ". What changes after that Action?"
-            : "Change the code and run the same setup to compare revisions.",
+              : "Choose a Blue Action to inspect its recorded view."),
         )
       } else {
         const first = firstDifference(before, after)
@@ -219,13 +230,22 @@ export function Inspect({
   const firstHidden = choices.findIndex((c) => c.hidden)
   return (
     <div className={styles.inspect}>
+      {!pair.length && notice && <p role="status">{notice}</p>}
+      {!prior && hasEarlier && (
+        <p>
+          No compatible earlier revision found. Comparison requires the same
+          arena and verified opponent code.
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
       {!pair.length ? (
         <button disabled={busy} onClick={() => void open()}>
           {busy
             ? "Reading…"
             : prior
-              ? "Compare revisions"
+              ? crossSetting
+                ? "Compare revisions across settings"
+                : "Compare revisions"
               : "Inspect my decisions"}
         </button>
       ) : (
@@ -306,7 +326,7 @@ export function Inspect({
                 key={r.id}
                 review={r}
                 index={index}
-                title={pair.length === 2 && !i ? "Before" : "Latest"}
+                title={pair.length === 2 && !i ? "Before" : "Selected Match"}
               />
             ))}
           </div>
@@ -321,6 +341,7 @@ export function Inspect({
             positions may differ. Private memory, objectives and arbitrary
             mid-Match restarts are unavailable here.
           </p>
+          {notice && <p>{notice}</p>}
           <button disabled={disabled} onClick={onTest}>
             Test draft from this start
           </button>
