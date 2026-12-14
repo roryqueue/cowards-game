@@ -255,3 +255,33 @@ it("checks visibility before runtime and refreshes observations without changing
   expect({ ...full, calls: [] }).toEqual({ ...clear, calls: [] })
   expect(full).toEqual(play("full-cover-v1:"))
 })
+
+it("Stone cover conceals occupants across the whole shadow but leaves a Push landing readable", () => {
+  const mode = "stone-cover-v1"
+  const covered = { ...staged(), terrainStones: [{ x: 5, y: 4 }] }
+  const baseline = observe(covered, mode)
+  for (const x of [4, 5, 6]) {
+    for (const team of [1, 8]) {
+      const hidden = at(team, x, 3)
+      const blocked = { ...covered, soldiers: [self, hidden] }
+      expect(observe(blocked, mode)).toEqual(baseline)
+      expect(observe(blocked, mode).awarenessGrid.cells[x - 3]).toEqual({
+        absoluteX: x,
+        absoluteY: 3,
+        dx: x - 5,
+        dy: -2,
+        contents: "UNKNOWN",
+      })
+    }
+  }
+  const push = staged(at(8, 6, 5))
+  for (const [state, contents] of [
+    [push, "EMPTY"],
+    [{ ...push, terrainStones: [{ x: 7, y: 5 }] }, "TERRAIN_STONE"],
+    [staged(at(8, 6, 5), at(1, 7, 5)), "FRIENDLY_ACTIVE"],
+  ] as const) {
+    expect(observe(state, mode).awarenessGrid.cells[14]?.contents).toBe(
+      contents,
+    )
+  }
+})

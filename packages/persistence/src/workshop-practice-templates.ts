@@ -120,7 +120,7 @@ export fn _start() void {
 }`
 
 // One scout approaches (5,5), which survives every contraction on both
-// arenas. Signal 1 means face a blocker instead of pushing through it.
+// arenas. Signal 1 peeks right around vertical cover. Signal 2 faces it.
 // The WASI examples read only these compact engine fields, not arbitrary JSON.
 export const structuredExamples = {
   typescript: `export default {
@@ -138,9 +138,20 @@ export const structuredExamples = {
     const dx = y === targetY ? Math.sign(targetX - x) : 0
     const dy = Math.sign(targetY - y)
     const direction = dy < 0 ? "UP" : dy > 0 ? "DOWN" : dx < 0 ? "LEFT" : "RIGHT"
-    // Check again each Cycle. Signal 1 means face a new blocker.
-    const next = input.awarenessGrid.cells.find(c => c.dx === dx && c.dy === dy)
-    const wait = (!dx && !dy) || (signal === 1 && next.contents !== "EMPTY")
+    // Look up or down the file, including when we reach the target row.
+    const cells = input.awarenessGrid.cells
+    const blind = dy <= 0 && cells[2].contents === "UNKNOWN" ? "UP" :
+      dy >= 0 && cells[22].contents === "UNKNOWN" ? "DOWN" : null
+    if (blind && signal !== 0) {
+      // 1: peek right if safe. Try 2 to face the stone instead.
+      const peek = signal === 1 && cells[13].contents === "EMPTY" &&
+        input.self.lastSuccessfulMoveDirection !== "LEFT"
+      const action = peek ? { type: "MOVE", direction: "RIGHT" } :
+        { type: "TURN", direction: blind }
+      return { action, soldierMemory: null }
+    }
+    const next = cells.find(c => c.dx === dx && c.dy === dy)
+    const wait = (!dx && !dy) || (signal !== 0 && next.contents !== "EMPTY")
     return { action: { type: wait ? "TURN" : "MOVE", direction }, soldierMemory: null }
   }
 }`,
@@ -155,13 +166,24 @@ def soldier_brain(input):
     p, order = input["self"]["position"], input["objective"]
     x = order["targetX"] - p["x"]
     y = order["targetY"] - p["y"]
-    # Check again each Cycle. Signal 1 means face a new blocker.
+    # 1: peek right if safe. Try 2 to face the stone instead.
+    cells = input["awarenessGrid"]["cells"]
+    blind = None
+    if y <= 0 and cells[2]["contents"] == "UNKNOWN":
+        blind = "UP"
+    elif y >= 0 and cells[22]["contents"] == "UNKNOWN":
+        blind = "DOWN"
+    if blind and order["signal"] != 0:
+        peek = (order["signal"] == 1 and cells[13]["contents"] == "EMPTY"
+                and input["self"]["lastSuccessfulMoveDirection"] != "LEFT")
+        action = {"type": "MOVE", "direction": "RIGHT"} if peek else {"type": "TURN", "direction": blind}
+        return {"action": action, "soldierMemory": None}
     if y:
         direction, index = ("UP", 7) if y < 0 else ("DOWN", 17)
     else:
         direction, index = ("LEFT", 11) if x < 0 else ("RIGHT", 13)
-    blocked = input["awarenessGrid"]["cells"][index]["contents"] != "EMPTY"
-    wait = (not x and not y) or (order["signal"] == 1 and blocked)
+    blocked = cells[index]["contents"] != "EMPTY"
+    wait = (not x and not y) or (order["signal"] != 0 and blocked)
     action = {"type": "TURN" if wait else "MOVE", "direction": direction}
     return {"action": action, "soldierMemory": None}`,
   rust: String.raw`${rustIO}
@@ -178,9 +200,18 @@ fn main() {
         let y = number(r#""targetY":"#) - number(r#""y":"#);
         let (direction, index) = if y < 0 { ("UP",7) } else if y > 0 { ("DOWN",17) }
             else if x < 0 { ("LEFT",11) } else { ("RIGHT",13) };
-        // Grid cells are row-major. Signal 1 means face a new blocker.
-        let next = input.split(r#""contents":""#).nth(index+1).unwrap();
-        let wait = (x==0 && y==0) || (number(r#""signal":"#)==1 && !next.starts_with("EMPTY"));
+        // 1: peek right if safe. Try 2 to face the stone instead.
+        let cell = |i: usize| input.split(r#""contents":""#).nth(i+1).unwrap();
+        let signal = number(r#""signal":"#);
+        let up = y <= 0 && cell(2).starts_with("UNKNOWN");
+        let down = y >= 0 && cell(22).starts_with("UNKNOWN");
+        let (direction, wait) = if signal != 0 && (up || down) {
+            let peek = signal == 1 && cell(13).starts_with("EMPTY") &&
+                !input.contains(r#""lastSuccessfulMoveDirection":"LEFT""#);
+            (if peek { "RIGHT" } else if up { "UP" } else { "DOWN" }, !peek)
+        } else {
+            (direction, (x==0 && y==0) || (signal!=0 && !cell(index).starts_with("EMPTY")))
+        };
         let kind = if wait { "TURN" } else { "MOVE" };
         format!(r#"{{"action":{{"type":"{}","direction":"{}"}},"soldierMemory":null}}"#,kind,direction)
     } else {
@@ -207,6 +238,12 @@ fn number(text: []const u8, key: []const u8) i32 {
     return n;
 }
 
+fn cell(input: []const u8, index: usize, value: []const u8) bool {
+    var next = input;
+    for (0..index+1) |_| next = after(next,"\"contents\":\"");
+    return (find(next,value) orelse 1) == 0;
+}
+
 export fn _start() void {
     var buf: [32768]u8 = undefined;
     var size: usize = 0;
@@ -223,15 +260,20 @@ export fn _start() void {
         const y = number(input,"\"targetY\":") - number(input,"\"y\":");
         const index: usize = if (y<0) 7 else if (y>0) 17 else if (x<0) 11 else 13;
         const dir: []const u8 = if (y<0) "UP" else if (y>0) "DOWN" else if (x<0) "LEFT" else "RIGHT";
-        // Grid cells are row-major. Signal 1 means face a new blocker.
-        var next: []const u8 = input;
-        for (0..index+1) |_| next = after(next,"\"contents\":\"");
-        const blocked = (find(next,"EMPTY") orelse 1) != 0;
-        const wait = (x==0 and y==0) or (number(input,"\"signal\":")==1 and blocked);
+        // 1: peek right if safe. Try 2 to face the stone instead.
+        const signal = number(input,"\"signal\":");
+        const up = y <= 0 and cell(input,2,"UNKNOWN");
+        const down = y >= 0 and cell(input,22,"UNKNOWN");
+        const blind = signal != 0 and (up or down);
+        const peek = signal == 1 and cell(input,13,"EMPTY") and
+            find(input,"\"lastSuccessfulMoveDirection\":\"LEFT\"") == null;
+        const wait = if (blind) !peek else (x==0 and y==0) or
+            (signal!=0 and !cell(input,index,"EMPTY"));
+        const direction: []const u8 = if (!blind) dir else if (peek) "RIGHT" else if (up) "UP" else "DOWN";
         write("\"action\":{\"type\":\"");
         write(if (wait) "TURN" else "MOVE");
         write("\",\"direction\":\"");
-        write(dir);
+        write(direction);
         write("\"},\"soldierMemory\":null");
     } else {
         write("\"activationOrders\":[");

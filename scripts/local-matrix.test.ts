@@ -85,6 +85,43 @@ function request(
   }
 }
 
+function checkBoards(
+  input: ReturnType<typeof request>,
+  arena: (typeof arenas)[number],
+  visible: ReturnType<typeof projectPublicChronicle>,
+) {
+  const board = visible.snapshots[0]!.board
+  expect(board.bounds).toEqual(arena.initialBounds)
+  expect(board.terrainStones).toHaveLength(arena.terrainStones.length)
+  expect(board.terrainStones).toEqual(
+    expect.arrayContaining([...arena.terrainStones]),
+  )
+  for (const [player, starts] of [
+    [input.match.bottomPlayerId, BOTTOM_STARTING_POSITIONS],
+    [input.match.topPlayerId, TOP_STARTING_POSITIONS],
+  ] as const) {
+    const soldiers = board.soldiers.filter(
+      (s) => s.ownerPlayerId === player && s.status === "ACTIVE",
+    )
+    expect(soldiers).toHaveLength(starts.length)
+    expect(soldiers.map((s) => s.position)).toEqual(
+      expect.arrayContaining([...starts]),
+    )
+  }
+  for (const { board } of visible.snapshots) {
+    const { minX, maxX, minY, maxY } = board.bounds
+    for (const p of [
+      ...board.soldiers.map((s) => s.position),
+      ...board.terrainStones,
+    ]) {
+      if (!p) continue
+      expect(p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY).toBe(
+        true,
+      )
+    }
+  }
+}
+
 describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
   "Docker Workshop matrix",
   () => {
@@ -251,6 +288,61 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
         }
       }
     }, 600000)
+    it("plays the editable Stone cover Scouts on both sides of both arenas", async () => {
+      const scouts = new Map<Language, StrategyRevision>()
+      for (const sourceFormat of languages) {
+        const source = listPracticeTemplates().find(
+          (t) => t.sourceFormat === sourceFormat,
+        )!.structuredSource!
+        const result = await validatePracticeSource({
+          sourceFormat,
+          source,
+          includePrivateArtifact: true,
+          orderContract: "structured-v1",
+          visibility: "stone-cover-v1",
+        })
+        expect(result.ok, sourceFormat).toBe(true)
+        scouts.set(
+          sourceFormat,
+          StrategyRevisionSchema.parse({
+            ...result,
+            source,
+            id: "revision:structured-v1:stone-cover-v1:" + sourceFormat,
+          }),
+        )
+      }
+      for (const arena of arenas) {
+        for (const [a, b] of [
+          ["typescript", "python"],
+          ["rust", "zig"],
+        ] as const) {
+          for (const index of [0, 2]) {
+            const input = request(a, b, arena, index, scouts, "stone-cover-v1:")
+            const run = await executePractice(input)
+            expect(createReplay(run).ok).toBe(true)
+            expect(
+              run.events.filter((e) => e.type === "RUNTIME_VIOLATION"),
+            ).toEqual([])
+            const visible = projectPublicChronicle(run)
+            checkBoards(input, arena, visible)
+            expect(JSON.stringify(visible)).not.toMatch(
+              /UNKNOWN|awarenessGrid|targetX|targetY|objectivePayload|soldierMemory|strategyMemory|sourceArtifact/i,
+            )
+            for (const player of [
+              input.match.bottomPlayerId,
+              input.match.topPlayerId,
+            ]) {
+              expect(JSON.stringify(run.private!.byPlayerId[player])).toContain(
+                '"signal":1',
+              )
+            }
+            if (a === "typescript" && index === 0) {
+              expect(await executePractice(input)).toEqual(run)
+            }
+          }
+        }
+      }
+    }, 600000)
     for (const { a, b } of pairs) {
       for (const arena of arenas) {
         it.each([0, 1, 2, 3])(
@@ -268,36 +360,7 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
                 (event) => event.type === "RUNTIME_VIOLATION",
               ),
             ).toEqual([])
-            const board = visible.snapshots[0]!.board
-            expect(board.bounds).toEqual(arena.initialBounds)
-            expect(board.terrainStones).toHaveLength(arena.terrainStones.length)
-            expect(board.terrainStones).toEqual(
-              expect.arrayContaining([...arena.terrainStones]),
-            )
-            for (const [player, starts] of [
-              [input.match.bottomPlayerId, BOTTOM_STARTING_POSITIONS],
-              [input.match.topPlayerId, TOP_STARTING_POSITIONS],
-            ] as const) {
-              const soldiers = board.soldiers.filter(
-                (s) => s.ownerPlayerId === player && s.status === "ACTIVE",
-              )
-              expect(soldiers).toHaveLength(starts.length)
-              expect(soldiers.map((s) => s.position)).toEqual(
-                expect.arrayContaining([...starts]),
-              )
-            }
-            for (const { board } of visible.snapshots) {
-              const { minX, maxX, minY, maxY } = board.bounds
-              for (const p of [
-                ...board.soldiers.map((s) => s.position),
-                ...board.terrainStones,
-              ]) {
-                if (!p) continue
-                expect(
-                  p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY,
-                ).toBe(true)
-              }
-            }
+            checkBoards(input, arena, visible)
             if (a === b && index === 0 && arena === arenas[0])
               expect(await executePractice(input)).toEqual(chronicle)
           },
