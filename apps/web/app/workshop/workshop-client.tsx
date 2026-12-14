@@ -330,7 +330,15 @@ export function WorkshopClient({
     validationIssues.find((issue) => issue.severity !== "warning")
   const lineJump = (line?: number | null, column?: number | null) =>
     localPractice && line && !validationIsStale ? (
-      <button type="button" onClick={() => focusSource(line, column ?? 1)}>
+      <button
+        type="button"
+        onClick={() => {
+          // Python diagnostics use zero-based columns. The editor and
+          // TypeScript diagnostics count the first column as one.
+          const start = sourceFormat === "python" ? 0 : 1
+          focusSource(line, 1 + Math.max(0, (column ?? start) - start))
+        }}
+      >
         Go to line {line}
       </button>
     ) : null
