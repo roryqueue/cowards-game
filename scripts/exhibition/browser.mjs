@@ -1,0 +1,151 @@
+// Inspect a completed fixture session offline. No compiler or runtime needed.
+import assert from "node:assert/strict"
+import { pathToFileURL } from "node:url"
+import { readFileSync } from "node:fs"
+import { chromium } from "@playwright/test"
+import { soldiers, matrix } from "./design.mjs"
+
+const [name = "rehearsal", target = "report"] = process.argv.slice(2)
+assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
+assert(["report", "feedback/alpha", "feedback/beta"].includes(target))
+const dir = ".strategy-lab/exhibition/" + name + "/" + target + "/"
+const feedback = target.startsWith("feedback")
+const url = pathToFileURL(dir + "index.html").href
+for (const file of [
+  "index.html",
+  "watch.html",
+  ...(feedback ? ["results.json"] : []),
+]) {
+  const content = readFileSync(dir + file, "utf8")
+  assert.doesNotMatch(
+    content,
+    /objectivePayload|strategyMemory|soldierMemory|awarenessGrid|privateRef|ownerPrivate|bytesBase64|export default|selectActivations|sourceArtifact|(?:https?:)?\/\//i,
+  )
+  if (feedback)
+    assert.doesNotMatch(
+      content,
+      target.endsWith("alpha")
+        ? /Reckless|initial-beta-|final-alpha-/i
+        : /Scout|initial-alpha-|final-alpha-/i,
+    )
+}
+const browser = await chromium.launch()
+try {
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      offline: true,
+    })
+    const errors = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    const fits = async () =>
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      )
+    await page.goto(url)
+    await fits()
+    assert.equal(await page.locator(".warning").count(), 0)
+    const links = await page
+      .locator(feedback ? "td a" : ".game a")
+      .evaluateAll((links) => links.map((el) => el.href))
+    assert.equal(new Set(links).size, 8)
+    const clips = await page
+      .locator("article a")
+      .evaluateAll((links) => links.map((el) => el.href))
+    if (!feedback) assert(clips.length >= 3)
+    await page.screenshot({
+      path: dir + "results-" + width + ".png",
+      fullPage: true,
+    })
+    for (const [i, href] of links.entries()) {
+      await page.goto(href)
+      const key = href.split("#")[1].split("@")[0]
+      await page.waitForFunction((key) => game.key === key, key)
+      assert.equal(
+        await page.locator("#event").textContent(),
+        "Opening position",
+      )
+      await fits()
+      const canvas = page.locator("canvas")
+      const box = await canvas.boundingBox()
+      assert(
+        box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= width &&
+          box.y + box.height <= height,
+      )
+      const cells = await canvas.evaluate((el) => {
+        const ctx = el.getContext("2d"),
+          cells = []
+        for (let y = 0; y < 12; y++)
+          for (let x = 0; x < 12; x++) {
+            const pixels = ctx.getImageData(72 * x, 72 * y, 72, 72).data
+            const colors = new Set()
+            for (let j = 0; j < pixels.length; j += 4)
+              colors.add(
+                pixels[j] * 65536 + pixels[j + 1] * 256 + pixels[j + 2],
+              )
+            for (const [role, color] of [
+              ["bottom", 0x249cff],
+              ["top", 0xff8538],
+              ["terrain", 0xb9b8b6],
+            ])
+              if (colors.has(color)) cells.push([role, x, y])
+          }
+        return cells
+      })
+      const row = matrix("final")[i]
+      assert.deepEqual(
+        cells.sort(),
+        [
+          ...soldiers.map((s) => [
+            s.id.split("-")[0],
+            s.position.x,
+            s.position.y,
+          ]),
+          ...row.arenaVariant.terrainStones.map((p) => ["terrain", p.x, p.y]),
+        ].sort(),
+      )
+      if (i === 4) {
+        await page.screenshot({
+          path: dir + "opening-" + width + ".png",
+          fullPage: true,
+        })
+        await page.locator("#play").click()
+        await page.waitForFunction(
+          () => document.querySelector("#range").value !== "0",
+        )
+        await page.locator("#play").click()
+        await page.locator("#moments").selectOption({ index: 1 })
+        assert(+(await page.locator("#jump").inputValue()) > 0)
+        await page.locator("#start").click()
+      }
+    }
+    for (const href of clips) {
+      await page.goto(href)
+      const [key, n] = href.split("#")[1].split("@")
+      await page.waitForFunction(
+        ([key, n]) =>
+          game.key === key && +document.querySelector("#jump").value === +n,
+        [key, n],
+      )
+      await fits()
+      console.log(width, key, n, await page.locator("#event").textContent())
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+    console.log(
+      width,
+      "checked eight full starts, controls and",
+      clips.length,
+      "jumps",
+    )
+  }
+} finally {
+  await browser.close()
+}
