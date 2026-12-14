@@ -2,13 +2,17 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Structured orders and Stone cover
-status: planned
+status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-**v2.0 planned · December 14, 2026.** The owner chose **Structured orders and existing wider Stone cover** for new Strategies. Use the [implementation handoff](v2.0.md). The current Workshop still starts with JSON and Clear. No migration, release or deployment has occurred.
+**v2.0 implemented locally · December 14, 2026.** New local Strategies start with **Structured orders and Stone cover**. The editable Scout uses signal 1 to peek right around a stone and signal 2 to face it. [Try the first Match](../docs/local-alpha.md#your-first-two-strategies) on Standard Cross against Cautious. Inspect Blue choices 8 and 9, edit and compare. Play remains unranked. Release and deployment remain with the owner.
+
+The [implementation handoff](v2.0.md) applies to new drafts. Existing revisions, recordings and explicit settings keep their contracts. Older drafts and IDs with no settings retain JSON / Clear, as does the fixed practice series. [Port a copy or bookmark the classic Workshop](../docs/local-alpha.md#keep-or-port-an-existing-strategy). No stored data migration is needed.
+
+**Local verification.** Product checks, Go tests, engine and replay regressions, Workshop tests and isolated runtime tests passed. The focused Docker matrix exercised all four Scouts on both sides of Smoke and Standard Cross. Chromium covered guest play, legacy replay, a matching exhibition, private inspection, denial to another account and the edited Scout comparison on desktop and phone layouts. Signal 1 moved right at Blue choice 8 and signal 2 turned up. The [voluntary cover check](../docs/cover-check.md) remains open.
 
 The [six-setting comparison](v1.43.md), [Scout retest](v1.43-fallback.md) and [limited-cover study](v1.43-cardinal.md) remain the evidence record. The decision supersedes earlier provisional recommendations. The one-square variants stay research-only. No independent players participated. Keep any future cover comparison separate from the [order trial](../docs/counterplay-trial.md) and first-time onboarding.
 

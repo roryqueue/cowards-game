@@ -4,9 +4,9 @@
 
 ## v2.0 · Structured orders and Stone cover
 
-The [implementation handoff](v2.0.md) records the owner’s choice for new Strategies. Make the existing Structured orders and wider Stone cover the starting settings. Carry them through the first edit, Match, inspection and revision. Preserve explicit selections, legacy drafts, immutable revisions, historical replay and the fixed JSON / Clear practice series. Verify the flow on both arenas and in all four languages before considering release.
+The [v2.0 handoff](v2.0.md) is implemented for local play. New drafts use Structured orders and wider Stone cover. [Scout’s first Match](../docs/local-alpha.md#your-first-two-strategies) connects a private observation to a one-line edit and a replay comparison. Existing work retains its settings. Release remains a separate owner decision.
 
-The [limited-cover comparison](v1.43-cardinal.md) explains the choice of wider stone shadows. Player understanding, enjoyment and expert counterplay remain open questions.
+The [limited-cover comparison](v1.43-cardinal.md) explains the choice of wider stone shadows. Run the optional [eight-minute cover check](../docs/cover-check.md) separately from onboarding to observe prediction, explanation, editing and voluntary replay. Player enjoyment and expert counterplay remain open questions.
 
 ## 1. Test the first two revisions
 
