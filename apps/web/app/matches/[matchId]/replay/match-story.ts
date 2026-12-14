@@ -1,3 +1,4 @@
+import { exchanges } from "./exchanges.js"
 import type { ReplayReadyDto } from "../../types.js"
 export type Side = "Blue" | "Orange"
 export interface Moment {
@@ -20,6 +21,7 @@ export function matchStory(
     !last?.outcome ||
     last.outcome.type === "FAILED" ||
     !timeline.length ||
+    timeline.some((e) => e.privacy !== "public") ||
     timeline.length !== states.length
   )
     return null
@@ -37,14 +39,11 @@ export function matchStory(
     Violations: [],
   }
   const visible = new Set<number>()
-  const highlights = new Set<number>()
   const active = { Blue: 0, Orange: 0 }
   for (const s of last.board.soldiers) {
     const team = side(s.ownerPlayerId)
     if (team && s.status === "ACTIVE") active[team]++
   }
-  let advanced = false,
-    contracted = false
   for (const [index, event] of timeline.entries()) {
     const current = states[index]!
     if (current.sequence !== event.sequence) return null
@@ -58,17 +57,8 @@ export function matchStory(
         : {}
     const unit = (id: unknown) => prev.soldiers.find((s) => s.id === id)
     const mark = (key: Stat, m: Moment) => {
-      if (!events[key].length) highlights.add(index)
       events[key].push(m)
       visible.add(index)
-    }
-    if (event.type === "MOVE_ADVANCED" && !advanced) {
-      highlights.add(index)
-      advanced = true
-    }
-    if (event.type === "CONTRACTION_RESOLVED" && !contracted) {
-      highlights.add(index)
-      contracted = true
     }
     if (event.type === "PUSH_RESOLVED") {
       const actor = unit(payload.soldierId),
@@ -119,14 +109,13 @@ export function matchStory(
       visible.add(index)
   }
   const end = timeline.length - 1
-  highlights.add(end)
   visible.add(end)
   return {
     active,
     events,
     end,
     visible,
-    highlights: [...highlights].sort((a, b) => a - b),
+    ...exchanges(data, visible),
     result:
       last.outcome.type === "DRAW"
         ? "Draw"

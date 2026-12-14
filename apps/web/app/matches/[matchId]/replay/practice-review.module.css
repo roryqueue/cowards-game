@@ -95,3 +95,25 @@
   background: var(--surface-secondary);
   font-weight: 600;
 }
+.cue {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-height: 62px;
+}
+.cue strong {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  .cue {
+    font-size: 13px;
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    min-height: 100px;
+  }
+}

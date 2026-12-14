@@ -330,6 +330,7 @@ test("Practice series survives reload and opens a mirrored Match from the full s
   await panel.getByRole("link", { name: "Replay", exact: true }).nth(2).click()
   const practice = await newReplay
   await expectFullStart(practice)
+  await practice.getByText("Practice changes", { exact: true }).click()
   const review = practice.getByRole("region", {
     name: "Practice Soldiers",
   })

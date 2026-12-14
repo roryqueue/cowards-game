@@ -1,0 +1,291 @@
+import type { ReplayReadyDto, ReplayTimelineEntryDto } from "../../types.js"
+import { replayMomentSoldier } from "./replay-board-model.js"
+
+type Recording = Pick<ReplayReadyDto, "metadata" | "states" | "timeline">
+
+export function activeCounts(data: Recording, index: number) {
+  const count = { Blue: 0, Orange: 0 }
+  for (const unit of data.states[index]!.board.soldiers) {
+    if (unit.status !== "ACTIVE") continue
+    if (unit.ownerPlayerId === data.metadata.bottomPlayerId) count.Blue++
+    if (unit.ownerPlayerId === data.metadata.topPlayerId) count.Orange++
+  }
+  return count
+}
+
+function payload(event: ReplayTimelineEntryDto) {
+  const p = event.payload
+  return event.privacy === "public" &&
+    p &&
+    typeof p === "object" &&
+    !Array.isArray(p)
+    ? p
+    : {}
+}
+
+function label(data: Recording, id: unknown) {
+  const units = data.states[0]!.board.soldiers
+  const unit = units.find((s) => s.id === id)
+  if (!unit) return "Soldier"
+  const n =
+    units.filter((s) => s.ownerPlayerId === unit.ownerPlayerId).indexOf(unit) +
+    1
+  return (
+    (unit.ownerPlayerId === data.metadata.bottomPlayerId
+      ? "Blue "
+      : "Orange ") + n
+  )
+}
+
+function lead(data: Recording, index: number) {
+  const { Blue, Orange } = activeCounts(data, index)
+  return Blue - Orange
+}
+
+// Public captions use only the displayed event and its preceding position.
+// Prompts intentionally don't name the result, even on a manual See before.
+export function caption(
+  data: Recording,
+  index: number,
+  before = false,
+): string {
+  const event = data.timeline[index]!
+  const p = payload(event)
+  const actor = label(data, p.soldierId ?? event.context.soldierId)
+  if (before) {
+    if (event.type === "CONTRACTION_RESOLVED")
+      return "The rim is about to disappear. Who’s still on it?"
+    if (event.type === "MATCH_ENDED")
+      return "Count the ACTIVE Soldiers. Who’s left?"
+    if (event.type === "BACKSTAB_RESOLVED")
+      return "Check the arrows. Whose back is exposed?"
+    if (event.type === "PUSH_RESOLVED" || event.type === "PUSH_BLOCKED")
+      return actor + " is at the flank. Is there room on the other side?"
+    return actor + " is up. Can this Soldier Advance?"
+  }
+  switch (event.type) {
+    case "MOVE_ADVANCED": {
+      const facing = data.states[index]!.board.soldiers.find(
+        (s) => s.id === p.soldierId,
+      )?.facing
+      return (
+        actor + " Advances" + (facing ? " " + facing.toLowerCase() : "") + "."
+      )
+    }
+    case "TURN_RESOLVED":
+      return actor + " turns in place. Check the new rear square."
+    case "MOVE_BLOCKED":
+    case "PUSH_BLOCKED":
+      return actor + " is blocked. One Cycle spent without an Advance."
+    case "PUSH_RESOLVED":
+      return (
+        actor +
+        " pushes " +
+        label(data, p.targetSoldierId) +
+        (p.pushedOffBoard
+          ? " off the board!"
+          : " sideways. Watch the landing square.")
+      )
+    case "BACKSTAB_RESOLVED": {
+      const victims = data.states[index]!.board.soldiers.filter(
+        (s) =>
+          s.status === "STONE" &&
+          data.states[index - 1]?.board.soldiers.some(
+            (t) => t.id === s.id && t.status === "ACTIVE",
+          ),
+      )
+      if (victims.length > 1)
+        return (
+          "Backstab! " +
+          (victims.length === 2
+            ? victims.map((s) => label(data, s.id)).join(" and ")
+            : victims.length + " Soldiers") +
+          " turn to STONE together."
+        )
+      const pair = Array.isArray(p.pairs) ? p.pairs[0] : null
+      if (pair && typeof pair === "object" && !Array.isArray(pair))
+        return (
+          label(data, pair.attackerId) +
+          " caught " +
+          label(data, pair.victimId) +
+          " from behind. Backstab → STONE."
+        )
+      return "Backstab check"
+    }
+    case "SOLDIER_STONED":
+      return (
+        actor +
+        (p.reason === "NO_ADVANCE"
+          ? " ends the Activation without an Advance. STONE!"
+          : p.reason === "TURN_TO_STONE"
+            ? " chooses STONE and can no longer act."
+            : " is now STONE.")
+      )
+    case "SOLDIER_FELL":
+      return actor + " is FALLEN and out of play."
+    case "CONTRACTION_RESOLVED": {
+      const old = lead(data, index - 1),
+        now = lead(data, index)
+      if (old * now < 0)
+        return (
+          "The rim falls away. " +
+          (now > 0 ? "Blue" : "Orange") +
+          " takes the ACTIVE lead!"
+        )
+      const prev = activeCounts(data, index - 1),
+        next = activeCounts(data, index)
+      return (
+        "Contraction! ACTIVE lost · Blue " +
+        (prev.Blue - next.Blue) +
+        " / Orange " +
+        (prev.Orange - next.Orange)
+      )
+    }
+    case "RUNTIME_VIOLATION":
+      return "Runtime violation. Check the public event."
+    case "MATCH_STARTED":
+      return "Match start · Arrows show facing. Keep an eye on the square behind each Soldier."
+    default:
+      return event.context.soldierId ? actor + " · " + event.label : event.label
+  }
+}
+
+export interface Beat {
+  index: number
+  prompt?: number
+  focus: string | null
+  ms: number
+}
+export interface Exchange {
+  start: number
+  end: number
+  beats: Beat[]
+}
+
+function sameCycle(a: ReplayTimelineEntryDto, b: ReplayTimelineEntryDto) {
+  return (
+    a.context.activationId !== undefined &&
+    a.context.activationId === b.context.activationId &&
+    a.context.cycleIndex !== undefined &&
+    a.context.cycleIndex === b.context.cycleIndex
+  )
+}
+
+// Only connect consecutive visible effects of one recorded action. A Push,
+// the mover's Advance and the Cycle-end scan have distinct coordinates.
+export function exchanges(data: Recording, visible: Set<number>) {
+  const { timeline } = data
+  const indices = [...visible].filter((i) => i > 0 && i < timeline.length - 1)
+  const candidates: (Exchange & { kind: string; weight: number })[] = []
+  for (let k = 0; k < indices.length; k++) {
+    const start = indices[k]!
+    const event = timeline[start]!
+    const effects = [start]
+    while (k + 1 < indices.length) {
+      const next = indices[k + 1]!,
+        result = timeline[next]!
+      const cleanup =
+        result.type === "SOLDIER_STONED" &&
+        payload(result).reason === "NO_ADVANCE" &&
+        event.context.activationId !== undefined &&
+        event.context.activationId === result.context.activationId &&
+        payload(result).soldierId === payload(event).soldierId
+      if (
+        !cleanup &&
+        !(
+          sameCycle(event, result) &&
+          ((event.type === "PUSH_RESOLVED" &&
+            result.type === "MOVE_ADVANCED") ||
+            (result.type === "BACKSTAB_RESOLVED" &&
+              payload(result).boundary === "cycle-end"))
+        )
+      )
+        break
+      effects.push(next)
+      k++
+    }
+    const end = effects.at(-1)!
+    const last = timeline[end]!
+    const push = event.type === "PUSH_RESOLVED"
+    const scan = last.type === "BACKSTAB_RESOLVED"
+    const contraction = event.type === "CONTRACTION_RESOLVED"
+    const cleanup = payload(last).reason === "NO_ADVANCE"
+    const reversal = contraction && lead(data, start - 1) * lead(data, end) < 0
+    const kind = push
+      ? "push"
+      : scan
+        ? "backstab"
+        : cleanup
+          ? "cleanup"
+          : last.type
+    const weight = reversal
+      ? 12
+      : push && (scan || payload(event).pushedOffBoard)
+        ? 11
+        : cleanup
+          ? 10
+          : scan
+            ? 9
+            : push
+              ? 8
+              : contraction
+                ? 7
+                : last.type === "SOLDIER_FELL"
+                  ? 6
+                  : last.type === "SOLDIER_STONED" ||
+                      last.type === "RUNTIME_VIOLATION"
+                    ? 5
+                    : event.type === "MOVE_ADVANCED"
+                      ? 2
+                      : 0
+    if (!weight) continue
+    const focus = event.context.soldierId ?? replayMomentSoldier(event)
+    const beats: Beat[] = []
+    const prior = indices[k - effects.length]
+    if (prior && timeline[prior]!.type === "MOVE_ADVANCED" && prior < start - 1)
+      beats.push({
+        index: prior,
+        focus: replayMomentSoldier(timeline[prior]!),
+        ms: 1100,
+      })
+    beats.push({ index: start - 1, prompt: start, focus, ms: 2400 })
+    for (const index of effects)
+      beats.push({
+        index,
+        focus: replayMomentSoldier(timeline[index]!),
+        ms: index === end ? 3150 : 1550,
+      })
+    candidates.push({ kind, weight, start, end, beats })
+  }
+
+  // Cover different kinds of play before repeating one. Keep the opener
+  // and the last loss when possible, with a hard budget for long Matches.
+  const chosen: Exchange[] = []
+  const kinds = new Set<string>()
+  let duration = 0
+  const add = (clip: (typeof candidates)[number]) => {
+    const ms = clip.beats.reduce((sum, b) => sum + b.ms, 0)
+    if (chosen.length >= 7 || duration + ms > 54000 || chosen.includes(clip))
+      return
+    chosen.push(clip)
+    kinds.add(clip.kind)
+    duration += ms
+  }
+  if (candidates[0]) add(candidates[0])
+  const ranked = [...candidates].sort((a, b) => b.weight - a.weight)
+  for (const clip of ranked) if (!kinds.has(clip.kind)) add(clip)
+  const finalLoss = [...candidates].reverse().find((c) => c.weight >= 5)
+  if (finalLoss) add(finalLoss)
+  for (const clip of ranked) if (clip.weight >= 7 && duration < 32000) add(clip)
+  chosen.sort((a, b) => a.start - b.start)
+  const end = timeline.length - 1
+  const finale = {
+    start: end,
+    end,
+    beats: [
+      { index: Math.max(0, end - 1), focus: null, prompt: end, ms: 2000 },
+      { index: end, focus: null, ms: 2500 },
+    ],
+  }
+  return { clips: [...chosen, finale], exchanges: candidates }
+}

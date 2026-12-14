@@ -25,6 +25,7 @@ import {
 } from "./replay-board-model.js"
 import practiceStyles from "./practice-review.module.css"
 import { matchStory, type Moment } from "./match-story.js"
+import { caption, type Exchange } from "./exchanges.js"
 import { StoryPanel } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
 import type { PracticeReview } from "./practice-review.js"
@@ -81,7 +82,18 @@ export function ReplayClient({
     [localMatch, data],
   )
   const [skip, setSkip] = useState(sample)
-  const [tour, setTour] = useState<number | null>(null)
+  const [tour, setTour] = useState<{
+    clips: Exchange[]
+    clip: number
+    beat: number
+  } | null>(null)
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    const update = () => setHidden(window.document.hidden)
+    update()
+    window.document.addEventListener("visibilitychange", update)
+    return () => window.document.removeEventListener("visibilitychange", update)
+  }, [])
   const [playing, setPlayback] = useState(false)
   const setPlaying = (value: boolean) => {
     setTour(null)
@@ -96,23 +108,34 @@ export function ReplayClient({
     setSelectedIndex(before ? m.index - 1 : m.index)
     boardRef.current?.scrollIntoView({ block: "start" })
   }
+  const startTour = (clips: Exchange[]) => {
+    setPlayback(false)
+    setTour({ clips, clip: 0, beat: 0 })
+    boardRef.current?.scrollIntoView({ block: "start" })
+  }
+  const clip = tour?.clips[tour.clip]
+  const beat = tour && clip?.beats[tour.beat]
   useEffect(() => {
-    if (tour === null || !story) return
-    const index = story.highlights[Math.floor(tour / 2)]
-    if (index === undefined) {
-      setTour(null)
-      return
-    }
-    const before = tour % 2 === 0
-    setSelectedSoldierId(replayMomentSoldier(data.timeline[index]!))
-    setPreview(before ? index : null)
-    setSelectedIndex(before ? index - 1 : index)
-    const timer = window.setTimeout(
-      () => setTour(tour + 1),
-      before ? 1800 : 3200,
-    )
+    if (!tour || !clip || !beat || hidden) return
+    setSelectedSoldierId(beat.focus)
+    setPreview(beat.prompt ?? null)
+    setSelectedIndex(beat.index)
+    const timer = window.setTimeout(() => {
+      if (tour.beat + 1 < clip.beats.length)
+        setTour({ ...tour, beat: tour.beat + 1 })
+      else if (tour.clip + 1 < tour.clips.length)
+        setTour({ ...tour, clip: tour.clip + 1, beat: 0 })
+      else setTour(null)
+    }, beat.ms)
     return () => window.clearTimeout(timer)
-  }, [tour, story, data])
+  }, [tour, clip, beat, hidden])
+  const rewind =
+    story &&
+    (clip && clip.end !== story.end
+      ? clip
+      : [...story.exchanges]
+          .reverse()
+          .find((c) => c.start <= (preview ?? selectedIndex)))
   const [selectedSoldierId, setSelectedSoldierId] = useState<string | null>(
     changeAt(initialIndex)?.soldierId ?? firstSoldierId(data),
   )
@@ -222,7 +245,7 @@ export function ReplayClient({
         )
 
   useEffect(() => {
-    if (!playing) {
+    if (!playing || hidden) {
       return
     }
     setPreview(null)
@@ -239,7 +262,7 @@ export function ReplayClient({
       })
     }, playbackIntervalMs)
     return () => window.clearInterval(interval)
-  }, [data.timeline.length, playbackIntervalMs, playing, story, skip])
+  }, [data.timeline.length, playbackIntervalMs, playing, story, skip, hidden])
 
   const step = (direction: -1 | 1) => {
     setPlaying(false)
@@ -383,13 +406,16 @@ export function ReplayClient({
                 onClick={() => {
                   setPlayback(false)
                   if (tour !== null) setTour(null)
-                  else {
-                    setTour(0)
-                    boardRef.current?.scrollIntoView({ block: "start" })
-                  }
+                  else startTour(story.clips)
                 }}
               >
                 {tour !== null ? "Stop highlights" : "Play highlights"}
+              </button>
+              <button
+                disabled={!rewind}
+                onClick={() => rewind && startTour([rewind])}
+              >
+                Rewind exchange
               </button>
               <label>
                 <input
@@ -411,19 +437,25 @@ export function ReplayClient({
           >
             {story && (
               <div className={practiceStyles.cue}>
-                {tour !== null &&
-                  "Highlight " +
-                    (Math.floor(tour / 2) + 1) +
-                    " / " +
-                    story.highlights.length +
-                    " · "}
-                {comparing ? "Before " : ""}
-                {highlighted.label} ·{" "}
-                {highlighted.type === "MATCH_ENDED"
-                  ? comparing
-                    ? "Who still has ACTIVE Soldiers?"
-                    : story.result
-                  : explanation}
+                <strong>
+                  {tour
+                    ? tour.clips.length === 1
+                      ? "Rewind"
+                      : "Highlight " +
+                        (tour.clip + 1) +
+                        " / " +
+                        tour.clips.length
+                    : "#" + selectedEntry.sequence}
+                </strong>
+                <span>
+                  {!comparing && selectedIndex === story.end
+                    ? story.result
+                    : caption(
+                        data,
+                        comparing ? preview : selectedIndex,
+                        comparing,
+                      )}
+                </span>
               </div>
             )}
             <ReplayBoard
@@ -527,6 +559,8 @@ export function ReplayClient({
                     const event = data.timeline[index]!
                     setSelectedSoldierId(replayMomentSoldier(event))
                     selectSequence(event.sequence)
+                    if (story)
+                      boardRef.current?.scrollIntoView({ block: "start" })
                   }}
                 >
                   First {label}
@@ -534,7 +568,11 @@ export function ReplayClient({
               ))}
             </div>
             <div className="replay-reading">
-              <p>{explanation}</p>
+              <p>
+                {comparing && story
+                  ? caption(data, preview, true)
+                  : explanation}
+              </p>
               {canCompare && (
                 <button
                   type="button"
@@ -547,6 +585,8 @@ export function ReplayClient({
                     )
                     setPreview(comparing ? null : selectedIndex)
                     setSelectedIndex(comparing ? preview : resultIndex - 1)
+                    if (story)
+                      boardRef.current?.scrollIntoView({ block: "start" })
                   }}
                 >
                   {comparing ? "Show result" : "See before"}
@@ -556,15 +596,18 @@ export function ReplayClient({
           </section>
 
           {practiceReview && (
-            <PracticeReviewPanel
-              review={practiceReview}
-              current={activeChange}
-              onJump={(target) => {
-                setSelectedSoldierId(target.soldierId)
-                selectSequence(target.sequence)
-                boardRef.current?.scrollIntoView({ block: "start" })
-              }}
-            />
+            <details open={!story}>
+              <summary>Practice changes</summary>
+              <PracticeReviewPanel
+                review={practiceReview}
+                current={activeChange}
+                onJump={(target) => {
+                  setSelectedSoldierId(target.soldierId)
+                  selectSequence(target.sequence)
+                  boardRef.current?.scrollIntoView({ block: "start" })
+                }}
+              />
+            </details>
           )}
 
           <div className="replay-position-panel">
