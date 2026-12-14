@@ -8,7 +8,7 @@ last_updated: "2026-12-14"
 
 # Project state
 
-The [v1.43 comparison](v1.43.md) completed all 288 local Matches and one 32-Match follow-up. **JSON and Clear remain the defaults.** The provisional recommendation is to revise and retest Structured orders with Clear. The [v1.41 plan](v1.41.md) favored Structured orders for v2.0. Adoption and release remain with the owner. [Cover](v1.42.md) stays opt-in.
+The [v1.43 comparison](v1.43.md) completed all 288 local Matches and one 32-Match follow-up. **JSON and Clear remain the defaults.** The [24-Match Structured Scout retest](v1.43-fallback.md) recovered the loss at #560 but turned two draws into losses. Provisionally retain JSON with Clear pending player evidence. The [v1.41 plan](v1.41.md) favored Structured orders for v2.0. Adoption and release remain with the owner. [Cover](v1.42.md) stays opt-in.
 
 No independent players participated. Use the [rules comparison](../docs/counterplay-trial.md) with 4–6 players familiar with the Workshop. Keep those observations separate from first-time onboarding.
 

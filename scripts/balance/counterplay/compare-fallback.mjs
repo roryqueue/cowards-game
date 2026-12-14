@@ -2,7 +2,13 @@
 // manifest, including the exact uncompressed Chronicle bytes.
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { decisions, evidence, publicReplay, revisions } from "./evidence.mjs"
+import {
+  decisions,
+  evidence,
+  metrics,
+  publicReplay,
+  revisions,
+} from "./evidence.mjs"
 import { digest, dir, schedule } from "./schedule.mjs"
 import { roster } from "./roster.mjs"
 import { withLocalFallback } from "./fallback.mjs"
@@ -19,10 +25,16 @@ revised["structured-v1"].scout = digest(
 )
 const next = dir + "/fallback"
 assert.deepEqual(read(next + "/roster.json"), revised)
+const retest = read(".planning/v1.43-fallback.json")
+assert.deepEqual(retest.hashes, revised)
+assert.deepEqual(retest.versions, frozen.versions)
+const totals = { A: {}, D: {}, revised: {} }
 const moments = new Map([
   ["scout-local-standard-cross-2", 560],
   ["scout-local-smoke-2", 532],
   ["scout-local-smoke-3", 527],
+  ["scout-haven-standard-cross-2", 247],
+  ["scout-haven-standard-cross-3", 252],
 ])
 
 function load(row, revision = false) {
@@ -33,15 +45,31 @@ function load(row, revision = false) {
   )
   assert.equal(status, "ok", row.key + " " + status)
   assert.deepEqual(c.reproducibility.versions, frozen.versions)
-  if (!revision)
-    assert.deepEqual(
-      [row.key, c.reproducibility.matchId, status, result, violations, hash],
-      frozen.attempts.find((a) => a[0] === row.key),
-    )
+  assert.deepEqual(
+    [row.key, c.reproducibility.matchId, status, result, violations, hash],
+    (revision ? retest : frozen).attempts.find((a) => a[0] === row.key),
+  )
+  const actions = decisions(c, row)
+  const tally = totals[revision ? "revised" : row.arm]
+  const scoutIds = new Set(
+    c.snapshots[0].board.soldiers
+      .filter((s) => s.ownerPlayerId === "player:duel:a")
+      .map((s) => s.id),
+  )
+  assert.equal(scoutIds.size, 8)
+  const scoutLosses = c.events.filter(
+    (e) =>
+      e.type === "SOLDIER_STONED" &&
+      e.payload.reason === "BACKSTAB" &&
+      scoutIds.has(e.payload.soldierId),
+  ).length
+  tally.scoutBackstabLosses = (tally.scoutBackstabLosses ?? 0) + scoutLosses
+  for (const [name, count] of Object.entries(metrics(c, actions)))
+    tally[name] = (tally[name] ?? 0) + count
   const seq = moments.get(row.group)
   return {
     result,
-    actions: decisions(c, row),
+    actions,
     board: seq && publicReplay(c).states[seq - 1].board,
   }
 }
@@ -95,6 +123,7 @@ for (const row of schedule().filter((r) => r.arm === "D" && r.a === "scout")) {
 }
 assert.equal(results.length, 24)
 console.table(results)
+console.table(totals)
 for (const mode of ["A", "D", "revised"]) {
   const points = { W: 1, D: 0.5, L: 0 }
   const changes = results.map((r) => points[r.revised] - points[r[mode]])
