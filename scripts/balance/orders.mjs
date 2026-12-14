@@ -12,6 +12,8 @@ import {
 import { validatePracticeSource } from "../../apps/runtime-service/src/local-provider.ts"
 import { pincerSource } from "./pincer.ts"
 
+const shard = process.argv[2] ?? "all"
+assert(["all", "json", "structured", "byte", "wide"].includes(shard))
 const dir = ".strategy-lab/orders-v1"
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 const modes = ["json", "structured", "byte", "wide"]
@@ -81,7 +83,13 @@ function policy(role, mode) {
     .replace("depth(p,box)\n      return ring", ring + "\n      return ring")
     .replace("soldierMemory:{}", "soldierMemory:{primary,post,stale}")
   assert(!src.includes("objective:{box") && src.includes("stale"))
-  return src
+  // A more aggressive second policy, consistent across all four ports.
+  // It prioritises forming pairs and commits to contacts sooner.
+  return role === "code"
+    ? src
+        .replace("pair === 1 ? 13", "pair === 1 ? 36")
+        .replace("score -= 115", "score -= 48")
+    : src
 }
 function revision(role, mode) {
   const source = policy(role, mode)
@@ -102,9 +110,11 @@ function revision(role, mode) {
 }
 const cutoff = Date.now() + 4 * 60 * 60 * 1000
 for (const mode of modes) {
+  if (shard !== "all" && shard !== mode) continue
   const rev = Object.fromEntries(
     ["post", "local", "code"].map((role) => [role, revision(role, mode)]),
   )
+  assert.equal(new Set(Object.values(rev).map((r) => r.sourceHash)).size, 3)
   for (const [a, b] of pairs)
     for (const { id, name, initialBounds, terrainStones } of arenas)
       for (let index = 0; index < 4; index++) {
