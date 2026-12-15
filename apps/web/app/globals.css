@@ -1805,6 +1805,34 @@ textarea.workshop-source {
     text-align: center;
   }
 
+  .site-header[data-local="true"] {
+    padding: 0 6px;
+    gap: 0;
+  }
+
+  .site-header[data-local="true"] .site-brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .site-header[data-local="true"] .site-nav {
+    gap: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .site-header[data-local="true"] .site-nav a {
+    flex: 1 0 auto;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 3px;
+    font-size: clamp(12px, 3.5vw, 14px);
+  }
+
   .app-page {
     padding: 12px;
   }

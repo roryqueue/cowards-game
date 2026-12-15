@@ -203,7 +203,7 @@
 .first .links {
   align-items: center;
 }
-.first strong {
+.intro strong {
   font-size: 20px;
 }
 .first p,
@@ -397,5 +397,219 @@
   }
   .intro > div {
     flex: 1 1 175px;
+  }
+}
+
+.first {
+  scroll-margin-top: 66px;
+  padding: 14px;
+}
+.first .next {
+  font-weight: 650;
+  margin-top: 8px;
+}
+.first .links {
+  flex: 1 1 300px;
+}
+.first .shortcuts {
+  display: flex;
+  gap: 0 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 13px;
+}
+.first .shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+.suggestion,
+.run {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.suggestion:not(:empty) {
+  border-left: 3px solid #438d7e;
+  padding: 10px;
+  background: #edf6f2;
+}
+.suggestion:empty {
+  display: none;
+}
+.suggestion span,
+.run span {
+  flex: 1 1 170px;
+}
+.run span {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.settings,
+.practice :global(.workshop-test-panel) {
+  scroll-margin-top: 70px;
+}
+.settings {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.settings :is(h3, p) {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.practice :global(.workshop-editor-panel) {
+  gap: 10px;
+}
+.practice :global(.workshop-panel) > p {
+  margin-block: 4px;
+}
+@media (max-width: 759px) {
+  .first {
+    scroll-margin-top: 8px;
+    padding: 12px;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .first .links {
+    max-width: none;
+    gap: 6px;
+  }
+  .first .shortcuts {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0 8px;
+  }
+  .first .shortcuts a {
+    min-height: 44px;
+  }
+  .first .links small {
+    order: -1;
+  }
+  .practice .first button {
+    min-height: 44px;
+  }
+  .first .intro > div {
+    flex-basis: 150px;
+  }
+  .first .links > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .practice .settings {
+    scroll-margin-top: 110px;
+  }
+  .source textarea:global(.workshop-source) {
+    min-height: clamp(250px, 50dvh, 360px);
+  }
+
+  .practice :global(.workshop-grid) {
+    gap: 10px;
+  }
+  .practice :global(.workshop-header-panel) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .practice :global(.workshop-title) {
+    font-size: 16px;
+  }
+  .practice :global(.workshop-panel.workshop-stack) {
+    gap: 8px;
+  }
+  .practice :global(.workshop-heading) {
+    margin: 0;
+  }
+  .practice :global(.workshop-submit-panel) textarea {
+    min-height: 44px;
+  }
+  .practice :global(.workshop-test-panel),
+  .practice :global(.workshop-submit-panel) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+  .practice
+    :is(:global(.workshop-test-panel), :global(.workshop-submit-panel))
+    > * {
+    grid-column: 1/-1;
+  }
+  .practice :global(.workshop-test-panel) > label:not(:first-of-type),
+  .practice :global(.workshop-submit-panel) > label {
+    grid-column: auto;
+    min-width: 0;
+  }
+  .practice :global(.workshop-test-panel) :global(.workshop-chip) {
+    display: none;
+  }
+  .practice :global(.workshop-row) {
+    gap: 4px;
+  }
+  .practice :global(.workshop-row) p {
+    margin: 0;
+  }
+  .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings label:first-of-type {
+    grid-column: 1/-1;
+  }
+  .practice select,
+  .practice input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+  .practice :global(.workshop-editor-panel) :is(.help, .guide) summary {
+    padding: 6px 0;
+  }
+  .practice :global(.workshop-editor-panel) .wrap {
+    min-height: 32px;
+  }
+}
+.inspect .change {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  background: white;
+  padding: 10px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.inspect .change b {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.inspect h3 {
+  margin: 0;
+}
+.inspect > a {
+  display: block;
+  width: fit-content;
+  margin-right: 12px;
+  padding: 10px 0;
+}
+.practice :global(.workshop-editor-panel),
+.inspect p[role="status"] {
+  scroll-margin-top: 70px;
+}
+
+@media (max-width: 364px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .first .shortcuts {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: 26px;
   }
 }

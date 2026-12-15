@@ -1,5 +1,5 @@
 import { revisionLabel, settingsForRevision } from "./local-draft.js"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   boardCell,
   firstDifference,
@@ -148,6 +148,7 @@ export function Inspect({
   hasEarlier,
   notice,
   onTest,
+  pending,
   disabled,
 }: {
   id: string
@@ -156,6 +157,7 @@ export function Inspect({
   hasEarlier: boolean
   notice: string
   onTest: () => void
+  pending: boolean
   disabled: boolean
 }) {
   const [pair, setPair] = useState<SoloReview[]>([])
@@ -163,6 +165,10 @@ export function Inspect({
   const [message, setMessage] = useState("")
   const [diff, setDiff] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const result = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (pair.length) result.current?.focus()
+  }, [pair])
   async function open() {
     setBusy(true)
     setMessage("")
@@ -229,7 +235,7 @@ export function Inspect({
   const nextHidden = choices.findIndex((c, i) => i > index && c.hidden)
   const firstHidden = choices.findIndex((c) => c.hidden)
   return (
-    <div className={styles.inspect}>
+    <div className={styles.inspect} hidden={pending}>
       {!pair.length && notice && <p role="status">{notice}</p>}
       {!prior && hasEarlier && (
         <p>
@@ -237,9 +243,39 @@ export function Inspect({
           arena and verified opponent code.
         </p>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p ref={result} tabIndex={-1} role="status">
+          {message}
+        </p>
+      )}
+      {pair.length === 2 && (
+        <div
+          role="group"
+          aria-label="Recorded Actions"
+          className={styles.change}
+          aria-live="polite"
+        >
+          {pair.map((review, i) => {
+            const move = review.actions[index]
+            return (
+              <div key={review.id}>
+                <b>{i ? "Selected revision" : "Earlier revision"}</b>
+                {move
+                  ? move.soldier.replace(/^bottom-soldier-/, "Blue ") +
+                    " · " +
+                    move.action
+                  : "No Action"}
+              </div>
+            )
+          })}
+        </div>
+      )}
       {!pair.length ? (
-        <button disabled={busy} onClick={() => void open()}>
+        <button
+          className={prior ? "primary" : undefined}
+          disabled={busy}
+          onClick={() => void open()}
+        >
           {busy
             ? "Reading…"
             : prior
@@ -250,9 +286,9 @@ export function Inspect({
         </button>
       ) : (
         <>
-          <strong>
-            Owner review · Blue starts first · Both teams’ event totals
-          </strong>
+          <a href="#draft-editor">Back to editor</a>
+          <h3>Owner review</h3>
+          <p>Blue starts first · Both teams’ event totals</p>
           <p>
             {pair.length === 2
               ? pair[0]?.opponentRevision === pair[1]?.opponentRevision

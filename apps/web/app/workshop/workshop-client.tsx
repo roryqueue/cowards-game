@@ -981,7 +981,8 @@ export function WorkshopClient({
     replacePracticeDraft()
     if (
       (body === contactExample?.source ||
-        body === firstTemplate?.structuredSource) &&
+        (body === firstTemplate?.structuredSource &&
+          settingsForRevision(revisionId).visibility !== "clear-v1")) &&
       editHint.current
     ) {
       window.requestAnimationFrame(() => {
@@ -1129,6 +1130,7 @@ export function WorkshopClient({
       : selectedOpponentId
     runningQuick.current = true
     setQuick(true)
+    launchPanel.current?.focus({ preventScroll: true })
     launchPanel.current?.scrollIntoView({ block: "start" })
     const version = draftVersion.current
     try {
@@ -1286,20 +1288,23 @@ export function WorkshopClient({
       {localPractice && accountHandle && (
         <section
           ref={launchPanel}
+          tabIndex={-1}
           className={styles.first}
           aria-label="Solo practice"
         >
           <div className={styles.intro}>
             {!recentMatch && isScoutOpening && <ScoutExample />}
             <div>
-              <strong>
-                {inFlight
-                  ? "Soldiers in play"
-                  : recentMatch
-                    ? soloOutcome(recentMatch) + " · " + reviewed?.arena
-                    : "Your first Match"}
+              <strong aria-live="polite">
+                {quick
+                  ? "Preparing your Match"
+                  : inFlight
+                    ? "Soldiers in play"
+                    : recentMatch
+                      ? soloOutcome(recentMatch) + " · " + reviewed?.arena
+                      : "Your first Match"}
               </strong>
-              {recentMatch && reviewed ? (
+              {quick ? null : recentMatch && reviewed ? (
                 <p>
                   {recentMatch.topPlayerId.endsWith("reckless")
                     ? "Reckless"
@@ -1315,7 +1320,7 @@ export function WorkshopClient({
               ) : (
                 <p>
                   {isScoutOpening
-                    ? "Blue is heading for (5,5) on Standard Cross. The stone hides three squares. What will Scout see after stepping right?"
+                    ? "On Standard Cross, a stone hides three squares. What will Scout see after stepping right?"
                     : isVanguard
                       ? "Play Vanguard Pressure on Smoke against trained Reckless."
                       : "Save & run plays the code in your editor against the selected opponent."}{" "}
@@ -1324,12 +1329,24 @@ export function WorkshopClient({
                   </span>
                 </p>
               )}
+              {recentMatch &&
+                canOpenReplay(recentMatch) &&
+                !quick &&
+                !inFlight &&
+                !notice &&
+                !prior && (
+                  <p className={styles.next}>
+                    {isDirty
+                      ? "Your edits are in the draft."
+                      : "Edit a copy, then save and run it."}{" "}
+                    Use the same arena and opponent to compare revisions.
+                  </p>
+                )}
               {quickMessage && <p role="status">{quickMessage}</p>}
               {draft.status && <p>{draft.status}</p>}
             </div>
           </div>
           <div className={styles.links}>
-            <a href="/workshop/coach">Coach your team →</a>
             {draft.saved && !isDirty && (
               <>
                 <button
@@ -1358,7 +1375,7 @@ export function WorkshopClient({
                 </button>
               </>
             )}
-            {recentMatch && canOpenReplay(recentMatch) && (
+            {!quick && recentMatch && canOpenReplay(recentMatch) && (
               <a href={getReplayHref(recentMatch.matchId)}>
                 {reviewIndex
                   ? "Watch selected Match →"
@@ -1381,8 +1398,9 @@ export function WorkshopClient({
                     : "Run Vanguard vs Reckless"}
                 </button>
               )}
-            {reviewed && recentMatch && !isDirty && (
+            {reviewed && recentMatch && !isDirty && !inFlight && !quick && (
               <button
+                className={prior ? undefined : "primary"}
                 disabled={disabledRun}
                 onClick={() => {
                   configure(reviewed)
@@ -1394,7 +1412,12 @@ export function WorkshopClient({
                   : "Edit latest Strategy"}
               </button>
             )}
-            <a href="#strategy-source">Go to code</a>
+            <div className={styles.shortcuts}>
+              <a href="#strategy-source">Code</a>
+              <a href="#strategy-settings">Setup</a>
+              <a href="#practice-match">Practice</a>
+              <a href="/workshop/coach">Coach your team →</a>
+            </div>
             {isScoutOpening && !recentMatch && !isDirty && (
               <small>
                 Saves your TypeScript revision and starts one Match.
@@ -1415,13 +1438,18 @@ export function WorkshopClient({
               notice={notice}
               onTest={() => void runDraft(reviewed)}
               disabled={disabledRun}
+              pending={quick}
             />
           )}
         </section>
       )}
       <div className="workshop-grid">
         <section className="workshop-center workshop-stack">
-          <section className="workshop-panel workshop-stack workshop-editor-panel">
+          <section
+            className="workshop-panel workshop-stack workshop-editor-panel"
+            id={localPractice ? "draft-editor" : undefined}
+            tabIndex={localPractice ? -1 : undefined}
+          >
             <div className={localPractice ? styles.toolbar : "workshop-row"}>
               <div>
                 <h2 className="workshop-heading">Editor</h2>
@@ -1446,16 +1474,14 @@ export function WorkshopClient({
               </button>
             </div>
             {localPractice && accountHandle && (
-              <div ref={editHint} tabIndex={-1} className={styles.hint}>
+              <div ref={editHint} tabIndex={-1} className={styles.suggestion}>
                 {isScout &&
                   sourceFormat === "typescript" &&
                   visibility !== "clear-v1" && (
                     <>
                       <span>
-                        <strong>Peek or stay?</strong> Scout uses signal 1 to
-                        step right beside vertical cover if the square is open.
-                        Try 2 to turn toward the blocker. What will Blue see
-                        next Cycle?
+                        <strong>Peek or stay?</strong> Signal 1 steps right if
+                        open beside cover. Try 2 to face the blocker instead.
                       </span>
                       <button
                         disabled={disabledRun}
@@ -1504,22 +1530,6 @@ export function WorkshopClient({
                       </button>
                     </>
                   )}
-                <button
-                  className="primary"
-                  disabled={disabledRun}
-                  onClick={() => void runDraft()}
-                >
-                  Save &amp; run ·{" "}
-                  {selectedOpponentId.endsWith("reckless")
-                    ? "Reckless"
-                    : "Cautious"}{" "}
-                  /{" "}
-                  {selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross"}
-                </button>
-                <span>
-                  {launchNotice ||
-                    "Validates and submits the code below, then runs one Match."}
-                </span>
               </div>
             )}
             {localPractice &&
@@ -1539,6 +1549,206 @@ export function WorkshopClient({
               )}
             {localPractice && (
               <>
+                <SourceHelp language={sourceFormat} insert={insert} />
+                {completion !== null && (
+                  <Completion
+                    key={sourceFormat}
+                    language={sourceFormat}
+                    prefix={completion}
+                    insert={insert}
+                    close={() => {
+                      setCompletion(null)
+                      sourceEditor.current?.focus()
+                    }}
+                  />
+                )}
+                {reference && isDirty && (
+                  <Diff before={reference} after={source} />
+                )}
+                <label className={styles.wrap}>
+                  <input
+                    type="checkbox"
+                    checked={wrap}
+                    onChange={(event) => setWrap(event.target.checked)}
+                  />{" "}
+                  Wrap lines
+                </label>
+                <div
+                  className={styles.source}
+                  style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
+                >
+                  {/* Match textarea line breaks without writing wrap characters into source. */}
+                  <div
+                    aria-hidden="true"
+                    className={styles.gutter}
+                    ref={gutter}
+                    style={{ whiteSpace: wrap ? "pre-wrap" : "pre" }}
+                  >
+                    {source.split("\n").map((text, index) => (
+                      <div key={index} data-line={index + 1}>
+                        {text ? paint(text, sourceFormat === "python") : " "}
+                      </div>
+                    ))}
+                  </div>
+                  <textarea
+                    id="strategy-source"
+                    ref={sourceEditor}
+                    className="editor-frame workshop-source"
+                    aria-label="Strategy source"
+                    readOnly={!editorReady || quick || submitting}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    data-language={sourceFormat}
+                    style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.ctrlKey &&
+                        event.code === "Space" &&
+                        !event.currentTarget.readOnly
+                      ) {
+                        event.preventDefault()
+                        setCompletion(
+                          source
+                            .slice(0, event.currentTarget.selectionStart)
+                            .match(/[\w.]*$/)?.[0] ?? "",
+                        )
+                        return
+                      }
+                      if (
+                        event.key !== "Enter" ||
+                        event.nativeEvent.isComposing ||
+                        !editorReady
+                      )
+                        return
+                      const editor = event.currentTarget
+                      const line =
+                        source
+                          .slice(0, editor.selectionStart)
+                          .split("\n")
+                          .pop() ?? ""
+                      const indent = line.match(/^\s*/)?.[0] ?? ""
+                      const block = line
+                        .trimEnd()
+                        .endsWith(sourceFormat === "python" ? ":" : "{")
+                      if (!indent && !block) return
+                      const pad = block
+                        ? " ".repeat(sourceFormat === "typescript" ? 2 : 4)
+                        : ""
+                      event.preventDefault()
+                      editor.setRangeText(
+                        "\n" + indent + pad,
+                        editor.selectionStart,
+                        editor.selectionEnd,
+                        "end",
+                      )
+                      onSourceChange(editor.value)
+                    }}
+                    spellCheck={false}
+                    wrap={wrap ? "soft" : "off"}
+                    value={source}
+                    onChange={(event) => onSourceChange(event.target.value)}
+                  />
+                </div>
+              </>
+            )}
+            {localPractice && accountHandle && (
+              <div className={styles.run}>
+                <button
+                  className="primary"
+                  disabled={disabledRun}
+                  onClick={() => void runDraft()}
+                >
+                  Save &amp; run ·{" "}
+                  {selectedOpponentId.endsWith("reckless")
+                    ? "Reckless"
+                    : "Cautious"}{" "}
+                  /{" "}
+                  {selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross"}
+                </button>
+                <span>
+                  {launchNotice ||
+                    "Validates and saves a revision, then runs one Match."}
+                </span>
+              </div>
+            )}
+            {localPractice && (
+              <>
+                <div
+                  id="strategy-settings"
+                  className={styles.settings}
+                  tabIndex={-1}
+                >
+                  <h3>Strategy setup</h3>
+                  <p className="workshop-muted">
+                    Changing language or order format replaces your code. To
+                    port a copy, use Keep code below.
+                  </p>
+                  <label>
+                    <span className="workshop-label">Strategy language</span>
+                    <select
+                      autoComplete="off"
+                      value={sourceFormat}
+                      disabled={!editorReady || quick || submitting}
+                      onChange={(event) => {
+                        const starter = initialData.templates.find(
+                          (item) => item.sourceFormat === event.target.value,
+                        )
+                        if (starter)
+                          applyTemplate(starter, { orderContract, visibility })
+                      }}
+                    >
+                      {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
+                        <option key={format} value={format}>
+                          {sourceFormatLanguageLabel(format)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span className="workshop-label">Order format</span>
+                    <select
+                      autoComplete="off"
+                      value={orderContract}
+                      disabled={!editorReady || quick || submitting}
+                      onChange={(e) => {
+                        const example = initialData.templates.find(
+                          (t) => t.sourceFormat === sourceFormat,
+                        )
+                        if (example)
+                          applyTemplate(example, {
+                            orderContract:
+                              e.target.value === "structured-v1"
+                                ? "structured-v1"
+                                : "json-v1",
+                            visibility,
+                          })
+                      }}
+                    >
+                      <option value="json-v1">JSON</option>
+                      <option value="structured-v1">Structured orders</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span className="workshop-label">Visibility</span>
+                    <select
+                      autoComplete="off"
+                      value={visibility}
+                      disabled={!editorReady || quick || submitting}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        if (!isLocalVisibility(next)) return
+                        portDraft({ orderContract, visibility: next })
+                      }}
+                    >
+                      {Object.entries(visibilityLabels).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <div className="workshop-row">
                   <button
                     type="button"
@@ -1552,74 +1762,28 @@ export function WorkshopClient({
                   >
                     New Scout · Structured orders · Stone cover
                   </button>
-                  <span className="workshop-muted">
-                    Changing language or order format loads fresh code. Use
-                    “Keep code” to port a copy.
-                  </span>
                 </div>
-                <label>
-                  <span className="workshop-label">Order format</span>
-                  <select
-                    autoComplete="off"
-                    value={orderContract}
-                    disabled={!editorReady || quick || submitting}
-                    onChange={(e) => {
-                      const example = initialData.templates.find(
-                        (t) => t.sourceFormat === sourceFormat,
-                      )
-                      if (example)
-                        applyTemplate(example, {
-                          orderContract:
-                            e.target.value === "structured-v1"
-                              ? "structured-v1"
-                              : "json-v1",
-                          visibility,
-                        })
-                    }}
-                  >
-                    <option value="json-v1">JSON</option>
-                    <option value="structured-v1">Structured orders</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="workshop-label">Visibility</span>
-                  <select
-                    autoComplete="off"
-                    value={visibility}
-                    disabled={!editorReady || quick || submitting}
-                    onChange={(e) => {
-                      const next = e.target.value
-                      if (!isLocalVisibility(next)) return
-                      portDraft({ orderContract, visibility: next })
-                    }}
-                  >
-                    {Object.entries(visibilityLabels).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="workshop-muted">
-                  {visibility === "clear-v1"
-                    ? "Clear shows all 25 cells."
-                    : visibility === "stone-cover-v1"
-                      ? "Adjacent terrain stones and STONE Soldiers on either side block sight."
-                      : "Adjacent terrain stones and all STONE and ACTIVE Soldiers on either side block sight."}{" "}
-                  The commander sees the whole board at Round selection.{" "}
-                  {visibility !== "clear-v1" && (
-                    <>
-                      A <code>?</code> in the Soldier’s view means UNKNOWN. That
-                      square may be occupied.{" "}
-                    </>
-                  )}
-                  Changing visibility keeps your code.
-                </p>
                 <details className={styles.guide}>
                   <summary>
                     Orders and sight{" "}
                     {visibility !== "clear-v1" && "· Load Peek"}
                   </summary>
+                  <p className="workshop-muted">
+                    {visibility === "clear-v1"
+                      ? "Clear shows all 25 cells."
+                      : visibility === "stone-cover-v1"
+                        ? "Adjacent terrain stones and STONE Soldiers on either side block sight."
+                        : "Adjacent terrain stones and all STONE and ACTIVE Soldiers on either side block sight."}{" "}
+                    The commander sees the whole board at Round selection.{" "}
+                    {visibility !== "clear-v1" && (
+                      <>
+                        A <code>?</code> in the Soldier’s view means UNKNOWN.
+                        That square may be occupied.{" "}
+                      </>
+                    )}
+                    Changing visibility keeps your code.
+                  </p>
+
                   {visibility !== "clear-v1" && (
                     <div className={styles.hint}>
                       <span>
@@ -1702,27 +1866,6 @@ export function WorkshopClient({
                     {structured ? "JSON" : "Structured orders"}
                   </button>
                 </div>
-                <label>
-                  <span className="workshop-label">Strategy language</span>
-                  <select
-                    autoComplete="off"
-                    value={sourceFormat}
-                    disabled={!editorReady || quick || submitting}
-                    onChange={(event) => {
-                      const starter = initialData.templates.find(
-                        (item) => item.sourceFormat === event.target.value,
-                      )
-                      if (starter)
-                        applyTemplate(starter, { orderContract, visibility })
-                    }}
-                  >
-                    {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
-                      <option key={format} value={format}>
-                        {sourceFormatLanguageLabel(format)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <p className="workshop-muted">
                   {sourceFormat === "typescript"
                     ? "Export selectActivations and soldierBrain on the default object."
@@ -1843,111 +1986,7 @@ export function WorkshopClient({
                 {sourceFormatRuntimeCue(sourceFormat)}
               </p>
             ) : null}
-            {localPractice ? (
-              <>
-                <SourceHelp language={sourceFormat} insert={insert} />
-                {completion !== null && (
-                  <Completion
-                    key={sourceFormat}
-                    language={sourceFormat}
-                    prefix={completion}
-                    insert={insert}
-                    close={() => {
-                      setCompletion(null)
-                      sourceEditor.current?.focus()
-                    }}
-                  />
-                )}
-                {reference && isDirty && (
-                  <Diff before={reference} after={source} />
-                )}
-                <label className={styles.wrap}>
-                  <input
-                    type="checkbox"
-                    checked={wrap}
-                    onChange={(event) => setWrap(event.target.checked)}
-                  />{" "}
-                  Wrap lines
-                </label>
-                <div
-                  className={styles.source}
-                  style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
-                >
-                  {/* Match textarea line breaks without writing wrap characters into source. */}
-                  <div
-                    aria-hidden="true"
-                    className={styles.gutter}
-                    ref={gutter}
-                    style={{ whiteSpace: wrap ? "pre-wrap" : "pre" }}
-                  >
-                    {source.split("\n").map((text, index) => (
-                      <div key={index} data-line={index + 1}>
-                        {text ? paint(text, sourceFormat === "python") : " "}
-                      </div>
-                    ))}
-                  </div>
-                  <textarea
-                    id="strategy-source"
-                    ref={sourceEditor}
-                    className="editor-frame workshop-source"
-                    aria-label="Strategy source"
-                    readOnly={!editorReady || quick || submitting}
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    autoComplete="off"
-                    data-language={sourceFormat}
-                    style={{ tabSize: sourceFormat === "typescript" ? 2 : 4 }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.ctrlKey &&
-                        event.code === "Space" &&
-                        !event.currentTarget.readOnly
-                      ) {
-                        event.preventDefault()
-                        setCompletion(
-                          source
-                            .slice(0, event.currentTarget.selectionStart)
-                            .match(/[\w.]*$/)?.[0] ?? "",
-                        )
-                        return
-                      }
-                      if (
-                        event.key !== "Enter" ||
-                        event.nativeEvent.isComposing ||
-                        !editorReady
-                      )
-                        return
-                      const editor = event.currentTarget
-                      const line =
-                        source
-                          .slice(0, editor.selectionStart)
-                          .split("\n")
-                          .pop() ?? ""
-                      const indent = line.match(/^\s*/)?.[0] ?? ""
-                      const block = line
-                        .trimEnd()
-                        .endsWith(sourceFormat === "python" ? ":" : "{")
-                      if (!indent && !block) return
-                      const pad = block
-                        ? " ".repeat(sourceFormat === "typescript" ? 2 : 4)
-                        : ""
-                      event.preventDefault()
-                      editor.setRangeText(
-                        "\n" + indent + pad,
-                        editor.selectionStart,
-                        editor.selectionEnd,
-                        "end",
-                      )
-                      onSourceChange(editor.value)
-                    }}
-                    spellCheck={false}
-                    wrap={wrap ? "soft" : "off"}
-                    value={source}
-                    onChange={(event) => onSourceChange(event.target.value)}
-                  />
-                </div>
-              </>
-            ) : (
+            {!localPractice && (
               <StrategySourceEditor
                 language={sourceFormat}
                 value={source}
@@ -1995,7 +2034,10 @@ export function WorkshopClient({
                 revisions={revisions}
               />
             ))}
-          <section className="workshop-panel workshop-validation-panel">
+          <section
+            className="workshop-panel workshop-validation-panel"
+            hidden={localPractice && !validation && !checker && !checking}
+          >
             <h2 className="workshop-heading">Validation</h2>
             <p>
               {draftStatus} ·{" "}
@@ -2184,7 +2226,9 @@ export function WorkshopClient({
           <section className="workshop-panel workshop-header-panel">
             <div className="workshop-row">
               <div>
-                <p className="workshop-muted">Coward's Game</p>
+                {!localPractice && (
+                  <p className="workshop-muted">Coward's Game</p>
+                )}
                 <h1 className="workshop-title">Strategy Workshop</h1>
               </div>
               <span
@@ -2217,10 +2261,13 @@ export function WorkshopClient({
               </nav>
             )}
           </section>
-          <section className="workshop-panel workshop-revision-panel">
+          <section
+            className="workshop-panel workshop-revision-panel"
+            hidden={localPractice && !revisions.length}
+          >
             <div className="workshop-row">
               <h2 className="workshop-heading">Revision history</h2>
-              <span className="workshop-chip">Compare</span>
+              {!localPractice && <span className="workshop-chip">Compare</span>}
             </div>
             {revisions.length === 0 ? (
               <>
@@ -2594,7 +2641,11 @@ export function WorkshopClient({
             )}
           </section>
 
-          <section className="workshop-panel workshop-stack workshop-test-panel">
+          <section
+            className="workshop-panel workshop-stack workshop-test-panel"
+            id={localPractice ? "practice-match" : undefined}
+            tabIndex={localPractice ? -1 : undefined}
+          >
             <div className="workshop-row">
               <div>
                 <h2 className="workshop-heading">

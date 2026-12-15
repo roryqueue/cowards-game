@@ -479,6 +479,12 @@ test("Workshop keeps edits protected and restores a working editor on Back", asy
   await editor.fill("def bad(\n")
   await page.getByLabel("Revision label").fill("Not saved")
   await expect(page.getByText("Unsaved changes")).toBeVisible()
+  await page.getByRole("link", { name: "Setup", exact: true }).click()
+  await page.getByRole("link", { name: "Practice", exact: true }).click()
+  await page.goBack()
+  await expect(page).toHaveURL(/#strategy-settings$/)
+  await expect(editor).toHaveValue("def bad(\n")
+  await expect(arena).toHaveValue("standard-v1")
   const dialog = page.waitForEvent("dialog")
   const leaving = page.getByRole("link", { name: "Learn", exact: true }).click()
   const warning = await dialog
@@ -995,11 +1001,28 @@ test("Scout takes a new route after an owner inspects the shadow and edits the s
   } finally {
     await other.close()
   }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("link", { name: "Back to editor" }).click()
+  await expect(page.locator("#draft-editor")).toBeFocused()
   await button("Change signal to 2").click()
   await expect(editor).toHaveValue(original.replace("signal: 1", "signal: 2"))
-  await page.getByRole("button", { name: /Save & run · Cautious/ }).click()
-  await expect(button("Compare revisions")).toBeVisible({ timeout: 180000 })
+  await expect(editor).toBeFocused()
+  const run = page.getByRole("button", { name: /Save & run · Cautious/ })
+  await expect(run).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Tab")
+  await expect(run).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(button("Compare revisions")).toBeInViewport({
+    ratio: 1,
+    timeout: 180000,
+  })
   await button("Compare revisions").click()
+  const summary = page.getByRole("group", { name: "Recorded Actions" })
+  await expect(summary).toContainText(
+    /Earlier revision.*MOVE RIGHT.*Selected revision.*TURN UP/,
+    { timeout: 30000 },
+  )
+  await expect(summary).toBeInViewport({ ratio: 1, timeout: 30000 })
   await expect(
     page.getByText(/First different Soldier or Action at Blue choice 8/),
   ).toBeVisible()
@@ -1465,4 +1488,65 @@ test("competition list pauses hidden reads and refreshes once on return", async 
   expect(reads).toBe(initial)
   await hide(false)
   await expect.poll(() => reads).toBe(initial + 1)
+})
+
+test("compact local navigation and Workshop shortcuts keep destinations reachable", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.COWARDS_REQUIRE_ACCOUNT !== "1",
+    "Requires friends mode",
+  )
+  test.setTimeout(90000)
+  const nav = page.getByRole("navigation", { name: "Primary navigation" })
+  const links = nav.getByRole("link")
+  const destinations = ["Home", "Competitions", "Learn", "Workshop", "Account"]
+  await page.goto("/")
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(links).toHaveText(destinations)
+    expect(
+      (await page.getByRole("banner").boundingBox())!.height,
+    ).toBeLessThanOrEqual(96)
+    const boxes = await links.evaluateAll((items) =>
+      items.map((x) => x.getBoundingClientRect().toJSON()),
+    )
+    for (const box of boxes) {
+      expect(box.y).toBe(boxes[0].y)
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      expect(box.right).toBeLessThanOrEqual(width)
+    }
+  }
+  await page.locator(".site-brand").focus()
+  for (const name of destinations) {
+    await page.keyboard.press("Tab")
+    await expect(nav.getByRole("link", { name })).toBeFocused()
+  }
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/account$/)
+  await register(page)
+  await nav.getByRole("link", { name: "Workshop" }).click()
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await expect(editor).toBeEditable()
+  await expect(editor).toBeInViewport()
+  expect(
+    await page.evaluate(() => window.document.documentElement.scrollHeight),
+  ).toBeLessThan(2800)
+  for (const [link, id] of [
+    ["Setup", "strategy-settings"],
+    ["Practice", "practice-match"],
+    ["Code", "strategy-source"],
+  ] as const) {
+    await page.getByRole("link", { name: link, exact: true }).click()
+    await expect(page.locator("#" + id)).toBeFocused()
+    await expect(page.locator("#" + id)).toBeInViewport()
+  }
+  await expect(nav.getByRole("link", { name: "Learn" })).toHaveAttribute(
+    "href",
+    "/learn",
+  )
+  await nav.getByRole("link", { name: "Competitions" }).click()
+  await expect(page).toHaveURL(/\/competitions$/)
+  await nav.getByRole("link", { name: "Home" }).click()
+  await expect(page).toHaveURL(/\/$/)
 })
