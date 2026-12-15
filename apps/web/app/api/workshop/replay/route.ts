@@ -6,6 +6,8 @@ import {
   buildReadyReplayFromStoredChronicle,
   parsePracticeChronicle,
 } from "../../../matches/replay-ready.js"
+import { spriteName } from "@cowards/spec/local-sprites"
+import { readMatchSprites } from "../../../../lib/workshop-read-service-adapter.js"
 import { replayWindow } from "../../../workshop/replay-window.js"
 
 export async function GET(request: Request) {
@@ -28,9 +30,18 @@ export async function GET(request: Request) {
     )
     if (data.status !== "ready") return missing()
     const result = replayWindow(data, Number(sequence))
-    return result
-      ? Response.json(result, { headers: { "cache-control": "no-store" } })
-      : missing()
+    if (!result) return missing()
+    const choices = await readMatchSprites(id).catch(() => null)
+    const sprites = choices
+      ? {
+          bottom: choices.bottom ? spriteName(choices.bottom) : "Automatic",
+          top: choices.top ? spriteName(choices.top) : "Automatic",
+        }
+      : undefined
+    return Response.json(
+      { ...result, sprites },
+      { headers: { "cache-control": "no-store" } },
+    )
   } catch {
     return Response.json(
       { error: "Replay could not be verified." },

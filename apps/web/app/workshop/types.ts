@@ -151,6 +151,7 @@ export type WorkshopSubmitResponse =
     }
 
 export interface WorkshopLaunchTestRequest {
+  spriteId?: string
   practiceSeries?: boolean
   rematchOpponent?: string
   revisionId: StrategyRevisionId

@@ -7,6 +7,8 @@ import {
 } from "@cowards/spec/local-settings"
 import { useEffect, useState } from "react"
 import { withRoom, roomHref as href, roomId } from "../room-invitation.js"
+import type { SpriteLibrary } from "@cowards/spec/local-sprites"
+import { SpritePicker } from "../team-sprites.js"
 import styles from "./local.module.css"
 
 interface Game {
@@ -25,7 +27,7 @@ interface Contest {
   name: string
   capacity: number
   arena: string
-  players: { handle: string; language: string }[]
+  players: { handle: string; language: string; spriteName: string }[]
   matches: Game[] | null
   standings:
     | {
@@ -38,6 +40,7 @@ interface Contest {
     | null
 }
 interface Props {
+  library: SpriteLibrary | null
   handle: string
   revisions: { id: string; label: string }[]
 }
@@ -51,7 +54,8 @@ const endpoint = "/api/local-competitions"
 const arenaName = (id: string) =>
   id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
 
-export function LocalContests({ handle, revisions }: Props) {
+export function LocalContests({ handle, revisions, library }: Props) {
+  const [spriteId, chooseSprite] = useState(library?.defaultId ?? "auto")
   const [events, setEvents] = useState<Contest[] | null>(null)
   const [revision, setRevision] = useState(revisions[0]?.id ?? "")
   const [busy, setBusy] = useState(false)
@@ -126,7 +130,10 @@ export function LocalContests({ handle, revisions }: Props) {
     try {
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "x-workshop-account": handle,
+        },
         body: JSON.stringify(body),
       })
       if (!response.ok) {
@@ -218,31 +225,49 @@ export function LocalContests({ handle, revisions }: Props) {
               watch.
             </p>
           ) : revision ? (
-            <div className={styles.choices}>
-              <label>
-                Your revision
-                <select
+            <>
+              <div className={styles.choices}>
+                <label>
+                  Your revision
+                  <select
+                    disabled={busy}
+                    value={revision}
+                    onChange={(e) => setRevision(e.target.value)}
+                  >
+                    {revisions.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label} ·{" "}
+                        {r.id.includes(":structured-v1:")
+                          ? "Structured orders"
+                          : "JSON"}{" "}
+                        · {visibilityLabels[revisionVisibility(r.id)]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span>
+                  Entry locks your revision and sprite. Your handle, language
+                  and sprite are public.
+                </span>
+                <a href={withRoom("/workshop", invitation)}>Open Workshop</a>
+              </div>
+              {library ? (
+                <SpritePicker
+                  library={library}
                   disabled={busy}
-                  value={revision}
-                  onChange={(e) => setRevision(e.target.value)}
-                >
-                  {revisions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label} ·{" "}
-                      {r.id.includes(":structured-v1:")
-                        ? "Structured orders"
-                        : "JSON"}{" "}
-                      · {visibilityLabels[revisionVisibility(r.id)]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <span>
-                Entry locks your choice. Only your handle and language appear in
-                the field.
-              </span>
-              <a href={withRoom("/workshop", invitation)}>Open Workshop</a>
-            </div>
+                  value={spriteId}
+                  onChange={chooseSprite}
+                />
+              ) : (
+                <p role="alert">
+                  Unable to load team sprites. Refresh to choose a set.
+                </p>
+              )}
+              <p className="workshop-muted">
+                This entry only.{" "}
+                <a href="/account#team-sprites">Change your default</a>
+              </p>
+            </>
           ) : (
             <a href={withRoom("/workshop", invitation)}>
               Submit your first revision in the Workshop
@@ -267,6 +292,7 @@ export function LocalContests({ handle, revisions }: Props) {
                 capacity,
                 arena: data.get("arena"),
                 revision,
+                spriteId,
               })
             }}
           >
@@ -299,7 +325,11 @@ export function LocalContests({ handle, revisions }: Props) {
                 ))}
               </select>
             </label>
-            <button type="submit" className="primary" disabled={busy}>
+            <button
+              type="submit"
+              className="primary"
+              disabled={busy || !library}
+            >
               Create and enter
             </button>
           </form>
@@ -355,9 +385,14 @@ export function LocalContests({ handle, revisions }: Props) {
                   <button
                     type="button"
                     className="primary"
-                    disabled={busy || !compatible}
+                    disabled={busy || !compatible || !library}
                     onClick={() =>
-                      void submit({ action: "join", id: event.id, revision })
+                      void submit({
+                        action: "join",
+                        id: event.id,
+                        revision,
+                        spriteId,
+                      })
                     }
                   >
                     Join competition
@@ -369,7 +404,7 @@ export function LocalContests({ handle, revisions }: Props) {
               {event.players.map((p) => (
                 <li key={p.handle}>
                   @{p.handle} · {languageNames[p.language] ?? p.language}
-                  {p.handle === handle ? " (you)" : ""}
+                  {p.handle === handle ? " (you)" : ""} · {p.spriteName}
                 </li>
               ))}
             </ul>

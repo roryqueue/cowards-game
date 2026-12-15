@@ -1,3 +1,4 @@
+import { customSpriteSchema, type SpriteSet } from "@cowards/spec/local-sprites"
 import type { Notebook } from "./coach/team.js"
 import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { createDatabasePool } from "@cowards/persistence/db"
@@ -263,3 +264,24 @@ export const saveNotebook = (owner: string, version: number, book: Notebook) =>
   })
 
 export { listPracticeTemplates }
+
+export const submitSprite = (owner: string, set: SpriteSet) =>
+  withDatabasePool(async (pool) => {
+    const result = await pool.query(
+      `insert into local_sprite_sets(owner_id,art) values ($1,$2)
+       on conflict do nothing returning id,art as "set"`,
+      [owner, set],
+    )
+    return result.rowCount ? customSpriteSchema.parse(result.rows[0]) : null
+  })
+
+export const setDefaultSprite = (owner: string, spriteId: string) =>
+  withDatabasePool(async (pool) => {
+    const result = await pool.query(
+      `insert into local_sprite_defaults(owner_id,sprite_id)
+       select $1,$2 where local_sprite_choice($1,$2) is not null
+       on conflict(owner_id) do update set sprite_id=excluded.sprite_id`,
+      [owner, spriteId],
+    )
+    return result.rowCount === 1
+  })

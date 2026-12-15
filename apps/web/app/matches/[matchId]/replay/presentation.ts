@@ -1,3 +1,4 @@
+import type { MatchSprites, SpriteChoice } from "@cowards/spec/local-sprites"
 import { practiceOpponents } from "@cowards/spec"
 import type { ReplayReadyDto } from "../../types.js"
 import type { ReplayBoardModel } from "./replay-board-model.js"
@@ -8,6 +9,7 @@ export type TeamArt = "rook" | "fox"
 export type Environment = "foundry" | "garden"
 export interface Team {
   name: string
+  custom?: Extract<SpriteChoice, { set: unknown }>
   art: TeamArt
   side: "Blue" | "Orange"
 }
@@ -18,10 +20,19 @@ export interface Presentation {
   top: Team
 }
 
+export function costume(
+  choice: SpriteChoice | null | undefined,
+  fallback: TeamArt,
+) {
+  if (choice && "set" in choice) return { art: fallback, custom: choice }
+  return { art: choice && choice.id !== "auto" ? choice.id : fallback }
+}
+
 export function presentation(
   metadata: ReplayReadyDto["metadata"],
   sample: boolean,
   seats?: { bottom: string; top: string } | null,
+  sprites?: MatchSprites | null,
 ): Presentation {
   const id = metadata.arenaVariantId
   const environment =
@@ -53,14 +64,14 @@ export function presentation(
         : sample
           ? "Vanguard Pressure"
           : (name(metadata.bottomPlayerId) ?? "Blue squad"),
-      art: swap ? "fox" : "rook",
+      ...costume(sprites?.bottom, swap ? "fox" : "rook"),
     },
     top: {
       side: "Orange",
       name: seats
         ? "@" + seats.top
         : (name(metadata.topPlayerId) ?? "Orange squad"),
-      art: swap ? "rook" : "fox",
+      ...costume(sprites?.top, swap ? "rook" : "fox"),
     },
   }
 }

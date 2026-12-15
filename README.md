@@ -4,7 +4,7 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 ## Play through MCP
 
-[Connect a local agent](docs/mcp.md) to submit Strategies, play practice Matches, inspect decisions and enter unranked competitions without a browser. Start the friends server and give each MCP process its own account. [Try two revisions of Scout](docs/mcp.md#first-agent-task).
+[Connect a local agent](docs/mcp.md) to submit Strategies, [design team sprites](docs/mcp.md#give-your-team-a-sprite), play practice Matches, inspect decisions and enter unranked competitions without a browser. Start the friends server and give each MCP process its own account. [Try two revisions of Scout](docs/mcp.md#first-agent-task).
 
 ## Play before registering
 

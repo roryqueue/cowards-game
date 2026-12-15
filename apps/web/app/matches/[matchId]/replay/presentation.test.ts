@@ -180,3 +180,51 @@ it("petrifies without a strike on a recorded no-Advance change", () => {
   expect([...new Set(rows)]).toEqual(Array.from({ length: 17 }, (_, i) => i))
   expect(rows).toEqual(rows.slice().sort((a, b) => a - b))
 })
+
+it("keeps custom frames distinct through turns, seat changes and STONE", () => {
+  const view = (x: number) =>
+    Array.from({ length: 16 }, (_, i) =>
+      i === 0 ? ".".repeat(x) + "0" + ".".repeat(15 - x) : "...tttttttttt...",
+    )
+  const custom = {
+    id: "ea6a40a9-0402-4c77-9536-ed7b6d263bf7",
+    set: {
+      name: "Flag",
+      palette: ["#ABCDEF"],
+      front: view(3),
+      back: view(7),
+      right: view(13),
+    },
+  }
+  const look = presentation(data.metadata, false, null, {
+    bottom: custom,
+    top: custom,
+  })
+  const down = { facing: "DOWN" as const, shock: false, stoneRows: 0 }
+  const front = pixels(look.bottom)
+  expect(front[0]).toEqual({ x: 3, y: 0, fill: "#ABCDEF" })
+  expect(front[1]?.fill).toBe("#249cff")
+  expect(pixels(look.top)[1]?.fill).toBe("#ff8538")
+  expect(spriteKey(look.top, down)).not.toBe(spriteKey(look.bottom, down))
+  expect(pixels(look.bottom, { ...down, shock: true })).not.toEqual(front)
+  for (const [facing, x] of [
+    ["UP", 7],
+    ["RIGHT", 13],
+    ["LEFT", 2],
+  ] as const) {
+    const stone = pixels(look.bottom, { ...down, facing, stoneRows: 16 })
+    expect(stone[0]?.x).toBe(x)
+    expect(
+      stone.every(
+        (p) =>
+          p.x >= 0 &&
+          p.x < 16 &&
+          p.y >= 0 &&
+          p.y < 16 &&
+          p.fill !== "#249cff" &&
+          p.fill !== "#ABCDEF",
+      ),
+    ).toBe(true)
+    expect(stone).toEqual(pixels(look.top, { ...down, facing, stoneRows: 16 }))
+  }
+})

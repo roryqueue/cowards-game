@@ -72,6 +72,10 @@ The separate new-author trial and Latch revision remain paused.
 
 [Implemented locally](v2.8.md). A signed-in agent can use the [19 stdio tools](../docs/mcp.md) for the practice and competition loop without opening the Workshop in a browser. The same local hosting and unranked limits apply.
 
+## v2.9 · Team sprites
+
+[Implemented locally](v2.9.md). A player can submit 16×16 palette grids over MCP, choose an active default and override it for a competition. Arcade uses the locked art across side swaps. Existing replays and Classic keep their previous presentation.
+
 ## Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.

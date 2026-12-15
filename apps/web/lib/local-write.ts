@@ -5,6 +5,7 @@ const policies = {
   account: { bytes: 4096, total: 30, player: 0 },
   compiler: { bytes: 512 * 1024, total: 60, player: 15 },
   match: { bytes: 4096, total: 60, player: 12 },
+  sprite: { bytes: 8192, total: 90, player: 30 },
   room: { bytes: 4096, total: 60, player: 12 },
 }
 type Work = keyof typeof policies

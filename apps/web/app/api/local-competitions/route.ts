@@ -1,3 +1,4 @@
+import { spriteIdSchema } from "@cowards/spec/local-sprites"
 import { readWriteBody } from "../../../lib/local-write.js"
 import { localWorkshopEnabled } from "../../../lib/workshop-read-service-adapter.js"
 import { getAccountSessionId } from "../../../lib/account-service-adapter.js"
@@ -15,9 +16,13 @@ async function forward(request: Request) {
   let body: string | undefined
   if (write) {
     const owner = await workshopOwner()
-    if (!owner?.handle) return new Response(null, { status: 401 })
+    const expected = request.headers.get("x-workshop-account")
+    if (!owner?.handle || (expected !== null && expected !== owner.handle))
+      return new Response(null, { status: 401 })
     const input = await readWriteBody(request, "room", owner.id)
     if (input instanceof Response) return input
+    if (!spriteIdSchema.optional().safeParse(input.spriteId).success)
+      return new Response(null, { status: 400 })
     body = JSON.stringify(input)
   }
   const token = process.env.COWARDS_GO_BACKEND_INTERNAL_TOKEN

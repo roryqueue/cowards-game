@@ -104,3 +104,36 @@ create table if not exists local_coaching (
   version integer not null check (version > 0),
   notebook jsonb not null
 );
+
+-- Cosmetics are outside the Chronicle. Only the selected art travels with an
+-- entry or practice Match. Older recordings keep their automatic costumes.
+create table if not exists local_sprite_sets (
+  id uuid primary key default gen_random_uuid(),
+  owner_id text not null references users(id),
+  art jsonb not null
+);
+create unique index if not exists local_sprite_names
+  on local_sprite_sets (owner_id, lower(art->>'name'));
+create table if not exists local_sprite_defaults (
+  owner_id text primary key references users(id),
+  sprite_id text not null
+);
+alter table local_entries add column if not exists sprite jsonb not null
+  default '{"id":"auto","name":"Automatic"}';
+alter table local_workshop_matches add column if not exists practice_sprite jsonb;
+
+-- A missing or foreign explicit selection returns NULL, never a silent fallback.
+create or replace function local_sprite_choice(player text, requested text)
+returns jsonb language sql stable as $$
+  with choice as (
+    select coalesce(nullif(requested, ''),
+      (select sprite_id from local_sprite_defaults where owner_id=player), 'auto') as key
+  )
+  select case key
+    when 'auto' then '{"id":"auto","name":"Automatic"}'::jsonb
+    when 'rook' then '{"id":"rook","name":"Rook"}'::jsonb
+    when 'fox' then '{"id":"fox","name":"Fox"}'::jsonb
+    else (select jsonb_build_object('id',id,'set',art)
+            from local_sprite_sets where owner_id=player and id::text=key)
+  end from choice
+$$;

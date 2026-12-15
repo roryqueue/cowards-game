@@ -1,3 +1,4 @@
+import { spriteIdSchema } from "@cowards/spec/local-sprites"
 import { readWriteBody } from "../../../../lib/local-write.js"
 import { practiceRematchOffset } from "@cowards/spec"
 import {
@@ -43,7 +44,11 @@ const readLaunchRequest = (
     return { error: "revisionId, opponentId, and presetId are required" }
   }
 
+  const sprite = spriteIdSchema.optional().safeParse(body.spriteId)
+  if (!sprite.success || (sprite.data && !localWorkshopEnabled()))
+    return { error: "Choose a local team sprite." }
   return {
+    ...(sprite.data ? { spriteId: sprite.data } : {}),
     ...(body.practiceSeries === true ? { practiceSeries: true } : {}),
     ...(body.rematchOpponent ? { rematchOpponent: body.rematchOpponent } : {}),
     revisionId: body.revisionId,

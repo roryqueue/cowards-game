@@ -48,7 +48,9 @@ import {
   type ReplaySpeedValue,
 } from "./replay-playback.js"
 
+import type { MatchSprites } from "@cowards/spec/local-sprites"
 export interface ReplayClientProps {
+  sprites?: MatchSprites | null
   sample?: "original" | "trained" | false
   data: ReplayReadyDto
   localMatch?: boolean
@@ -70,11 +72,12 @@ export function ReplayClient({
   localMatch = false,
   practiceReview,
   seats,
+  sprites,
 }: ReplayClientProps) {
   const sample = Boolean(recording)
   const look = useMemo(
-    () => presentation(data.metadata, sample, seats),
-    [data.metadata, sample, seats],
+    () => presentation(data.metadata, sample, seats, sprites),
+    [data.metadata, sample, seats, sprites],
   )
   const { preset, motion, controls } = usePresentation(localMatch, look)
   const boardRef = useRef<HTMLDivElement>(null)

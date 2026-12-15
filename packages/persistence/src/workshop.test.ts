@@ -1120,6 +1120,7 @@ describe("Workshop service contracts", () => {
     const locks = new Set<unknown>()
     const opponents = new Map<unknown, unknown>()
     const queued: unknown[][] = []
+    const sprite = { id: "fox", name: "Fox" }
     let activeSeries = false
     let activeSolo = false
     let total = 0
@@ -1138,6 +1139,10 @@ describe("Workshop service contracts", () => {
         const owned = Number(values[1] ? activeSeries : activeSolo)
         return { rows: [{ owned, total }], rowCount: 1 }
       }
+      if (sql.includes("local_sprite_choice"))
+        return {
+          rows: [{ id: localId, sprite: values[3] === "fox" ? sprite : null }],
+        }
       if (sql.includes("from strategy_revisions")) {
         return {
           rows: [
@@ -1171,10 +1176,15 @@ describe("Workshop service contracts", () => {
       opponentId: "opponent:reckless",
       presetId: "smoke-v1",
       practiceSeries: true,
+      spriteId: "fox",
     } as const
     try {
       vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
       vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+      await expect(
+        createLocalWorkshopPractice(pool, { ...input, spriteId: "unknown" }),
+      ).rejects.toThrow("sprite")
+      expect(queued).toHaveLength(0)
       const series = await createLocalWorkshopPractice(pool, input)
       expect(isPracticeSeriesId(series.matchSetId)).toBe(true)
       expect(series.matchCount).toBe(20)
@@ -1203,6 +1213,7 @@ describe("Workshop service contracts", () => {
           bottomPlayerId === WORKSHOP_PLAYER_ID ? localId : opponent,
           topPlayerId === WORKSHOP_PLAYER_ID ? localId : opponent,
           index,
+          sprite,
         ])
         expect(series.matchIds[index]).toBe(matchId)
         expect(series.matches[index]).toEqual({
@@ -1254,6 +1265,7 @@ describe("Workshop service contracts", () => {
             rematch.matchSetId,
             ...queued[offset + index]!.slice(2, 8),
             index,
+            sprite,
           ])
           expect(rematch.matchIds[index]).toBe(matchId)
           expect(rematch.matches[index]).toEqual({

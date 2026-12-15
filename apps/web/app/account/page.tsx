@@ -1,3 +1,5 @@
+import { readSpriteLibrary } from "../../lib/workshop-read-service-adapter.js"
+import { TeamSprites } from "../team-sprites.js"
 import type { JSX } from "react"
 import {
   getCurrentAccountReadUser,
@@ -46,7 +48,10 @@ export default async function AccountPage(): Promise<JSX.Element> {
     }
   }
 
-  if (process.env.COWARDS_LOCAL_WORKSHOP === "1")
+  if (process.env.COWARDS_LOCAL_WORKSHOP === "1") {
+    const library = user
+      ? await readSpriteLibrary(user.id).catch(() => null)
+      : null
     return (
       <main className="app-page local-account">
         <section className="app-panel">
@@ -87,6 +92,14 @@ export default async function AccountPage(): Promise<JSX.Element> {
             <a href="/competitions">Browse competitions</a>
           </div>
         </section>
+        {user &&
+          (library ? (
+            <TeamSprites handle={user.handle} library={library} />
+          ) : (
+            <p role="alert">
+              Team sprites are unavailable. Refresh to try again.
+            </p>
+          ))}
         {user && (
           <section className="app-panel">
             <h2>Your revisions</h2>
@@ -116,6 +129,7 @@ export default async function AccountPage(): Promise<JSX.Element> {
         )}
       </main>
     )
+  }
   return (
     <main className="app-page">
       <section className="app-panel">

@@ -127,6 +127,13 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
   })
   try {
     const host = await register(page)
+    const picker = page.getByRole("combobox", {
+      name: "Team sprite",
+      exact: true,
+    })
+    await picker.selectOption("rook")
+    await page.getByRole("button", { name: "Save default" }).click()
+    await expect(page.getByText("Default saved for new Matches.")).toBeVisible()
     const password = "Alpha1" + randomUUID()
     const guest = await register(mobile, password)
     const a = await submit(page, "typescript")
@@ -199,6 +206,8 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
       expect(fit).toBeLessThanOrEqual(height)
     }
     await page.goto("/competitions")
+    await expect(picker).toHaveValue("rook")
+    await picker.selectOption("fox")
     const name = "Cup " + randomUUID().slice(0, 8)
     await page.getByLabel("Competition name").fill(name)
     await page
@@ -215,6 +224,9 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     expect(forged.status()).toBe(409)
     await mobile.goto("/competitions")
     await mobile.getByRole("link", { name, exact: true }).click()
+    await mobile
+      .getByRole("combobox", { name: "Team sprite", exact: true })
+      .selectOption("rook")
     await mobile.getByRole("button", { name: "Join competition" }).click()
     await expect(mobile.getByText(/4 Matches complete/)).toBeVisible({
       timeout: 30000,
@@ -229,6 +241,13 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     const response = await page.request.get("/api/local-competitions?id=" + id)
     const [event] = await response.json()
     expect(event.matches).toHaveLength(4)
+    expect(
+      event.players.map((p: { spriteName: string }) => p.spriteName),
+    ).toEqual(["Fox", "Rook"])
+    expect(
+      (await (await page.request.get("/api/workshop/sprites")).json())
+        .defaultId,
+    ).toBe("rook")
     expect(
       new Set(
         event.matches.map(
@@ -269,6 +288,9 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
       )
       expect(result?.status()).toBe(200)
       await expectFullStart(viewer, "arena:standard-cross:v1")
+      await expect(
+        viewer.locator('[data-side="Blue"] svg[data-sprite]'),
+      ).toHaveAttribute("data-sprite", match.bottom === host ? "fox" : "rook")
       await expect(
         viewer.getByRole("link", { name: "Back to competition" }),
       ).toHaveAttribute("href", "/competitions?id=" + id)

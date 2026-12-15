@@ -119,6 +119,7 @@ export const series = z.object({
 
 const totals = z.object({ Blue: count, Orange: count })
 export const replay = z.object({
+  sprites: z.object({ bottom: text, top: text }).optional(),
   matchId,
   arena: text,
   blue: text,
@@ -197,7 +198,9 @@ export const room = z.object({
   arena: text,
   orderContract: orders,
   visibility,
-  players: z.array(z.object({ handle: text, language: text })),
+  players: z.array(
+    z.object({ handle: text, language: text, spriteName: text.optional() }),
+  ),
   matches: z
     .array(
       z.object({

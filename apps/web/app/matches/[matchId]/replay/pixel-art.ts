@@ -249,13 +249,55 @@ export interface Pose {
 }
 
 export function spriteKey(team: Team, pose: Pose) {
+  const id = team.custom?.id ?? team.art
   return pose.stoneRows === 16
-    ? [team.art, "statue", pose.facing].join("/")
-    : [team.side, team.art, pose.facing, pose.shock, pose.stoneRows].join("/")
+    ? [id, "statue", pose.facing].join("/")
+    : [team.side, id, pose.facing, pose.shock, pose.stoneRows].join("/")
+}
+
+function graniteTone(hex: string) {
+  const rgb = parseInt(hex.slice(1), 16)
+  const brightness =
+    ((rgb >> 16) * 3 + ((rgb >> 8) & 255) * 6 + (rgb & 255)) / 10
+  return brightness < 52
+    ? "#100e23"
+    : brightness < 108
+      ? granite.s
+      : brightness < 165
+        ? granite.m
+        : brightness < 220
+          ? granite.h
+          : granite.w
 }
 
 export function pixels(team: Team, pose?: Pose) {
   const { facing = "DOWN", shock = false, stoneRows = 0 } = pose ?? {}
+  if (team.custom) {
+    const set = team.custom.set
+    const rows =
+      facing === "UP" ? set.back : facing === "DOWN" ? set.front : set.right
+    const stone = set.palette.map(graniteTone)
+    return rows.flatMap((row, y) =>
+      Array.from(row, (key, i) => {
+        const frozen = y >= 16 - stoneRows
+        const x = facing === "LEFT" ? 15 - i : i
+        let fill: string | undefined
+        if (frozen && y >= 14 && x >= 1 && x <= 14)
+          fill = y === 14 ? granite.h : granite.s
+        else if (key !== ".")
+          fill = frozen
+            ? key === "t"
+              ? granite.m
+              : stone[Number(key)]
+            : key === "t"
+              ? shock
+                ? "#fff8d9"
+                : colors[team.side].m
+              : set.palette[Number(key)]
+        return { x, y, fill }
+      }).filter((p) => p.fill),
+    )
+  }
   const palette: Record<string, string> = {
     "#": "#100e23",
     w: "#fff8d9",

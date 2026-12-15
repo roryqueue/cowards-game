@@ -60,6 +60,20 @@ async function poll(read, ready) {
 }
 try {
   const [a, b] = await Promise.all([player(), player()])
+  const { set } = await a("get_sprite_template")
+  assert.equal(
+    (await a("submit_sprite_set", { set, validateOnly: true })).valid,
+    true,
+  )
+  const { spriteId } = await a("submit_sprite_set", { set })
+  assert.deepEqual((await a("get_sprite_set", { spriteId })).set, set)
+  await a("submit_sprite_set", { set }, true)
+  await b("get_sprite_set", { spriteId }, true)
+  await b("set_default_sprite", { spriteId }, true)
+  await a("set_default_sprite", { spriteId })
+  assert.equal((await a("list_sprite_sets")).defaultId, spriteId)
+  assert.equal((await b("list_sprite_sets")).defaultId, "auto")
+  console.log("Sprite ownership and template passed")
   for (const sourceFormat of ["python", "rust", "zig"]) {
     const starter = await a("get_starter", { sourceFormat })
     assert.equal(starter.sourceFormat, sourceFormat)
@@ -126,7 +140,9 @@ try {
     name: "Agent trial",
   })
   assert((await b("list_competitions")).rooms.some((room) => room.id === id))
-  await b("join_competition", { id, revisionId: other })
+  await a("set_default_sprite", { spriteId: "auto" })
+  await b("join_competition", { id, revisionId: other, spriteId }, true)
+  await b("join_competition", { id, revisionId: other, spriteId: "fox" })
   console.log("Started exhibition", id)
   assert.equal((await a("practice_history")).runs.length, 2)
   const diff = (await a("compare_solo", { before, after })).firstDifference
@@ -147,8 +163,9 @@ try {
       sequence: data.nextSequence,
     })
     assert.equal(next.events[0].sequence, data.nextSequence)
+    return data.sprites
   }
-  await checkReplay(before, 4)
+  assert.equal((await checkReplay(before, 4)).bottom, set.name)
   const result = await poll(
     () => b("get_competition", { id }),
     (r) => r.standings || r.matches.some((m) => m.status === "failed_system"),
@@ -157,7 +174,18 @@ try {
   assert.equal(result.matches.length, 4)
   assert(result.matches.every((m) => m.status === "complete"))
   console.log("Exhibition complete", result.matches[0].id)
-  await checkReplay(result.matches[0].id, 0)
+  assert.deepEqual(
+    result.players.map((p) => p.spriteName),
+    [set.name, "Fox"],
+  )
+  for (const match of result.matches) {
+    const expected =
+      match.bottom === result.players[0].handle
+        ? [set.name, "Fox"]
+        : ["Fox", set.name]
+    const sprites = await checkReplay(match.id, 0)
+    assert.deepEqual([sprites.bottom, sprites.top], expected)
+  }
   console.log("MCP journey passed")
 } finally {
   await Promise.all(clients.map((c) => c.close()))

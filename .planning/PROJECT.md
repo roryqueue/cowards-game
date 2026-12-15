@@ -8,7 +8,7 @@ New local Strategies start with [Structured orders and Stone cover](../CowardsGa
 
 - `packages/spec` owns shared contracts, versions, schemas and fixtures. Other packages may import the spec. The spec must remain independent of them.
 - `packages/engine` resolves the rules. `packages/replay` reconstructs and projects the Chronicle.
-- [`apps/mcp`](../docs/mcp.md) connects local stdio clients to the signed-in friends server. It uses the same Workshop, queue and privacy rules as browser play.
+- [`apps/mcp`](../docs/mcp.md) connects local stdio clients to the signed-in friends server. It uses the same Workshop, queue and privacy rules as browser play. Agents can submit [team sprites](v2.9.md) for Arcade. Players select them in Account or Competitions.
 - `apps/web` presents the Workshop, results and replay. `apps/go-backend` owns live Match orchestration. `apps/runtime-service` coordinates isolated Strategy execution. The TypeScript Match worker is retired.
 - `packages/strategy-lab` and the Strategy oracle packages are private research tools. Keep them separate from the product.
 

@@ -200,3 +200,34 @@ func TestLocalWorkshopRoomContract(t *testing.T) {
 		t.Fatal("missing structured exhibition", err)
 	}
 }
+
+func TestLocalSpriteEntry(t *testing.T) {
+	ctx := t.Context()
+	w := setupCompetition(t)
+	var sprite string
+	if err := w.pool.QueryRow(ctx, `insert into local_sprite_sets(owner_id,art) values ('user:p1','{"name":"Owls"}') returning id::text`).Scan(&sprite); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(ctx, `insert into local_sprite_defaults values ('user:p1',$1)`, sprite); err != nil {
+		t.Fatal(err)
+	}
+	id, err := w.enterLocal(ctx, "user:p1", localEntryRequest{Action: "create", Name: "Rivals", Capacity: 2, Arena: "arena:smoke:v1", Revision: "rev1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.pool.Exec(ctx, `update local_sprite_defaults set sprite_id='fox' where owner_id='user:p1'`); err != nil {
+		t.Fatal(err)
+	}
+	join := localEntryRequest{Action: "join", ID: id, Revision: "rev2", SpriteID: sprite}
+	if _, err = w.enterLocal(ctx, "user:p2", join); !errors.Is(err, errLocalEntry) {
+		t.Fatalf("foreign art: %v", err)
+	}
+	join.SpriteID = "rook"
+	if _, err = w.enterLocal(ctx, "user:p2", join); err != nil {
+		t.Fatal(err)
+	}
+	rooms, err := w.competitions(ctx, id)
+	if err != nil || len(rooms) != 1 || len(rooms[0].Players) != 2 || rooms[0].Players[0].SpriteName != "Owls" || rooms[0].Players[1].SpriteName != "Rook" {
+		t.Fatalf("expected frozen choices, got %+v %v", rooms, err)
+	}
+}

@@ -2245,6 +2245,7 @@ const preparePracticeOpponent = async (
 export const createLocalWorkshopPractice = async (
   pool: Pool,
   input: Parameters<typeof createWorkshopTestMatchSet>[1] & {
+    spriteId?: string | undefined
     practiceSeries?: boolean | undefined
     rematchOpponent?: string | undefined
   },
@@ -2325,12 +2326,19 @@ export const createLocalWorkshopPractice = async (
     // Check ownership before loading any source or private artifact. Treat
     // foreign and unknown revisions alike, even for a direct API call.
     const owned = await client.query(
-      `select sr.id from strategy_revisions sr
+      `select sr.id, local_sprite_choice($3,$4) as sprite from strategy_revisions sr
        join strategies s on s.id = sr.strategy_id
        where sr.id = $1 and s.id = $2 and s.owner_user_id = $3
        for share of s`,
-      [input.revisionId, workshopStrategyId(owner), owner],
+      [
+        input.revisionId,
+        workshopStrategyId(owner),
+        owner,
+        input.spriteId ?? "",
+      ],
     )
+    if (owned.rows[0]?.sprite === null)
+      throw new WorkshopInputError("Choose a sprite set from your account.")
     if (!owned.rows.length)
       throw new WorkshopInputError("Workshop revision not found.")
     const repositories = createRepositories(client)
@@ -2379,8 +2387,8 @@ export const createLocalWorkshopPractice = async (
       await client.query(
         `insert into local_workshop_matches
           (id, match_set_id, seed, arena_variant, bottom_player_id, top_player_id,
-           bottom_strategy_revision_id, top_strategy_revision_id, slot)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           bottom_strategy_revision_id, top_strategy_revision_id, slot, practice_sprite)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           matchId,
           matchSetId,
@@ -2391,6 +2399,7 @@ export const createLocalWorkshopPractice = async (
           localBottom ? revision.id : opponentRevisionId,
           localBottom ? opponentRevisionId : revision.id,
           index,
+          owned.rows[0].sprite,
         ],
       )
       pending.push({

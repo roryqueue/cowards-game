@@ -27,9 +27,10 @@ type localEvent struct {
 	Standings  []localStanding `json:"standings"`
 }
 type localSeat struct {
-	Handle   string `json:"handle"`
-	Language string `json:"language"`
-	Revision string `json:"-"`
+	Handle     string `json:"handle"`
+	Language   string `json:"language"`
+	Revision   string `json:"-"`
+	SpriteName string `json:"spriteName"`
 }
 type localGame struct {
 	ID      string `json:"id"`
@@ -54,6 +55,7 @@ type localEntryRequest struct {
 	Arena    string `json:"arena"`
 	Capacity int    `json:"capacity"`
 	Revision string `json:"revision"`
+	SpriteID string `json:"spriteId"`
 }
 
 var errQueueFull = errors.New("local queue limit reached")
@@ -159,16 +161,16 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
 			return "", errLocalEntry
 		}
 		count++
-		tag, e := tx.Exec(ctx, `insert into local_entries(event_id,seat,user_id,revision_id)
-    select $1,$2,s.owner_user_id,r.id from strategy_revisions r join strategies s on s.id=r.strategy_id
+		tag, e := tx.Exec(ctx, `insert into local_entries(event_id,seat,user_id,revision_id,sprite)
+    select $1,$2,s.owner_user_id,r.id,local_sprite_choice($4,$7) from strategy_revisions r join strategies s on s.id=r.strategy_id
     where r.id=$3 and s.owner_user_id=$4 and s.id=$5 and r.locked_at is not null
     and r.metadata->'tags' @> '["local-practice"]'::jsonb and r.validation->>'valid'='true'
     and r.runtime#>>'{language,id}' in ('typescript','python','rust','zig')
-    and r.runtime->>'abiVersion'=$6
+    and r.runtime->>'abiVersion'=$6 and local_sprite_choice($4,$7) is not null
     and not exists (select 1 from local_entries x where x.event_id=$1
       and ((position(':structured-v1:' in x.revision_id)>0) <> (position(':structured-v1:' in r.id)>0)
         or (position(':stone-cover-v1:' in x.revision_id)>0) <> (position(':stone-cover-v1:' in r.id)>0)
-        or (position(':full-cover-v1:' in x.revision_id)>0) <> (position(':full-cover-v1:' in r.id)>0)))`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI)
+        or (position(':full-cover-v1:' in x.revision_id)>0) <> (position(':full-cover-v1:' in r.id)>0)))`, id, count, req.Revision, owner, practiceStrategy(owner), currentSemanticAuthorityGenerated().RuntimeABI, req.SpriteID)
 		if e != nil {
 			return "", e
 		}
@@ -293,7 +295,7 @@ func (w *localWorkshop) competitions(ctx context.Context, id string) ([]localEve
 	}
 	for i := range events {
 		e := &events[i]
-		rows, err = tx.Query(ctx, `select u.handle,r.runtime#>>'{language,id}',r.id
+		rows, err = tx.Query(ctx, `select u.handle,r.runtime#>>'{language,id}',r.id,coalesce(x.sprite#>>'{set,name}',x.sprite->>'name')
    from local_entries x join users u on x.user_id=u.id
    join strategy_revisions r on r.id=x.revision_id
    join strategies s on r.strategy_id=s.id and s.owner_user_id=x.user_id

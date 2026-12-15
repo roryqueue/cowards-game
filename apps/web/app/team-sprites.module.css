@@ -1,0 +1,55 @@
+.panel {
+  margin-block: 16px;
+}
+.panel h2,
+.panel p {
+  margin: 0;
+}
+.picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 1.2fr);
+  align-items: center;
+  gap: 12px 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  min-width: 0;
+}
+.picker label {
+  display: block;
+  font-weight: 650;
+}
+.picker select {
+  display: block;
+  width: 100%;
+  margin: 5px 0 8px;
+  font-weight: 400;
+}
+.strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 12px 4px 9px;
+  color: #deddf4;
+  background: linear-gradient(180deg, #303555, #1d1e35);
+  border-radius: 8px;
+  font:
+    650 11px/1.4 system-ui,
+    sans-serif;
+  text-align: center;
+}
+.strip div:first-child {
+  color: #80e7ff;
+}
+.strip div:nth-child(2) {
+  color: #ffbd81;
+}
+.strip svg {
+  display: block;
+  width: min(80%, 48px);
+  aspect-ratio: 1;
+  margin: 0 auto 6px;
+}
+@media (max-width: 700px) {
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

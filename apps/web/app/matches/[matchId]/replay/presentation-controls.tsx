@@ -68,7 +68,12 @@ export function usePresentation(local: boolean, look: Presentation) {
 }
 const Portrait = memo(function Portrait({ team }: { team: Team }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges">
+    <svg
+      data-sprite={team.custom?.set.name ?? team.art}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      shapeRendering="crispEdges"
+    >
       {pixels(team).map((p) => (
         <rect
           key={p.x + 16 * p.y}

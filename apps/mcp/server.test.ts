@@ -1,3 +1,4 @@
+import type { SpriteSet } from "@cowards/spec/local-sprites"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { afterEach, expect, it, vi } from "vitest"
@@ -286,4 +287,31 @@ it("requires a fresh session after a 401 and keeps invalid code distinct from an
     checker: { status: "runtime_service_unavailable" },
   })
   expect(result.structuredContent).not.toHaveProperty("validation")
+})
+
+it("checks editable sprite masks offline, including team marks and mirrored facing", async () => {
+  const { call, fetch } = await setup()
+  const { set } = (await call("get_sprite_template")).structuredContent as {
+    set: SpriteSet
+  }
+  expect(
+    (await call("submit_sprite_set", { set, validateOnly: true }))
+      .structuredContent,
+  ).toEqual({ valid: true })
+  for (const change of [
+    { front: set.front.slice(1) },
+    { front: set.front.map((row) => row.slice(1)) },
+    { right: set.right.map((row) => row.replaceAll("t", ".")) },
+    { palette: ["url(https://example.com)"] },
+    { palette: ["#ffffff"] },
+    { name: "fox" },
+    { back: set.front },
+    { right: set.front },
+    { unknown: "ignored" },
+  ]) {
+    expect(
+      (await call("submit_sprite_set", { set: { ...set, ...change } })).isError,
+    ).toBe(true)
+  }
+  expect(fetch).not.toHaveBeenCalled()
 })

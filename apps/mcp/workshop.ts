@@ -14,7 +14,7 @@ const messages: Record<number, string> = {
   400: "Check the request, ownership and settings. Only JSON / Clear supports fixed series.",
   401: "Session unavailable. Check the configured account and sign in again.",
   403: "The local friends server denied this request.",
-  404: "Unavailable here. Check the ID, ownership, recent history and v2.8 server build.",
+  404: "Unavailable here. Check the ID, ownership, recent history and v2.9 server build.",
   409: "Already taken or incompatible. Check the room, revision or account before retrying.",
   413: "Request too large. Strategy source is limited to 64 KiB.",
   429: "Local limit reached. Check pending Matches and wait before retrying.",
@@ -64,6 +64,13 @@ export class Workshop {
           validation,
         })
       }
+      if (path === "workshop/sprites" && (status === 400 || status === 409))
+        throw new Problem(
+          status === 409
+            ? "You already have a sprite set with that name. Use list_sprite_sets or choose a new name."
+            : "Choose a set from your own library or check the sprite template.",
+          { status },
+        )
       const retryAfter = response.headers.get("retry-after")
       throw new Problem(
         messages[status] ??
