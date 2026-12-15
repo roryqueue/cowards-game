@@ -15,6 +15,17 @@ import {
   condition,
 } from "./results.mjs"
 import { authorPacket } from "./feedback.mjs"
+import { finishFrame } from "./report.mjs"
+
+test("late contractions start on the intact board even with many falls", () => {
+  const frames = Array.from({ length: 32 }, (_, i) => [i, "Action"])
+  frames[19][1] = "Contraction · 2 squares across"
+  assert.equal(finishFrame(frames), frames[18])
+  assert.equal(finishFrame(frames.slice(0, 21)), frames[10])
+  assert.equal(finishFrame(frames.slice(0, 3)), frames[0])
+  frames[19][1] = "Action"
+  assert.equal(finishFrame(frames), frames[21])
+})
 
 const entries = Object.fromEntries(
   pairs.flat().map((s) => [s, { alias: s, sha: hash(s) }]),

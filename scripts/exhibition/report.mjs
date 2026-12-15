@@ -276,6 +276,14 @@ function firstChange(before, after, alias) {
   }
   return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against ${opponentNames[r.b]}.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
 }
+// A contraction can remove many Soldiers in consecutive frames. Start on
+// the intact board so viewers can see which positions survive the shrink.
+export function finishFrame(frames) {
+  const cut = frames.findLastIndex((f) => f[1].startsWith("Contraction ·"))
+  return cut > 0 && frames.length - cut >= 11 && frames.length - cut <= 20
+    ? frames[cut - 1]
+    : (frames.at(-11) ?? frames[0])
+}
 function highlight(final, preferRecovery = false) {
   const moments = final.flatMap((r) =>
     r.status !== "ok"
@@ -323,7 +331,10 @@ function highlight(final, preferRecovery = false) {
     })[0]
   if (!clip) return ""
   const { r, n, text, follow, start } = clip
-  return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p></article>`
+  const finish = preferRecovery
+    ? `<p>${link(r, "Watch the ending →", finishFrame(r.view.frames)[0])}</p>`
+    : ""
+  return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p>${finish}</article>`
 }
 // v2.5 sampled only the last Phase. Paired reports consider every Phase.
 function comeback(final, a, b, allPhases = false) {
@@ -342,7 +353,7 @@ function comeback(final, a, b, allPhases = false) {
     const end = phases.at(-1)
     const frames = row.view.frames
     const start = frames.find((f) => f[2] === prior.phase + 1)
-    const finish = frames.at(-11)
+    const finish = allPhases ? finishFrame(frames) : frames.at(-11)
     if (!start) continue
     gap = prior.opponent - prior.own
     clip = `<p class="comeback"><strong>${arenaName(row.arena)} · ${winner} came back from ${prior.own}–${prior.opponent} ACTIVE to win ${end.own}–${end.opponent}.</strong><br>${link(row, "Start Phase " + start[2], start[0])}${finish && finish[0] > start[0] ? " &nbsp; " + link(row, "Watch the finish →", finish[0]) : ""}</p>`
@@ -376,7 +387,7 @@ function lossTable(final, a, b) {
     ),
   ])
   return (
-    "<details><summary>Compare Pushes and losses across the eight finals</summary><p>Each finalist started with 64 Soldiers across eight Matches. Each loss counts only the first exit from ACTIVE.</p>" +
+    "<details><summary>Compare Pushes and losses across the eight finals</summary><p>Each column covers 64 starting Soldiers across eight Matches. Each loss counts only the first exit from ACTIVE.</p>" +
     grid(["Public events", a, b], rows) +
     "</details>"
   )

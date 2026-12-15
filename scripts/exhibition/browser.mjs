@@ -38,7 +38,7 @@ for (const file of [
     content,
     /objectivePayload|strategyMemory|soldierMemory|awarenessGrid|privateRef|ownerPrivate|bytesBase64|export default|selectActivations|sourceArtifact|(?:https?:)?\/\//i,
   )
-  for (const stage of Object.values(state.entries)) {
+  for (const stage of [...Object.values(state.entries), state.roster ?? {}]) {
     for (const entry of Object.values(stage)) {
       for (const hash of [entry.sha, entry.artifact, entry.noteHash].filter(
         Boolean,
@@ -167,6 +167,19 @@ try {
         ].sort(),
       )
       if (i === 4) {
+        if (state.roster) {
+          const names = await page.locator("#match option").allTextContents()
+          assert.equal(new Set(names).size, 40)
+          for (const [stage, expected] of [
+            ["Initial", 16],
+            ["Revised", 16],
+            ["Final", 8],
+          ])
+            assert.equal(
+              names.filter((n) => n.startsWith(stage)).length,
+              expected,
+            )
+        }
         await page.screenshot({
           path: captures + "opening-" + width + ".png",
           fullPage: true,

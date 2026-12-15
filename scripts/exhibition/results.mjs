@@ -209,7 +209,14 @@ export function repeats(dir, state) {
   })
 }
 export function viewer(rows, version = legacyBrief) {
-  const games = rows.filter((r) => r.view).map((r) => r.view)
+  const stages = { initial: "Initial", revision: "Revised", final: "Final" }
+  const games = rows
+    .filter((r) => r.view)
+    .map((r) =>
+      version === calibratedBrief && stages[r.stage]
+        ? { ...r.view, stage: stages[r.stage] }
+        : r.view,
+    )
   const openings = matrix("initial")
     .filter(
       (r) =>
@@ -250,7 +257,7 @@ export function viewer(rows, version = legacyBrief) {
  for(const option of el("match").options){
  const g=games.find(g=>g.key.startsWith(option.value+"-"))
  const [stage,,n]=option.value.split("-")
- option.textContent=${version === calibratedBrief ? 'g.bottom+" vs "+g.top+" · "+g.first+" first"' : 'stage+" · "+n+" · "+g.bottom+" vs "+g.top'}
+ option.textContent=${version === calibratedBrief ? '(g.stage ? g.stage+" · " : "")+g.bottom+" vs "+g.top+" · "+g.first+" first"' : 'stage+" · "+n+" · "+g.bottom+" vs "+g.top'}
  }
  for (const [target, name] of clips)`,
     )
