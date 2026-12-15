@@ -83,7 +83,7 @@ try {
       .evaluateAll((links) => links.map((el) => el.href))
     assert.equal(
       new Set(links).size,
-      state.counter ? 32 : state.calibration ? 48 : 8,
+      state.defense ? 24 : state.counter ? 32 : state.calibration ? 48 : 8,
     )
     if (state.paired) {
       const practice = await page
@@ -101,6 +101,13 @@ try {
       .locator("article a, .contrasts a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
     if (state.counter) {
+      if (state.defense) {
+        const zoom = page.locator("#zoom")
+        assert(await zoom.isChecked())
+        await zoom.uncheck()
+        assert.equal(await page.locator("#snapshots canvas").count(), 2)
+        await zoom.check()
+      }
       await page.locator("#def").selectOption("1")
       await page.locator("#moment").selectOption("ending")
       await page.reload()
@@ -123,7 +130,10 @@ try {
                   links.add(a.href)
                 for (const [i, index] of pair.value.split(",").entries()) {
                   const m = data[index][defender.value][slot.value]
-                  const shot = m[moment.value]
+                  const shot =
+                    moment.value === "change"
+                      ? m["change" + pair.value.split(",")[1]]
+                      : m[moment.value]
                   const panel = el("snapshots").children[i]
                   const canvas = panel.querySelector("canvas")
                   if (!shot) {
@@ -137,7 +147,13 @@ try {
                     throw Error("Wrong comparison target")
                   const ctx = canvas.getContext("2d")
                   const edge = Math.round(
-                    432 - 864 / (12 - 2 * Math.min(shot.inset, 3)),
+                    432 -
+                      864 /
+                        (12 -
+                          2 *
+                            (el("zoom")?.checked
+                              ? 3
+                              : Math.min(shot.inset, 3))),
                   )
                   if (ctx.getImageData(432, edge, 1, 1).data[0] !== 255)
                     throw Error("Missing comparison outline")
@@ -160,7 +176,7 @@ try {
       })
       await page.reload()
       clips.splice(0, clips.length, ...all)
-      assert(clips.length >= 32)
+      assert(clips.length >= links.length)
     }
     if (!feedback) {
       if (!state.calibration || (await page.locator("article").count()))

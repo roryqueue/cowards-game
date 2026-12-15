@@ -5,21 +5,32 @@ import { results, repeats, viewer } from "./results.mjs"
 import { labels } from "./counter.mjs"
 import { comparison, inspectCounter, outcome } from "./counter-score.mjs"
 
-const arms = ["Sol control", "Race", "Contest", "Late"]
+import { defenseLabels } from "./defense.mjs"
+import {
+  defenseComparison,
+  inspectDefense,
+  firstDifference,
+  pushes,
+} from "./defense-score.mjs"
+
 const starts = ["Blue first", "Blue second", "Orange first", "Orange second"]
-const matchName = (r) =>
-  (r.bottom === r.b ? "Blue" : "Orange") +
+const matchName = (r, defense) =>
+  (r.bottom === (defense ? r.a : r.b) ? "Blue" : "Orange") +
   " " +
-  (r.slot.initialInitiativePlayerId === "player:duel:b" ? "first" : "second")
+  (r.slot.initialInitiativePlayerId ===
+  (defense ? "player:duel:a" : "player:duel:b")
+    ? "first"
+    : "second")
 const table = (head, rows) =>
   `<table><thead><tr>${head.map((x) => "<th>" + x + "</th>").join("")}</tr></thead><tbody>${rows.map((row) => "<tr>" + row.map((x) => "<td>" + x + "</td>").join("") + "</tr>").join("")}</tbody></table>`
 const score = (g) =>
   g.tally
     ? `<b>${g.tally.points}/4</b> · ${g.tally.wins}–${g.tally.draws}–${g.tally.losses}`
     : "Excluded"
-function link(r) {
+function link(r, defense) {
+  const names = defense ? defenseLabels : labels
   return r.view
-    ? `<a href="watch.html#${r.view.key}@0" aria-label="${labels[r.b]} vs ${labels[r.a]} · ${matchName(r)} · ${r.status}">${r.status === "ok" ? outcome(r) : "×"}</a>`
+    ? `<a href="watch.html#${r.view.key}@0" aria-label="${names[r.b]} vs ${names[r.a]} · ${matchName(r, defense)} · ${r.status}">${r.status === "ok" ? (defense ? r.result : outcome(r)) : "×"}</a>`
     : "—"
 }
 function comparisonTable(study) {
@@ -40,96 +51,209 @@ function comparisonTable(study) {
   )
 }
 
-function evidence(r) {
+function shot(view, i, j = i, highlight = false) {
+  const [n, text, , , , inset, pieces, focus] = view.frames[i]
+  return {
+    n,
+    text,
+    inset,
+    pieces,
+    ...(highlight ? { focus } : {}),
+    href: "watch.html#" + view.key + "@" + view.frames[j][0],
+  }
+}
+function evidence(r, defense) {
   if (r.status !== "ok") return null
   const { trace, view } = r
-  const b = r.bottom === r.b ? 0 : 1
+  const side = r.bottom === (defense ? r.a : r.b) ? 0 : 1
   const at = (n) => view.frames.findIndex((f) => f[0] >= n)
-  const shot = (i, j = i) => {
-    const [n, text, , , , inset, pieces] = view.frames[i]
-    return {
-      n,
-      text,
-      inset,
-      pieces,
-      href: "watch.html#" + view.key + "@" + view.frames[j][0],
-    }
+  const attack = (h) => {
+    if (!h) return null
+    const i = at(h.event)
+    return shot(view, i, Math.max(0, i - 3))
   }
   const after = (phase) => {
     const cut = trace.cuts.find((c) => c.phase === phase)
-    return cut ? shot(at(cut.event)) : null
+    return cut ? shot(view, at(cut.event)) : null
   }
   const cut = trace.cuts.find((c) => c.phase === 2)
-  const hit = trace.hits[0]
   const last = view.frames.length - 1
-  const first = hit ? at(hit.event) : -1
+  const attacks = defense ? pushes(r) : []
+  const linkToAttack = (h) => ({
+    phase: h.phase,
+    kind: h.kind,
+    event: h.event,
+    href:
+      "watch.html#" +
+      view.key +
+      "@" +
+      view.frames[Math.max(0, at(h.event) - 3)][0],
+  })
   return {
-    blue: b === 0,
-    name: labels[r.b],
+    blue: side === 0,
+    name: defense ? defenseLabels[r.a] : labels[r.b],
     defender: labels[r.a],
-    start: matchName(r),
-    outcome: outcome(r),
+    start: matchName(r, defense),
+    outcome: defense ? r.result : outcome(r),
     first: after(1),
     phase: after(2),
-    third: after(3),
-    center: cut ? [cut.center[b], cut.center[1 - b]] : null,
-    hit: hit ? shot(first, Math.max(0, first - 3)) : null,
-    ending: shot(last, Math.max(0, last - 14)),
-    lost: r.rival.losses.contraction,
-    attacks: trace.hits.map((h) => ({
-      phase: h.phase,
-      kind: h.kind,
-      event: h.event,
-      href:
-        "watch.html#" +
-        view.key +
-        "@" +
-        view.frames[Math.max(0, at(h.event) - 3)][0],
-    })),
+    center: cut ? [cut.center[side], cut.center[1 - side]] : null,
+    ...(defense
+      ? {
+          push1: attack(attacks[0]),
+          push2: attack(attacks[1]),
+          internal: trace.internal.map(linkToAttack),
+        }
+      : {
+          third: after(3),
+          hit: attack(trace.hits[0]),
+          lost: r.rival.losses.contraction,
+        }),
+    ending: shot(view, last, Math.max(0, last - 14)),
+    attacks: trace.hits.map(linkToAttack),
   }
 }
+function addChanges(sets, data) {
+  for (const [variant, pair] of sets.entries()) {
+    if (!variant) continue
+    for (const [i, g] of pair.entries()) {
+      for (const [j, r] of g.starts.entries()) {
+        const base = sets[0][i].starts[j]
+        if (base.status !== "ok" || r.status !== "ok") continue
+        const n = firstDifference(base, r)
+        for (const index of [0, variant]) {
+          const row = sets[index][i].starts[j]
+          data[index][i][j]["change" + variant] =
+            n === null
+              ? { ...data[index][i][j].ending, identical: true }
+              : shot(row.view, n, n, true)
+        }
+      }
+    }
+  }
+}
+
+function defenseChanges(study) {
+  return (
+    table(
+      ["Entry", "Better", "Same", "Worse", "Δ pt", "Pass"],
+      study.changes.flatMap((pair, k) =>
+        pair.map((c, i) => [
+          defenseLabels[study.sets[k + 1][i].a],
+          c.better,
+          c.same,
+          c.worse,
+          (c.delta > 0 ? "+" : "") + c.delta,
+          c.improved ? "<b>Yes</b>" : "No",
+        ]),
+      ),
+    ) +
+    table(
+      ["Entry", "Second Push avoided", "New second Push"],
+      study.changes.flatMap((pair, k) =>
+        pair.map((c, i) => [
+          defenseLabels[study.sets[k + 1][i].a],
+          c.prevented,
+          c.added,
+        ]),
+      ),
+    )
+  )
+}
+function defenseTactics(sets) {
+  return table(
+    ["Entry", "1+", "2+", "Pushes", "Backstabs", "Center"],
+    sets.flat().map((g) => {
+      const name = defenseLabels[g.a]
+      if (!g.tally) return [name, "—", "—", "—", "—", "—"]
+      const counts = g.starts.map((r) => pushes(r).length)
+      const deaths = g.starts
+        .flatMap((r) => r.trace.hits)
+        .filter((h) => h.kind === "Backstab")
+      const centers = g.starts
+        .map(
+          (r) =>
+            r.trace.cuts.find((c) => c.phase === 2)?.center[
+              r.bottom === r.a ? 0 : 1
+            ],
+        )
+        .filter((c) => c !== undefined)
+      return [
+        name,
+        counts.filter((n) => n > 0).length,
+        counts.filter((n) => n > 1).length,
+        counts.reduce((x, y) => x + y, 0),
+        deaths.length,
+        centers.filter(Boolean).length + "/" + centers.length,
+      ]
+    }),
+  )
+}
 export function report(dir, state) {
-  const rows = results(dir, state, "counter", inspectCounter)
+  const defense = !!state.defense
+  const arms = defense
+    ? ["Original", "Brace", "Early"]
+    : ["Sol control", "Race", "Contest", "Late"]
+  const role = defense ? "Defender" : "Challenger"
+  const rows = results(
+    dir,
+    state,
+    "counter",
+    defense ? inspectDefense : inspectCounter,
+  )
   const checks = repeats(dir, state)
-  const study = comparison(rows, checks, !!state.stop || !!state.running)
+  const study = (defense ? defenseComparison : comparison)(
+    rows,
+    checks,
+    !!state.stop || !!state.running,
+  )
   const { complete, sets, aligned } = study
-  const data = sets.map((pair) => pair.map((g) => g.starts.map(evidence)))
+  const data = sets.map((pair) =>
+    pair.map((g) => g.starts.map((r) => evidence(r, defense))),
+  )
+  if (defense) addChanges(sets, data)
   const scores = table(
-    ["Challenger", "vs Astra 1", "vs Astra 2"],
+    defense ? [role, "Astra 1", "Astra 2"] : [role, "vs Astra 1", "vs Astra 2"],
     sets.map(([l, r], i) => [arms[i], score(l), score(r)]),
   )
-  const tactics = table(
-    ["Entry", "Against", "Center¹", "Backstabs", "Pushes", "Lost²"],
-    sets.flatMap((pair, i) =>
-      pair.map((g, j) => {
-        if (!g.tally) return [arms[i], labels[g.a], "—", "—", "—", "—"]
-        const games = data[i][j]
-        const totals = (kind) =>
-          games.flatMap((m) => m.attacks).filter((e) => e.kind === kind).length
-        return [
-          arms[i],
-          labels[g.a],
-          games.filter((m) => m.center?.[0] > 0).length +
-            "/" +
-            games.filter((m) => m.center).length,
-          totals("Backstab"),
-          totals("Push"),
-          games.reduce((s, m) => s + m.lost, 0),
-        ]
-      }),
-    ),
-  )
+  const tactics = defense
+    ? defenseTactics(sets)
+    : table(
+        ["Entry", "Against", "Center¹", "Backstabs", "Pushes", "Lost²"],
+        sets.flatMap((pair, i) =>
+          pair.map((g, j) => {
+            if (!g.tally) return [arms[i], labels[g.a], "—", "—", "—", "—"]
+            const games = data[i][j]
+            const totals = (kind) =>
+              games.flatMap((m) => m.attacks).filter((e) => e.kind === kind)
+                .length
+            return [
+              arms[i],
+              labels[g.a],
+              games.filter((m) => m.center?.[0] > 0).length +
+                "/" +
+                games.filter((m) => m.center).length,
+              totals("Backstab"),
+              totals("Push"),
+              games.reduce((s, m) => s + m.lost, 0),
+            ]
+          }),
+        ),
+      )
   const schedule = [0, 1]
     .map(
       (j) =>
-        `<h3>Against Astra ${j + 1}</h3>` +
+        `<h3>${defense ? "Based on" : "Against"} Astra ${j + 1}</h3>` +
         table(
-          ["Challenger", ...starts],
+          [role, ...starts],
           sets.map((pair, i) => [
             arms[i],
             ...starts.map(
               (label) =>
-                `<div class="game">${link(pair[j].starts.find((r) => matchName(r) === label))}</div>`,
+                `<div class="game">${link(
+                  pair[j].starts.find((r) => matchName(r, defense) === label),
+                  defense,
+                )}</div>`,
             ),
           ]),
         ),
@@ -143,26 +267,35 @@ export function report(dir, state) {
     : `<section class="warning">Incomplete · Overall comparison withheld. ${state.stop ?? ""}<br>${issues.join("<br>")}</section>`
   const dirURL = new URL("./", import.meta.url)
   const template = readFileSync(new URL("counter.html", dirURL), "utf8")
+  const body = readFileSync(
+    new URL(defense ? "defense-body.html" : "counter-body.html", dirURL),
+    "utf8",
+  )
   const css = readFileSync(new URL("report.css", dirURL), "utf8")
   const payload = JSON.stringify({
     data,
+    defense,
     arms,
     sprites: studySprites(),
   }).replaceAll("<", "\\u003c")
   const verified = rows.filter((r) => r.view)
   const controls = sets[0].flatMap((g) => g.starts).filter((r) => r.view)
-  const record = `${verified.length}/32 verified recordings including ${controls.length} archived controls · ${aligned}/8 Late openings match their controls through contraction two · Repeats ${checks.join(" / ")} · ${(state.elapsed / 1000).toFixed(1)} of ${counterLimit / 1000} worker seconds.`
+  const record = `${verified.length}/${rows.length} verified recordings including ${controls.length} archived controls · ${aligned}/8 ${defense ? "Brace openings match through the first defender Push out and Advance, or to the end if absent" : "Late openings match their controls through contraction two"} · Repeats ${checks.join(" / ")} · ${(state.elapsed / 1000).toFixed(1)} of ${counterLimit / 1000} worker seconds.`
   const blocks = {
+    title: defense ? "Defending the second Push" : "Contesting the center",
     warning,
     scores,
     changes: complete
-      ? comparisonTable(study)
+      ? defense
+        ? defenseChanges(study)
+        : comparisonTable(study)
       : "<p>Waiting for all matched groups and both identical repeats.</p>",
     tactics,
     schedule,
     record,
   }
   const html = template
+    .replace("<!--body-->", () => body)
     .replace("/*CSS*/", () => css)
     .replace(/<!--(\w+)-->/g, (_, k) => blocks[k])
     .replace(/\/\*DATA\*\/\s*null/, () => payload)

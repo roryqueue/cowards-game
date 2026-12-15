@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Contesting the center · Coward’s Game</title>
+    <title><!--title--> · Coward’s Game</title>
     <style>
       /*CSS*/
       .filters {
@@ -16,6 +16,20 @@
         min-width: 148px;
         color: #c0bad7;
         font-size: 14px;
+      }
+      .zoom {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-height: 44px;
+        color: #c0bad7;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      #zoom {
+        width: 18px;
+        height: 18px;
+        accent-color: #ffda77;
       }
       select {
         display: block;
@@ -101,82 +115,7 @@
   </head>
   <body>
     <header>COWARD’S GAME <span>SMOKE / LOCAL STUDY</span></header>
-    <h1>Contesting the center</h1>
-    <p>
-      Can a challenger take the final four squares away from an early leader?
-      Both Astra defenders are frozen. Each challenger plays both sides and both
-      initiatives.
-    </p>
-    <!--warning-->
-    <!--scores-->
-    <p>
-      Points and W–D–L belong to the challenger. The archived Sol entries are
-      controls. Race, Contest and Late are experimental Strategies created by
-      the operator.
-    </p>
-    <details>
-      <summary>How the challengers differ</summary>
-      <p>
-        <b>Race</b> heads for vacant central squares. <b>Contest</b> adds orders
-        to reach an exposed rear square and Push a central opponent out. Both
-        can cause incidental Backstabs. <b>Late</b> follows its original Sol
-        opening for two Phases before switching to Contest. The switch changes
-        the controller as a whole.
-      </p>
-    </details>
-    <h2>Compare one opening</h2>
-    <p>
-      Gold marks the last four squares. Blue starts at the bottom. White arrows
-      show facing. Grey figures are STONE. Change the Phase to follow both
-      positions or open a link for the full replay.
-    </p>
-    <div class="filters">
-      <label
-        >Comparison<select id="pair">
-          <option value="1,2">Race vs Contest</option>
-          <option value="0,3">Sol vs Late</option>
-          <option value="2,3">Contest vs Late</option>
-        </select></label
-      >
-      <label
-        >Defender<select id="def">
-          <option value="0">Astra 1</option>
-          <option value="1">Astra 2</option>
-        </select></label
-      >
-      <label>Challenger starts<select id="slot"></select></label>
-      <label
-        >Show<select id="moment">
-          <option value="first">After Phase 1</option>
-          <option value="phase" selected>After Phase 2</option>
-          <option value="third">After Phase 3</option>
-          <option value="hit">First qualifying attack</option>
-          <option value="ending">Finish</option>
-        </select></label
-      >
-    </div>
-    <div class="grid" id="snapshots"></div>
-    <h2>What changed?</h2>
-    <p>
-      Count the same opening once. Wins earn one point, draws half a point. The
-      score change sums all four starts against that defender.
-    </p>
-    <!--changes-->
-    <h2>Center play</h2>
-    <div id="tactics"><!--tactics--></div>
-    <p>
-      ¹ Openings with an ACTIVE challenger in the center after Phase 2 /
-      openings reaching that checkpoint. Backstabs count central defenders
-      caught from outside. Pushes count central defenders moved out. Counts
-      include the original Sol opening in Late. ² Challenger Soldiers lost to
-      contraction across four starts.
-    </p>
-    <h2>All 32 openings</h2>
-    <p>
-      Select a result to watch from the start. Side and initiative refer to the
-      challenger. A cross marks an invalid start.
-    </p>
-    <!--schedule-->
+    <!--body-->
     <h2>Run record</h2>
     <p><!--record--></p>
     <small
@@ -185,13 +124,13 @@
       rankings.</small
     >
     <script>
-      const { data, arms, sprites } = /*DATA*/ null
+      const { data, arms, sprites, defense } = /*DATA*/ null
       const el = (id) => document.getElementById(id)
       function board(canvas, shot) {
         const ctx = canvas.getContext("2d", { willReadFrequently: true })
         ctx.resetTransform()
         ctx.clearRect(0, 0, 864, 864)
-        const zoom = Math.min(shot.inset, 3)
+        const zoom = el("zoom")?.checked ? 3 : Math.min(shot.inset, 3)
         ctx.scale(12 / (12 - 2 * zoom), 12 / (12 - 2 * zoom))
         ctx.translate(-72 * zoom, -72 * zoom)
         const rect = (x, y, w, h, fill) => {
@@ -234,6 +173,19 @@
             ctx.fillText((i % 8) + 1, x + 53, y + 64)
           }
         })
+        if (shot.focus >= 0) {
+          const q = Math.floor(shot.pieces[shot.focus] / 5)
+          if (q >= 0) {
+            ctx.strokeStyle = "#ffffff"
+            ctx.lineWidth = 4
+            ctx.strokeRect(
+              72 * (q % 12) + 5,
+              72 * Math.floor(q / 12) + 5,
+              62,
+              62,
+            )
+          }
+        }
         ctx.strokeStyle = "#ffda77"
         ctx.lineWidth = canvas.clientWidth < 230 ? 8 : 4
         ctx.strokeRect(360, 360, 144, 144)
@@ -243,6 +195,10 @@
         item.textContent = text
         parent.append(item)
         return item
+      }
+      function selectedShot(m, moment, pair) {
+        if (moment === "change") return m["change" + pair.split(",")[1]]
+        return m[moment]
       }
       function display() {
         const box = el("snapshots")
@@ -260,15 +216,25 @@
           add(
             panel,
             "small",
-            (m.blue ? "Blue" : "Orange") + " · " + m.defender + " defends",
+            (m.blue ? "Blue" : "Orange") +
+              " · " +
+              (defense ? "vs Contest" : m.defender + " defends"),
           )
           const key = el("moment").value
-          const shot = m[key]
+          const shot = selectedShot(m, key, el("pair").value)
           if (shot) {
+            if (shot.identical)
+              add(panel, "p", "Identical public play · showing the finish")
             const canvas = add(panel, "canvas", "")
             canvas.width = canvas.height = 864
             canvas.setAttribute("role", "img")
-            canvas.setAttribute("aria-label", m.name + " · " + shot.text)
+            canvas.setAttribute(
+              "aria-label",
+              m.name +
+                " · " +
+                shot.text +
+                (el("zoom")?.checked ? " · Center detail" : ""),
+            )
             canvas.addEventListener("contextrestored", () =>
               board(canvas, shot),
             )
@@ -279,22 +245,41 @@
             add(
               panel,
               "p",
-              key === "hit"
-                ? "No qualifying central attack."
-                : "Ended before this contraction.",
+              key === "change"
+                ? "The matched replay is unavailable."
+                : key === "push1"
+                  ? "No outward Push by Contest."
+                  : key === "push2"
+                    ? "No second outward Push by Contest."
+                    : key === "hit"
+                      ? "No qualifying central attack."
+                      : "Ended before this contraction.",
             )
           add(
             panel,
             "p",
             "Phase 2 center · " +
               (m.center ? m.center.join("–") : "—") +
-              " (challenger first)",
+              (defense ? " (defender first)" : " (challenger first)"),
           )
-          add(panel, "p", "Lost to contraction · " + m.lost)
-          if (m.attacks.length) {
+          if (defense) {
+            const pushes = m.attacks.filter((h) => h.kind === "Push").length
+            add(
+              panel,
+              "p",
+              "Pushed out · " +
+                pushes +
+                "   /   Backstabbed · " +
+                (m.attacks.length - pushes),
+            )
+          } else add(panel, "p", "Lost to contraction · " + m.lost)
+          const events = m.attacks
+            .concat(m.internal ?? [])
+            .sort((a, b) => a.event - b.event)
+          if (events.length) {
             add(panel, "small", "Watch from three frames before each attack")
             const line = add(panel, "div", "")
-            for (const h of m.attacks) {
+            for (const h of events) {
               const label = "Phase " + h.phase + " · " + h.kind + " #" + h.event
               add(line, "a", label).href = h.href
             }
@@ -309,12 +294,20 @@
         el("slot").add(
           new Option(
             name ??
-              ["Orange second", "Orange first", "Blue second", "Blue first"][j],
+              (defense
+                ? ["Blue first", "Blue second", "Orange first", "Orange second"]
+                : [
+                    "Orange second",
+                    "Orange first",
+                    "Blue second",
+                    "Blue first",
+                  ])[j],
             j,
           ),
         )
       }
       const filters = [...document.querySelectorAll(".filters select")]
+      if (defense) el("zoom").onchange = display
       const preset = location.hash.slice(1).split("/")
       for (const [i, s] of filters.entries()) {
         if ([...s.options].some((o) => o.value === preset[i]))
