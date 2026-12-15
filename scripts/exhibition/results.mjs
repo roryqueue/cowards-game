@@ -75,8 +75,8 @@ function project(row, replay, names) {
   const { stage, a, arena, slot, arenaVariant } = row
   const events = replay.projection.events
   const key = [
-    stage,
-    row.b === "pincer" ? a + "pincer" : a,
+    stage === "calibration" ? row.b : stage,
+    stage !== "calibration" && row.b === "pincer" ? a + "pincer" : a,
     slot.ordinal,
     arena === "smoke" ? "smoke" : "cross",
   ].join("-")
@@ -124,7 +124,7 @@ function project(row, replay, names) {
     actions,
     summary,
     practice: practiceEvidence(replay, side),
-    ...(stage === "final"
+    ...(["final", "calibration"].includes(stage)
       ? { rival: practiceEvidence(replay, side === "top" ? "bottom" : "top") }
       : {}),
   }
@@ -163,10 +163,13 @@ export function results(dir, state, stage) {
   })
 }
 export function repeats(dir, state) {
-  return protocol(state.paired ? pairsBrief : undefined).repeats.map((key) => {
+  const keys = state.calibration
+    ? state.repeats
+    : protocol(state.paired ? pairsBrief : undefined).repeats
+  return keys.map((key) => {
     const check = state.attempts["repeat-" + key]
     if (!check) return "missing"
-    if (!check.sha) return check.status
+    if (!check.sha || check.status !== "ok") return check.status
     try {
       const bytes = rawBytes(dir, key)
       if (
@@ -187,7 +190,7 @@ export function viewer(rows, version = legacyBrief) {
       (r) =>
         r.a === "alpha" &&
         !r.slot.ordinal &&
-        (version !== pairsBrief || r.arena === "smoke"),
+        (![pairsBrief, "2.7.0"].includes(version) || r.arena === "smoke"),
     )
     .map((r) => ({
       name: r.arenaVariant.name,
@@ -221,7 +224,7 @@ export function viewer(rows, version = legacyBrief) {
  for(const option of el("match").options){
  const g=games.find(g=>g.key.startsWith(option.value+"-"))
  const [stage,,n]=option.value.split("-")
- option.textContent=stage+" · "+n+" · "+g.bottom+" vs "+g.top
+ option.textContent=${version === "2.7.0" ? 'g.bottom+" vs "+g.top+" · "+g.first+" first"' : 'stage+" · "+n+" · "+g.bottom+" vs "+g.top'}
  }
  for (const [target, name] of clips)`,
     )
@@ -229,7 +232,7 @@ export function viewer(rows, version = legacyBrief) {
     .replace("game?.art[", "game?.art?.[")
     .replace(
       "ARENA STUDY · V2.2",
-      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : "2.5"}</a>`,
+      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : version === "2.7.0" ? "2.7" : "2.5"}</a>`,
     )
     .replace(/\/\*DATA\*\/\s*null/, () => data)
 }

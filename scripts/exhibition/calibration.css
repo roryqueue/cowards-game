@@ -1,0 +1,104 @@
+.choice {
+  border: 1px solid #5a5076;
+  border-left: 4px solid #ffda77;
+  background: #24213a;
+  padding: 18px 22px;
+  border-radius: 12px;
+}
+.choice h2 {
+  color: #ffda77;
+  margin: 6px 0;
+}
+.choice p {
+  margin: 4px 0;
+}
+.line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 2fr 2fr;
+  gap: 20px;
+  border-bottom: 1px solid #45405c;
+  padding: 12px 0;
+}
+.line h3 small {
+  display: block;
+  font-weight: 500;
+}
+.starts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+.legend {
+  font-size: 13px;
+  color: #c0bad7;
+}
+.line .game {
+  display: block;
+  padding: 0;
+  border: 0;
+  margin-top: 6px;
+}
+.line a {
+  display: block;
+  padding: 8px 0;
+  text-decoration: none;
+  border-radius: 6px;
+  background: #392f50;
+  color: #ffda77;
+}
+.line a.W {
+  color: #7decd2;
+  background: #193a3e;
+}
+.line a.L {
+  color: #ffb294;
+  background: #472734;
+}
+.line a:hover,
+.line a:focus {
+  outline: 2px solid currentColor;
+}
+main {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .line {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    padding: 15px 0;
+  }
+  .line h3 {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+  }
+  .line h3 small {
+    font-size: 15px;
+  }
+  .legend > :first-child,
+  .legend > :last-child {
+    display: none;
+  }
+  .line:not(.legend) .game a::before {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .game:nth-child(1) a::before {
+    content: "Blue 1st";
+  }
+  .game:nth-child(2) a::before {
+    content: "Blue 2nd";
+  }
+  .game:nth-child(3) a::before {
+    content: "Orange 1st";
+  }
+  .game:nth-child(4) a::before {
+    content: "Orange 2nd";
+  }
+  table {
+    table-layout: fixed;
+  }
+}

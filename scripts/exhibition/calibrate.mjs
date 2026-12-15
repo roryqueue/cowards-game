@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { locked } from "./session.mjs"
 import { run } from "./run.mjs"
 import { loadCalibration, prepareCalibration } from "./calibration.mjs"
+import { calibrationReport } from "./calibration-report.mjs"
 
 process.umask(0o077)
 const [name, command] = process.argv.slice(2)
@@ -15,10 +16,11 @@ if (command === "prepare") {
   prepareCalibration(dir, root + "duel25", root + "pairs26")
   console.log(dir + "/calibration.json")
 } else {
-  assert(command === "play")
+  assert(["play", "report"].includes(command), "Use prepare, play or report")
   locked(dir, () => {
-    const state = loadCalibration(dir)
-    run(dir, state, "calibration")
+    const state = loadCalibration(dir, command === "play")
+    if (command === "play") run(dir, state, "calibration")
+    else if (!calibrationReport(dir, state).complete) process.exitCode = 1
     if (state.stop) {
       console.error(state.stop)
       process.exitCode = 1

@@ -73,7 +73,7 @@ try {
     const links = await page
       .locator(feedback ? "td a" : ".game a")
       .evaluateAll((links) => links.map((el) => el.href))
-    assert.equal(new Set(links).size, 8)
+    assert.equal(new Set(links).size, state.calibration ? 48 : 8)
     if (state.paired) {
       const practice = await page
         .locator("details td a")
@@ -85,7 +85,8 @@ try {
       .locator("article a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
     if (!feedback) {
-      assert(clips.length >= 3)
+      if (!state.calibration || (await page.locator("article").count()))
+        assert(clips.length >= 3)
       for (const item of await page.locator("details").all())
         await item.evaluate((d) => (d.open = true))
       await fits()
@@ -138,7 +139,10 @@ try {
           }
         return cells
       })
-      const row = state.paired ? pairMatrix("final")[0] : matrix("final")[i]
+      const row =
+        state.paired || state.calibration
+          ? pairMatrix("final")[0]
+          : matrix("final")[i]
       assert.deepEqual(
         cells.sort(),
         [
