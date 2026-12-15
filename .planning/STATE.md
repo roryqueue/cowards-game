@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.7.3
-milestone_name: Directional STONE sprites
+milestone: v2.8
+milestone_name: Local MCP play
 status: implemented_locally
 last_updated: "2026-12-15"
 ---
 
 # Project state
+
+**[v2.8 · Local MCP play](v2.8.md) · December 15, 2026.** [Connect a stdio client](../docs/mcp.md) to submit Strategies, play and compare practice runs, inspect public and owner views and enter local competitions. Use a fresh friends build and a separate account per agent. Two independent client processes completed the Scout comparison and a four-Match exhibition. Play remains local and unranked. Publishing and release remain with the owner.
 
 **[v2.7.3 · Directional STONE sprites](../docs/replay-art.md) · December 15, 2026.** Rook and Fox statues keep their last facing. Step from [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) in Arcade to see Orange 6 freeze facing right. Existing offline HTML keeps its embedded art. Rebuilding the arena and exhibition examples preserved all 83,962 packed frames across 144 saved Matches.
 

@@ -1,0 +1,139 @@
+import { z } from "zod"
+import { StrategyRevisionValidationReportSchema } from "@cowards/spec"
+
+export class Problem extends Error {
+  constructor(
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message)
+  }
+}
+
+const messages: Record<number, string> = {
+  400: "Check the request, ownership and settings. Only JSON / Clear supports fixed series.",
+  401: "Session unavailable. Check the configured account and sign in again.",
+  403: "The local friends server denied this request.",
+  404: "Unavailable here. Check the ID, ownership, recent history and v2.8 server build.",
+  409: "Already taken or incompatible. Check the room, revision or account before retrying.",
+  413: "Request too large. Strategy source is limited to 64 KiB.",
+  429: "Local limit reached. Check pending Matches and wait before retrying.",
+  503: "Workshop unavailable. Check the local services.",
+}
+
+// A single process acts for exactly one configured account. Tools can supply
+// neither an origin nor credentials. Never follow a redirect or replay a write.
+export class Workshop {
+  private session: Promise<{ cookie: string; handle: string }> | undefined
+  readonly origin: string
+  constructor(private env: Record<string, string | undefined> = process.env) {
+    const port = env.COWARDS_MCP_PORT ?? "3000"
+    if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
+      throw new Problem("Invalid local port.")
+    this.origin = "http://127.0.0.1:" + port
+  }
+
+  private async request(
+    path: string,
+    headers: Record<string, string>,
+    body?: unknown,
+  ) {
+    let response: Response
+    try {
+      response = await globalThis.fetch(this.origin + "/api/" + path, {
+        method: body === undefined ? "GET" : "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(55000),
+        headers: { "content-type": "application/json", ...headers },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+    } catch {
+      throw new Problem(
+        "Cannot reach the local friends server. Check pnpm serve:friends. Check history before repeating a write.",
+      )
+    }
+    if (!response.ok) {
+      const { status } = response
+      if (status === 401) this.session = undefined
+      if (status === 422 && path === "workshop/revisions") {
+        const { validation } = z
+          .object({ validation: StrategyRevisionValidationReportSchema })
+          .parse(await response.json())
+        throw new Problem("Invalid Strategy. No revision saved.", {
+          status,
+          validation,
+        })
+      }
+      const retryAfter = response.headers.get("retry-after")
+      throw new Problem(
+        messages[status] ??
+          "Unexpected server response. Check history before repeating a write.",
+        { status, ...(retryAfter ? { retryAfter } : {}) },
+      )
+    }
+    return response
+  }
+
+  private async login(registration?: { handle: string; displayName: string }) {
+    const { COWARDS_MCP_USERNAME: username, COWARDS_MCP_PASSWORD: password } =
+      this.env
+    if (!username || !password)
+      throw new Problem(
+        "Configure COWARDS_MCP_USERNAME and COWARDS_MCP_PASSWORD in the MCP server environment.",
+      )
+    const response = await this.request(
+      registration ? "auth/sign-up" : "auth/sign-in",
+      {},
+      { username, password, ...registration },
+    )
+    const cookie = response.headers.get("set-cookie")?.split(";")[0]
+    const { user } = z
+      .object({ user: z.object({ handle: z.string().min(1) }) })
+      .parse(await response.json())
+    if (
+      !cookie?.startsWith("cowards_session=") ||
+      cookie === "cowards_session="
+    )
+      throw new Problem("Missing account session.")
+    return { cookie, handle: user.handle }
+  }
+
+  private async authenticate(registration?: {
+    handle: string
+    displayName: string
+  }) {
+    if (registration && this.session)
+      throw new Problem("Already signed in or connecting.")
+    const session = (this.session ??= this.login(registration))
+    try {
+      return await session
+    } catch (error) {
+      if (this.session === session) this.session = undefined
+      throw error
+    }
+  }
+
+  async connect(registration: { handle: string; displayName: string }) {
+    const { handle } = await this.authenticate(registration)
+    return { handle, ranked: false }
+  }
+
+  async requestData<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    body?: unknown,
+  ): Promise<T> {
+    const { cookie, handle } = await this.authenticate()
+    const response = await this.request(
+      path,
+      { cookie, "x-workshop-account": handle },
+      body,
+    )
+    if (
+      path.startsWith("account/revisions/") &&
+      response.headers.get("content-type")?.startsWith("text/plain")
+    )
+      return schema.parse(await response.text())
+    return schema.parse(await response.json())
+  }
+}

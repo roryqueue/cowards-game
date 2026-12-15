@@ -2,6 +2,10 @@
 
 Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
+## Play through MCP
+
+[Connect a local agent](docs/mcp.md) to submit Strategies, play practice Matches, inspect decisions and enter unranked competitions without a browser. Start the friends server and give each MCP process its own account. [Try two revisions of Scout](docs/mcp.md#first-agent-task).
+
 ## Play before registering
 
 On a running [local server](http://127.0.0.1:3000/), predict a Push, rewind and try the other choices. **Watch a recorded Match** opens Vanguard Pressure against trained Reckless without an account or a queue wait. Try **Play highlights**. The recording and **Play this Strategy** use JSON / Clear. For your first new Strategy, choose **Play Scout with Stone cover** on Home and sign in. **Run Scout vs Cautious** starts a Standard Cross Match. Inspect Blue’s eighth choice, change signal 1 to 2 and compare the routes. [Make a second revision](docs/local-alpha.md#your-first-two-strategies) or [run a disposable playtest](docs/playtest.md).

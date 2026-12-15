@@ -1,0 +1,164 @@
+import process from "node:process"
+import console from "node:console"
+// Explicit, disposable playtest only. Each client owns its own process and cookie.
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { setTimeout as wait } from "node:timers/promises"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
+
+const port = process.env.COWARDS_MCP_PORT
+assert(
+  port && port !== "3000",
+  "Choose the disposable playtest port explicitly.",
+)
+const clients = []
+async function player(restore) {
+  const handle = restore?.handle ?? "agent" + randomUUID().slice(0, 8)
+  const password = restore?.password ?? "Alpha1" + randomUUID()
+  const client = new Client({ name: "journey", version: "1" })
+  clients.push(client)
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["--import", "tsx", "apps/mcp/main.ts"],
+      env: {
+        COWARDS_MCP_USERNAME: handle,
+        COWARDS_MCP_PASSWORD: password,
+        COWARDS_MCP_PORT: port,
+      },
+    }),
+  )
+  const { tools } = await client.listTools()
+  console.log(tools.length, "tools")
+  const call = async (name, args = {}, fail = false) => {
+    const r = await client.callTool({ name, arguments: args })
+    assert(!JSON.stringify(r).includes(password))
+    assert(!JSON.stringify(r).includes("cowards_session="))
+    if (!!r.isError !== fail)
+      throw Error(
+        name + " " + (r.isError ? r.content[0].text : "unexpected success"),
+      )
+    assert.deepEqual(JSON.parse(r.content[0].text), r.structuredContent)
+    return r.structuredContent
+  }
+  if (!restore) {
+    await call("register_account", { handle, displayName: handle })
+    await client.close()
+    return player({ handle, password })
+  }
+  assert.equal((await call("game_guide")).handle, handle)
+  return call
+}
+async function poll(read, ready) {
+  for (let i = 0; i < 240; i++) {
+    const result = await read()
+    if (ready(result)) return result
+    await wait(2000)
+  }
+  throw Error("Timed out")
+}
+try {
+  const [a, b] = await Promise.all([player(), player()])
+  for (const sourceFormat of ["python", "rust", "zig"]) {
+    const starter = await a("get_starter", { sourceFormat })
+    assert.equal(starter.sourceFormat, sourceFormat)
+    assert(starter.source.length)
+  }
+  const draft = await a("get_starter")
+  assert.equal(
+    (await a("validate_strategy", { ...draft, source: "export default {" }))
+      .validation.valid,
+    false,
+  )
+  const revised = {
+    ...draft,
+    source: draft.source.replace("signal: 1", "signal: 2"),
+  }
+  assert.notEqual(draft.source, revised.source)
+  assert.equal((await a("validate_strategy", draft)).validation.valid, true)
+  const submit = async (call, body) =>
+    (await call("submit_strategy", body)).revision.id
+  const one = await submit(a, draft)
+  const two = await submit(a, revised)
+  const other = await submit(b, {
+    ...draft,
+    source: draft.source + "\n// Other entrant",
+  })
+  assert.equal(
+    (await a("get_source", { revisionId: one })).source,
+    draft.source,
+  )
+  assert.equal((await a("list_revisions")).total, 2)
+  await b("get_source", { revisionId: one }, true)
+  console.log("Submissions and private source checks passed")
+  const practice = async (revisionId) => {
+    const { matchSetId } = await a("launch_practice", {
+      revisionId,
+      opponent: "cautious",
+      arena: "standard-cross",
+    })
+    console.log("Launched", matchSetId)
+    await b("get_results", { matchSetId }, true)
+    const result = await poll(
+      () => a("get_results", { matchSetId }),
+      (r) => !["pending", "running"].includes(r.status),
+    )
+    assert.equal(result.status, "complete")
+    assert.equal(
+      result.record.wins + result.record.losses + result.record.draws,
+      1,
+    )
+    const matchId = result.matches[0].matchId
+    console.log("Solo complete", matchId)
+    await b("inspect_choice", { matchId, choice: 8 }, true)
+    const decision = await a("inspect_choice", { matchId, choice: 8 })
+    assert.equal(decision.cells.length, 25)
+    console.log("Choice 8", decision.action)
+    return matchId
+  }
+  const before = await practice(one)
+  const after = await practice(two)
+  const { id } = await a("create_competition", {
+    revisionId: two,
+    arena: "smoke",
+    capacity: 2,
+    name: "Agent trial",
+  })
+  assert((await b("list_competitions")).rooms.some((room) => room.id === id))
+  await b("join_competition", { id, revisionId: other })
+  console.log("Started exhibition", id)
+  assert.equal((await a("practice_history")).runs.length, 2)
+  const diff = (await a("compare_solo", { before, after })).firstDifference
+  assert.equal(diff.choice, 8)
+  assert.equal(diff.before.action, "MOVE RIGHT")
+  assert.equal(diff.after.action, "TURN UP")
+  async function checkReplay(matchId, stones) {
+    const data = await b("inspect_replay", { matchId })
+    assert.equal(data.after.soldiers.length, 16)
+    assert.equal(data.after.terrainStones.length, stones)
+    assert(
+      !/memory|objective|awareness|source|ownerPrivate/i.test(
+        JSON.stringify(data),
+      ),
+    )
+    const next = await b("inspect_replay", {
+      matchId,
+      sequence: data.nextSequence,
+    })
+    assert.equal(next.events[0].sequence, data.nextSequence)
+  }
+  await checkReplay(before, 4)
+  const result = await poll(
+    () => b("get_competition", { id }),
+    (r) => r.standings || r.matches.some((m) => m.status === "failed_system"),
+  )
+  assert.equal(result.standings.length, 2)
+  assert.equal(result.matches.length, 4)
+  assert(result.matches.every((m) => m.status === "complete"))
+  console.log("Exhibition complete", result.matches[0].id)
+  await checkReplay(result.matches[0].id, 0)
+  console.log("MCP journey passed")
+} finally {
+  await Promise.all(clients.map((c) => c.close()))
+}

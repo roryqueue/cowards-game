@@ -2,6 +2,7 @@ import { readWriteBody } from "../../../../lib/local-write.js"
 import { practiceRematchOffset } from "@cowards/spec"
 import {
   allowLocalWorkshopWrite,
+  readRecentSolo,
   workshopOwner,
   workshopSignInRequired,
 } from "../../../../lib/local-workshop.js"
@@ -87,4 +88,13 @@ export async function POST(request: Request): Promise<Response> {
       { status: 503 },
     )
   }
+}
+
+export async function GET() {
+  if (!localWorkshopEnabled()) return new Response(null, { status: 404 })
+  if (!(await workshopOwner())?.handle) return workshopSignInRequired()
+  return Response.json(
+    { runs: await readRecentSolo() },
+    { headers: { "cache-control": "private, no-store" } },
+  )
 }

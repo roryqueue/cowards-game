@@ -1,0 +1,225 @@
+import { z } from "zod"
+import {
+  FullBoardSnapshotSchema,
+  PositionSchema,
+  WorkshopTestSummarySchema,
+  StrategyRevisionValidationReportSchema,
+} from "@cowards/spec"
+import {
+  localOrderContracts,
+  revisionOrders,
+  revisionVisibility,
+  visibilityLabels,
+} from "@cowards/spec/local-settings"
+
+const text = z.string()
+const count = z.number().int().nonnegative()
+export const language = z.enum(["typescript", "python", "rust", "zig"])
+export const orders = z.enum(localOrderContracts)
+export const visibility = z.enum(Object.keys(visibilityLabels))
+export const settings = {
+  sourceFormat: language.default("typescript"),
+  orderContract: orders.default("structured-v1"),
+  visibility: visibility.default("stone-cover-v1"),
+}
+export const revisionId = text.regex(
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[a-f0-9]{64}$/,
+)
+export const matchSetId = text
+  .max(160)
+  .regex(/^match-set:workshop:practice:[a-z0-9:-]+$/)
+export const matchId = text
+  .max(180)
+  .regex(/^match:match-set:workshop:practice:[a-z0-9:-]+:\d+$/)
+export const roomId = z.uuid()
+export const arena = z.enum(["smoke", "standard-cross"])
+export const guide = z.object({
+  handle: text,
+  ranked: z.literal(false),
+  defaults: z.object({ orderContract: orders, visibility }),
+  languages: z.array(language),
+  orderContracts: z.array(orders),
+  visibility: z.record(text, text),
+  arenas: z.array(arena),
+  soloOpponents: z.array(text),
+  seriesOpponents: z.array(z.object({ slug: text, label: text })),
+  series: text,
+  rules: text,
+})
+export const starter = z.object({
+  source: text,
+  sourceFormat: language,
+  orderContract: orders,
+  visibility,
+  label: text,
+})
+export const revision = z
+  .object({
+    id: revisionId,
+    sourceFormat: language,
+    sourceHash: text,
+    sourceBytes: count,
+    label: text.optional(),
+    notes: text.optional(),
+    createdAt: text,
+    valid: z.boolean(),
+  })
+  .transform((r) => ({
+    ...r,
+    orderContract: revisionOrders(r.id),
+    visibility: revisionVisibility(r.id),
+  }))
+export const checked = z.object({
+  validation: StrategyRevisionValidationReportSchema,
+  checker: z.object({ status: text }),
+})
+export const saved = z.object({
+  ok: z.literal(true),
+  revision,
+  validation: StrategyRevisionValidationReportSchema,
+})
+
+const condition = z.object({
+  opponent: text,
+  opponentRevisionId: text,
+  side: text,
+  first: z.boolean(),
+  review: z
+    .object({
+      backstabs: count,
+      falls: count,
+      chosenStone: count,
+      noAdvance: count,
+      violations: count,
+      firstSequence: count,
+    })
+    .nullable(),
+})
+export const run = WorkshopTestSummarySchema.extend({
+  opponentRevisionId: text.optional(),
+  conditions: z.array(condition).optional(),
+  revisionId: revisionId.optional(),
+  arenaVariantId: text.optional(),
+})
+export const recent = z.object({
+  runs: z.array(z.object({ revisionId, arena: text, summary: run })).max(12),
+})
+export const series = z.object({
+  series: z
+    .array(
+      z.object({
+        revisionId,
+        matchSetId,
+        arenaVariantId: text,
+        rematchOpponent: text.optional(),
+      }),
+    )
+    .max(12),
+})
+
+const totals = z.object({ Blue: count, Orange: count })
+export const replay = z.object({
+  matchId,
+  arena: text,
+  blue: text,
+  orange: text,
+  result: text,
+  finalActive: totals,
+  sequence: count,
+  stats: z.array(
+    z.object({ name: text, count, firstSequence: count.optional() }),
+  ),
+  before: FullBoardSnapshotSchema.nullable(),
+  after: FullBoardSnapshotSchema,
+  events: z
+    .array(
+      z.object({
+        sequence: count,
+        type: text,
+        phase: count.optional(),
+        round: count.optional(),
+        cycle: count.optional(),
+        soldier: text.optional(),
+        fact: text,
+      }),
+    )
+    .max(24),
+  nextSequence: count.nullable(),
+})
+const choice = z.object({
+  sequence: count,
+  soldier: text,
+  action: text,
+  position: PositionSchema,
+})
+export const observation = z.object({
+  id: matchId,
+  actions: z.array(
+    choice.extend({
+      phase: count,
+      round: count,
+      cycle: count,
+      facing: text.nullable(),
+      board: FullBoardSnapshotSchema.nullable(),
+      cells: z
+        .array(
+          z.object({
+            dx: z.number(),
+            dy: z.number(),
+            contents: text,
+            facing: text.optional(),
+          }),
+        )
+        .length(25)
+        .nullable(),
+    }),
+  ),
+})
+export const evidence = z.object({
+  opening: z.object({
+    id: matchId,
+    revision: revisionId,
+    opponentRevision: text,
+    opponent: text,
+    arena: text,
+    side: text,
+    seed: text,
+  }),
+  actions: z.array(choice),
+  measures: z.array(z.object({ name: text, count, sequences: z.array(count) })),
+  result: text,
+  active: totals,
+})
+export const room = z.object({
+  id: roomId,
+  name: text,
+  capacity: count,
+  arena: text,
+  orderContract: orders,
+  visibility,
+  players: z.array(z.object({ handle: text, language: text })),
+  matches: z
+    .array(
+      z.object({
+        id: matchId,
+        bottom: text,
+        top: text,
+        first: text,
+        status: text,
+        winner: text,
+        attempt: count,
+      }),
+    )
+    .nullable(),
+  standings: z
+    .array(
+      z.object({
+        handle: text,
+        wins: count,
+        draws: count,
+        losses: count,
+        points: count,
+      }),
+    )
+    .nullable(),
+})

@@ -68,6 +68,10 @@ The separate new-author trial and Latch revision remain paused.
 
 [Arcade and new offline exports](../docs/replay-art.md) preserve the last facing of each Soldier throughout petrification and on later frames. Classic, saved Chronicles and gameplay are unchanged.
 
+## v2.8 · Local MCP play
+
+[Implemented locally](v2.8.md). A signed-in agent can use the [19 stdio tools](../docs/mcp.md) for the practice and competition loop without opening the Workshop in a browser. The same local hosting and unranked limits apply.
+
 ## Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.

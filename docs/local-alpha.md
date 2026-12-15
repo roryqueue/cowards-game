@@ -1,6 +1,6 @@
 # Playing together on one computer
 
-The local alpha runs unranked exhibitions and round robins on the host computer. Each player needs a separate account and browser profile. Public replays work without signing in. The Workshop, Go backend, runtime and database listen on loopback. A room link alone does not provide remote access.
+The local alpha runs unranked exhibitions and round robins on the host computer. Each player needs a separate account. Use separate browser profiles or [connect one local MCP process per player](mcp.md). Public replays work without signing in. The Workshop, Go backend, runtime and database listen on loopback. A room link alone does not provide remote access.
 
 ## Start the server
 

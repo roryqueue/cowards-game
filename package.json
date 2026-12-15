@@ -6,6 +6,7 @@
   "packageManager": "pnpm@11.1.2",
   "scripts": {
     "dev": "pnpm dev:full",
+    "mcp": "node --import tsx apps/mcp/main.ts",
     "playtest": "bash scripts/playtest.sh",
     "serve:friends": "pnpm workshop:up && COWARDS_REQUIRE_ACCOUNT=1 node --import tsx scripts/local-workshop.ts --serve",
     "dev:friends": "pnpm workshop:up && COWARDS_REQUIRE_ACCOUNT=1 node --import tsx scripts/local-workshop.ts",

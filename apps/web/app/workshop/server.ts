@@ -8,6 +8,7 @@ import {
   workshopRuntimeSemantics,
   getWorkshopSnapshot,
   getWorkshopStaticSnapshot,
+  listPracticeTemplates,
   getWorkshopTestSummary,
   insertWorkshopRevision,
   publicWorkshopRevisionMetadata,
@@ -260,3 +261,5 @@ export const saveNotebook = (owner: string, version: number, book: Notebook) =>
           )
     return result.rowCount === 1
   })
+
+export { listPracticeTemplates }

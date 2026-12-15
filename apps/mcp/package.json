@@ -1,0 +1,16 @@
+{
+  "name": "@cowards/mcp",
+  "version": "2.8.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cowards/spec": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.4.3"
+  }
+}
