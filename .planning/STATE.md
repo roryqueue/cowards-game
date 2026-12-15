@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.4
-milestone_name: Local exhibition rehearsal
+milestone: v2.5
+milestone_name: Local author exhibition
 status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-**[v2.4 rehearsed locally](v2.4-local.md#local-result) · December 14, 2026.** [Operator guide](../docs/local-exhibition.md) · [Author brief](../docs/exhibition-brief.md). Open `.strategy-lab/exhibition/rehearsal/report/index.html` or `.strategy-lab/exhibition/rehearsal/demo.webm`. All 40 starts and two identical unscored repeats completed in 14m 47s of the 45-minute execution budget. Scout stayed at 0/8 and Reckless went from 4/8 to 3/8 against Cautious. Revised Reckless swept Scout 8–0. Scripted fixtures only. The ignored `blank` session has no submissions. Any future model comparison needs its own attributable files. The arena author trial stays paused.
+**[v2.4.1 and v2.5 completed locally](v2.5.md#local-result) · December 14, 2026.** [Watch or audit Astra vs Sol](../docs/local-exhibition.md#watch-astra-vs-sol-on-this-computer). Both entries improved from 7/8 to 8/8 against Cautious. Revised Astra won all eight finals. In Standard Cross, Orange first, one center Soldier survived a 6–3 deficit. All 40 starts were valid and both repeats were identical in 28m 17s of a 45-minute worker budget. One local unranked pair on known boards. No broader ranking, release or new run is authorized. The arena author trial remains paused.
+
+**[v2.4 rehearsed locally](v2.4-local.md#local-result) · December 14, 2026.** Open `.strategy-lab/exhibition/rehearsal/report/index.html` or `.strategy-lab/exhibition/rehearsal/demo.webm` for the scripted fixture rehearsal. The ignored `blank` session has no submissions and preserves the earlier brief.
 
 **[v2.3 implemented locally](v2.3.md#local-implementation) · December 14, 2026.** Open **Workshop → Coach your team** for a private lineup, a replay moment, a tactical edit or pasted proposal, and an explicit decision. The [Blue 5 example](../docs/local-alpha.md#coach-your-team) trades one fewer Backstab for one more loss to contraction. The local launcher adds the coaching table on startup. The engine, competition rules and fixed series are unchanged. The [voluntary coaching check](../docs/playtest.md#optional-coaching-check) remains open. The arena author trial stays paused. Publishing and release remain with the owner.
 

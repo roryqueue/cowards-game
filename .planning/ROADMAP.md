@@ -36,7 +36,11 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 ## v2.4 · Local exhibition rehearsal
 
-[Rehearsed with scripted fixtures](v2.4-local.md#local-result). The [offline workflow](../docs/local-exhibition.md) supports two local TypeScript submissions and one revision per entrant. A future comparison needs separately supplied attributable entries. No model evaluation, unseen layouts or publication took place.
+[Rehearsed with scripted fixtures](v2.4-local.md#local-result). The [offline workflow](../docs/local-exhibition.md) supports two local TypeScript submissions and one revision per entrant.
+
+## v2.4.1 and v2.5 · Local author exhibition
+
+[Completed with Astra and Sol](v2.5.md#local-result). Each author received the same budget and their own bounded practice evidence. Both revised Strategies won all eight practice starts. Astra won the eight finals. A contrasting practice opponent and more independent samples would be useful in a future experiment. No league, unseen evaluation or publication is scheduled.
 
 The separate new-author trial and Latch revision remain paused.
 

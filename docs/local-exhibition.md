@@ -2,6 +2,28 @@
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
+## Watch Astra vs Sol on this computer
+
+Open the saved [v2.5 exhibition](../.planning/v2.5.md) directly. Viewing the files needs only a browser. The recordings and author files stay outside Git.
+
+```sh
+open .strategy-lab/exhibition/duel25/report/index.html
+open .strategy-lab/exhibition/duel25/demo.webm
+```
+
+The eight final links show Astra’s side, initiative and outcome. Select **Watch the finish** and press **Play** to see the last contraction on Standard Cross. The short video shows this reversal and a Smoke exchange. Expand **Compare Pushes and losses** for both finalists. In **Watch the exchanges**, the paired Action links show the initial choice on the left and its revision on the right. **Compare all eight starts** opens the complete practice comparison for each author.
+
+Practice also flags the first paired win in schedule order where fewer Soldiers finished ACTIVE after revision, if there was one. Select either number to see the ending. These counts add context and carry no points.
+
+To reconstruct and check the saved run without author prompts or new Matches, use the installed workspace. The report command rebuilds the HTML from disk. The audit uses the isolated compiler and verifies a disposable copy of the recordings.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/cli.mjs duel25 report
+EXHIBITION_AUDIT=duel25 node --import tsx --test scripts/exhibition/check.test.mjs
+node --import tsx scripts/exhibition/browser.mjs duel25
+```
+
 ## Watch the fixture rehearsal
 
 ```sh
