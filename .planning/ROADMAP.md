@@ -48,7 +48,7 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 ## v2.7 · Practice opponent calibration
 
-[Selected Astra 2 and Sol 2](v2.7.md#local-result) on the two initial v2.5 entries. The [local practice session](../docs/local-exhibition.md) is staged with no submissions. Reserve fresh entries and unseen layouts for any future blind comparison. No league, unseen evaluation or publication is scheduled.
+[Selected Astra 2 and Sol 2](v2.7.md#local-result) on the two initial v2.5 entries. The [follow-up trial](v2.7-trial.md#local-result) is complete. Practice rose by three points against Rival 2 and was flat against Rival 1. Astra won both finals 4–0. Reserve fresh entries and unseen layouts for any future blind comparison. No league, unseen evaluation or publication is scheduled.
 
 The separate new-author trial and Latch revision remain paused.
 

@@ -2,6 +2,26 @@
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
+## Watch the calibrated trial
+
+Open the [December 15 trial](../.planning/v2.7-trial.md#local-result) on the operator’s computer. The completed session uses brief 2.7.0. Rival 1 and Rival 2 are the frozen Astra 2 and Sol 2 submissions from **v2.6**. The Astra and Sol entrants in this trial are fresh submissions.
+
+```sh
+open .strategy-lab/exhibition/ready27/report/index.html
+open .strategy-lab/exhibition/ready27/demo.webm
+```
+
+Under **Watch the finals**, choose **Watch the ending** in the Astra 1 vs Sol 1 card. Before pressing Play, see how many Soldiers on each team occupy the four central squares. To compare rivals, scroll to **What changed with the opponent?** and choose the two linked endings for one opening. The replay selector distinguishes Initial, Revised and Final.
+
+Rebuild the report and check the stored evidence without launching any new Matches.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/cli.mjs ready27 report
+CALIBRATION_AUDIT=smoke27 EXHIBITION_AUDIT=ready27 node --import tsx --test --test-concurrency=1 scripts/exhibition/{check,pairs,calibration}.test.mjs
+node --import tsx scripts/exhibition/browser.mjs ready27
+```
+
 ## v2.7 · Practice calibration
 
 Open the saved report on the operator’s computer. Select any W, D or L for the full Match. The four buttons in each group give the development entry’s side and initiative. **Astra 25** and **Sol 25** are the v2.5 initial entries. Higher scores mean easier practice. The other names identify frozen opponents.
@@ -22,7 +42,7 @@ CALIBRATION_AUDIT=smoke27 node --import tsx --test scripts/exhibition/calibratio
 node --import tsx scripts/exhibition/browser.mjs smoke27
 ```
 
-The silent walkthrough compares the first loss and ending for Astra 25 as Blue with first initiative. The existing local session `ready27` already has Astra 2 and Sol 2 as Rival 1 and Rival 2. It has no author submissions or Matches.
+The silent walkthrough compares the first loss and ending for Astra 25 as Blue with first initiative. The [calibrated trial](#watch-the-calibrated-trial) used this selection in `ready27`. That session is complete.
 
 The report saves a private `private/roster.json` with the selected file references and hashes. Missing or invalid conditions, a failed repeat or no qualifying pair leave the opponent list empty. For a separate authorized experiment, `node --import tsx scripts/exhibition/calibrate.mjs smoke27 stage example27` verifies the calibration and creates an empty session with a fresh name. It copies the selected Strategies into private storage and labels them Rival 1 and Rival 2 in the shared 2.7.0 packet. Follow the two-pair instructions below using that name, skipping `exhibition prepare pairs`. Staging spends no Match budget. The prior work and labels are known, so this roster is for development practice only.
 
@@ -70,7 +90,7 @@ import_entries() {
 import_entries initial && exhibition practice && exhibition feedback
 ```
 
-Deliver only each seat’s own `feedback/<seat>/results.json`, with its original packet, source and note. Each JSON file is limited to 32 KiB and four starts. The three public examples prefer a first own loss against Pincer, a first opposing loss against Cautious and a last loss from a third start. Keep each author’s input separate. Do not disclose other submissions, notes or results. The local trial used a fresh context for each turn.
+Deliver only each seat’s own `feedback/<seat>/results.json`, with its original packet, source and note. Each JSON file is limited to 32 KiB and four starts. The three public examples prefer a first own loss against Pincer (Rival 2 for calibrated practice), a first opposing loss against Cautious (Rival 1 for calibrated practice) and a last loss from a third start. Keep each author’s input separate. Do not disclose other submissions, notes or results. The local trial used a fresh context for each turn.
 
 ```sh
 import_entries revision && exhibition freeze && exhibition play
