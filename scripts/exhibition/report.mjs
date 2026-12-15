@@ -272,18 +272,33 @@ function firstChange(before, after, alias) {
   }
   return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against ${r.b === "pincer" ? "Pincer" : "Cautious"}.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
 }
-function highlight(final) {
+function highlight(final, preferRecovery = false) {
   const moments = final.flatMap((r) =>
     r.status !== "ok"
       ? []
-      : r.view.frames.flatMap(([n, text], i, frames) => {
+      : r.view.frames.flatMap(([n, text, phase], i, frames) => {
           if (!text.includes(" pushes ")) return []
           const follow = frames
             .slice(i + 1, i + 6)
             .find((f) => /BACKSTAB|falls/.test(f[1]))
-          return [{ r, n, text, follow, start: frames[Math.max(0, i - 3)][0] }]
+          const prior =
+            r.result === "D"
+              ? null
+              : (r.result === "W" ? r.practice : r.rival).phases[phase - 2]
+          const deficit = prior ? prior.opponent - prior.own : 0
+          return [
+            {
+              r,
+              n,
+              text,
+              follow,
+              deficit,
+              start: frames[Math.max(0, i - 3)][0],
+            },
+          ]
         }),
   )
+  if (preferRecovery) moments.sort((a, b) => b.deficit - a.deficit)
   const clip =
     moments.find((m) => m.follow) ??
     moments[0] ??
@@ -306,24 +321,27 @@ function highlight(final) {
   const { r, n, text, follow, start } = clip
   return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p></article>`
 }
-// Among winners who entered the last Phase behind, show the largest
-// deficit. Break ties in schedule order. This does not affect scoring.
-function comeback(final, a, b) {
+// v2.5 sampled only the last Phase. Paired reports consider every Phase.
+function comeback(final, a, b, allPhases = false) {
   let gap = 0
   let clip = ""
   for (const row of final) {
     if (row.result === "D") continue
     const [winner, phases] =
       row.result === "W" ? [a, row.practice.phases] : [b, row.rival.phases]
-    const prior = phases.at(-2)
+    const prior = allPhases
+      ? phases
+          .slice(0, -1)
+          .sort((x, y) => y.opponent - y.own - (x.opponent - x.own))[0]
+      : phases.at(-2)
     if (!prior || prior.opponent - prior.own <= gap) continue
     const end = phases.at(-1)
     const frames = row.view.frames
-    const start = frames.find((f) => f[2] === end.phase)
+    const start = frames.find((f) => f[2] === prior.phase + 1)
     const finish = frames.at(-11)
     if (!start) continue
     gap = prior.opponent - prior.own
-    clip = `<p class="comeback"><strong>${arenaName(row.arena)} · ${winner} came back from ${prior.own}–${prior.opponent} ACTIVE to win ${end.own}–${end.opponent}.</strong><br>${link(row, "Start Phase " + end.phase, start[0])}${finish && finish[0] > start[0] ? " &nbsp; " + link(row, "Watch the finish →", finish[0]) : ""}</p>`
+    clip = `<p class="comeback"><strong>${arenaName(row.arena)} · ${winner} came back from ${prior.own}–${prior.opponent} ACTIVE to win ${end.own}–${end.opponent}.</strong><br>${link(row, "Start Phase " + start[2], start[0])}${finish && finish[0] > start[0] ? " &nbsp; " + link(row, "Watch the finish →", finish[0]) : ""}</p>`
   }
   return clip
 }
@@ -494,16 +512,43 @@ function pairsReport(
             `<div class="game">${link(r, condition(r) + " ↗")} <strong>${status(r)}</strong></div>`,
         )
         .join("")
-      return `<section><small>PAIR ${i + 1}</small><h3>${a} vs ${b}</h3>${games}</section>`
+      const firstWins = rows.filter(
+        (r) =>
+          r.result !== "D" &&
+          (r.result === "W") ===
+            (r.slot.initialInitiativePlayerId === "player:duel:a"),
+      ).length
+      const summary = score(rows)
+        ? `<p>First initiative won ${firstWins} of 4.</p>`
+        : ""
+      return `<section><small>PAIR ${i + 1}</small><h3>${a} vs ${b}</h3>${games}${summary}</section>`
     })
     .join("")
   const practice = []
   const valid = new Set()
+  const swings = []
+  const ending = (r) => {
+    const { own, opponent } = r.practice.phases.at(-1)
+    return link(
+      r,
+      r.result + " " + own + "–" + opponent,
+      r.view.frames.at(-1)[0],
+    )
+  }
   for (const [i, m] of ["a", "b"].entries()) {
     for (const rival of ["cautious", "pincer"]) {
       const first = practiceScore(before, "initial", m, rival)
       const last = practiceScore(after, "revision", m, rival)
-      if (first && last) valid.add(m + rival)
+      if (first && last) {
+        valid.add(m + rival)
+        for (const r of before.filter((r) => r.a[0] === m && r.b === rival)) {
+          const next = after.find((t) => t.group === r.group)
+          if (r.result !== next.result)
+            swings.push(
+              `${labels[r.a]} vs ${rival === "pincer" ? "Pincer" : "Cautious"} · ${condition(r)} · ${ending(r)} → ${ending(next)}`,
+            )
+        }
+      }
       practice.push([
         sideNames[i],
         rival === "cautious" ? "Cautious" : "Pincer",
@@ -531,18 +576,30 @@ function pairsReport(
           result(revised),
         ]
       })
-      const changed = rows.filter((r) => valid.has(r.a[0] + r.b))
-      return `<section><h3>${labels[seat]}</h3>${firstChange(changed, after, labels[seat])}
+      const comparable = rows.filter((r) => valid.has(r.a[0] + r.b))
+      const same =
+        comparable.length === 4 &&
+        comparable.every(
+          (r) =>
+            hash(r.view.frames) ===
+            hash(after.find((t) => t.group === r.group).view.frames),
+        )
+      const example = same
+        ? "<p>All four openings have identical public replay frames before and after revision.</p>"
+        : firstChange(comparable, after, labels[seat])
+      return `<section><h3>${labels[seat]}</h3>${example}
       <details><summary>Compare all four starts</summary>${grid(["Against", "Start", "Initial", "Revised"], starts)}</details></section>`
     })
     .join("")
   const endings = groups
     .map((rows, i) =>
-      score(rows) ? comeback(rows, ...pairs[i].map((s) => labels[s])) : "",
+      score(rows)
+        ? comeback(rows, ...pairs[i].map((s) => labels[s]), true)
+        : "",
     )
     .join("")
   const clips = groups
-    .map((rows) => (score(rows) ? highlight(rows) : ""))
+    .map((rows) => (score(rows) ? highlight(rows, true) : ""))
     .join("")
   const body = `<p>Smoke · Two independent pairs · Structured orders · Stone cover</p>
  <p>${entries.slice(0, 2).map(byline).join(" &nbsp; / &nbsp; ")}<br>${track} Two samples on one known board cannot establish a model ranking.</p>
@@ -557,6 +614,7 @@ function pairsReport(
  <h2>Did practice results improve?</h2>
  <p>Each row combines four matched starts. Pair 1 practiced as Blue first and Orange second. Pair 2 took the complementary starts. Each entrant faced both opponents under the same conditions before and after revision.</p>
  ${grid(["Entries", "Opponent", "Initial", "Revised", "Δ pt"], practice)}
+ ${swings.length ? '<h3>Changed outcomes</h3><p class="swings">Select an ending to compare ACTIVE counts, initial → revised.<br>' + swings.join("<br>") + "</p>" : ""}
  <h2>Compare the decisions</h2>
  <p>Follow a linked Action to see the first different choice in a Match, initial on the left and revised on the right. Expand a comparison for every outcome and the number of ACTIVE Soldiers at the end. Each sample had different practice starts.</p>
  <div class="columns">${comparisons}</div>
