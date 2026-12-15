@@ -31,8 +31,14 @@ for (const file of [
     content,
     /objectivePayload|strategyMemory|soldierMemory|awarenessGrid|privateRef|ownerPrivate|bytesBase64|export default|selectActivations|sourceArtifact|(?:https?:)?\/\//i,
   )
-  for (const entry of Object.values(state.entries.initial))
-    assert(!content.includes(entry.sha))
+  for (const stage of Object.values(state.entries)) {
+    for (const entry of Object.values(stage)) {
+      for (const hash of [entry.sha, entry.artifact, entry.noteHash].filter(
+        Boolean,
+      ))
+        assert(!content.includes(hash))
+    }
+  }
   for (const note of notes)
     if (note.length >= 32) assert(!content.includes(note))
   if (feedback)
@@ -69,7 +75,7 @@ try {
       .evaluateAll((links) => links.map((el) => el.href))
     assert.equal(new Set(links).size, 8)
     const clips = await page
-      .locator("article a")
+      .locator("article a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
     if (!feedback) {
       assert(clips.length >= 3)

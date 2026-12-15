@@ -119,7 +119,7 @@ const delta = (before, after) =>
   before === null || after === null
     ? "—"
     : (after > before ? "+" : "") + (after - before)
-function practice(before, after, seat, alias) {
+function practice(before, after, seat, alias, version) {
   const sets = (list) =>
     arenas.map((arena) =>
       score(
@@ -157,15 +157,35 @@ function practice(before, after, seat, alias) {
           ],
     )
   })
+  const active = (row) => row.practice.phases.at(-1).own
+  const label = (row) =>
+    version === legacyBrief || row.status !== "ok"
+      ? status(row)
+      : status(row) + " · " + active(row)
+  let tradeoff = ""
   const details = before
     .filter((r) => r.a === seat)
     .map((r) => {
       const next = after.find((t) => t.group === r.group)
+      const index = arenas.indexOf(r.arena)
+      if (
+        !tradeoff &&
+        version !== legacyBrief &&
+        a[index] &&
+        b[index] &&
+        r.result === "W" &&
+        next.result === "W" &&
+        active(next) < active(r)
+      ) {
+        const end = (row) =>
+          link(row, String(active(row)), row.view.frames.at(-1)[0])
+        tradeoff = `<p>${arenaName(r.arena)} · ${condition(r)} · Both won, with fewer Soldiers still ACTIVE after revision (${end(r)} → ${end(next)}).</p>`
+      }
       return [
         arenaName(r.arena),
         condition(r),
-        link(r, status(r)),
-        link(next, status(next)),
+        link(r, label(r)),
+        link(next, label(next)),
       ]
     })
   return (
@@ -179,7 +199,19 @@ function practice(before, after, seat, alias) {
         delta(a[i]?.points ?? null, b[i]?.points ?? null),
       ]),
     ) +
-    `<p>Share of available points · ${rate(first)} → ${rate(last)}${first !== null && last !== null ? " (" + delta(first * 100, last * 100) + " percentage points)" : ""}</p>${changes.length ? "<p>Changed outcomes<br>" + changes.join("<br>") + "</p>" : first !== null && last !== null ? "<p>All eight outcomes stayed the same.</p>" : ""}<details><summary>Compare all eight starts</summary>${grid(["Arena", "Side", "Initial", "Revised"], details)}</details>`
+    `<p>Share of available points · ${rate(first)} → ${rate(last)}${first !== null && last !== null ? " (" + delta(first * 100, last * 100) + " percentage points)" : ""}</p>` +
+    (changes.length
+      ? "<p>Changed outcomes<br>" + changes.join("<br>") + "</p>"
+      : first !== null && last !== null
+        ? "<p>All eight outcomes stayed the same.</p>"
+        : "") +
+    tradeoff +
+    "<details><summary>Compare all eight starts</summary>" +
+    (version === legacyBrief
+      ? ""
+      : "<p>Result · your ACTIVE Soldiers at Match end</p>") +
+    grid(["Arena", "Side", "Initial", "Revised"], details) +
+    "</details>"
   )
 }
 function exchange(before, after, seat, alias) {
@@ -256,6 +288,27 @@ function highlight(final) {
   const { r, n, text, follow, start } = clip
   return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p></article>`
 }
+// Among winners who entered the last Phase behind, show the largest
+// deficit. Break ties in schedule order. This does not affect scoring.
+function comeback(final, a, b) {
+  let gap = 0
+  let clip = ""
+  for (const row of final) {
+    if (row.result === "D") continue
+    const [winner, phases] =
+      row.result === "W" ? [a, row.practice.phases] : [b, row.rival.phases]
+    const prior = phases.at(-2)
+    if (!prior || prior.opponent - prior.own <= gap) continue
+    const end = phases.at(-1)
+    const frames = row.view.frames
+    const start = frames.find((f) => f[2] === end.phase)
+    const finish = frames.at(-11)
+    if (!start) continue
+    gap = prior.opponent - prior.own
+    clip = `<p class="comeback"><strong>${arenaName(row.arena)} · ${winner} came back from ${prior.own}–${prior.opponent} ACTIVE to win ${end.own}–${end.opponent}.</strong><br>${link(row, "Start Phase " + end.phase, start[0])}${finish && finish[0] > start[0] ? " &nbsp; " + link(row, "Watch the finish →", finish[0]) : ""}</p>`
+  }
+  return clip
+}
 function finalBreakdown(final, a, b) {
   if (!arenas.every((arena) => score(group(final, arena)))) return ""
   const records = final.map((r) => r.practice),
@@ -280,6 +333,7 @@ function finalBreakdown(final, a, b) {
     ),
   ])
   return (
+    comeback(final, a, b) +
     "<details><summary>Compare Pushes and losses across the eight finals</summary><p>Each finalist started with 64 Soldiers across eight Matches. Each loss counts only the first exit from ACTIVE.</p>" +
     grid(["Public events", a, b], rows) +
     "</details>"
@@ -350,7 +404,7 @@ export function report(dir, state) {
  ${cards ? '<h2>Watch the exchanges</h2><div class="cards">' + cards + "</div>" : ""}
  <h2>Paired practice · vs trained Cautious</h2>
  <p>${fixtures ? "Scout switched signal 1 → 2. Reckless changed pressure 6 → −5. " : ""}Each revision repeats the same eight openings. A different Action can change later positions even if the winner stays the same.</p>
- ${seats.map((s, i) => practice(before, after, s, entries[i].alias)).join("")}
+ ${seats.map((s, i) => practice(before, after, s, entries[i].alias, version)).join("")}
  <h2>Run record</h2><p>${all.filter((r) => r.view).length}/40 recorded · ${Math.round(state.elapsed / 1000)} s of 2,700 s · Unscored repeats (initial / final) · ${checks.join(" / ")}.</p>
  ${state.incident ? "<p>Opening check paused on Standard Cross. The original recording passed after comparing terrain by coordinates. No replacement Match.</p>" : ""}
  <small>Four conditions per group · Both seats × both initiative orders · v1.4 rules · runtime ABI v1.19</small>`

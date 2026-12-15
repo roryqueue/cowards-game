@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os"
 import { digest } from "../balance/counterplay/schedule.mjs"
 import {
+  brief,
   fixture,
   hash,
   limit,
@@ -234,6 +235,20 @@ test(
     assert.equal(Object.keys(state.attempts).length, 42)
     assert(state.elapsed > 0 && state.elapsed <= limit)
     assert.deepEqual(repeats(dir, state), ["identical", "identical"])
+    if (state.entries.initial.alpha.brief === brief) {
+      const practice = results(dir, state, "initial")
+      for (const seat of seats) {
+        const packet = authorPacket(practice.filter((row) => row.a === seat))
+        assert.equal(
+          JSON.stringify(packet, null, 2),
+          readFileSync(
+            dir + "/private/issued/" + seat + "/results.json",
+            "utf8",
+          ),
+          "The original author packet must be reproducible from public replays",
+        )
+      }
+    }
     state.elapsed = limit
     const copy = structuredClone(state)
     run(dir, state, "initial")
@@ -243,6 +258,23 @@ test(
     assert.equal(rows.length, 8)
     assert(rows.every((r) => r.status === "ok"))
     assert.equal(hash(rows), hash(results(dir, state, "final")))
+    for (const row of rows) {
+      assert.deepEqual(
+        row.practice.phases.map(({ phase, own, opponent }) => ({
+          phase,
+          own: opponent,
+          opponent: own,
+        })),
+        row.rival.phases,
+      )
+    }
+    if (state.entries.revision.alpha.noteHash) {
+      const path = dir + "/private/alpha/revision.txt"
+      const original = readFileSync(path)
+      writeFileSync(path, "changed")
+      assert.throws(() => load(dir, false), /Changed private note/)
+      writeFileSync(path, original)
+    }
     const bytes = readFileSync(dir + "/revision.json")
     const target = JSON.parse(bytes).rows[0]
     const path = dir + "/raw/" + target.key + ".gz"
