@@ -3,7 +3,14 @@ import { existsSync, readFileSync } from "node:fs"
 import { practiceEvidence } from "./feedback.mjs"
 import { game } from "../balance/arenas/frames.mjs"
 import { studySprites } from "../balance/arenas/sprites.mjs"
-import { legacyBrief, matrix, protocol, soldiers } from "./design.mjs"
+import {
+  legacyBrief,
+  matrix,
+  pairMatrix,
+  pairsBrief,
+  protocol,
+  soldiers,
+} from "./design.mjs"
 import { read } from "./session.mjs"
 import { verify, rawBytes, rawPath } from "./evidence.mjs"
 
@@ -15,12 +22,42 @@ export const condition = (row) =>
   " · " +
   (row.slot.initialInitiativePlayerId === "player:duel:a" ? "first" : "second")
 export const points = { W: 1, D: 0.5, L: 0 }
+// Practice covers all four conditions per model across two authors.
+// Check the exact assignment before combining their complementary starts.
+export function practiceScore(rows, stage, model, rival) {
+  assert(["initial", "revision"].includes(stage))
+  assert(["a", "b"].includes(model) && ["cautious", "pincer"].includes(rival))
+  const selected = (r) => r.a[0] === model && r.b === rival
+  const group = rows.filter(selected)
+  const expected = pairMatrix(stage).filter(selected)
+  if (
+    group.length !== expected.length ||
+    !expected.every((e) =>
+      group.some(
+        (r) =>
+          r.stage === stage &&
+          r.a === e.a &&
+          r.arena === e.arena &&
+          r.slot.ordinal === e.slot.ordinal &&
+          condition(r) === condition(e),
+      ),
+    )
+  )
+    return null
+  return fourStarts(group, false)
+}
 export function score(rows, reverse = false) {
+  if (
+    new Set(rows.map((r) => [r.stage, r.a, r.b, r.arena].join("/"))).size !== 1
+  )
+    return null
+  return fourStarts(rows, reverse)
+}
+function fourStarts(rows, reverse) {
   if (
     rows.length !== 4 ||
     rows.some((r) => r.status !== "ok" || !Object.hasOwn(points, r.result)) ||
-    new Set(rows.map(condition)).size !== 4 ||
-    new Set(rows.map((r) => [r.stage, r.a, r.b, r.arena].join("/"))).size !== 1
+    new Set(rows.map(condition)).size !== 4
   )
     return null
   const count = (value) => rows.filter((r) => r.result === value).length
@@ -39,7 +76,7 @@ function project(row, replay, names) {
   const events = replay.projection.events
   const key = [
     stage,
-    a,
+    row.b === "pincer" ? a + "pincer" : a,
     slot.ordinal,
     arena === "smoke" ? "smoke" : "cross",
   ].join("-")
@@ -96,7 +133,9 @@ export function results(dir, state, stage) {
   const manifest = stage === "final" ? "revision" : stage
   const rows = state[manifest]
     ? read(dir + "/" + manifest + ".json").rows.filter((r) => r.stage === stage)
-    : matrix(stage)
+    : state.paired
+      ? pairMatrix(stage)
+      : matrix(stage)
   return rows.map((row) => {
     const attempt = state.attempts[row.key]
     if (!attempt) return { ...row, status: "missing" }
@@ -107,10 +146,14 @@ export function results(dir, state, stage) {
     try {
       const { record, replay } = verify(row, rawBytes(dir, row.key))
       assert.deepEqual(record, attempt)
-      const { alpha, beta } = state.entries[manifest]
       const names = {
-        alpha: alpha.alias,
-        beta: beta.alias,
+        ...Object.fromEntries(
+          Object.entries(state.entries[manifest]).map(([seat, entry]) => [
+            seat,
+            entry.alias,
+          ]),
+        ),
+        pincer: "Pincer",
         cautious: "Cautious",
       }
       return { ...row, ...record, ...project(row, replay, names) }
@@ -120,7 +163,7 @@ export function results(dir, state, stage) {
   })
 }
 export function repeats(dir, state) {
-  return protocol().repeats.map((key) => {
+  return protocol(state.paired ? pairsBrief : undefined).repeats.map((key) => {
     const check = state.attempts["repeat-" + key]
     if (!check) return "missing"
     if (!check.sha) return check.status
@@ -140,7 +183,12 @@ export function repeats(dir, state) {
 export function viewer(rows, version = legacyBrief) {
   const games = rows.filter((r) => r.view).map((r) => r.view)
   const openings = matrix("initial")
-    .filter((r) => r.a === "alpha" && !r.slot.ordinal)
+    .filter(
+      (r) =>
+        r.a === "alpha" &&
+        !r.slot.ordinal &&
+        (version !== pairsBrief || r.arena === "smoke"),
+    )
     .map((r) => ({
       name: r.arenaVariant.name,
       key: r.arena === "smoke" ? "smoke" : "cross",
@@ -181,7 +229,7 @@ export function viewer(rows, version = legacyBrief) {
     .replace("game?.art[", "game?.art?.[")
     .replace(
       "ARENA STUDY · V2.2",
-      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : "2.5"}</a>`,
+      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : "2.5"}</a>`,
     )
     .replace(/\/\*DATA\*\/\s*null/, () => data)
 }

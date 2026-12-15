@@ -2,7 +2,14 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { ensure, save, write } from "./session.mjs"
 import { authorPacket } from "./feedback.mjs"
-import { legacyBrief, hash, seats } from "./design.mjs"
+import {
+  legacyBrief,
+  hash,
+  seats,
+  authors,
+  pairsBrief,
+  pairs,
+} from "./design.mjs"
 import {
   results,
   viewer,
@@ -16,7 +23,7 @@ import {
 
 const sheet = readFileSync(new URL("report.css", import.meta.url), "utf8")
 const html = (title, body, version = legacyBrief) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · ${version === legacyBrief ? "2.4" : "2.5"}</span></header><main><h1>${title}</h1>${body}</main></html>`
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · ${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : "2.5"}</span></header><main><h1>${title}</h1>${body}</main></html>`
 const link = (r, label, n = 0) =>
   r.view
     ? `<a href="watch.html#${r.view.key}@${n}">${label}</a>`
@@ -39,46 +46,48 @@ export function feedback(dir, state) {
     "Initial practice incomplete or damaged",
   )
   const receipts = {}
-  for (const seat of seats) {
+  for (const seat of authors(state)) {
     const rows = all.filter((r) => r.a === seat)
     const entry = state.entries.initial[seat]
     const path = dir + "/feedback/" + seat
     ensure(path)
     const legacy = entry.brief === legacyBrief
-    const files = {
-      "watch.html": viewer(rows, entry.brief),
-      "results.json": legacy
-        ? rows.map((r) => ({
-            arena: r.arena,
-            start: condition(r),
-            outcome: status(r),
-            ...r.summary,
-            replay: "watch.html#" + r.view.key + "@0",
-          }))
-        : authorPacket(rows),
-      "index.html": html(
-        entry.alias + " · Practice",
-        `<p>${entry.track} · Against trained Cautious, Structured orders and Stone cover. Your side and initial initiative are listed first. ${legacy ? "Review your own eight starts and return one complete revision under the original brief." : 'Send the author only <a href="results.json">the JSON packet</a>. The replay links below are for the operator.'}</p><p>P / B / N counts your successful Pushes, Backstabs suffered and no-Advance losses. Scores show W–D–L and points. Any violation excludes its group.</p>` +
-          arenas
-            .map((arena) => {
-              const set = group(rows, arena)
-              return (
-                `<h2>${arenaName(arena)} · ${tally(score(set))}</h2>` +
-                grid(
-                  ["Start", "Result", "P / B / N"],
-                  set.map((r) => [
-                    link(r, condition(r)),
-                    status(r),
-                    Object.values(r.summary).join(" / "),
-                  ]),
-                )
-              )
-            })
-            .join(""),
-        entry.brief,
-      ),
-    }
-    receipts[seat] = hash(files)
+    const files = state.paired
+      ? { "results.json": authorPacket(rows, true) }
+      : {
+          "watch.html": viewer(rows, entry.brief),
+          "results.json": legacy
+            ? rows.map((r) => ({
+                arena: r.arena,
+                start: condition(r),
+                outcome: status(r),
+                ...r.summary,
+                replay: "watch.html#" + r.view.key + "@0",
+              }))
+            : authorPacket(rows),
+          "index.html": html(
+            entry.alias + " · Practice",
+            `<p>${entry.track} · Against trained Cautious, Structured orders and Stone cover. Your side and initial initiative are listed first. ${legacy ? "Review your own eight starts and return one complete revision under the original brief." : 'Send the author only <a href="results.json">the JSON packet</a>. The replay links below are for the operator.'}</p><p>P / B / N counts your successful Pushes, Backstabs suffered and no-Advance losses. Scores show W–D–L and points. Any violation excludes its group.</p>` +
+              arenas
+                .map((arena) => {
+                  const set = group(rows, arena)
+                  return (
+                    `<h2>${arenaName(arena)} · ${tally(score(set))}</h2>` +
+                    grid(
+                      ["Start", "Result", "P / B / N"],
+                      set.map((r) => [
+                        link(r, condition(r)),
+                        status(r),
+                        Object.values(r.summary).join(" / "),
+                      ]),
+                    )
+                  )
+                })
+                .join(""),
+            entry.brief,
+          ),
+        }
+    receipts[seat] = hash(state.paired ? files["results.json"] : files)
     for (const [file, content] of Object.entries(files)) {
       const dest = path + "/" + file
       const text =
@@ -103,7 +112,7 @@ export function feedback(dir, state) {
         )
       else write(dest, text)
     }
-    console.log(path + "/index.html")
+    console.log(path + (state.paired ? "/results.json" : "/index.html"))
   }
   if (state.revision) return
   if (state.feedback) assert.deepEqual(state.feedback, receipts)

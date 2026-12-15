@@ -1,6 +1,7 @@
 // Only consume a public projection and its reconstructed public boards.
 // Keep exact outcomes and count each Soldier's first departure from ACTIVE.
 import assert from "node:assert/strict"
+import { pairMatrix } from "./design.mjs"
 
 const short = (id) =>
   id.replace("bottom-soldier-", "B").replace("top-soldier-", "O")
@@ -134,19 +135,39 @@ export function practiceEvidence(replay, side) {
   }
 }
 
-export function authorPacket(rows) {
-  assert.equal(rows.length, 8)
-  assert.equal(new Set(rows.map((r) => r.a)).size, 1)
-  assert(
-    rows.every(
-      (r) =>
-        r.stage === "initial" && r.b === "cautious" && r.view && r.practice,
-    ),
-  )
-  assert.equal(new Set(rows.map((r) => r.arena + "/" + r.slot.ordinal)).size, 8)
+export function authorPacket(rows, paired = false) {
+  if (paired) {
+    const expected = pairMatrix("initial").filter((r) => r.a === rows[0]?.a)
+    assert.equal(expected.length, 4)
+    const fields = ({ stage, arena, a, b, slot, bottom, top }) => ({
+      stage,
+      arena,
+      a,
+      b,
+      slot,
+      bottom,
+      top,
+    })
+    assert.deepEqual(rows.map(fields), expected.map(fields))
+  } else {
+    assert.equal(rows.length, 8)
+    assert.equal(new Set(rows.map((r) => r.a)).size, 1)
+    assert(
+      rows.every(
+        (r) =>
+          r.stage === "initial" && r.b === "cautious" && r.view && r.practice,
+      ),
+    )
+    assert.equal(
+      new Set(rows.map((r) => r.arena + "/" + r.slot.ordinal)).size,
+      8,
+    )
+  }
+  assert(rows.every((r) => r.practice && r.view))
   const starts = rows.map((r) => {
     const { losses, pushes, phases } = r.practice
     return {
+      ...(paired ? { opponent: r.b } : {}),
       arena: r.arena,
       side: r.bottom === r.a ? "Blue" : "Orange",
       first: r.slot.initialInitiativePlayerId === "player:duel:a",
@@ -162,11 +183,18 @@ export function authorPacket(rows) {
   })
   // Break ties in schedule order. Prefer distinct starts and both arenas.
   const exchanges = []
-  for (const [i, arena, outcome] of [
-    [0, "smoke", "L"],
-    [1, "standard-cross", "W"],
-    [2, null, "L"],
-  ]) {
+  const axis = paired ? "opponent" : "arena"
+  for (const [i, preferred, outcome] of paired
+    ? [
+        [0, "pincer", "L"],
+        [1, "cautious", "W"],
+        [2, null, "L"],
+      ]
+    : [
+        [0, "smoke", "L"],
+        [1, "standard-cross", "W"],
+        [2, null, "L"],
+      ]) {
     const available = rows.flatMap((r, j) =>
       r.status === "ok" &&
       r.practice.moments[i] &&
@@ -176,9 +204,9 @@ export function authorPacket(rows) {
     )
     const j =
       available.find(
-        (j) => starts[j].arena === arena && starts[j].outcome === outcome,
+        (j) => starts[j][axis] === preferred && starts[j].outcome === outcome,
       ) ??
-      available.find((j) => starts[j].arena === arena) ??
+      available.find((j) => starts[j][axis] === preferred) ??
       available.find((j) => starts[j].outcome === outcome) ??
       available[0]
     if (j !== undefined)
@@ -191,6 +219,11 @@ export function authorPacket(rows) {
       "Starts numbered 1–8 in array order. first = your initial initiative. Phase counts are ACTIVE after each Phase or at the end. Losses and Pushes are yours. B = Blue, O = Orange. Board bounds are inclusive on both axes. Pieces are [id,x,y,facing or STONE]. Sequence rows are [event,id,Action or effect,direction/target/reason]. Up to four Actions leading to a first own loss, a first opponent loss and a last loss in distinct starts.",
     starts,
     exchanges,
+  }
+  if (paired) {
+    packet.format = "practice-2.6.0"
+    delete packet.opponent
+    packet.legend = packet.legend.replace("1–8", "1–4")
   }
   assert(
     Buffer.byteLength(JSON.stringify(packet, null, 2)) <= 32768,

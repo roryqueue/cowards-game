@@ -10,6 +10,7 @@ import {
 } from "@cowards/spec"
 import { trainedStrategy } from "../../packages/persistence/src/soldier-training.ts"
 import { structuredExamples } from "../../packages/persistence/src/workshop-practice-templates.ts"
+import { roster } from "../balance/counterplay/roster.mjs"
 import {
   digest,
   identity,
@@ -24,6 +25,60 @@ export const opponent = trainedStrategy("cautious")
 export const settings = modes.E
 export const legacyBrief = "2.4.1"
 export const brief = "2.5.0"
+export const pairsBrief = "2.6.0"
+export const pairs = [
+  ["a1", "b1"],
+  ["a2", "b2"],
+]
+export const authors = (state) => (state.paired ? pairs.flat() : seats)
+export const rivals = (paired) =>
+  paired
+    ? { cautious: opponent, pincer: roster(settings.orders).pincer }
+    : { cautious: opponent }
+export function pairMatrix(stage) {
+  return pairs.flatMap(([a, b], i) => {
+    const final = stage === "final"
+    const games = final
+      ? [a + "-" + b]
+      : [a, b].flatMap((seat) =>
+          ["cautious", "pincer"].map((r) => seat + "-" + r),
+        )
+    return schedule(games, ["E"])
+      .filter(
+        (r) =>
+          r.arena === "smoke" &&
+          (final || (i === 0 ? [0, 3] : [1, 2]).includes(r.slot.ordinal)),
+      )
+      .map((row) => ({ ...row, stage, key: stage + "-" + row.group }))
+  })
+}
+export function pairPlan(stage, entries) {
+  const hashes = Object.fromEntries(
+    Object.entries(rivals(true)).map(([name, source]) => [
+      name,
+      digest(source),
+    ]),
+  )
+  for (const seat of pairs.flat()) hashes[seat] = entries[seat].sha
+  assert.equal(
+    new Set(Object.values(hashes)).size,
+    6,
+    "Duplicate submission or opponent",
+  )
+  assert.equal(
+    new Set([
+      ...pairs.flat().map((s) => entries[s].alias.toLowerCase()),
+      "cautious",
+      "pincer",
+    ]).size,
+    6,
+    "Duplicate name",
+  )
+  return pairMatrix(stage).map((row) => ({
+    ...row,
+    match: identity(row, { [settings.orders]: hashes }),
+  }))
+}
 export const soldiers = [
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
@@ -79,7 +134,7 @@ export function images() {
     .split("\n")
 }
 export function packet(version = brief) {
-  assert([legacyBrief, brief].includes(version))
+  assert([legacyBrief, brief, pairsBrief].includes(version))
   const types = readFileSync("packages/spec/src/types.ts", "utf8")
   const part = (a, b) => types.slice(types.indexOf(a), types.indexOf(b))
   const declarations =
@@ -94,12 +149,17 @@ export function packet(version = brief) {
       "export const RUNTIME_VIOLATION_TYPES",
     )
   const original = readFileSync("docs/exhibition-brief.md", "utf8")
+  const author = readFileSync("docs/exhibition-author.md", "utf8")
   const instructions =
-    version === legacyBrief
-      ? original
-      : readFileSync("docs/exhibition-author.md", "utf8") +
+    version === pairsBrief
+      ? readFileSync("docs/exhibition-pairs.md", "utf8") +
         "\n" +
-        original.slice(original.indexOf("## Play"))
+        original.slice(original.indexOf("- Each Phase")) +
+        "\n" +
+        author.slice(author.indexOf("## Input details"))
+      : version === legacyBrief
+        ? original
+        : author + "\n" + original.slice(original.indexOf("## Play"))
   return {
     "brief.md": instructions,
     "interface.d.ts": declarations.replaceAll(
@@ -110,7 +170,7 @@ export function packet(version = brief) {
   }
 }
 export function protocol(version = brief) {
-  return {
+  const base = {
     brief: version,
     packetHash: hash(packet(version)),
     settings,
@@ -132,6 +192,20 @@ export function protocol(version = brief) {
     },
     repeats: ["initial-alpha-smoke-0", "final-alpha-beta-standard-cross-3"],
   }
+  if (version === pairsBrief) {
+    base.pincer = digest(rivals(true).pincer)
+    base.scoring.arenaWeights = [1]
+    base.scoring.practice = "model and opponent across both pairs"
+    base.scoring.finals = "equal weight for both complete pairs"
+    base.scheduleHash = hash(
+      ["initial", "revision", "final"].flatMap(pairMatrix),
+    )
+    base.repeats = [
+      pairMatrix("initial")[0].key,
+      pairMatrix("final").at(-1).key,
+    ]
+  }
+  return base
 }
 export function fixture(seat, stage) {
   const source =

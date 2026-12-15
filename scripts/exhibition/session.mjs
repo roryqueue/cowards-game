@@ -14,12 +14,14 @@ import { digest } from "../balance/counterplay/schedule.mjs"
 import {
   protocol,
   packet,
-  opponent,
+  pairsBrief,
+  authors,
+  rivals,
+  pairPlan,
   settings,
   images,
   fixture,
   plan,
-  seats,
   hash,
   brief,
 } from "./design.mjs"
@@ -50,25 +52,31 @@ export function locked(dir, work) {
   }
 }
 export function prepare(dir, kind) {
-  assert(["files", "fixtures"].includes(kind))
-  const base = { ...protocol(), images: images(), kind }
+  assert(["files", "fixtures", "pairs"].includes(kind))
+  const paired = kind === "pairs"
+  const base = {
+    ...protocol(paired ? pairsBrief : brief),
+    images: images(),
+    kind,
+  }
   ensure(dir.slice(0, dir.lastIndexOf("/")))
   mkdirSync(dir, { mode: 0o700 })
   for (const sub of [
     "brief",
     "private",
     "raw",
-    "private/alpha",
-    "private/beta",
+    ...authors({ paired }).map((seat) => "private/" + seat),
     "feedback",
     "report",
   ])
     ensure(dir + "/" + sub)
-  for (const [file, data] of Object.entries(packet()))
+  for (const [file, data] of Object.entries(packet(base.brief)))
     write(dir + "/brief/" + file, data)
-  write(dir + "/private/cautious.ts", opponent)
+  for (const [name, source] of Object.entries(rivals(paired)))
+    write(dir + "/private/" + name + ".ts", source)
   write(dir + "/protocol.json", base)
   save(dir, {
+    ...(paired ? { paired: true } : {}),
     protocol: hash(base),
     entries: { initial: {}, revision: {} },
     attempts: {},
@@ -78,6 +86,8 @@ export function prepare(dir, kind) {
 export function load(dir, live = true) {
   const state = read(dir + "/state.json")
   const base = read(dir + "/protocol.json")
+  assert.equal(!!state.paired, base.brief === pairsBrief)
+  assert.equal(!!state.paired, base.kind === "pairs")
   assert.equal(hash(base), state.protocol, "Changed protocol")
   assert.equal(
     hash({
@@ -94,14 +104,15 @@ export function load(dir, live = true) {
       digest(data),
       "Brief mismatch",
     )
-  assert.equal(
-    digest(readFileSync(dir + "/private/cautious.ts")),
-    base.opponent,
-    "Opponent mismatch",
-  )
+  for (const [name, source] of Object.entries(rivals(state.paired)))
+    assert.equal(
+      digest(readFileSync(dir + "/private/" + name + ".ts")),
+      digest(source),
+      "Opponent mismatch",
+    )
   for (const stage of ["initial", "revision"])
     for (const [seat, entry] of Object.entries(state.entries[stage])) {
-      assert(seats.includes(seat))
+      assert(authors(state).includes(seat))
       if (entry.noteHash)
         assert.equal(
           digest(readFileSync(dir + "/private/" + seat + "/" + stage + ".txt")),
@@ -133,15 +144,17 @@ export function load(dir, live = true) {
       assert.equal(digest(bytes), attempt.sha, "Changed Chronicle")
     }
   if (state.feedback && live)
-    for (const seat of seats) {
+    for (const seat of authors(state)) {
       const path =
         dir + (state.revision ? "/private/issued/" : "/feedback/") + seat + "/"
       assert.equal(
-        hash({
-          "watch.html": readFileSync(path + "watch.html", "utf8"),
-          "results.json": read(path + "results.json"),
-          "index.html": readFileSync(path + "index.html", "utf8"),
-        }),
+        state.paired
+          ? hash(read(path + "results.json"))
+          : hash({
+              "watch.html": readFileSync(path + "watch.html", "utf8"),
+              "results.json": read(path + "results.json"),
+              "index.html": readFileSync(path + "index.html", "utf8"),
+            }),
         state.feedback[seat],
         "Feedback mismatch",
       )
@@ -187,7 +200,9 @@ export function metadata(meta, kind) {
   }
 }
 export function submit(dir, state, stage, seat, file, info, notePath) {
-  assert(["initial", "revision"].includes(stage) && seats.includes(seat))
+  assert(
+    ["initial", "revision"].includes(stage) && authors(state).includes(seat),
+  )
   const { kind, brief: version } = read(dir + "/protocol.json")
   assert(
     kind === "fixtures" ? !file && !info : file && info,
@@ -217,6 +232,17 @@ export function submit(dir, state, stage, seat, file, info, notePath) {
     if (initial.track === "human-assisted")
       assert.equal(meta.track, initial.track)
   }
+  if (state.paired) {
+    const peer = state.entries[stage][seat[0] + (seat[1] === "1" ? "2" : "1")]
+    if (peer) assert.equal(peer.model, meta.model, "Mismatched replicate model")
+    const rival = state.entries[stage][(seat[0] === "a" ? "b" : "a") + seat[1]]
+    if (rival)
+      assert.notEqual(rival.model, meta.model, "Same model across finalists")
+    assert(
+      meta.model !== "unavailable" && notePath,
+      "Named model and private note required",
+    )
+  }
   const record = { ...meta, sha: digest(source) }
   let note
   if (notePath) {
@@ -225,6 +251,12 @@ export function submit(dir, state, stage, seat, file, info, notePath) {
       "Invalid private note",
     )
     note = readFileSync(notePath)
+    if (state.paired)
+      assert(
+        [...new TextDecoder("utf-8", { fatal: true }).decode(note).trim()]
+          .length <= 500 && note.toString().trim(),
+        "Expected a short note",
+      )
     record.noteHash = digest(note)
   }
   const old = state.entries[stage][seat]
@@ -263,11 +295,12 @@ export function submit(dir, state, stage, seat, file, info, notePath) {
 function manifest(state, stage) {
   const entries = state.entries[stage]
   assert(
-    seats.every((s) => entries[s]?.status === "accepted"),
-    "Two accepted submissions required",
+    authors(state).every((s) => entries[s]?.status === "accepted"),
+    "All accepted submissions required",
   )
-  const rows = plan(stage, entries)
-  if (stage === "revision") rows.push(...plan("final", entries))
+  const schedule = state.paired ? pairPlan : plan
+  const rows = schedule(stage, entries)
+  if (stage === "revision") rows.push(...schedule("final", entries))
   return {
     protocol: state.protocol,
     entries,
@@ -284,10 +317,12 @@ export function freeze(dir, state, stage) {
   // Preserve the issued packet verbatim even if the viewer is rebuilt later.
   if (stage === "revision") {
     assert(state.feedback)
-    for (const seat of seats) {
+    for (const seat of authors(state)) {
       const path = dir + "/private/issued/" + seat + "/"
       ensure(path)
-      for (const file of ["index.html", "watch.html", "results.json"])
+      for (const file of state.paired
+        ? ["results.json"]
+        : ["index.html", "watch.html", "results.json"])
         write(path + file, readFileSync(dir + "/feedback/" + seat + "/" + file))
     }
   }
