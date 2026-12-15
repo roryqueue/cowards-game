@@ -15,8 +15,8 @@ import {
 } from "./results.mjs"
 
 const sheet = readFileSync(new URL("report.css", import.meta.url), "utf8")
-const html = (title, body) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · 2.4</span></header><main><h1>${title}</h1>${body}</main></html>`
+const html = (title, body, version = legacyBrief) =>
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · ${version === legacyBrief ? "2.4" : "2.5"}</span></header><main><h1>${title}</h1>${body}</main></html>`
 const link = (r, label, n = 0) =>
   r.view
     ? `<a href="watch.html#${r.view.key}@${n}">${label}</a>`
@@ -46,7 +46,7 @@ export function feedback(dir, state) {
     ensure(path)
     const legacy = entry.brief === legacyBrief
     const files = {
-      "watch.html": viewer(rows),
+      "watch.html": viewer(rows, entry.brief),
       "results.json": legacy
         ? rows.map((r) => ({
             arena: r.arena,
@@ -75,6 +75,7 @@ export function feedback(dir, state) {
               )
             })
             .join(""),
+        entry.brief,
       ),
     }
     receipts[seat] = hash(files)
@@ -255,6 +256,42 @@ function highlight(final) {
   const { r, n, text, follow, start } = clip
   return `<article><small>Final / ${arenaName(r.arena)}</small><h3>${r.view.bottom} vs ${r.view.top}</h3>#${n} · ${text}.${follow ? " #" + follow[0] + " · " + follow[1] + "." : ""}<p>${link(r, "Watch the exchange →", start)}</p></article>`
 }
+function finalBreakdown(final, a, b) {
+  if (!arenas.every((arena) => score(group(final, arena)))) return ""
+  const records = final.map((r) => r.practice),
+    opponents = final.map((r) => r.rival)
+  const metrics = [
+    ["Successful Pushes", (s) => s.pushes.successful],
+    ["Blocked Pushes", (s) => s.pushes.blocked],
+    ["Lost to Backstab", (s) => s.losses.backstab],
+    ["Lost to contraction", (s) => s.losses.contraction],
+    ["Lost to no Advance", (s) => s.losses.noAdvance],
+    ["Pushed off", (s) => s.losses.pushedOff],
+    [
+      "Other losses",
+      (s) => s.losses.walkedOff + s.losses.voluntaryStone + s.losses.other,
+    ],
+    ["Still ACTIVE at Match end", (s) => s.phases.at(-1).own],
+  ]
+  const rows = metrics.map(([label, count]) => [
+    label,
+    ...[records, opponents].map((list) =>
+      list.reduce((n, s) => n + count(s), 0),
+    ),
+  ])
+  return (
+    "<details><summary>Compare Pushes and losses across the eight finals</summary><p>Each finalist started with 64 Soldiers across eight Matches. Each loss counts only the first exit from ACTIVE.</p>" +
+    grid(["Public events", a, b], rows) +
+    "</details>"
+  )
+}
+function byline(entry) {
+  const names = new Map([
+    ["gpt-6.3-astra", "GPT-6.3 Astra"],
+    ["gpt-6.2-sol", "GPT-6.2 Sol"],
+  ])
+  return (names.get(entry.model) ?? entry.alias) + " · " + entry.track
+}
 export function report(dir, state) {
   const before = results(dir, state, "initial"),
     after = results(dir, state, "revision"),
@@ -302,13 +339,14 @@ export function report(dir, state) {
       .join("")
   const version = entries.find((e) => e.brief)?.brief ?? "—"
   const body = `<p>${track} Two known development arenas. One pair cannot establish a general ranking.</p>
- <p>${entries.map((e) => e.alias + " · " + e.track).join(" &nbsp; / &nbsp; ")}<br>Structured orders · Stone cover · TypeScript · Brief ${version}</p>
+ <p>${entries.map(byline).join(" &nbsp; / &nbsp; ")}<br>Structured orders · Stone cover · TypeScript · Brief ${version}</p>
  ${warning}
  <h2>Final exhibition</h2>
  ${grid(["Finalist", "Smoke", "Standard Cross", "Share"], table)}
  <p>W–D–L · Win 1, draw ½, loss 0. Each arena supplies half the available points.</p>
  <div class="columns">${games}</div>
  <p>Links give ${a}’s side, initial initiative and result against ${b}. Blue starts at the bottom. Select Play or jump to a Push or loss.</p>
+ ${version === legacyBrief ? "" : finalBreakdown(final, a, b)}
  ${cards ? '<h2>Watch the exchanges</h2><div class="cards">' + cards + "</div>" : ""}
  <h2>Paired practice · vs trained Cautious</h2>
  <p>${fixtures ? "Scout switched signal 1 → 2. Reckless changed pressure 6 → −5. " : ""}Each revision repeats the same eight openings. A different Action can change later positions even if the winner stays the same.</p>
@@ -317,8 +355,13 @@ export function report(dir, state) {
  ${state.incident ? "<p>Opening check paused on Standard Cross. The original recording passed after comparing terrain by coordinates. No replacement Match.</p>" : ""}
  <small>Four conditions per group · Both seats × both initiative orders · v1.4 rules · runtime ABI v1.19</small>`
   const path = dir + "/report/"
-  writeFileSync(path + "watch.html", viewer([...final, ...before, ...after]))
-  writeFileSync(path + "index.html", html(a + " vs " + b, body))
-  console.table(table)
+  writeFileSync(
+    path + "watch.html",
+    viewer([...final, ...before, ...after], version),
+  )
+  writeFileSync(path + "index.html", html(a + " vs " + b, body, version))
+  console.table(
+    table.map((row) => row.map((cell) => cell.replace(/<\/?b>/g, ""))),
+  )
   console.log(path + "index.html")
 }

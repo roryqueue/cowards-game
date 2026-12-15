@@ -1,4 +1,4 @@
-# Local exhibition · v2.4
+# Local exhibition · v2.5
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
@@ -15,9 +15,9 @@ On other platforms open the HTML file directly. The same command on a completed 
 
 Scout switches signal 1 to 2 and trained Reckless changes pressure 6 to −5. These edits are scripted in advance. Neither entrant is a model. Select a final start to watch it from the opening, or follow the exchange links and use **Back 5** and **Play**. Expand **Compare all eight starts** for matched practice replays.
 
-## Evaluate two supplied entries later
+## Evaluate two supplied entries
 
-Keep each session local to one trusted operator. Use a new name such as `trial`. Skip preparation if using the supplied empty `blank` session. The shell function takes the command followed by its arguments.
+Keep each session local to one trusted operator. Use a new name such as `trial`. New sessions use author packet 2.5.0. Existing sessions, including the old `blank`, retain their original brief. Use a fresh name for the new format. The shell function takes the command followed by its arguments.
 
 ```sh
 session=trial
@@ -27,13 +27,13 @@ exhibition prepare
 open "$d/brief"
 ```
 
-1. Give both authors the identical `brief/` directory. It includes the [brief](exhibition-brief.md), TypeScript declarations and a legal example. Keep author files outside the checkout or inside their ignored private directories. Never import the code as a module.
+1. Give both authors the identical `brief/` directory. It includes the [new instructions](exhibition-author.md), the Play and Contract sections of the [earlier brief](exhibition-brief.md), TypeScript declarations and a legal example. Each stage has a single response of up to 8,000 tokens and a 65,536-byte file. Keep the short explanatory note separate. Keep author files outside the checkout or inside their ignored private directories. Never import the code as a module.
 2. Fill in a copy of `attribution.json` for each submission. Supply a short public alias (letters, digits, spaces and underscores), track (`model-only` or `human-assisted`), model including version, settings, tools used, usage (prompts and tokens) and intervention. All are strings. Use `none` for no intervention, `unavailable` for unknown details. Keep the alias and model fixed. Record extra help or budget departures as assisted. One assisted submission makes the exhibition assisted. Manual imports cannot prove origin, settings or usage.
-3. Import files as shown below. Practice freezes both initial files and trained Cautious. Release only each entrant’s corresponding `feedback/alpha/` or `feedback/beta/` packet and their own initial file. Never share the session root. The separate folders are for manual distribution and offer no isolation against other users with access to the operator account.
+3. Import files as shown below. Practice freezes both initial files and trained Cautious. Give each author only their own `feedback/alpha/results.json` or `feedback/beta/results.json`, with access to their original brief, file and note. Keep HTML and viewer files on the operator side. Never share the session root. The separate folders are for manual distribution and offer no isolation against other users with access to the operator account.
 
 ```sh
-exhibition import initial alpha /path/a1.ts /path/a1.json
-exhibition import initial beta  /path/b1.ts /path/b1.json
+exhibition import initial alpha /path/a1.ts /path/a1.json /path/a1.txt
+exhibition import initial beta  /path/b1.ts /path/b1.json /path/b1.txt
 exhibition practice
 exhibition feedback
 open "$d/feedback/alpha/index.html"
@@ -42,13 +42,23 @@ open "$d/feedback/alpha/index.html"
 4. After one revision each, lock both before any further play. The final command renders a spectator directory containing only the report and public replay viewer. Run it after a stop as well to inspect exclusions.
 
 ```sh
-exhibition import revision alpha /path/a2.ts /path/a2.json
-exhibition import revision beta  /path/b2.ts /path/b2.json
+exhibition import revision alpha /path/a2.ts /path/a2.json /path/a2.txt
+exhibition import revision beta  /path/b2.ts /path/b2.json /path/b2.txt
 exhibition freeze
 exhibition play
 exhibition report
 open "$d/report/index.html"
 ```
+
+## Reading the evidence
+
+The last argument of each import is the private author note. Omit it for entries without a note. Keep these notes under 500 characters and out of the spectator report. The operator should record any deviations. The runner checks file sizes, hashes and submission count. Token use and note length are author instructions.
+
+Each revision packet is capped at 32 KiB. It gives the eight scheduled outcomes, the entrant’s first losses from ACTIVE by cause, successful and blocked Pushes and both sides’ ACTIVE totals at each Phase end. An existing STONE falling from the board adds no loss. A blocked MOVE counts separately in the Action trace and contributes no blocked Push. The packet lists at most three public violation categories per start.
+
+Three examples are selected in schedule order from distinct valid starts when available. The first looks for the entrant’s first loss of a Soldier on Smoke, favoring a lost Match. The second looks for an opponent loss on Standard Cross, favoring a won Match. The third looks for the last loss of either team, favoring a lost Match. Missing examples fall back to other valid starts. Each includes a public board before up to four recent Actions and their effects through the selected event. The selected moments are descriptive. Only the full valid outcome groups supply points.
+
+The two authors have no role during execution. For the local Codex trial the operator used the same instructions in two fresh contexts, allowed only text reads and writes, then delivered one revision request per original context. Distinct folders and instructions prevent accidental mixing. Both authors share the host, so this procedure cannot prove independent access control.
 
 ## Audit and recovery
 

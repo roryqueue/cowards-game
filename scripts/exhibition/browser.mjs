@@ -1,7 +1,7 @@
-// Inspect a completed fixture session offline. No compiler or runtime needed.
+// Inspect a completed exhibition offline. No compiler or runtime needed.
 import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
-import { readFileSync, mkdirSync } from "node:fs"
+import { readFileSync, mkdirSync, existsSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { soldiers, matrix } from "./design.mjs"
 
@@ -10,6 +10,14 @@ assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
 assert(["report", "feedback/alpha", "feedback/beta"].includes(target))
 const dir = ".strategy-lab/exhibition/" + name + "/" + target + "/"
 const feedback = target.startsWith("feedback")
+const base = ".strategy-lab/exhibition/" + name
+const state = JSON.parse(readFileSync(base + "/state.json"))
+const notes = []
+for (const stage of ["initial", "revision"])
+  for (const seat of ["alpha", "beta"]) {
+    const file = base + "/private/" + seat + "/" + stage + ".txt"
+    if (existsSync(file)) notes.push(readFileSync(file, "utf8").trim())
+  }
 const captures = ".strategy-lab/exhibition/" + name + "/checks/" + target + "/"
 mkdirSync(captures, { recursive: true, mode: 0o700 })
 const url = pathToFileURL(dir + "index.html").href
@@ -23,6 +31,10 @@ for (const file of [
     content,
     /objectivePayload|strategyMemory|soldierMemory|awarenessGrid|privateRef|ownerPrivate|bytesBase64|export default|selectActivations|sourceArtifact|(?:https?:)?\/\//i,
   )
+  for (const entry of Object.values(state.entries.initial))
+    assert(!content.includes(entry.sha))
+  for (const note of notes)
+    if (note.length >= 32) assert(!content.includes(note))
   if (feedback)
     assert.doesNotMatch(
       content,
@@ -59,7 +71,14 @@ try {
     const clips = await page
       .locator("article a")
       .evaluateAll((links) => links.map((el) => el.href))
-    if (!feedback) assert(clips.length >= 3)
+    if (!feedback) {
+      assert(clips.length >= 3)
+      for (const item of await page.locator("details").all())
+        await item.evaluate((d) => (d.open = true))
+      await fits()
+      for (const item of await page.locator("details").all())
+        await item.evaluate((d) => (d.open = false))
+    }
     await page.screenshot({
       path: captures + "results-" + width + ".png",
       fullPage: true,

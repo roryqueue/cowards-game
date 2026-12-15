@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { practiceEvidence } from "./feedback.mjs"
 import { game } from "../balance/arenas/frames.mjs"
 import { studySprites } from "../balance/arenas/sprites.mjs"
-import { matrix, protocol, soldiers } from "./design.mjs"
+import { legacyBrief, matrix, protocol, soldiers } from "./design.mjs"
 import { read } from "./session.mjs"
 import { verify, rawBytes, rawPath } from "./evidence.mjs"
 
@@ -86,8 +86,9 @@ function project(row, replay, names) {
     view,
     actions,
     summary,
-    ...(stage === "initial"
-      ? { practice: practiceEvidence(replay, side) }
+    practice: practiceEvidence(replay, side),
+    ...(stage === "final"
+      ? { rival: practiceEvidence(replay, side === "top" ? "bottom" : "top") }
       : {}),
   }
 }
@@ -136,7 +137,7 @@ export function repeats(dir, state) {
     return "integrity failure"
   })
 }
-export function viewer(rows) {
+export function viewer(rows, version = legacyBrief) {
   const games = rows.filter((r) => r.view).map((r) => r.view)
   const openings = matrix("initial")
     .filter((r) => r.a === "alpha" && !r.slot.ordinal)
@@ -180,7 +181,7 @@ export function viewer(rows) {
     .replace("game?.art[", "game?.art?.[")
     .replace(
       "ARENA STUDY · V2.2",
-      '<a style="color:#ffda77" href="index.html">← RESULTS · V2.4</a>',
+      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : "2.5"}</a>`,
     )
     .replace(/\/\*DATA\*\/\s*null/, () => data)
 }

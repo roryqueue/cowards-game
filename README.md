@@ -18,9 +18,9 @@ Start Docker, use the Node version in `.nvmrc`, pnpm 11.1.2 and Go 1.25 or later
 
 See the [local alpha guide](docs/local-alpha.md) for hosting, supported features, recovery and the architecture diagram. The launcher uses loopback. Counted Seasons and remote hosting remain [unavailable](docs/alpha-counted.md).
 
-## Rehearse an exhibition offline
+## Run an exhibition offline
 
-[Run the local fixture rehearsal](docs/local-exhibition.md) to compare two scripted edits against the same opponent, then watch all eight starts between the finalists. The separate file-import workflow accepts TypeScript submissions. Results stay local and unranked.
+[Run the local fixture rehearsal](docs/local-exhibition.md) to compare two scripted edits against the same opponent, then watch all eight starts between the finalists. The [author exhibition](docs/local-exhibition.md#evaluate-two-supplied-entries) accepts TypeScript files and produces separate JSON feedback before one revision per author. Results stay local and unranked.
 
 ## Try a Push and Backstab
 
