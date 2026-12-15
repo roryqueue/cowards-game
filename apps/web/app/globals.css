@@ -1282,6 +1282,10 @@ textarea.workshop-source {
   gap: 12px;
 }
 
+.local-account {
+  overflow-wrap: anywhere;
+}
+
 .auth-panel {
   max-width: 520px;
 }
@@ -2358,6 +2362,8 @@ textarea.workshop-source {
   color: var(--text);
 }
 .site-shell:has(.replay-page[data-preset="Arcade"]) .site-header {
+  --surface: #292947;
+  --border: #4c4b70;
   background: #101023;
   border-color: #343451;
 }

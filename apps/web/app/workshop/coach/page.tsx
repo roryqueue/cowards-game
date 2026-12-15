@@ -11,7 +11,7 @@ export default async function CoachPage({
   searchParams: Promise<{ match?: string; sequence?: string }>
 }) {
   const owner = await workshopOwner()
-  if (!owner?.handle) redirect("/auth/sign-in")
+  if (!owner?.handle) redirect("/auth/sign-in?next=coach")
   const [{ team, revisions, opponents, examples }, history, query] =
     await Promise.all([coachingData(owner.id), readRecentSolo(), searchParams])
   const target = history.find(

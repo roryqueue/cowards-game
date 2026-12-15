@@ -72,14 +72,20 @@ export function LocalContests({ handle, revisions }: Props) {
     setTarget(id ?? "")
     let active = true
     let timer: number
+    let pending = false
+    let finished = false
     const controller = new AbortController()
     async function refresh() {
+      if (window.document.hidden || pending || finished) return
+      pending = true
       try {
         const response = await fetch(
           endpoint + (id ? "?id=" + encodeURIComponent(id) : ""),
           { cache: "no-store", signal: controller.signal },
         )
+        if (!active) return
         if (response.status === 404) {
+          finished = true
           setError("Competition not found.")
           setEvents([])
           return
@@ -89,15 +95,27 @@ export function LocalContests({ handle, revisions }: Props) {
         if (!active) return
         setEvents(list)
         setOffline(false)
-        if (id && list[0]?.standings) return
+        finished = Boolean(id && list[0]?.standings)
       } catch {
         if (active) setOffline(true)
+      } finally {
+        pending = false
       }
-      if (active) timer = window.setTimeout(refresh, id ? 2000 : 6000)
+      if (active && !finished && !window.document.hidden)
+        timer = window.setTimeout(refresh, id ? 2000 : 6000)
     }
+    function onVisibilityChange() {
+      window.clearTimeout(timer)
+      void refresh()
+    }
+    window.document.addEventListener("visibilitychange", onVisibilityChange)
     void refresh()
     return () => {
       active = false
+      window.document.removeEventListener(
+        "visibilitychange",
+        onVisibilityChange,
+      )
       controller.abort()
       window.clearTimeout(timer)
     }

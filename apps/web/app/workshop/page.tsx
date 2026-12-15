@@ -30,7 +30,9 @@ export default async function WorkshopPage({
     redirect(
       starter
         ? "/auth/sign-in?starter=" + starter
-        : withRoom("/auth/sign-in", room),
+        : room || !localWorkshopEnabled()
+          ? withRoom("/auth/sign-in", room)
+          : "/auth/sign-in?next=workshop",
     )
   const initialData = await getWorkshopInitialData(owner.id)
   if (localWorkshopEnabled()) {

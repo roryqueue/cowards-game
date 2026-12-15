@@ -48,7 +48,7 @@ export default async function AccountPage(): Promise<JSX.Element> {
 
   if (process.env.COWARDS_LOCAL_WORKSHOP === "1")
     return (
-      <main className="app-page">
+      <main className="app-page local-account">
         <section className="app-panel">
           <div className="app-section-header">
             <h1>{user ? "@" + user.handle : "Your account"}</h1>

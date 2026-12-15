@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { frames } from "./frames.js"
 import styles from "./lesson.module.css"
 
@@ -32,6 +32,12 @@ export function Lesson() {
   const [step, setStep] = useState(0)
   const [choice, setChoice] = useState<number | null>(null)
   const board = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusAfterChange = useRef(false)
+  useEffect(() => {
+    if (focusAfterChange.current) heading.current?.focus()
+    focusAfterChange.current = false
+  }, [choice, step])
   const play = plays[step]!
   const revealed = choice !== null
   const row = frames[step]![revealed ? 1 : 0]!
@@ -97,14 +103,20 @@ export function Lesson() {
           <span>● Orange</span> ↑ Facing &nbsp; ◆ STONE
         </div>
         <div aria-live="polite">
-          <h2>
+          <h2 ref={heading} tabIndex={-1}>
             {revealed
               ? (choice === play.answer ? "Correct! " : "") + play.title
               : play.question}
           </h2>
           {revealed && <p>{play.why}</p>}
         </div>
-        <div className={styles.answers}>
+        <div
+          className={styles.answers}
+          onClickCapture={(event) => {
+            // Keyboard activation replaces the focused button on every step.
+            focusAfterChange.current = event.detail === 0
+          }}
+        >
           {revealed ? (
             <>
               <button onClick={() => setChoice(null)}>↶ Rewind</button>

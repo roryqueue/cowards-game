@@ -309,8 +309,12 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     await mobile.getByLabel("Username", { exact: true }).fill(guest)
     await mobile.getByLabel("Password", { exact: true }).fill(password)
     await mobile.getByRole("button", { name: "Sign in", exact: true }).click()
-    await mobile.waitForURL(/\/account$/)
-    await mobile.goto("/workshop")
+    if (process.env.COWARDS_REQUIRE_ACCOUNT === "1") {
+      await mobile.waitForURL(/\/workshop$/)
+    } else {
+      await mobile.waitForURL(/\/account$/)
+      await mobile.goto("/workshop")
+    }
     await mobile
       .getByRole("button", { name: "Load source", exact: true })
       .click()
@@ -1381,4 +1385,84 @@ test("coach two private revisions from a public event and restore the lineup", a
   } finally {
     await other.close()
   }
+})
+
+test("guest keyboard lesson and Arcade navigation stay readable", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const answer = page.getByRole("button", { name: "Blue slides left" })
+  await answer.press("Enter")
+  await expect(
+    page.getByRole("heading", { name: /A sideways Push/ }),
+  ).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: /Rewind/ })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("heading", { name: /Same start/ })).toBeFocused()
+  await page.goto("/matches/vanguard-trained/replay")
+  await expectFullStart(page)
+  const link = page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Account" })
+  await link.hover()
+  await expect(link).toHaveCSS("background-color", "rgb(41, 41, 71)")
+})
+
+test("Workshop registration returns to the editor and long handles fit Account", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.COWARDS_REQUIRE_ACCOUNT !== "1",
+    "Requires friends mode",
+  )
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto("/workshop")
+  await page.getByRole("link", { name: "Create account", exact: true }).click()
+  const submit = page.getByRole("button", { name: "Create account" })
+  const password = page.getByLabel("Password", { exact: true })
+  await expect(password).toHaveAccessibleDescription(/12 bytes/)
+  await submit.click()
+  await expect(page.getByLabel("Username", { exact: true })).toBeFocused()
+  const name = randomUUID().replaceAll("-", "")
+  for (const id of ["username", "handle", "displayName"])
+    await page.locator("#" + id).fill(name)
+  await password.fill("Alpha1" + randomUUID())
+  await submit.click()
+  await expect(
+    page.getByLabel("Strategy source", { exact: true }),
+  ).toBeEditable({ timeout: 20000 })
+  await page.goto("/account")
+  await expect(page.getByRole("heading", { name: "@" + name })).toBeVisible()
+  expect(
+    await page.evaluate(() => window.document.documentElement.scrollWidth),
+  ).toBe(320)
+})
+
+test("competition list pauses hidden reads and refreshes once on return", async ({
+  page,
+}) => {
+  await page.clock.install()
+  let reads = 0
+  await page.route("**/api/local-competitions", async (route) => {
+    reads++
+    await route.fulfill({ json: [] })
+  })
+  await page.goto("/competitions")
+  await expect(page.getByText(/No competitions yet/)).toBeVisible()
+  const initial = reads
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(window.document, "hidden", {
+        configurable: true,
+        value,
+      })
+      window.document.dispatchEvent(new window.Event("visibilitychange"))
+    }, hidden)
+  await hide(true)
+  await page.clock.fastForward(13000)
+  expect(reads).toBe(initial)
+  await hide(false)
+  await expect.poll(() => reads).toBe(initial + 1)
 })

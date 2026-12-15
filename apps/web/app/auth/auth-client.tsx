@@ -1,15 +1,22 @@
 "use client"
 
-import { withRoom, roomHref } from "../room-invitation.js"
+import type { authEntry } from "./entry.js"
 import { useEffect, useState } from "react"
 
-interface AuthClientProps {
-  starter?: "" | "1" | "new" | "classic"
-  room?: string
+const passwordHint =
+  "Use a password of at least 12 bytes with a letter (a–z) and a digit. A 12-character English passphrase with a digit works."
+
+type AuthClientProps = ReturnType<typeof authEntry> & {
   mode: "sign-in" | "sign-up"
 }
 
-export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
+export function AuthClient({
+  mode,
+  starter,
+  room,
+  suffix,
+  destination,
+}: AuthClientProps) {
   // A native submit before hydration discards controlled fields and focus.
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
@@ -37,8 +44,7 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
         !/[a-z]/i.test(password) ||
         !/[0-9]/.test(password)
       )
-        problems.password =
-          "Use at least 12 bytes with a letter (a–z) and a digit. A 12-character English passphrase with a digit works."
+        problems.password = passwordHint
     }
     setError("")
     setErrors(problems)
@@ -71,13 +77,7 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
         session.postMessage("changed")
         session.close()
       }
-      window.location.assign(
-        room
-          ? roomHref(room)
-          : starter
-            ? "/workshop?starter=" + starter
-            : "/account",
-      )
+      window.location.assign(destination)
     } catch {
       setError(
         "Unable to reach the server. Check your connection and try again.",
@@ -97,10 +97,7 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
           </div>
           <a
             href={
-              withRoom(
-                mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in",
-                room,
-              ) + (!room && starter ? "?starter=" + starter : "")
+              (mode === "sign-in" ? "/auth/sign-up" : "/auth/sign-in") + suffix
             }
           >
             {mode === "sign-in" ? "Create account" : "Sign in"}
@@ -200,22 +197,27 @@ export function AuthClient({ mode, starter, room = "" }: AuthClientProps) {
               type="password"
               id="password"
               aria-invalid={!!errors.password}
-              aria-describedby={errors.password ? "password-error" : undefined}
+              aria-describedby={
+                mode === "sign-up" ? "password-hint" : undefined
+              }
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          {errors.password && (
-            <p role="alert" id="password-error">
-              {errors.password}
+          {mode === "sign-up" && (
+            <p
+              id="password-hint"
+              role={errors.password ? "alert" : undefined}
+              className={errors.password ? undefined : "workshop-muted"}
+            >
+              {passwordHint}
             </p>
           )}
           {mode === "sign-up" ? (
             <p className="workshop-muted">
               Use 3–32 lowercase letters, digits, underscores or hyphens for
-              username and handle. Start with a letter or digit. Use at least 12
-              characters including a letter and a digit for your password.
-              Self-service recovery is not available. Read the{" "}
+              username and handle. Start with a letter or digit. Self-service
+              recovery is not available. Read the{" "}
               <a href="/account/recovery">recovery expectations</a>.
             </p>
           ) : null}
