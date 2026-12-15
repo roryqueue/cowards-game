@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.7.1
-milestone_name: Local UI review
+milestone: v2.7.2
+milestone_name: Workshop and mobile navigation
 status: implemented_locally
 last_updated: "2026-12-15"
 ---
 
 # Project state
 
-**[v2.7.1 · Local UI review](v2.7.1.md) · December 15, 2026.** The Workshop and Coach retain their destinations through authentication. Account names wrap, Arcade navigation stays legible on hover, lesson focus follows keyboard input and password guidance matches validation. Hidden competition tabs pause polling. Workshop density, replay loading and mobile navigation remain open for discussion. Local play stays unranked.
+**[v2.7.2 · Workshop and mobile navigation](v2.7.2.md) · December 15, 2026.** The local Workshop puts Save & run after the code and shows the recorded Actions together in owner review. All five destinations stay visible on phones. The replay loading decision remains open.
+
+**[v2.7.1 · Local UI review](v2.7.1.md) · December 15, 2026.** The Workshop and Coach retain their destinations through authentication. Account names wrap, Arcade navigation stays legible on hover, lesson focus follows keyboard input and password guidance matches validation. Hidden competition tabs pause polling. Local play stays unranked.
 
 **[Defending the second Push](v2.7-defense.md#local-result) · December 15, 2026.** [Compare the first changed facing](../docs/local-exhibition.md#defending-the-second-push). Against Contest, Brace 2 reversed both losses to win 4–0. Brace 1 lost a draw. Early prevented all outward Pushes but improved neither score. Keep these operator variants as development examples only. All 24 scored recordings verified and both repeats matched. New play took 10m 17s of 30 minutes.
 

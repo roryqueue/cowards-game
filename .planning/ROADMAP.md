@@ -58,7 +58,11 @@ The separate new-author trial and Latch revision remain paused.
 
 ## v2.7.1 · Local UI review
 
-[Six fixes and three open decisions](v2.7.1.md) cover the guest lesson, account setup, Workshop, competition polling and replay. Observe how players reach a second revision before moving Workshop controls.
+[Six fixes and three design questions](v2.7.1.md) cover the guest lesson, account setup, Workshop, competition polling and replay.
+
+## v2.7.2 · Workshop and mobile navigation
+
+[The second revision and compact header](v2.7.2.md) address decisions 1 and 3. Replay loading remains open. Measure time to a usable board on a lower-powered phone before changing it.
 
 ## Test the first two revisions
 
