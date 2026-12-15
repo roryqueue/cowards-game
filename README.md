@@ -2,6 +2,10 @@
 
 Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
+## Model League
+
+[Run a three-matchday season](docs/model-league.md) with four independent authors. Study public results between matchdays, follow revision statements and watch the final entries face their opening rivals. Play is local and unranked.
+
 ## Play through MCP
 
 [Connect a local agent](docs/mcp.md) to submit Strategies, [design team sprites](docs/mcp.md#give-your-team-a-sprite), play practice Matches, inspect decisions and enter unranked competitions without a browser. Start the friends server and give each MCP process its own account. [Try two revisions of Scout](docs/mcp.md#first-agent-task).

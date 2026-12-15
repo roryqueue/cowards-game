@@ -1,0 +1,246 @@
+import { readFileSync } from "node:fs"
+import { setTimeout as wait } from "node:timers/promises"
+import { Problem } from "../../apps/mcp/workshop.ts"
+import * as c from "../../apps/mcp/contracts.ts"
+import { parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
+import {
+  seats,
+  account,
+  budget,
+  read,
+  write,
+  state,
+  turnPath,
+  locked,
+  releasePath,
+} from "./store.mjs"
+
+function check(ok, msg) {
+  if (!ok) throw new Problem(msg)
+}
+export const rules = {
+  sourceFormat: "typescript",
+  orderContract: "structured-v1",
+  visibility: "stone-cover-v1",
+}
+export function author(dir, s, n, api, now = Date.now) {
+  check(seats.includes(s) && [1, 2, 3].includes(n), "Invalid seat or day")
+  api ??= account(dir, s)
+  const path = turnPath(dir, n, s)
+  return async (name, input = {}) =>
+    locked(path, async () => {
+      check(Object.hasOwn(tools, name), "Unknown league action")
+      const args = parseArgs(name, input)
+      const st = state(dir)
+      check(st.day === n && st.stage === "open", "This matchday is closed.")
+      const turn = read(path)
+      const save = () => write(path, turn)
+      const left = () =>
+        turn.finished
+          ? 0
+          : turn.started === null
+            ? budget
+            : Math.max(0, turn.started + budget - now())
+      const status = () => ({
+        day: n,
+        seat: s,
+        started: turn.started !== null,
+        secondsLeft: Math.ceil(left() / 1000),
+        locked: !!turn.finished,
+        saved: !!turn.entry,
+        carried: turn.entry?.carried ?? false,
+        practiceUsed: turn.practice.length,
+        slots: turn.practice.map((p, i) => ({
+          slot: i + 1,
+          arena: p.arena,
+          opponent: p.opponent,
+          status: !p.id
+            ? "unconfirmed"
+            : p.matchId
+              ? "complete"
+              : p.failed
+                ? "failed"
+                : "poll result",
+        })),
+      })
+      if (name === "status") return status()
+      if (name === "start" && turn.started === null) turn.started = now()
+      check(
+        turn.started !== null && left() > 0,
+        "Call start first. An expired or locked turn cannot reopen.",
+      )
+      turn.calls++
+      turn.actions ??= {}
+      turn.actions[name] = (turn.actions[name] ?? 0) + 1
+      save()
+      function released(d) {
+        check(d >= 1 && d < n, "Only prior released days are available.")
+        return read(releasePath(dir, d))
+      }
+      if (name === "start") {
+        const load = (file) => readFileSync(dir + "/brief/" + file, "utf8")
+        return {
+          ...status(),
+          roster: st.teams,
+          brief: load("brief.md"),
+          interface: load("interface.d.ts"),
+          example: load("example.ts"),
+          source: turn.entry?.source ?? null,
+          notebook: turn.entry?.notebook ?? "",
+        }
+      }
+      if (name === "standings") {
+        const { standings, table, statements } = released(args.day)
+        return { standings, table, statements }
+      }
+      if (name === "scout") {
+        const games = released(args.day).games.filter((g) =>
+          [args.team, args.rival].every(
+            (k) => !k || [g.blue, g.orange].includes(k),
+          ),
+        )
+        return {
+          total: games.length,
+          games: games.slice(args.offset, args.offset + 8),
+        }
+      }
+      if (name === "finish") {
+        check(turn.entry, "Submit a valid Strategy first.")
+        turn.finished = now()
+        save()
+        return status()
+      }
+      if (name === "validate") {
+        const report = await api.requestData("workshop/validate", c.checked, {
+          ...rules,
+          source: args.source,
+        })
+        check(
+          ["ready", "invalid"].includes(report.checker.status),
+          "Checker unavailable",
+        )
+        return { ...status(), validation: report.validation }
+      }
+      if (name === "submit") {
+        const { revision, validation } = await api.requestData(
+          "workshop/revisions",
+          c.saved,
+          { ...rules, source: args.source },
+        )
+        check(
+          revision.valid &&
+            validation.valid &&
+            Object.entries(rules).every(([k, v]) => revision[k] === v),
+          "Invalid entry",
+        )
+        check(
+          left() > 0,
+          "Deadline passed during compilation. Prior entry retained.",
+        )
+        turn.entry = {
+          ...args,
+          id: revision.id,
+          carried: false,
+          accepted: now(),
+        }
+        save()
+        return status()
+      }
+      if (name === "practice") {
+        check(turn.entry, "Submit first.")
+        check(turn.practice.length < 4, "Four practice slots used.")
+        const pending = turn.practice.findIndex(
+          (slot) => slot.id && !slot.matchId && !slot.failed,
+        )
+        check(
+          pending < 0,
+          "Read result for practice slot " +
+            (pending + 1) +
+            " before launching another. No slot consumed.",
+        )
+        const slot = { ...args }
+        turn.practice.push(slot)
+        save() // Reserve before launch, including uncertain writes.
+        const run = await api.requestData("workshop/tests", c.run, {
+          revisionId: turn.entry.id,
+          presetId: args.arena === "smoke" ? "smoke-v1" : "standard-v1",
+          opponentId: "opponent:" + args.opponent,
+        })
+        slot.id = c.matchSetId.parse(run.matchSetId)
+        save()
+        return { ...status(), slot: turn.practice.length }
+      }
+      if (name === "result") {
+        const slot = turn.practice[args.slot - 1]
+        check(slot?.id, "No confirmed launch for that slot.")
+        const run = await api.requestData(
+          "workshop/tests/" + encodeURIComponent(slot.id),
+          c.run,
+        )
+        check(
+          run.matchSetId === slot.id && run.matchCount === 1,
+          "Mismatched result",
+        )
+        if (!["complete", "pending", "running"].includes(run.status)) {
+          slot.failed = true
+          save()
+        }
+        if (
+          run.status !== "complete" ||
+          !run.scoring.complete ||
+          run.scoring.degraded
+        )
+          return { status: run.status }
+        const match = run.matches[0]
+        check(
+          match?.status === "complete" &&
+            match.outcome &&
+            match.outcome.type !== "FAILED",
+          "Invalid practice result",
+        )
+        slot.matchId = c.matchId.parse(match.matchId)
+        save()
+        const r = await replay(api, slot.matchId, 0, true)
+        return {
+          status: "complete",
+          matchId: slot.matchId,
+          team: "Blue",
+          result: r.result,
+          finalActive: r.finalActive,
+          stats: r.stats,
+          ...r.scouting,
+        }
+      }
+      if (name === "replay") {
+        let allowed = turn.practice.some((x) => x.matchId === args.matchId)
+        for (let d = 1; d < n && !allowed; d++)
+          allowed = released(d).games.some((g) => g.id === args.matchId)
+        check(
+          allowed,
+          "Only released Matches and your own completed practice are available.",
+        )
+        return replay(api, args.matchId, args.sequence)
+      }
+    })
+}
+export async function replay(api, id, sequence, summary = false) {
+  const r = await api.requestData(
+    "workshop/replay?match=" +
+      encodeURIComponent(id) +
+      "&sequence=" +
+      sequence +
+      (summary ? "&scout=1" : ""),
+    summary ? scout : c.replay,
+  )
+  check(r.matchId === id && r.sequence === sequence, "Unexpected replay")
+  return r
+}
+export async function practice(call, args) {
+  const { slot } = await call("practice", args)
+  for (let i = 0; i < 60; i++) {
+    await wait(2000)
+    const result = await call("result", { slot })
+    if (!["pending", "running"].includes(result.status)) return result
+  }
+  return { slot, status: "poll with result" }
+}

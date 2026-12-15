@@ -1,0 +1,277 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { mkdtempSync, rmSync, existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import {
+  directory,
+  prepare,
+  read,
+  write,
+  turnPath,
+  state,
+  statePath,
+  summary,
+  open,
+  seats,
+  releasePath,
+  freeze,
+} from "./store.mjs"
+import { author, rules } from "./actions.mjs"
+import { matrix, table, schedule, compare } from "./director.mjs"
+import { report } from "./report.mjs"
+
+function fixture(t) {
+  const parent = mkdtempSync(join(tmpdir(), "model-league-"))
+  t.after(() => rmSync(parent, { recursive: true, force: true }))
+  const dir = parent + "/rehearsal"
+  prepare(dir, true)
+  const st = state(dir)
+  st.connected = seats
+  write(statePath(dir), st)
+  open(dir)
+  return dir
+}
+const sub = {
+  source: "private source",
+  statement: "public",
+  notebook: "secret note",
+}
+const saved = {
+  revision: { id: "frozen", valid: true, ...rules },
+  validation: { valid: true },
+}
+test("bounded seat, clock survives reconnect, stale clients and cross-seat reads denied", async (t) => {
+  const dir = fixture(t)
+  let time = 2000
+  const api = { requestData: async () => saved }
+  const call = author(dir, "a", 1, api, () => time)
+  assert.throws(() => directory("../other"))
+  assert.throws(() => author(dir, "../b", 1))
+  await assert.rejects(call("submit", sub), /start/)
+  await assert.rejects(call("start", { seat: "b" }))
+  const packet = await call("start")
+  assert.equal(packet.secondsLeft, 600)
+  assert(!/A win earns 1|8,000|Scout|Pincer/.test(packet.brief))
+  assert(packet.interface.includes("hasAdvancedThisActivation"))
+  await call("submit", sub)
+  assert.equal((await author(dir, "b", 1, api)("start")).source, null)
+  await assert.rejects(call("standings", { day: 1 }), /released/)
+  await assert.rejects(
+    call("replay", { matchId: "match:match-set:workshop:practice:bad:0" }),
+    /released/,
+  )
+  time += 599000
+  assert.equal(
+    (await author(dir, "a", 1, api, () => time)("start")).secondsLeft,
+    1,
+  )
+  time += 1000
+  await assert.rejects(call("submit", sub), /expired/)
+  await assert.rejects(freeze(dir), /still open/)
+  assert(!existsSync(releasePath(dir, 1)))
+  assert.equal(read(turnPath(dir, 1, "a")).entry.source, sub.source)
+})
+test("missed opener fails closed, late validation never displaces valid entry", async (t) => {
+  const dir = fixture(t)
+  let time = 1000
+  const call = author(
+    dir,
+    "a",
+    1,
+    {
+      requestData: async () => {
+        time += 301000
+        return saved
+      },
+    },
+    () => time,
+  )
+  await call("start")
+  await call("submit", sub)
+  await assert.rejects(call("submit", { ...sub, source: "late" }), /Deadline/)
+  assert.equal(read(turnPath(dir, 1, "a")).entry.source, sub.source)
+  await author(dir, "b", 1, {}, () => 1)("start")
+  await assert.rejects(freeze(dir), /No valid opening/)
+})
+test("practice reserves at most four launches even with uncertain writes", async (t) => {
+  const dir = fixture(t)
+  let times = 0
+  const call = author(dir, "c", 1, {
+    requestData: async (path) => {
+      if (path === "workshop/revisions") return saved
+      times++
+      throw Error("lost response")
+    },
+  })
+  await call("start")
+  await call("submit", sub)
+  for (let i = 0; i < 4; i++)
+    await assert.rejects(
+      call("practice", { arena: "smoke", opponent: "reckless" }),
+      /lost response/,
+    )
+  await assert.rejects(
+    call("practice", { arena: "smoke", opponent: "cautious" }),
+    /Four practice/,
+  )
+  assert.equal(times, 4)
+})
+test("locked day releases common scouting, preserves only own private materials and defaults to the previous entry", async (t) => {
+  const dir = fixture(t)
+  for (const s of seats) {
+    const call = author(dir, s, 1, { requestData: async () => saved })
+    await call("start")
+    await call("submit", { ...sub, source: sub.source + s })
+    await call("finish")
+    await assert.rejects(call("submit", sub), /locked/)
+  }
+  await freeze(dir)
+  const st = state(dir)
+  assert.equal(st.stage, "locked")
+  const shared = {
+    fixtures: true,
+    day: 1,
+    teams: st.teams,
+    standings: [],
+    table: [],
+    statements: [{ team: "a", statement: "</script><script>bad()</script>" }],
+    games: [],
+  }
+  write(releasePath(dir, 1), shared)
+  write(statePath(dir), { ...st, stage: "released" })
+  open(dir)
+  await assert.rejects(author(dir, "a", 1)("start"), /closed/)
+  for (const s of seats) {
+    const call = author(dir, s, 2, {}, () => 1000)
+    const data = await call("start")
+    assert.equal(data.source, sub.source + s)
+    assert.equal(data.notebook, sub.notebook)
+    assert.equal((await call("standings", { day: 1 })).statements.length, 1)
+  }
+  await freeze(dir)
+  assert(summary(dir).turns.every((t) => t.locked && t.carried))
+  report(dir)
+  const { readFileSync } = await import("node:fs")
+  assert.doesNotMatch(
+    readFileSync(dir + "/public/index.html", "utf8"),
+    /secret note|private source|<script>bad/,
+  )
+})
+const teams = Object.fromEntries(seats.map((s) => [s, { handle: s }]))
+function fake(plan) {
+  const rows = []
+  for (const blue of plan.players)
+    for (const orange of plan.players)
+      if (blue !== orange)
+        for (const first of [blue, orange])
+          rows.push({
+            blue,
+            orange,
+            first,
+            winner: first,
+            id: rows.length.toString(),
+            arena: plan.arena,
+            subject: plan.subject,
+          })
+  return rows
+}
+test("four conditions per pairing, independent scoring, corruption and failures rejected", () => {
+  const plan = schedule(false)[0]
+  const games = fake(plan)
+  const room = {
+    matches: games.map((g) => ({
+      ...g,
+      bottom: g.blue,
+      top: g.orange,
+      status: "complete",
+    })),
+    standings: table(games).map(({ team, points, wins, losses, draws }) => ({
+      handle: team,
+      points,
+      wins,
+      losses,
+      draws,
+    })),
+  }
+  assert.equal(matrix(room, teams, seats).length, 24)
+  assert.equal(table(games)[3].rank, 1)
+  room.matches[0].status = "failed_system"
+  assert.throws(() => matrix(room, teams, seats))
+  room.matches[0] = { ...room.matches[1], id: "other" }
+  assert.throws(() => matrix(room, teams, seats), /Duplicate/)
+})
+test("frozen comparison matches each original condition once and preserves pair ordering", () => {
+  const opening = schedule(false).flatMap(fake)
+  const results = schedule(true).flatMap(fake)
+  assert.equal(opening.length * 3, 144)
+  assert.equal(results.length, 96)
+  assert(schedule(true).every((p) => p.players[0] < p.players[1]))
+  const a = results.find((g) => g.subject === "a" && g.winner === "a")
+  a.winner = null
+  const change = compare(opening, results)
+  assert.equal(change[0].regressed, 1)
+  assert.equal(change[0].after, change[0].before - 2)
+  assert.equal(change[1].regressed, 0)
+  assert.throws(() => compare(opening, results.slice(1)))
+})
+test("a pending solo prevents overlapping requests without spending a slot", async (t) => {
+  const dir = fixture(t)
+  const call = author(dir, "b", 1, {
+    requestData: async (path) =>
+      path === "workshop/revisions"
+        ? saved
+        : { matchSetId: "match-set:workshop:practice:solo" },
+  })
+  await call("start")
+  await call("submit", sub)
+  const args = { arena: "standard-cross", opponent: "reckless" }
+  await call("practice", args)
+  await assert.rejects(call("practice", args), /No slot consumed/)
+  const status = await call("status")
+  assert.equal(status.practiceUsed, 1)
+  assert.equal(status.slots[0].status, "poll result")
+})
+
+test("Standard Cross checks the whole geometry regardless of terrain order", async () => {
+  const { verifyOpening } = await import("./director.mjs")
+  const {
+    CANONICAL_ARENA_CATALOG_V1_37,
+    INITIAL_BOUNDS,
+    BOTTOM_STARTING_POSITIONS,
+    TOP_STARTING_POSITIONS,
+  } = await import("@cowards/spec")
+  const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+    (a) => a.id === "arena:standard-cross:v1",
+  )
+  const soldiers = [
+    ...BOTTOM_STARTING_POSITIONS.map((position) => ({
+      position,
+      ownerPlayerId: "one",
+      status: "ACTIVE",
+      facing: "UP",
+    })),
+    ...TOP_STARTING_POSITIONS.map((position) => ({
+      position,
+      ownerPlayerId: "two",
+      status: "ACTIVE",
+      facing: "DOWN",
+    })),
+  ]
+  const r = {
+    blue: "one",
+    orange: "two",
+    arena: arena.id,
+    after: {
+      bounds: INITIAL_BOUNDS,
+      soldiers,
+      terrainStones: arena.terrainStones.slice().reverse(),
+    },
+  }
+  verifyOpening(r, "standard-cross")
+  r.after.terrainStones[0] = { x: 12, y: 4 }
+  assert.throws(() => verifyOpening(r, "standard-cross"))
+  r.after.terrainStones = arena.terrainStones
+  soldiers[0].position = { x: -1, y: 11 }
+  assert.throws(() => verifyOpening(r, "standard-cross"))
+})

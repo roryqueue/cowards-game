@@ -8,7 +8,7 @@ import {
 } from "../../../matches/replay-ready.js"
 import { spriteName } from "@cowards/spec/local-sprites"
 import { readMatchSprites } from "../../../../lib/workshop-read-service-adapter.js"
-import { replayWindow } from "../../../workshop/replay-window.js"
+import { replayWindow, scouting } from "../../../workshop/replay-window.js"
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
@@ -39,7 +39,11 @@ export async function GET(request: Request) {
         }
       : undefined
     return Response.json(
-      { ...result, sprites },
+      {
+        ...result,
+        sprites,
+        ...(params.get("scout") === "1" ? { scouting: scouting(data) } : {}),
+      },
       { headers: { "cache-control": "no-store" } },
     )
   } catch {

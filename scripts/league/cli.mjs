@@ -1,0 +1,48 @@
+import {
+  directory,
+  prepare,
+  provision,
+  open,
+  freeze,
+  locked,
+  summary,
+} from "./store.mjs"
+import { usage } from "./usage.mjs"
+import { fixtures } from "./fixtures.mjs"
+import { run } from "./director.mjs"
+import { report } from "./report.mjs"
+process.umask(0o077)
+const [id, command, flag] = process.argv.slice(2)
+const dir = directory(id)
+if (command === "usage") console.table(usage(dir))
+else if (command === "prepare") prepare(dir, flag === "fixtures")
+else if (command !== "status")
+  await locked(dir + "/private/director", async () => {
+    switch (command) {
+      case "fixtures":
+        await fixtures(dir)
+        break
+      case "provision":
+        await provision(dir)
+        break
+      case "open":
+        open(dir)
+        break
+      case "freeze":
+        await freeze(dir)
+        break
+      case "play":
+      case "compare":
+        await run(dir, command === "compare", flag === "retry")
+        report(dir)
+        break
+      case "report":
+        report(dir)
+        break
+      default:
+        throw Error(
+          "Use prepare, provision, open, fixtures, status, usage, freeze, play, compare or report",
+        )
+    }
+  })
+if (command !== "usage") console.log(summary(dir))

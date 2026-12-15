@@ -36,3 +36,30 @@ it("pages only public replay events with exact reconstructed positions", () => {
   expect(replayWindow(data, privateEntry!.sequence)).toBeNull()
   expect(seen.has(data.timeline.at(-1)!.sequence)).toBe(true)
 })
+
+it("limits scouting to aggregate public evidence and accounts for ACTIVE losses", async () => {
+  const { scouting } = await import("./replay-window.js")
+  const data = createReplayFixtureData()
+  if (data.status !== "ready") throw Error("missing fixture")
+  expect(scouting({ ...data, mode: "owner" })).toBeNull()
+  const scout = scouting(data)!
+  expect(JSON.stringify(scout)).not.toMatch(
+    /source|memory|objective|awareness|ownerPrivate|payload/i,
+  )
+  for (const phase of scout.phases) {
+    expect(
+      data.timeline.some(
+        (e) => e.sequence === phase.sequence && e.privacy === "public",
+      ),
+    ).toBe(true)
+    for (const side of ["Blue", "Orange"] as const)
+      expect(phase.center[side]).toBeLessThanOrEqual(phase.active[side])
+  }
+  const page = replayWindow(data, 0)!
+  for (const side of ["Blue", "Orange"] as const) {
+    expect(
+      Object.values(scout.sides[side].losses).reduce((a, b) => a + b, 0) +
+        page.finalActive[side],
+    ).toBe(8)
+  }
+})

@@ -1,9 +1,9 @@
 // Start a private practice stack, or run the browser suite against that same stack.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { mkdtempSync, rmSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { createDatabasePool } from "@cowards/persistence/db"
 import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
@@ -17,14 +17,29 @@ const testing = process.argv.includes("--test")
 const serve = process.argv.includes("--serve")
 if (serve && process.env.COWARDS_REQUIRE_ACCOUNT !== "1")
   throw new Error("The compiled friends server requires accounts.")
+const league = process.argv.includes("--league")
+if (
+  league &&
+  (testing ||
+    !serve ||
+    process.env.DATABASE_URL ||
+    process.env.COMPOSE_PROJECT_NAME !== "cowards-model-league")
+)
+  throw new Error("Use pnpm league:serve for the separate local league.")
 const playtest = process.argv.includes("--playtest")
 if (playtest && (!testing || !serve || !process.env.DATABASE_URL))
   throw new Error("Use pnpm playtest with the temporary database.")
 const benchmark = testing && process.argv.includes("--benchmark")
-const runtimeOrigin = testing
-  ? "http://127.0.0.1:3108"
-  : "http://127.0.0.1:3107"
-const goOrigin = testing ? "http://127.0.0.1:8088" : "http://127.0.0.1:8087"
+const runtimeOrigin = league
+  ? "http://127.0.0.1:3130"
+  : testing
+    ? "http://127.0.0.1:3108"
+    : "http://127.0.0.1:3107"
+const goOrigin = league
+  ? "http://127.0.0.1:8130"
+  : testing
+    ? "http://127.0.0.1:8088"
+    : "http://127.0.0.1:8087"
 const composeDatabase = process.env.DATABASE_URL ?? workshopConnection().href
 const database = checkWorkshopDatabase(composeDatabase)
 if (testing) database.pathname = "/cowards_workshop_test"
@@ -116,7 +131,7 @@ async function run() {
   }
   // A parallel playtest uses the already installed images without rebuilding
   // tags used by a running friends server.
-  if (playtest) {
+  if (playtest || league) {
     execFileSync(
       "docker",
       [
@@ -166,6 +181,28 @@ async function run() {
       Math.round(globalThis.performance.now() - startTime),
     )
   if (serve) {
+    // Keep a running friends server's compiled assets intact.
+    let webDir = "apps/web"
+    if (league) {
+      mkdirSync(".strategy-lab", { recursive: true })
+      webDir = mkdtempSync(".strategy-lab/league-web-")
+      for (const item of [
+        "app",
+        "lib",
+        "package.json",
+        "tsconfig.json",
+        "next-dynamic.d.ts",
+        "next.config.mjs",
+        "friends-server.mjs",
+      ])
+        cpSync(join("apps/web", item), join(webDir, item), { recursive: true })
+      symlinkSync(
+        resolve("apps/web/node_modules"),
+        join(webDir, "node_modules"),
+        "dir",
+      )
+      process.on("exit", () => rmSync(webDir, { recursive: true, force: true }))
+    }
     const webEnv = {
       ...env,
       NODE_ENV: "production",
@@ -185,15 +222,20 @@ async function run() {
       ],
       { stdio: "inherit" },
     )
-    execFileSync("pnpm", ["--dir", "apps/web", "exec", "next", "build"], {
+    execFileSync("pnpm", ["--dir", webDir, "exec", "next", "build"], {
       env: webEnv,
       stdio: "inherit",
     })
     if (stopping) return
     start(
       process.execPath,
-      ["--import", "tsx", "friends-server.mjs", testing ? "3187" : "3000"],
-      "apps/web",
+      [
+        "--import",
+        "tsx",
+        "friends-server.mjs",
+        league ? "3230" : testing ? "3187" : "3000",
+      ],
+      webDir,
       webEnv,
     )
     if (!testing || playtest) return

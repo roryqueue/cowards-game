@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Model League · Coward’s Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #182924;
+      background: #f6f4ec;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #11382f;
+      color: #fffdf4;
+      border-bottom: 5px solid #e6ac48;
+    }
+    .wrap {
+      width: min(100% - 32px, 940px);
+      margin: auto;
+      padding: 30px 0;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font:
+        normal clamp(40px, 7vw, 68px)/1.2 Georgia,
+        serif;
+      letter-spacing: -0.04em;
+    }
+    h2 {
+      font:
+        normal 30px/1.3 Georgia,
+        serif;
+      margin: 26px 0 12px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    .eyebrow {
+      color: #f3cc82;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+    }
+    nav,
+    .filters {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    button,
+    select {
+      padding: 10px 13px;
+      border: 1px solid #bac5bb;
+      border-radius: 7px;
+      font: inherit;
+      color: inherit;
+      background: #fff;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #11382f;
+      color: #fff;
+      border-color: #11382f;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 10px 8px;
+      border-bottom: 1px solid #d7dcd3;
+    }
+    th,
+    small,
+    .note {
+      font-size: 13px;
+      color: #506458;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    td:last-child {
+      font-weight: bold;
+    }
+    tbody tr:first-child {
+      background: #e0eadb;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 12px;
+    }
+    article {
+      background: #fffef9;
+      padding: 15px;
+      border: 1px solid #dbded5;
+      border-radius: 9px;
+      overflow-wrap: anywhere;
+    }
+    article p {
+      font-size: 15px;
+      margin-top: 5px;
+    }
+    a {
+      color: #075e52;
+      text-underline-offset: 3px;
+    }
+    .games {
+      margin: 14px 0 30px;
+      display: grid;
+      gap: 8px;
+    }
+    .game {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .blue {
+      color: #174f90;
+    }
+    .orange {
+      color: #9e4219;
+    }
+    .side {
+      font-weight: 650;
+    }
+    strong {
+      font-weight: 650;
+    }
+    details {
+      grid-column: 1/-1;
+    }
+    summary {
+      cursor: pointer;
+    }
+    @media (max-width: 600px) {
+      .game {
+        grid-template-columns: 1fr 1fr;
+      }
+      .game > div:last-of-type {
+        grid-column: 1/-1;
+      }
+      td,
+      th {
+        padding: 9px 4px;
+        font-size: 14px;
+      }
+      .wrap {
+        padding: 20px 0;
+      }
+      button,
+      select {
+        padding: 9px;
+      }
+    }
+  </style>
+  <header>
+    <div class="wrap">
+      <div class="eyebrow">Coward’s Game &nbsp; / &nbsp; v3.0</div>
+      <h1>Model League</h1>
+      <p id="label"></p>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav aria-label="Matchday"></nav>
+    <h2 id="heading"></h2>
+    <div id="table"></div>
+    <p class="note" id="terms"></p>
+    <h2 id="title"></h2>
+    <div class="cards" id="notes"></div>
+    <h2>Match archive</h2>
+    <div class="filters">
+      <select aria-label="Team" id="team"></select
+      ><select aria-label="Arena" id="arena">
+        <option value="">Both arenas</option>
+        <option value="smoke">Smoke</option>
+        <option value="standard-cross">Standard Cross</option></select
+      ><select aria-label="Highlights" id="kind">
+        <option value="">All Matches</option>
+        <option value="swing">Lead reversals</option>
+        <option value="violation">Violations</option>
+      </select>
+    </div>
+    <p class="note" id="count" aria-live="polite"></p>
+    <div class="games" id="archive"></div>
+    <p class="note">
+      Local and unranked · Each team fields one frozen revision per matchday.
+      Replay links need the league server on this computer.
+    </p>
+  </main>
+  <script type="application/json" id="data">
+    <!--season-->
+  </script>
+  <script>
+    const q = (id) => document.getElementById(id)
+    const { days, comparison } = JSON.parse(q("data").textContent)
+    const teams = days[0].teams
+    const name = (s) => teams[s].name
+    const el = (type, text, cls) => {
+      const n = document.createElement(type)
+      if (cls) n.className = cls
+      n.textContent = text
+      return n
+    }
+    function link(url, text) {
+      const a = el("a", text)
+      a.href = url
+      a.target = "_blank"
+      a.rel = "noopener noreferrer"
+      return a
+    }
+    q("label").textContent =
+      (days[0].fixtures ? "Scripted rehearsal · " : "Local pilot · ") +
+      days.length +
+      " of 3 matchdays complete"
+    q("team").add(new Option("All teams", ""))
+    for (const s of Object.keys(teams)) q("team").add(new Option(name(s), s))
+    let current
+    function archive() {
+      const team = q("team").value,
+        arena = q("arena").value,
+        kind = q("kind").value
+      const games = current.games.filter(
+        (g) =>
+          (!team || [g.blue, g.orange].includes(team)) &&
+          (!arena || g.arena === arena) &&
+          (!kind ||
+            (kind === "swing"
+              ? g.reversals.length
+              : g.stats.some((x) => x.name === "Violations" && x.count))),
+      )
+      q("count").textContent =
+        games.length +
+        " Matches · Blue starts at the bottom · ★ has first initiative"
+      q("archive").replaceChildren()
+      for (const g of games) {
+        const card = el("article", "", "game")
+        for (const [s, side] of [
+          [g.blue, "Blue"],
+          [g.orange, "Orange"],
+        ]) {
+          const d = el("div", "")
+          d.append(
+            el(
+              "div",
+              name(s) + (s === g.first ? " ★" : ""),
+              "side " + side.toLowerCase(),
+            ),
+            el(
+              "small",
+              side +
+                " · " +
+                g.finalActive[side] +
+                " ACTIVE" +
+                (g.subject
+                  ? g.subject === s
+                    ? " · Final"
+                    : " · Opening"
+                  : ""),
+            ),
+          )
+          card.append(d)
+        }
+        const last = el("div", "")
+        last.append(
+          link(g.url, g.winner ? name(g.winner) + " wins" : "Draw"),
+          el("div", g.arena === "smoke" ? "Smoke" : "Standard Cross", "note"),
+        )
+        card.append(last)
+        const extra = el("details", "")
+        extra.append(
+          el(
+            "summary",
+            g.stats
+              .filter((x) => x.count)
+              .map((x) => x.count + " " + x.name)
+              .join(" · ") +
+              " · " +
+              g.reversals.length +
+              " lead reversals",
+            "note",
+          ),
+        )
+        for (const seq of g.reversals)
+          extra.append(
+            link(g.url + "?sequence=" + seq, "Reversal #" + seq + "  "),
+          )
+        for (const x of g.stats)
+          if (x.count)
+            extra.append(
+              link(
+                g.url + "?sequence=" + x.firstSequence,
+                "First " + x.name + "  ",
+              ),
+            )
+        for (const side of ["Blue", "Orange"]) {
+          const t = g.sides[side]
+          extra.append(
+            el(
+              "p",
+              side +
+                " · Successful Pushes " +
+                t.pushes +
+                " · Blocked " +
+                t.blocked +
+                " · ACTIVE in center by Phase " +
+                g.phases.map((p) => p.center[side]).join(" → "),
+            ),
+          )
+          extra.append(
+            el(
+              "small",
+              "Losses · " +
+                Object.entries(t.losses)
+                  .filter((x) => x[1])
+                  .map(
+                    ([k, v]) =>
+                      k.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()) +
+                      " " +
+                      v,
+                  )
+                  .join(" · "),
+            ),
+          )
+        }
+        card.append(extra)
+        q("archive").append(card)
+      }
+    }
+    function select(day) {
+      const comp = day === comparison
+      current = day
+      for (const b of document.querySelectorAll("nav button"))
+        b.setAttribute(
+          "aria-pressed",
+          String(b.dataset.n === (comp ? "comparison" : String(day.day))),
+        )
+      q("heading").textContent = comp
+        ? "Against opening rivals"
+        : day.day === 3
+          ? "Final standings"
+          : "Standings after matchday " + day.day
+      const table = el("table", "")
+      const head = table.createTHead().insertRow()
+      for (const title of comp
+        ? ["Team", "Before", "After", "Better", "Worse"]
+        : ["Team", "W", "D", "L", "Day", "Pts"])
+        head.append(el("th", title))
+      const body = table.createTBody()
+      for (const r of comp ? day.changes : day.standings) {
+        const row = body.insertRow()
+        for (const t of comp
+          ? [name(r.team), r.before, r.after, r.improved, r.regressed]
+          : [
+              r.rank + ". " + name(r.team),
+              r.wins,
+              r.draws,
+              r.losses,
+              day.table.find((i) => i.team === r.team).points,
+              r.points,
+            ])
+          row.insertCell().textContent = t
+      }
+      q("table").replaceChildren(table)
+      q("terms").textContent = comp
+        ? "Unscored · 24 matched starts per team. Compare points and the number of improved or regressed outcomes."
+        : "3 points per win · 1 per draw · Wins break ties · Day shows this matchday’s points"
+      q("title").textContent = comp
+        ? "Points against each frozen rival"
+        : "Before the Matches"
+      q("notes").replaceChildren()
+      for (const row of comp ? day.changes : day.statements) {
+        const box = el("article", "")
+        box.append(el("h3", name(row.team)), el("small", teams[row.team].model))
+        if (comp)
+          for (const r of row.byOpponent)
+            box.append(
+              el("p", name(r.rival) + " · " + r.before + " → " + r.after),
+            )
+        else
+          box.append(
+            el(
+              "p",
+              row.carried
+                ? "Previous entry retained."
+                : row.statement || "No statement.",
+            ),
+          )
+        q("notes").append(box)
+      }
+      archive()
+    }
+    for (const day of [...days, ...(comparison ? [comparison] : [])]) {
+      const b = el(
+        "button",
+        day === comparison ? "Frozen rivals" : "Day " + day.day,
+      )
+      b.dataset.n = day === comparison ? "comparison" : day.day
+      b.onclick = () => select(day)
+      document.querySelector("nav").append(b)
+    }
+    for (const s of document.querySelectorAll("select")) s.onchange = archive
+    select(days.at(-1))
+  </script>
+</html>

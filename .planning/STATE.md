@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.9
-milestone_name: Team sprites
-status: implemented_locally
+milestone: v3.0
+milestone_name: Model League
+status: pilot_in_progress
 last_updated: "2026-12-15"
 ---
 
 # Project state
+
+**[v3.0 · Model League](v3.0.md) · December 15, 2026.** The [operator guide](../docs/model-league.md) covers the dedicated local stack and restricted MCP and file clients. The scripted rehearsal finished a complete 48-Match day and a next-day MCP handoff. The four model authors locked opening entries in the separate pilot. Read `pnpm league pilot status` before acting. Keep submitted Strategies, accounts and raw evidence private. No counted play or release.
 
 **[v2.9 · Team sprites](v2.9.md) · December 15, 2026.** Submit named pixel grids through [MCP](../docs/mcp.md#give-your-team-a-sprite), preview and save a default in Account or pick a set for a competition. Choices stay with the entrant in Arcade. Play remains local and unranked.
 

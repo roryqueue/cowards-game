@@ -62,3 +62,86 @@ export function replayWindow(data: ReplayReadyDto, sequence: number) {
     nextSequence,
   }
 }
+
+// Only counts, side labels and public sequence numbers leave this projection.
+export function scouting(data: ReplayReadyDto) {
+  if (data.mode !== "public") return null
+  const totals = () => ({
+    pushes: 0,
+    blocked: 0,
+    losses: {
+      backstab: 0,
+      noAdvance: 0,
+      voluntaryStone: 0,
+      contraction: 0,
+      pushedOff: 0,
+      walkedOff: 0,
+      other: 0,
+    },
+  })
+  const sides = { Blue: totals(), Orange: totals() }
+  const phases = []
+  const reversals = []
+  const gone = new Set<string>()
+  let leader = 0
+  const reasons = new Map<string, keyof typeof sides.Blue.losses>([
+    ["BACKSTAB", "backstab"],
+    ["NO_ADVANCE", "noAdvance"],
+    ["TURN_TO_STONE", "voluntaryStone"],
+    ["BOARD_CONTRACTION", "contraction"],
+    ["PUSHED_OFF_BOARD", "pushedOff"],
+    ["MOVED_OFF_BOARD", "walkedOff"],
+  ])
+  for (const [i, e] of data.timeline.entries()) {
+    if (e.privacy !== "public") continue
+    const board = data.states[i]!.board
+    const p =
+      e.payload && typeof e.payload === "object" && !Array.isArray(e.payload)
+        ? e.payload
+        : {}
+    const side = (owner: string) =>
+      owner === data.metadata.bottomPlayerId ? "Blue" : "Orange"
+    const unit = board.soldiers.find((s) => s.id === p.soldierId)
+    if (unit) {
+      const team = sides[side(unit.ownerPlayerId)]
+      if (e.type === "PUSH_RESOLVED") team.pushes++
+      if (e.type === "PUSH_BLOCKED") team.blocked++
+      if (
+        (e.type === "SOLDIER_STONED" || e.type === "SOLDIER_FELL") &&
+        !gone.has(unit.id)
+      ) {
+        gone.add(unit.id)
+        team.losses[reasons.get(String(p.reason)) ?? "other"]++
+      }
+    }
+    if (
+      ![
+        "CYCLE_ENDED",
+        "CONTRACTION_RESOLVED",
+        "MATCH_ENDED",
+        "ROUND_STARTED",
+      ].includes(e.type)
+    )
+      continue
+    const active = { Blue: 0, Orange: 0 },
+      center = { Blue: 0, Orange: 0 }
+    for (const s of board.soldiers)
+      if (s.status === "ACTIVE" && s.position) {
+        const k = side(s.ownerPlayerId)
+        active[k]++
+        if ([5, 6].includes(s.position.x) && [5, 6].includes(s.position.y))
+          center[k]++
+      }
+    const lead = active.Blue - active.Orange
+    if (lead * leader < 0) reversals.push(e.sequence)
+    if (lead) leader = lead
+    if (
+      e.type === "MATCH_ENDED" ||
+      (e.type === "ROUND_STARTED" &&
+        e.context.roundNumber === 1 &&
+        (e.context.phaseNumber ?? 0) > 1)
+    )
+      phases.push({ sequence: e.sequence, active, center })
+  }
+  return { sides, phases, reversals }
+}

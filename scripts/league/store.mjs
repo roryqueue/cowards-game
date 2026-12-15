@@ -1,0 +1,262 @@
+import assert from "node:assert/strict"
+import { randomBytes, randomUUID } from "node:crypto"
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  mkdirSync,
+  unlinkSync,
+} from "node:fs"
+import { resolve } from "node:path"
+import { Workshop, Problem } from "../../apps/mcp/workshop.ts"
+import { guide } from "../../apps/mcp/contracts.ts"
+import { roster } from "../../apps/mcp/league.mjs"
+
+export const seats = ["a", "b", "c", "d"]
+export const arenas = ["smoke", "standard-cross"]
+export const origin = "http://127.0.0.1:3230"
+export const read = (path) => JSON.parse(readFileSync(path, "utf8"))
+export function write(path, value) {
+  const tmp = path + "." + randomUUID()
+  writeFileSync(
+    tmp,
+    typeof value === "string" ? value : JSON.stringify(value, null, 2) + "\n",
+    { flag: "wx", mode: 0o600 },
+  )
+  renameSync(tmp, path)
+}
+export function directory(id) {
+  assert(
+    /^[a-z0-9][a-z0-9_-]{0,31}$/.test(id) && id,
+    "Choose a lowercase season ID",
+  )
+  return resolve(".strategy-lab/model-league", id)
+}
+export async function locked(path, action) {
+  try {
+    writeFileSync(path + ".lock", String(process.pid), { flag: "wx" })
+  } catch (e) {
+    if (e.code === "EEXIST")
+      throw new Problem("Busy. Check status before retrying.")
+    throw e
+  }
+  try {
+    return await action()
+  } finally {
+    unlinkSync(path + ".lock")
+  }
+}
+export const turnPath = (dir, n, s) => dir + "/private/" + n + "-" + s + ".json"
+export const releasePath = (dir, n) => dir + "/public/day-" + n + ".json"
+export const statePath = (dir) => dir + "/private/season.json"
+export const state = (dir) => read(statePath(dir))
+export function account(dir, s) {
+  const { handle, password } = read(dir + "/private/" + s + ".json")
+  return new Workshop({
+    COWARDS_MCP_PORT: "3230",
+    COWARDS_MCP_USERNAME: handle,
+    COWARDS_MCP_PASSWORD: password,
+  })
+}
+export function prepare(dir, fixtures = false) {
+  mkdirSync(resolve(dir, ".."), { recursive: true })
+  mkdirSync(dir)
+  for (const folder of ["private", "public", "connect", "brief"])
+    mkdirSync(dir + "/" + folder)
+  const tag = randomBytes(4).toString("hex")
+  mkdirSync(dir + "/work")
+  const teams = {}
+  for (const s of seats) {
+    mkdirSync(dir + "/work/" + s)
+    const handle = "cg" + tag + s
+    write(dir + "/private/" + s + ".json", {
+      handle,
+      password: "A1" + randomBytes(24).toString("hex"),
+    })
+    teams[s] = {
+      handle,
+      name: fixtures ? "Fixture " + s.toUpperCase() : "Team " + s.toUpperCase(),
+      family: fixtures ? "script " + s : "",
+      model: fixtures ? "scripted" : "",
+      settings: fixtures ? "fixture" : "",
+    }
+  }
+  write(dir + "/roster.json", teams)
+  const types = readFileSync("packages/spec/src/types.ts", "utf8")
+  const part = (a, b) => {
+    assert(types.indexOf(a) >= 0 && types.indexOf(b) > types.indexOf(a))
+    return types.slice(types.indexOf(a), types.indexOf(b))
+  }
+  const declarations =
+    part("export type JsonPrimitive", "export interface Soldier {") +
+    part("export type AwarenessCellContents", "export type StrategyInput =") +
+    part(
+      "export interface ActivationOrder",
+      "export type SoldierBrainInput =",
+    ) +
+    part(
+      "export interface SoldierBrainResult",
+      "export const RUNTIME_VIOLATION_TYPES",
+    )
+  write(
+    dir + "/brief/interface.d.ts",
+    declarations.replaceAll(
+      "objective?: JsonValue",
+      "objective?: {targetX:number;targetY:number;signal:number}",
+    ),
+  )
+  const rules = readFileSync("docs/exhibition-brief.md", "utf8")
+  const details = readFileSync("docs/exhibition-author.md", "utf8")
+  const brief =
+    readFileSync("docs/league-author.md", "utf8") +
+    "\n" +
+    rules
+      .slice(rules.indexOf("## Play"), rules.indexOf("Invalid files consume"))
+      .replace(
+        /A win earns 1,.*$/m,
+        "A win earns 3 points, a draw 1 and a loss 0.",
+      ) +
+    details.slice(details.indexOf("## Input details"))
+  assert(!brief.includes("Cautious, then"))
+  write(dir + "/brief/brief.md", brief)
+  write(
+    dir + "/brief/example.ts",
+    readFileSync("scripts/league/example.txt", "utf8"),
+  )
+  write(statePath(dir), {
+    tag,
+    fixtures,
+    day: 0,
+    stage: "prepared",
+    connected: [],
+  })
+  for (const n of [1, 2, 3])
+    for (const s of seats) {
+      const args = [
+        "--import",
+        import.meta.resolve("tsx"),
+        resolve("scripts/league/agent.mjs"),
+        dir.split("/").at(-1),
+        s,
+        String(n),
+      ]
+      write(dir + "/connect/" + n + "-" + s + ".json", {
+        mcpServers: { cowards_league: { command: process.execPath, args } },
+      })
+    }
+}
+export async function provision(dir) {
+  const st = state(dir)
+  assert.equal(st.day, 0)
+  for (const s of seats) {
+    const api = account(dir, s)
+    const { handle } = read(dir + "/private/" + s + ".json")
+    if (!st.connected.includes(s)) {
+      try {
+        await api.connect({ handle, displayName: handle })
+      } catch (e) {
+        if (e.details?.status !== 409) throw e
+      }
+    }
+    assert.equal(
+      (await api.requestData("workshop/guide", guide)).handle,
+      handle,
+    )
+    if (!st.connected.includes(s)) st.connected.push(s)
+    write(statePath(dir), st)
+  }
+}
+export function open(dir) {
+  const st = state(dir)
+  assert(
+    ["prepared", "released"].includes(st.stage) &&
+      st.day < 3 &&
+      st.connected.length === 4,
+    "Provision teams or finish the current day first",
+  )
+  const teams = roster.parse(read(dir + "/roster.json"))
+  if (st.teams) assert.deepEqual(teams, st.teams, "Roster locked")
+  for (const key of ["name", "family", "handle"])
+    assert.equal(
+      new Set(Object.values(teams).map((t) => t[key].toLowerCase())).size,
+      4,
+      "Use four distinct " + key + " values",
+    )
+  for (const s of seats)
+    assert.equal(teams[s].handle, read(dir + "/private/" + s + ".json").handle)
+  st.teams = teams
+  st.day++
+  for (const s of seats) {
+    const previous =
+      st.day === 1 ? null : read(turnPath(dir, st.day - 1, s)).entry
+    write(turnPath(dir, st.day, s), {
+      started: null,
+      finished: null,
+      calls: 0,
+      practice: [],
+      entry: previous ? { ...previous, statement: "", carried: true } : null,
+    })
+  }
+  st.stage = "open"
+  write(statePath(dir), st)
+}
+export const budget = 600000
+export function closeTurn(turn, now) {
+  if (turn.finished) return
+  if (turn.started === null || now < turn.started + budget)
+    throw new Problem("An author window is still open or unstarted.")
+  if (!turn.entry)
+    throw new Problem("No valid opening entry at deadline. Stop this pilot.")
+  turn.finished = turn.started + budget
+}
+export async function freeze(dir) {
+  const st = state(dir)
+  assert.equal(st.stage, "open")
+  for (const s of seats) {
+    const path = turnPath(dir, st.day, s)
+    await locked(path, async () => {
+      const turn = read(path)
+      closeTurn(turn, Date.now())
+      assert(turn.entry && turn.finished)
+      write(path, turn)
+    })
+  }
+  st.stage = "locked"
+  write(statePath(dir), st)
+}
+export function summary(dir) {
+  const st = state(dir)
+  const turns = st.day
+    ? seats.map((s) => {
+        const t = read(turnPath(dir, st.day, s))
+        return {
+          seat: s,
+          started: t.started !== null,
+          secondsLeft: t.finished
+            ? 0
+            : t.started === null
+              ? 600
+              : Math.max(
+                  0,
+                  Math.ceil((t.started + budget - Date.now()) / 1000),
+                ),
+          saved: !!t.entry,
+          carried: t.entry?.carried ?? false,
+          locked: !!t.finished,
+          practice: t.practice.length,
+          calls: t.calls,
+        }
+      })
+    : []
+  return {
+    stage: st.stage,
+    fixtures: st.fixtures,
+    day: st.day,
+    accounts: st.connected.length,
+    turns,
+    report: existsSync(dir + "/public/index.html")
+      ? dir + "/public/index.html"
+      : null,
+  }
+}

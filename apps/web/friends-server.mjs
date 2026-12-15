@@ -9,7 +9,7 @@ import { localWorkshopEnabled } from "@cowards/persistence/local-workshop"
 const host = "127.0.0.1"
 const port = Number(process.argv[2])
 if (
-  ![3000, 3187].includes(port) ||
+  ![3000, 3187, 3230].includes(port) ||
   process.env.NODE_ENV !== "production" ||
   !localWorkshopEnabled()
 )
