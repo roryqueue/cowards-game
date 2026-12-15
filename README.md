@@ -20,7 +20,7 @@ See the [local alpha guide](docs/local-alpha.md) for hosting, supported features
 
 ## Run an exhibition offline
 
-[Run the fixture rehearsal](docs/local-exhibition.md#watch-the-fixture-rehearsal) or [evaluate two supplied entries](docs/local-exhibition.md#evaluate-two-supplied-entries) on both arenas. The [two-pair exhibition](docs/local-exhibition.md#run-a-new-two-pair-session) compares four independent TypeScript submissions on Smoke. [Practice calibration](docs/local-exhibition.md#v27--practice-calibration) tests archived opponents on matched openings. [Watch the calibrated trial](docs/local-exhibition.md#watch-the-calibrated-trial) to compare four fresh submissions before and after revision. Results stay local and unranked.
+[Run the fixture rehearsal](docs/local-exhibition.md#watch-the-fixture-rehearsal) or [evaluate two supplied entries](docs/local-exhibition.md#evaluate-two-supplied-entries) on both arenas. The [two-pair exhibition](docs/local-exhibition.md#run-a-new-two-pair-session) compares four independent TypeScript submissions on Smoke. [Practice calibration](docs/local-exhibition.md#v27--practice-calibration) tests archived opponents on matched openings. [Watch the calibrated trial](docs/local-exhibition.md#watch-the-calibrated-trial) to compare four fresh submissions before and after revision. [Race for the center](docs/local-exhibition.md#race-for-the-center) follows each contraction and four reversals. Results stay local and unranked.
 
 ## Try a Push and Backstab
 

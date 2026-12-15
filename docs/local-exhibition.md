@@ -18,9 +18,34 @@ Rebuild the report and check the stored evidence without launching any new Match
 ```sh
 nvm use
 node --import tsx scripts/exhibition/cli.mjs ready27 report
-CALIBRATION_AUDIT=smoke27 EXHIBITION_AUDIT=ready27 node --import tsx --test --test-concurrency=1 scripts/exhibition/{check,pairs,calibration}.test.mjs
+CALIBRATION_AUDIT=smoke27 EXHIBITION_AUDIT=ready27 node --import tsx --test --test-concurrency=1 scripts/exhibition/{check,pairs,calibration,contraction}.test.mjs
 node --import tsx scripts/exhibition/browser.mjs ready27
 ```
+
+### Race for the center
+
+The [contraction study](../.planning/v2.7-trial.md#contraction-study) uses the same 40 recordings. The report command above rebuilds the interactive page for a complete calibrated trial. The captioned walkthrough is a separate saved recording.
+
+```sh
+open .strategy-lab/exhibition/ready27/report/contraction.html
+open .strategy-lab/exhibition/ready27/contraction.webm
+open .strategy-lab/exhibition/ready27/counterexample.webm
+```
+
+Start with **Final · Astra 1 vs Sol 1 · Blue first**. Choose **Last shrink**. Orange leads 7–6. Count the squares each side holds inside the gold box, then step forward once. **Full replay** opens the same event with every intermediate Action available.
+
+For a reversal, scroll to **When the center leader lost** and choose **Revised · Astra 2 (Blue) vs Rival 2 · Orange first**. Press **Play**. Watch what happens to Blue 5 after the fourth contraction. The short viewer skips between changes in center occupation and the positions around each shrink.
+
+The second video shows the [earlier counterexample](../.planning/v2.7-trial.md#archive-comparison-result). To inspect it in the v2.6 report below, expand Sol 2’s four starts. Choose **Revised** against Cautious as Blue second and jump to events #2513, #3418 and #3831.
+
+For the read-only comparison with the previous two-pair archive, run these commands with the same Node version. They print JSON and leave both reports untouched.
+
+```sh
+node --import tsx scripts/exhibition/contraction-check.mjs ready27
+node --import tsx scripts/exhibition/contraction-check.mjs pairs26
+```
+
+Each record gives wins (`ahead`), draws and losses (`behind`) by the Phase 2 leader. `tie` counts equal positions at the checkpoint and `early` counts Matches that ended before it. `opposite` includes only openings where center control and total ACTIVE favored opposite teams. Its record belongs to the center leader.
 
 ## v2.7 · Practice calibration
 

@@ -8,6 +8,8 @@ last_updated: "2026-12-15"
 
 # Project state
 
+**[Contraction study](v2.7-trial.md#contraction-study) · December 15, 2026.** [Watch two contrasting endings](../docs/local-exhibition.md#race-for-the-center). Astra occupied the entire center by Phase 2 in both final pairings. Pair 1 accounts for 20 of the 23 additional contraction losses for Sol. The 32 practice recordings include four reversals of a Phase 2 center lead. An [earlier counterexample](v2.7-trial.md#archive-comparison-result) shows how Backstabs can defeat a team occupying all four squares. The checkpoint was chosen retrospectively. No new Matches or author turns.
+
 **[Calibrated trial completed locally](v2.7-trial.md#local-result) · December 15, 2026.** [Watch or audit ready27](../docs/local-exhibition.md#watch-the-calibrated-trial). Practice rose from 4.5/16 to 7.5/16, with all net gains against Rival 2. Both Astra entries won their respective finals 4–0. Two pairs on known Smoke cannot establish a ranking. Keep unseen opponents and layouts separate.
 
 **[v2.7 completed locally](v2.7.md#local-result) · December 14, 2026.** [Watch or audit the Smoke calibration](../docs/local-exhibition.md#v27--practice-calibration). The initial v2.5 entries scored 7.5/16 against Astra 2 and Sol 2 versus 11/16 against Cautious and Pincer. Switching between the selected opponents changed the outcome in all eight matched openings. Use these exposed examples for development only.
