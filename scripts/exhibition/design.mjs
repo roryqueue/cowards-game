@@ -22,7 +22,8 @@ export const seats = ["alpha", "beta"]
 export const limit = 45 * 60_000
 export const opponent = trainedStrategy("cautious")
 export const settings = modes.E
-export const brief = "2.4.1"
+export const legacyBrief = "2.4.1"
+export const brief = "2.5.0"
 export const soldiers = [
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
@@ -77,7 +78,8 @@ export function images() {
     .trim()
     .split("\n")
 }
-export function packet() {
+export function packet(version = brief) {
+  assert([legacyBrief, brief].includes(version))
   const types = readFileSync("packages/spec/src/types.ts", "utf8")
   const part = (a, b) => types.slice(types.indexOf(a), types.indexOf(b))
   const declarations =
@@ -91,8 +93,15 @@ export function packet() {
       "export interface SoldierBrainResult",
       "export const RUNTIME_VIOLATION_TYPES",
     )
+  const original = readFileSync("docs/exhibition-brief.md", "utf8")
+  const instructions =
+    version === legacyBrief
+      ? original
+      : readFileSync("docs/exhibition-author.md", "utf8") +
+        "\n" +
+        original.slice(original.indexOf("## Play"))
   return {
-    "brief.md": readFileSync("docs/exhibition-brief.md", "utf8"),
+    "brief.md": instructions,
     "interface.d.ts": declarations.replaceAll(
       "objective?: JsonValue",
       "objective?: {targetX:number; targetY:number; signal:number}",
@@ -100,10 +109,10 @@ export function packet() {
     "example.ts": structuredExamples.typescript,
   }
 }
-export function protocol() {
+export function protocol(version = brief) {
   return {
-    brief,
-    packetHash: hash(packet()),
+    brief: version,
+    packetHash: hash(packet(version)),
     settings,
     opponent: digest(opponent),
     soldiers,

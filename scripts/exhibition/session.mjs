@@ -81,14 +81,14 @@ export function load(dir, live = true) {
   assert.equal(hash(base), state.protocol, "Changed protocol")
   assert.equal(
     hash({
-      ...protocol(),
+      ...protocol(base.brief),
       images: live ? images() : base.images,
       kind: base.kind,
     }),
     state.protocol,
     "Runtime, brief or protocol mismatch",
   )
-  for (const [file, data] of Object.entries(packet()))
+  for (const [file, data] of Object.entries(packet(base.brief)))
     assert.equal(
       digest(readFileSync(dir + "/brief/" + file)),
       digest(data),
@@ -182,7 +182,7 @@ export function metadata(meta, kind) {
 }
 export function submit(dir, state, stage, seat, file, info) {
   assert(["initial", "revision"].includes(stage) && seats.includes(seat))
-  const kind = read(dir + "/protocol.json").kind
+  const { kind, brief: version } = read(dir + "/protocol.json")
   assert(
     kind === "fixtures" ? !file && !info : file && info,
     "Use files only in a file session",
@@ -203,7 +203,7 @@ export function submit(dir, state, stage, seat, file, info) {
   const { source } = input
   if (file)
     assert.equal(digest(source), digest(readFileSync(file)), "UTF-8 required")
-  const meta = metadata(input.meta, kind)
+  const meta = { ...metadata(input.meta, kind), brief: version }
   const initial = state.entries.initial[seat]
   if (stage === "revision") {
     assert.equal(meta.alias, initial.alias)
