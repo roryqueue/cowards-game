@@ -2,6 +2,30 @@
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
+## Defending the second Push
+
+Watch the [defender study](../.planning/v2.7-defense.md) offline. The report scores **the defender**. Contest always attacks. Each defender plays as Blue and as Orange, with each side taking the initial initiative once per color.
+
+```sh
+open .strategy-lab/exhibition/guard27/report/index.html
+open .strategy-lab/exhibition/guard27/demo.webm
+```
+
+1. Select **Original vs Brace → Astra 2 → Blue first**. At **First changed facing**, compare the arrows on Blue 5 at event #80. Turn off the center focus to see the whole board.
+2. Under Brace 2, open **Within center #95** and step forward. The Push at #95 shifts Blue 5 onto another central square. Only the Push at #106 removes Blue 5 from the center. Compare **After Phase 2** and **Finish**.
+3. Try **Astra 1 → Blue second**. The change of facing at #75 precedes three outward Pushes against Brace 1. The original drew this Match.
+
+Rebuild the report or audit this saved session without new play. The optional audit verifies the pinned controls, reconstructs the public replays, checks both repeats and tests a resume on a disposable copy with its budget exhausted.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/counter-cli.mjs guard27 report
+DEFENSE_AUDIT=guard27 node --import tsx --test scripts/exhibition/defense.test.mjs
+node --import tsx scripts/exhibition/browser.mjs guard27
+```
+
+For a separately authorized new study, use a fresh name and the same CLI with `prepare-defense`, then `play`, then `report`. Preparation requires the complete local `center27` archive. It checks the archive hash, copies eight verified controls and validates four new private defender files in isolation. Play reserves 90 seconds before each launch within a 30-minute limit for 16 starts and two byte repeats. Keep partial results if the run stops.
+
 ## Contesting the center
 
 Open the [Smoke counterplay study](../.planning/v2.7-counter.md) directly in a browser. The short captioned video and the interactive replay work offline on the operator’s computer.

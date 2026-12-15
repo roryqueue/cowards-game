@@ -52,6 +52,8 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 The [counterplay study](v2.7-counter.md#local-result) tested early and delayed challenges to the center on Smoke. Six early challenges improved outcomes. No delayed switch did. Rules and scoring stay unchanged.
 
+The [defender study](v2.7-defense.md#local-result) compared two facing policies on each defender against Contest. Only Brace 2 both reduced repeated outward Pushes and gained points. Retain these exposed positions for practice.
+
 The separate new-author trial and Latch revision remain paused.
 
 ## Test the first two revisions

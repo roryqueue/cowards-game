@@ -8,6 +8,8 @@ last_updated: "2026-12-15"
 
 # Project state
 
+**[Defending the second Push](v2.7-defense.md#local-result) · December 15, 2026.** [Compare the first changed facing](../docs/local-exhibition.md#defending-the-second-push). Against Contest, Brace 2 reversed both losses to win 4–0. Brace 1 lost a draw. Early prevented all outward Pushes but improved neither score. Keep these operator variants as development examples only. All 24 scored recordings verified and both repeats matched. New play took 10m 17s of 30 minutes.
+
 **[Deliberate counterplay](v2.7-counter.md#local-result) · December 15, 2026.** [Watch the matched openings](../docs/local-exhibition.md#contesting-the-center). Against the two frozen Astra entries, Contest improved six of eight starts over Race. It drew all four against Astra 1 and won twice moving second against Astra 2. Switching after Phase 2 improved none of the eight Sol outcomes. The 24 new starts and two identical repeats took 16m 26s of a 30-minute budget. These operator-designed Strategies use known Smoke positions. Keep the current rules and scoring.
 
 **[Contraction study](v2.7-trial.md#contraction-study) · December 15, 2026.** [Watch two contrasting endings](../docs/local-exhibition.md#race-for-the-center). Astra occupied the entire center by Phase 2 in both final pairings. Pair 1 accounts for 20 of the 23 additional contraction losses for Sol. The 32 practice recordings include four reversals of a Phase 2 center lead. An [earlier counterexample](v2.7-trial.md#archive-comparison-result) shows how Backstabs can defeat a team occupying all four squares. The checkpoint was chosen retrospectively. No new Matches or author turns.
