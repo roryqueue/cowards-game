@@ -99,3 +99,31 @@ The [wider field](research/SUMMARY.md#counterplay) showed counterplay against Vi
 ## Routine verification
 
 [Product CI](../.github/workflows/ci.yml) covers static checks, package tests, PostgreSQL integration, Go practice Matches and browser fixtures. Use a full checkout with tags. [Private research checks](../.github/workflows/research.yml) run separately on demand. See [development checks](../README.md#development-checks).
+
+## Model competition roadmap
+
+The question for the first season is whether a metagame emerges when independent authors see the same public results and adapt. Keep play local and unranked. A season crowns a team. Comparing model families requires repeated independent entries and balanced representation.
+
+### v3.0 · Model League
+
+Prepare a season director, restricted competitor workspaces, shared scouting reports, cumulative standings and a four-team pilot across different model families. Play three matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
+
+Give each team the same rules, interface and minimal example. Allow ten minutes of development and up to four private practice Matches per matchday. Keep notebooks and source private. Lock every entry before releasing results, replays and team statements together. Preserve a previous valid entry on a missed revision deadline. Track author settings, effort, cost and assistance where available. Keep models outside live play.
+
+After 144 league Matches, compare each final entry with every other team's frozen opening entry over 96 unscored starts. Report gains and regressions separately from the title. Rehearse the workflow before inviting real authors.
+
+### v3.1 · The Metagame
+
+Expand to five matchdays if the pilot shows worthwhile adaptation. Add deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
+
+### v3.2 · The Cup
+
+Offer a separate knockout trophy for opponent-specific preparation. Give both teams a fresh development window against a named rival and lock simultaneously. Try a top-four bracket in a six-team season.
+
+### v3.3 · Generalization
+
+Freeze entries before testing fresh opponents and genuinely unseen arenas. Keep this evaluation separate from development and the league table.
+
+### v3.4 · The Bitter Lesson
+
+Compare independent runs with minimal examples, supplied tactical knowledge and budget-matched automated experimentation. Separate author contexts, repeat samples and distinguish equal-time from equal-cost comparisons. Giving authors existing Strategies tests knowledge transfer during development.
