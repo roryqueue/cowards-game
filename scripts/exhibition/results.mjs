@@ -157,7 +157,7 @@ function project(row, replay, names) {
       : {}),
   }
 }
-export function results(dir, state, stage) {
+export function results(dir, state, stage, inspect) {
   const manifest = stage === "final" ? "revision" : stage
   const rows = state[manifest]
     ? read(dir + "/" + manifest + ".json").rows.filter((r) => r.stage === stage)
@@ -171,8 +171,11 @@ export function results(dir, state, stage) {
       return { ...row, status: attempt.status }
     if (!existsSync(rawPath(dir, row.key)))
       return { ...row, status: "missing recording" }
+    let replay, result
     try {
-      const { record, replay } = verify(row, rawBytes(dir, row.key))
+      const checked = verify(row, rawBytes(dir, row.key))
+      replay = checked.replay
+      const { record } = checked
       assert.deepEqual(record, attempt)
       const names = {
         ...Object.fromEntries(
@@ -183,10 +186,12 @@ export function results(dir, state, stage) {
         ),
         ...opponentNames,
       }
-      return { ...row, ...record, ...project(row, replay, names) }
+      result = { ...row, ...record, ...project(row, replay, names) }
     } catch {
       return { ...row, status: "integrity failure" }
     }
+    if (inspect) result.trace = inspect(replay, result.view)
+    return result
   })
 }
 export function repeats(dir, state) {

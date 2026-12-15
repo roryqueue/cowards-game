@@ -31,6 +31,7 @@ const url = pathToFileURL(dir + "index.html").href
 for (const file of [
   "index.html",
   "watch.html",
+  ...(state.roster ? ["contraction.html"] : []),
   ...(feedback ? ["results.json"] : []),
 ]) {
   const content = readFileSync(dir + file, "utf8")
@@ -204,6 +205,65 @@ try {
       )
       await fits()
       console.log(width, key, n, await page.locator("#event").textContent())
+    }
+    if (state.roster) {
+      await page.goto(url)
+      await page.locator('a[href="contraction.html"]').click()
+      await fits()
+      assert.equal(await page.locator("#game option").count(), 40)
+      const checked = await page.evaluate(() => {
+        const canvas = document.querySelector("#board")
+        const ctx = canvas.getContext("2d")
+        let positions = 0
+        for (let i = 0; i < matches.length; i++) {
+          select(i)
+          for (const [j, f] of game.frames.entries()) {
+            seek(j)
+            if (!el("full").href.endsWith("#" + game.key + "@" + f.n))
+              throw Error("Wrong replay target")
+            // The center outline stays gold at every zoom.
+            const y = Math.round(432 - 864 / (12 - 2 * Math.min(f.inset, 3)))
+            if (ctx.getImageData(432, y, 1, 1).data[0] !== 255)
+              throw Error("Missing center outline")
+            const cells = new Set()
+            for (const piece of f.pieces) {
+              if (piece < 0) continue
+              const square = Math.floor(piece / 5),
+                x = square % 12,
+                y = Math.floor(square / 12)
+              if (cells.has(square) || Math.min(x, y, 11 - x, 11 - y) < f.inset)
+                throw Error("Invalid position")
+              cells.add(square)
+            }
+            positions++
+          }
+        }
+        select(0)
+        return positions
+      })
+      await page.locator("#play").click()
+      await page.waitForFunction(() => el("bar").value !== "0")
+      await page.locator("#play").click()
+      if (await page.locator("#loss button").count()) {
+        await page.locator("#loss button").last().click()
+        await page.screenshot({
+          path: captures + "contraction-" + width + ".png",
+        })
+        await page.locator("#next").click()
+        assert.match(await page.locator("#event").innerText(), /Contraction/)
+      }
+      for (const button of await page.locator("#exceptions button").all()) {
+        await button.click()
+        assert.match(await page.locator("#meta").innerText(), /PHASE 2 /)
+      }
+      const target = await page.locator("#full").getAttribute("href")
+      await page.locator("#full").click()
+      await page.waitForFunction(
+        ([key, n]) =>
+          game.key === key && +document.querySelector("#jump").value === +n,
+        target.split("#")[1].split("@"),
+      )
+      console.log(width, "checked", checked, "center positions")
     }
     assert.deepEqual(errors, [])
     await page.close()

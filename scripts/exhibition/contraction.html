@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Race for the center · Coward’s Game</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #ffdc79;
+        --muted: #c0bad7;
+        --rule: #48435e;
+        --blue: #78ddff;
+        --orange: #ffb579;
+      }
+      body {
+        margin: auto;
+        max-width: 1080px;
+        padding: 22px 34px 50px;
+        background: #131222;
+        color: #faf9ff;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      header,
+      .row,
+      .tools {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+        padding-bottom: 15px;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.07em;
+      }
+      a {
+        color: var(--blue);
+        font-weight: 650;
+        text-underline-offset: 4px;
+      }
+      h1,
+      h2 {
+        line-height: 1.1;
+        letter-spacing: -0.035em;
+      }
+      h1 {
+        font-size: clamp(30px, 5vw, 46px);
+        margin: 26px 0 10px;
+      }
+      h2 {
+        font-size: 24px;
+        margin: 30px 0 10px;
+      }
+      p,
+      small,
+      th {
+        color: var(--muted);
+      }
+      p {
+        margin: 8px 0 16px;
+      }
+      strong {
+        color: var(--gold);
+      }
+      button,
+      select {
+        min-height: 40px;
+        border-radius: 9px;
+        border: 1px solid #625a82;
+        background: #2c2945;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        padding: 6px 13px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover,
+      :focus-visible {
+        border-color: var(--gold);
+      }
+      :disabled {
+        opacity: 0.45;
+        cursor: auto;
+      }
+      select {
+        width: 100%;
+        min-width: 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        gap: 28px;
+        margin: 19px 0;
+      }
+      .grid > div {
+        min-width: 0;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        background: #1d1b30;
+        border-radius: 12px;
+      }
+      #bar {
+        width: 100%;
+        accent-color: var(--gold);
+        margin: 14px 0 8px;
+      }
+      #play {
+        background: var(--gold);
+        color: #171325;
+        min-width: 86px;
+      }
+      .tools {
+        gap: 7px;
+      }
+      .tools a {
+        margin-left: auto;
+        font-size: 14px;
+      }
+      .panel {
+        background: #211f36;
+        padding: 14px 18px;
+        border-radius: 12px;
+      }
+      #event {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 5px 0;
+      }
+      #meta {
+        letter-spacing: 0.04em;
+        color: var(--gold);
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .orange {
+        color: var(--orange);
+      }
+      table {
+        border-collapse: collapse;
+        text-align: right;
+        width: 100%;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--rule);
+        padding: 8px 7px;
+      }
+      th {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      #score {
+        font-weight: 700;
+        font-size: 18px;
+      }
+      #loss button {
+        background: none;
+        color: var(--blue);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        padding: 0;
+        border: none;
+        font-size: 14px;
+        min-height: 24px;
+      }
+      #loss tr.now {
+        background: #363052;
+      }
+      #loss td {
+        padding: 5px 7px;
+      }
+      #markers {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: 12px 0 0;
+      }
+      #markers button {
+        font-size: 14px;
+        flex: 1;
+        white-space: nowrap;
+        padding: 5px 8px;
+      }
+      #note {
+        min-height: 46px;
+        font-size: 14px;
+        margin: 6px 0;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin: 16px 0;
+      }
+      .pair h3 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+      .pair p {
+        margin-bottom: 6px;
+      }
+      #exceptions button {
+        font-size: 14px;
+        margin: 4px 6px 4px 0;
+        text-align: left;
+        color: var(--blue);
+      }
+      footer {
+        color: var(--muted);
+        margin-top: 26px;
+        border-top: 1px solid var(--rule);
+        padding-top: 16px;
+        font-size: 14px;
+      }
+      @media (max-width: 760px) {
+        body {
+          padding: 14px;
+        }
+        .grid,
+        .pair {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        .grid {
+          margin: 12px 0;
+        }
+        header {
+          font-size: 10px;
+        }
+        h1 {
+          margin-top: 18px;
+        }
+        body,
+        select {
+          font-size: 15px;
+        }
+        th,
+        td {
+          padding: 7px 4px;
+        }
+        th {
+          font-size: 12px;
+        }
+        .panel {
+          padding: 12px;
+        }
+        .tools button {
+          padding: 6px 10px;
+        }
+        .tools a {
+          font-size: 13px;
+        }
+        #event {
+          font-size: 16px;
+        }
+        #note {
+          min-height: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">← RESULTS</a
+      ><span>COWARD’S GAME &nbsp; / &nbsp; SMOKE</span>
+    </header>
+    <h1>Race for the center</h1>
+    <p>
+      The gold outline marks the final four squares. Follow changes there and
+      step across each contraction. The shaded outer ring is next to go.
+    </p>
+    <select id="game" aria-label="Match"></select>
+    <div class="grid">
+      <div>
+        <canvas
+          id="board"
+          width="864"
+          height="864"
+          role="img"
+          aria-label="Match board"
+        ></canvas>
+        <input
+          type="range"
+          id="bar"
+          min="0"
+          value="0"
+          aria-label="Key position"
+        />
+        <div class="tools">
+          <button id="prev" aria-label="Previous position">◀</button
+          ><button id="play">Play</button
+          ><button id="next" aria-label="Next position">▶</button
+          ><a id="full">Full replay ↗</a>
+        </div>
+      </div>
+      <div>
+        <div class="panel" aria-live="polite">
+          <div id="meta"></div>
+          <div id="event"></div>
+          <table id="score">
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th>ACTIVE</th>
+                <th>In center</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p id="note"></p>
+        </div>
+        <div id="markers"></div>
+        <h2>Lost to contraction</h2>
+        <p>
+          Choose a Phase to see the last position before the shrink. Step
+          forward once to see who survived.
+        </p>
+        <table id="loss">
+          <thead>
+            <tr>
+              <th>Phase</th>
+              <th class="blue">Blue</th>
+              <th class="orange">Orange</th>
+              <th>Board after</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <h2>The eight finals</h2>
+    <div class="pair" id="totals"></div>
+    <small
+      >Center entries count Matches with at least one ACTIVE Soldier in the gold
+      area. A center Activation starts on one of those four squares. STONE can
+      occupy space but never counts as ACTIVE.</small
+    >
+    <h3>ACTIVE losses by contraction</h3>
+    <table id="byPhase">
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th>1</th>
+          <th>2</th>
+          <th>3</th>
+          <th>4</th>
+          <th>5</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="reached"></p>
+    <h2>Who led after Phase 2?</h2>
+    <p>
+      Compare the team with more ACTIVE Soldiers in the center to the team with
+      more ACTIVE Soldiers anywhere. W–D–L is the eventual record of the leader.
+      Tied positions supply no leader.
+    </p>
+    <table id="compare">
+      <thead>
+        <tr>
+          <th>Stage</th>
+          <th>Center</th>
+          <th>Tied</th>
+          <th>Anywhere</th>
+          <th>Tied</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="early"></p>
+    <h2>Was there room to contest the center?</h2>
+    <p>
+      Practice only, with both stages combined. The first column of results
+      covers four occupied squares with ACTIVE Soldiers from only one team.
+      STONE fills any remaining squares. The second covers a lead with space
+      open or an opponent inside. Both show the center leader’s W–D–L.
+    </p>
+    <table id="split">
+      <thead>
+        <tr>
+          <th>Practice</th>
+          <th>Full · one team</th>
+          <th>Open or shared</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <h2>When the center leader lost</h2>
+    <p>
+      Jump to the second contraction and follow the remaining changes. The first
+      team on each button led in the center.
+    </p>
+    <div id="exceptions"></div>
+    <footer>
+      Local development trial · One known board · Four submissions and two
+      practice rivals. Phase 2 was chosen after inspecting the finals. These
+      repeated openings cannot establish causation or model rankings.
+    </footer>
+    <script>
+      const { matches, comparisons, teams, sprites, splits } = /*DATA*/ null
+      const el = (id) => document.getElementById(id)
+      const stage = { initial: "Initial", revision: "Revised", final: "Final" }
+      function cell(row, value, css = "") {
+        const td = row.insertCell()
+        td.className = css
+        td.textContent = value
+        return td
+      }
+      function action(parent, text, fn) {
+        const b = document.createElement("button")
+        b.textContent = text
+        b.onclick = fn
+        parent.append(b)
+        return b
+      }
+      function draw(frame) {
+        const ctx = el("board").getContext("2d", { willReadFrequently: true })
+        const { inset, pieces } = frame
+        const zoom = Math.min(inset, 3)
+        const scale = 12 / (12 - 2 * zoom)
+        ctx.resetTransform()
+        ctx.clearRect(0, 0, 864, 864)
+        ctx.scale(scale, scale)
+        ctx.translate(-zoom * 72, -zoom * 72)
+        const rect = (x, y, w, h, fill) => {
+          ctx.fillStyle = fill
+          ctx.fillRect(x, y, w, h)
+        }
+        const edge = 11 - inset
+        for (let y = inset; y <= edge; y++)
+          for (let x = inset; x <= edge; x++) {
+            const ring =
+              inset < 5 && [x, y].some((v) => v === inset || v === edge)
+            const mid = [x, y].every((v) => v === 5 || v === 6)
+            const palette = mid
+              ? ["#706044", "#61533e"]
+              : ring
+                ? ["#5a394e", "#4d3046"]
+                : ["#423d62", "#353052"]
+            rect(72 * x + 1, 72 * y + 1, 70, 70, palette[(x + y) % 2])
+          }
+        pieces.forEach((value, i) => {
+          if (value < 0) return
+          const square = Math.floor(value / 5),
+            pose = value % 5
+          const x = (square % 12) * 72,
+            y = Math.floor(square / 12) * 72
+          const sprite = sprites[i < 8 ? "Bluerook" : "Orangefox"][pose]
+          for (const p of sprite)
+            rect(x + 12 + 3 * p.x, y + 12 + 3 * p.y, 3, 3, p.fill)
+          if (pose < 4) {
+            ctx.save()
+            ctx.translate(x + 36, y + 36)
+            ctx.rotate((pose * Math.PI) / 2)
+            ctx.beginPath()
+            ctx.moveTo(0, -32)
+            ctx.lineTo(10, -22)
+            ctx.lineTo(-10, -22)
+            ctx.closePath()
+            ctx.fillStyle = "#fff"
+            ctx.fill()
+            ctx.restore()
+          }
+          rect(x + 49, y + 45, 19, 22, "#131222")
+          ctx.fillStyle = pose === 4 ? "#ccc" : i < 8 ? "#78ddff" : "#ffb579"
+          ctx.font = "bold 19px monospace"
+          ctx.fillText((i % 8) + 1, x + 53, y + 63)
+        })
+        ctx.strokeStyle = "#ffdc79"
+        ctx.lineWidth = 4
+        ctx.strokeRect(360, 360, 144, 144)
+      }
+      let game, index, timer
+      function stop() {
+        clearTimeout(timer)
+        timer = null
+        el("play").textContent = "Play"
+      }
+      function show(i) {
+        index = i
+        const f = game.frames[i],
+          end = i === game.frames.length - 1
+        const cut = game.cuts.find((c) => c.event === f.n)
+        const upcoming = game.cuts.find(
+          (c) => c.event === game.frames[i + 1]?.n,
+        )
+        el("prev").disabled = i === 0
+        el("next").disabled = end
+        el("bar").value = i
+        el("meta").textContent =
+          "PHASE " +
+          f.phase +
+          "  ·  #" +
+          f.n +
+          "  ·  " +
+          (i + 1) +
+          " / " +
+          game.frames.length
+        el("event").textContent = f.text
+        el("full").href = "watch.html#" + game.key + "@" + f.n
+        const body = el("score").tBodies[0]
+        body.replaceChildren()
+        game.names.forEach((name, side) => {
+          const row = body.insertRow()
+          cell(row, name, side ? "orange" : "blue")
+          cell(row, f.active[side])
+          cell(row, f.center[side])
+        })
+        const count = f.center[0] + f.center[1]
+        const stone = f.pieces.filter(
+          (v) =>
+            v >= 0 &&
+            v % 5 === 4 &&
+            [65, 66, 77, 78].includes(Math.floor(v / 5)),
+        ).length
+        el("note").textContent =
+          (upcoming
+            ? "Next step removes the shaded ring. "
+            : cut
+              ? "Blue lost " +
+                cut.lost[0] +
+                " and Orange lost " +
+                cut.lost[1] +
+                ". "
+              : "") +
+          count +
+          " ACTIVE · " +
+          stone +
+          " STONE · " +
+          (4 - count - stone) +
+          " open in the center."
+        for (const row of el("loss").tBodies[0].rows)
+          row.classList.toggle(
+            "now",
+            +row.dataset.event === (upcoming ?? cut)?.event,
+          )
+        draw(f)
+        el("board").setAttribute(
+          "aria-label",
+          f.text +
+            ". Blue and Orange ACTIVE " +
+            f.active.join(" and ") +
+            ". " +
+            el("note").textContent,
+        )
+        if (end) stop()
+      }
+      function seek(i) {
+        stop()
+        show(i)
+      }
+      function jump(i) {
+        seek(i)
+        if (el("board").getBoundingClientRect().top < 0)
+          el("game").scrollIntoView({ block: "start" })
+      }
+      function tick() {
+        show(index + 1)
+        if (timer) timer = setTimeout(tick, 1350)
+      }
+      el("play").onclick = () => {
+        if (timer) return stop()
+        if (index === game.frames.length - 1) show(0)
+        el("play").textContent = "Pause"
+        timer = setTimeout(tick, 1050)
+      }
+      el("bar").oninput = () => seek(+el("bar").value)
+      el("next").onclick = () => seek(index + 1)
+      el("prev").onclick = () => seek(index - 1)
+      function select(i, phase) {
+        game = matches[i]
+        el("game").value = i
+        el("bar").max = game.frames.length - 1
+        const body = el("loss").tBodies[0]
+        body.replaceChildren()
+        const find = (n) => game.frames.findIndex((f) => f.n === n)
+        for (const c of game.cuts) {
+          const row = body.insertRow()
+          row.dataset.event = c.event
+          action(row.insertCell(), "Phase " + c.phase, () =>
+            jump(find(c.event) - 1),
+          )
+          cell(row, c.lost[0], "blue")
+          cell(row, c.lost[1], "orange")
+          const size = 12 - 2 * game.frames[find(c.event)].inset
+          cell(row, size + " × " + size)
+        }
+        el("markers").replaceChildren()
+        const arrival = game.frames.findIndex((f) => f.center.some(Boolean))
+        if (arrival >= 0)
+          action(el("markers"), "First entry", () => jump(arrival))
+        if (game.cuts.length)
+          action(el("markers"), "Last shrink", () =>
+            jump(find(game.cuts.at(-1).event) - 1),
+          )
+        action(el("markers"), "Finish", () => jump(game.frames.length - 1))
+        seek(phase ? find(game.cuts.find((c) => c.phase === phase).event) : 0)
+      }
+      el("game").onchange = () => select(+el("game").value)
+      for (const [i, m] of matches.entries()) {
+        const name =
+          stage[m.stage] +
+          " · " +
+          m.names.join(" vs ") +
+          " · " +
+          m.firstSide +
+          " first"
+        el("game").add(new Option(name, i))
+        const c = m.cuts.find((c) => c.phase === 2)
+        if (!c || c.center[0] === c.center[1] || m.winner === null) continue
+        const leader = c.center[0] > c.center[1] ? 0 : 1
+        if (leader !== m.winner)
+          action(
+            el("exceptions"),
+            stage[m.stage] +
+              " · " +
+              m.names[leader] +
+              (leader === 0 ? " (Blue)" : " (Orange)") +
+              " vs " +
+              m.names[1 - leader] +
+              " · " +
+              m.firstSide +
+              " first",
+            () => {
+              select(i, 2)
+              el("game").scrollIntoView({ block: "start" })
+            },
+          )
+      }
+      if (!el("exceptions").childElementCount)
+        el("exceptions").textContent = "No reversals in this session."
+      const finals = matches.filter((m) => m.stage === "final")
+      const reached = Array.from(
+        { length: 5 },
+        (_, i) => finals.filter((m) => m.cuts.length > i).length,
+      )
+      el("reached").textContent =
+        reached[4] + " of 8 Matches reached the final 2 × 2 board."
+      for (const [i, name] of teams.entries()) {
+        const losses = [0, 0, 0, 0, 0]
+        let entered = 0,
+          starts = 0,
+          central = 0,
+          lost = 0
+        for (const m of finals) {
+          const side = m.blue ? i : 1 - i
+          entered += Number(m.first[side] !== null)
+          starts += m.starts[side]
+          central += m.centralStarts[side]
+          for (const c of m.cuts) {
+            losses[c.phase - 1] += c.lost[side]
+            lost += c.lost[side]
+          }
+        }
+        const row = el("byPhase").tBodies[0].insertRow()
+        cell(row, name)
+        losses.forEach((n, j) => cell(row, reached[j] ? n : "—"))
+        const box = document.createElement("div")
+        box.className = "panel"
+        const title = document.createElement("h3")
+        title.textContent = name
+        const p = document.createElement("p")
+        p.textContent =
+          "Center entries in " +
+          entered +
+          "/8 Matches. " +
+          central +
+          " of " +
+          starts +
+          " Activations started there."
+        const b = document.createElement("strong")
+        b.textContent = lost + " of 64 Soldiers lost to contraction"
+        box.append(title, b, p)
+        el("totals").append(box)
+      }
+      for (const { label, center, active } of comparisons) {
+        const row = el("compare").tBodies[0].insertRow()
+        cell(row, label)
+        for (const r of [center, active]) {
+          cell(row, [r.ahead, r.draw, r.behind].join("–"))
+          cell(row, r.tie)
+        }
+      }
+      el("early").textContent =
+        comparisons.reduce((n, g) => n + g.center.early, 0) +
+        " Matches ended before the second contraction."
+      splits.forEach((split, i) => {
+        const row = el("split").tBodies[0].insertRow()
+        cell(row, "Rival " + (i + 1))
+        for (const r of split) cell(row, [r.ahead, r.draw, r.behind].join("–"))
+      })
+      el("board").addEventListener("contextrestored", () =>
+        draw(game.frames[index]),
+      )
+      select(0)
+    </script>
+  </body>
+</html>

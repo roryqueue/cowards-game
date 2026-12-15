@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { ensure, save, write } from "./session.mjs"
 import { authorPacket } from "./feedback.mjs"
+import { contractionPage, inspectContractions } from "./contraction.mjs"
 import {
   legacyBrief,
   hash,
@@ -400,9 +401,10 @@ function byline(entry) {
   return (names.get(entry.model) ?? entry.alias) + " · " + entry.track
 }
 export function report(dir, state) {
-  const before = results(dir, state, "initial"),
-    after = results(dir, state, "revision"),
-    final = results(dir, state, "final")
+  const inspect = state.roster ? inspectContractions : undefined
+  const before = results(dir, state, "initial", inspect),
+    after = results(dir, state, "revision", inspect),
+    final = results(dir, state, "final", inspect)
   const all = [...before, ...after, ...final]
   const checks = repeats(dir, state)
   const missing = all.filter((r) => r.status !== "ok")
@@ -630,11 +632,18 @@ function pairsReport(
   const clips = groups
     .map((rows) => (score(rows) ? highlight(rows, true) : ""))
     .join("")
+  const study = state.roster && !warning
+  if (study)
+    writeFileSync(
+      dir + "/report/contraction.html",
+      contractionPage(final, before, after, sideNames),
+    )
   const body = `<p>Smoke · Two independent pairs · Structured orders · Stone cover</p>
  <p>${entries.slice(0, 2).map(byline).join(" &nbsp; / &nbsp; ")}<br>${track} Two samples on one known board cannot establish a model ranking.</p>
  ${warning}
  <h2>Final exhibition</h2>
  ${grid(["Entries", "Pair 1", "Pair 2", "Combined"], table)}
+ ${study ? '<p><a href="contraction.html">Watch the race for the center →</a></p>' : ""}
  <p>W–D–L · Win 1, draw ½, loss 0. Both pairs count equally. Each link gives the first entrant’s side, initial initiative and result.</p>
  <div class="columns">${gameLists}</div>
  ${groups.every((g) => score(g)) ? lossTable(final, ...sideNames) : ""}
