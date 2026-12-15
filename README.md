@@ -20,7 +20,7 @@ See the [local alpha guide](docs/local-alpha.md) for hosting, supported features
 
 ## Run an exhibition offline
 
-[Run the fixture rehearsal](docs/local-exhibition.md#watch-the-fixture-rehearsal) or [evaluate two supplied entries](docs/local-exhibition.md#evaluate-two-supplied-entries) on both arenas. The [two-pair exhibition](docs/local-exhibition.md) compares four independent TypeScript submissions on Smoke, with separate feedback against Cautious and Pincer and one revision per entrant. Results stay local and unranked.
+[Run the fixture rehearsal](docs/local-exhibition.md#watch-the-fixture-rehearsal) or [evaluate two supplied entries](docs/local-exhibition.md#evaluate-two-supplied-entries) on both arenas. The [two-pair exhibition](docs/local-exhibition.md#run-a-new-two-pair-session) compares four independent TypeScript submissions on Smoke. [Practice calibration](docs/local-exhibition.md) tests archived opponents on matched openings and can stage a qualifying pair for a later session. Results stay local and unranked.
 
 ## Try a Push and Backstab
 

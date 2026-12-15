@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs"
-import { names, probes, rule } from "./calibration.mjs"
+import { names, probes } from "./calibration.mjs"
 import { evaluate } from "./calibration-score.mjs"
 import { condition, results, repeats, viewer } from "./results.mjs"
 import { settings } from "./design.mjs"
@@ -12,7 +12,7 @@ const link = (r, label, n = 0) =>
     ? `<a href="watch.html#${r.view.key}@${n}">${label}</a>`
     : "Unavailable"
 const table = (titles, rows) =>
-  `<table><thead><tr>${titles.map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${rows.map((row) => "<tr>" + row.map((cell) => "<td>" + cell + "</td>").join("") + "</tr>").join("")}</tbody></table>`
+  `<table><thead><tr>${titles.map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${rows.map((row) => "<tr>" + row.map((cell, i) => `<td data-title="${titles[i]}">${cell}</td>`).join("") + "</tr>").join("")}</tbody></table>`
 
 function matrix(entry) {
   const cards = probes
@@ -107,7 +107,7 @@ export function calibrationReport(dir, state) {
       ? "No pair qualified"
       : "Selection withheld"
   const info = selected
-    ? `The development entries scored ${selected.points.join(" and ")} points out of eight. Changing opponents changed the result in ${selected.different.length}/8 matched openings.`
+    ? `Astra 25 scored ${selected.points[0]}/8 and Sol 25 scored ${selected.points[1]}/8. The two opponents produced different results in ${selected.different.length}/8 matched openings.`
     : "Both repeats and all twelve valid groups are required. The screen stays fixed."
   const warning = complete
     ? ""

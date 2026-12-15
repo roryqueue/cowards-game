@@ -44,7 +44,11 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 ## v2.6 · Two independent pairs
 
-[Completed locally](v2.6.md#local-result) with Cautious and Pincer. The first final split 2–2 by initiative. Astra swept the second. Across both models 15 of 16 revised practice starts were wins. Before adding authors, check candidate opponents against separate development entries for a useful range of outcomes. No league, unseen evaluation or publication is scheduled.
+[Completed locally](v2.6.md#local-result) with Cautious and Pincer. The first final split 2–2 by initiative. Astra swept the second. Across both models 15 of 16 revised practice starts were wins.
+
+## v2.7 · Practice opponent calibration
+
+[Selected Astra 2 and Sol 2](v2.7.md#local-result) on the two initial v2.5 entries. The [local practice session](../docs/local-exhibition.md) is staged with no submissions. Reserve fresh entries and unseen layouts for any future blind comparison. No league, unseen evaluation or publication is scheduled.
 
 The separate new-author trial and Latch revision remain paused.
 

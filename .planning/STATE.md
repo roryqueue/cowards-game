@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.6
-milestone_name: Two independent author pairs
+milestone: v2.7
+milestone_name: Practice opponent calibration
 status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-**[v2.6 completed locally](v2.6.md#local-result) · December 14, 2026.** [Watch or audit both pairs](../docs/local-exhibition.md). On Smoke, Pair 1 split 2–2 by initiative and Astra 2 won Pair 2 by 4–0. Sol’s 3/4 against Pincer concealed two opposing changes. Practice was near its ceiling even with a second opponent. The 40 starts and two identical repeats took 25m 56s within 45 minutes. Fresh author contexts were used for both stages. Results cover two specific pairings on one known board. The arena trial remains paused.
+**[v2.7 completed locally](v2.7.md#local-result) · December 14, 2026.** [Watch or audit the Smoke calibration](../docs/local-exhibition.md). The initial v2.5 entries scored 7.5/16 against Astra 2 and Sol 2 versus 11/16 against Cautious and Pincer. Switching between the selected opponents changed the outcome in all eight matched openings. The local session `ready27` has the opponents and no submissions. Use these exposed examples for development only.
+
+**[v2.6 completed locally](v2.6.md#local-result) · December 14, 2026.** [Watch or audit both pairs](../docs/local-exhibition.md#v26--watch-both-pairs). On Smoke, Pair 1 split 2–2 by initiative and Astra 2 won Pair 2 by 4–0. Sol’s 3/4 against Pincer concealed two opposing changes. Practice was near its ceiling even with a second opponent. The 40 starts and two identical repeats took 25m 56s within 45 minutes. Fresh author contexts were used for both stages. Results cover two specific pairings on one known board. The arena trial remains paused.
 
 **[v2.4.1 and v2.5 completed locally](v2.5.md#local-result) · December 14, 2026.** [Watch or audit the original Astra vs Sol pair](../docs/local-exhibition.md#watch-astra-vs-sol-on-this-computer). Both entries improved from 7/8 to 8/8 against Cautious. Revised Astra won all eight finals across Smoke and Standard Cross. Keep this earlier run separate.
 

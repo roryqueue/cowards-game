@@ -2,6 +2,32 @@
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
+## v2.7 · Practice calibration
+
+Open the saved report on the operator’s computer. Select any W, D or L for the full Match. The four buttons in each group give the development entry’s side and initiative. **Astra 25** and **Sol 25** are the v2.5 initial entries. Higher scores mean easier practice. The other names identify frozen opponents.
+
+```sh
+open .strategy-lab/exhibition/smoke27/report/index.html
+open .strategy-lab/exhibition/smoke27/demo.webm
+```
+
+The [calibration design](../.planning/v2.7.md) compares both entries on Smoke, with the same seed for each condition across all opponents. The first eight recordings come from the v2.5 Cautious controls. The 40 new starts cover Pincer and the four v2.6 finalists. The report compares each cross-family pair against the Cautious and Pincer reference. “Different” counts openings where the same entry gets a different W/D/L when the opponent changes. Use the two links for the same opening to inspect the first loss and the ending.
+
+To rebuild and audit the saved session without playing Matches, run the following. The browser check uses local Chromium. The audit operates on a disposable copy and sets an exhausted budget before checking resume.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/calibrate.mjs smoke27 report
+CALIBRATION_AUDIT=smoke27 node --import tsx --test scripts/exhibition/calibration.test.mjs
+node --import tsx scripts/exhibition/browser.mjs smoke27
+```
+
+The silent walkthrough compares the first loss and ending for Astra 25 as Blue with first initiative. The existing local session `ready27` already has Astra 2 and Sol 2 as Rival 1 and Rival 2. It has no author submissions or Matches.
+
+The report saves a private `private/roster.json` with the selected file references and hashes. Missing or invalid conditions, a failed repeat or no qualifying pair leave the opponent list empty. For a separate authorized experiment, `node --import tsx scripts/exhibition/calibrate.mjs smoke27 stage example27` verifies the calibration and creates an empty session with a fresh name. It copies the selected Strategies into private storage and labels them Rival 1 and Rival 2 in the shared 2.7.0 packet. Follow the two-pair instructions below using that name, skipping `exhibition prepare pairs`. Staging spends no Match budget. The prior work and labels are known, so this roster is for development practice only.
+
+Preparing a separate calibration requires the original ignored `duel25` and `pairs26` sessions on the operator machine. A fresh checkout alone cannot recreate historical submissions. For a separately authorized rerun, replace `smoke27` with a fresh name and use `prepare`, then `play`, then `report` with `calibrate.mjs`. The original sessions remain read-only. Resume only through the same named session. Keep the first and last unscored repeats, the 45-minute cap and all existing attempts. After an interruption or integrity failure use `report` to inspect exclusions.
+
 ## v2.6 · Watch both pairs
 
 Open the [two-pair Smoke exhibition](../.planning/v2.6.md) with a browser. No server is required.
