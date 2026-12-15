@@ -50,6 +50,8 @@ The [first comparison](v2.2-results.md), [wider passages](v2.2-passages.md), [Wi
 
 [Selected Astra 2 and Sol 2](v2.7.md#local-result) on the two initial v2.5 entries. The [follow-up trial](v2.7-trial.md#local-result) is complete. Practice rose by three points against Rival 2 and was flat against Rival 1. Astra won both finals 4–0. Reserve fresh entries and unseen layouts for any future blind comparison. No league, unseen evaluation or publication is scheduled.
 
+The [counterplay study](v2.7-counter.md#local-result) tested early and delayed challenges to the center on Smoke. Six early challenges improved outcomes. No delayed switch did. Rules and scoring stay unchanged.
+
 The separate new-author trial and Latch revision remain paused.
 
 ## Test the first two revisions

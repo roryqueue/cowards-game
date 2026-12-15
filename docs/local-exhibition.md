@@ -2,6 +2,28 @@
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
+## Contesting the center
+
+Open the [Smoke counterplay study](../.planning/v2.7-counter.md) directly in a browser. The short captioned video and the interactive replay work offline on the operator’s computer.
+
+```sh
+open .strategy-lab/exhibition/center27/report/index.html
+open .strategy-lab/exhibition/center27/demo.webm
+```
+
+Start with **Race vs Contest · Astra 1 · Orange second**. In the gold square, grey Soldiers are STONE and white arrows show facing. Follow Orange 3 via **Push #434** in Contest. Step through the Push, Advance and Backstab. Return to the report and choose **Finish** to compare survivors. **Sol vs Late** checks what changes if the first two Phases stay fixed. The initials W, D and L always describe the challenger in the report. The worker log uses Astra’s perspective.
+
+Rebuild and check the evidence without launching any Matches. Keep the ignored `center27` directory intact. Only the saved HTML files are needed to watch.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/counter-cli.mjs center27 report
+COUNTER_AUDIT=center27 node --import tsx --test scripts/exhibition/counter.test.mjs
+node --import tsx scripts/exhibition/browser.mjs center27
+```
+
+The runner needs the complete local `ready27` archive, including its private files, to prepare a new session. For a separately authorized run, use a fresh name in place of `center27` and run the same CLI with `prepare`, then `play`, then `report`. Preparation verifies eight archived finals, validates four generated files in isolation and freezes the schedule. Play uses a 30-minute worker budget for 24 new starts and two repeats, with 90 seconds held in reserve before each launch. A stopped or unresolved run stays closed. Use `report` for partial evidence. Keep all sources, raw recordings and session files local.
+
 ## Watch the calibrated trial
 
 Open the [December 15 trial](../.planning/v2.7-trial.md#local-result) on the operator’s computer. The completed session uses brief 2.7.0. Rival 1 and Rival 2 are the frozen Astra 2 and Sol 2 submissions from **v2.6**. The Astra and Sol entrants in this trial are fresh submissions.
