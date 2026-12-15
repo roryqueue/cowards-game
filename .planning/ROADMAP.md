@@ -64,6 +64,10 @@ The separate new-author trial and Latch revision remain paused.
 
 [The second revision and compact header](v2.7.2.md) address decisions 1 and 3. Replay loading remains open. Measure time to a usable board on a lower-powered phone before changing it.
 
+## v2.7.3 · Directional STONE sprites
+
+[Arcade and new offline exports](../docs/replay-art.md) preserve the last facing of each Soldier throughout petrification and on later frames. Classic, saved Chronicles and gameplay are unchanged.
+
 ## Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.

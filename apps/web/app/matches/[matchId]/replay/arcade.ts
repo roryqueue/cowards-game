@@ -5,7 +5,7 @@ import type {
   BoardSoldierDescriptor,
 } from "./replay-board-model.js"
 import { soldierFrame, drawPetrification } from "./petrification.js"
-import { pixels } from "./pixel-art.js"
+import { pixels, spriteKey } from "./pixel-art.js"
 import type { Presentation, Environment } from "./presentation.js"
 
 type Projection = {
@@ -317,13 +317,7 @@ export function drawArcade(
         .stroke({ color: 0x151126, width: c * 0.113 })
         .circle(q.x, q.y, c * 0.46)
         .stroke({ color: 0xffec79, width: Math.max(2, c * 0.06) })
-    const key =
-      pose.stoneRows === 16
-        ? team.art + "/statue"
-        : [team.side, team.art, pose.facing, pose.shock, pose.stoneRows].join(
-            "/",
-          )
-    const tex = assets.get(key, 16, 16, (r) => {
+    const tex = assets.get(spriteKey(team, pose), 16, 16, (r) => {
       for (const p of pixels(team, pose)) r(p.x, p.y, 1, 1, p.fill!)
     })
     const width = size * 0.84

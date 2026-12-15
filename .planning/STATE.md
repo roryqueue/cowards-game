@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.7.2
-milestone_name: Workshop and mobile navigation
+milestone: v2.7.3
+milestone_name: Directional STONE sprites
 status: implemented_locally
 last_updated: "2026-12-15"
 ---
 
 # Project state
+
+**[v2.7.3 · Directional STONE sprites](../docs/replay-art.md) · December 15, 2026.** Rook and Fox statues keep their last facing. Step from [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) in Arcade to see Orange 6 freeze facing right. Existing offline HTML keeps its embedded art. Rebuilding the arena and exhibition examples preserved all 83,962 packed frames across 144 saved Matches.
 
 **[v2.7.2 · Workshop and mobile navigation](v2.7.2.md) · December 15, 2026.** The local Workshop puts Save & run after the code and shows the recorded Actions together in owner review. All five destinations stay visible on phones. The replay loading decision remains open.
 

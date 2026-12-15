@@ -119,7 +119,9 @@ const right: Record<TeamArt, string[]> = {
     "....####.####...",
   ],
 }
-const statue: Record<TeamArt, string[]> = {
+// Match the live silhouette above the plinth so the rising stone edge
+// never reveals a different facing. The cracks are carved into each view.
+const stoneFront: Record<TeamArt, string[]> = {
   rook: [
     "......####......",
     ".....#whhm#.....",
@@ -157,6 +159,82 @@ const statue: Record<TeamArt, string[]> = {
     ".##############.",
   ],
 }
+const stoneBack: Record<TeamArt, string[]> = {
+  rook: [
+    "......####......",
+    ".....#whhm#.....",
+    "....#whhmms#....",
+    "...##hmmsss##...",
+    "..#wwhhhhshmm#..",
+    ".#whhhhmsmmmms#.",
+    ".#hhhmmsmmmmss#.",
+    ".#hmmmmmsmmmss#.",
+    ".#mmmmmsmmmsss#.",
+    ".#ssssssssssss#.",
+    "..############..",
+    ".#hh#wwhhmm#hh#.",
+    ".#mm#hmmmmh#mm#.",
+    "..############..",
+    ".#wwhhhhhhhmms#.",
+    ".##############.",
+  ],
+  fox: [
+    ".##..........##.",
+    ".#w#........#h#.",
+    ".#hw########hm#.",
+    ".#hmwwwwhshhmm#.",
+    ".#hwhhhhshmmms#.",
+    "..#hhmmmmsmms#..",
+    "..#mmmmmsmmms#..",
+    ".#hmmmmsmmmmmh#.",
+    ".#mmmmsmmmmsss#.",
+    "..#ssssssssss#..",
+    "...##########...",
+    ".##hmwhhhhmmh#..",
+    ".#ww#hmmmmhmm#..",
+    ".#hhm#########..",
+    ".#wwhhhhhhhmms#.",
+    ".##############.",
+  ],
+}
+const stoneRight: Record<TeamArt, string[]> = {
+  rook: [
+    ".....####.......",
+    "....#whhm#......",
+    "...#whhmms#.....",
+    "..##hmmsss##....",
+    ".#wwwwhshhhm##..",
+    ".#whhhshmmmmmh#.",
+    ".#hhhms#########",
+    ".#hmmms###whh#..",
+    ".#mmmsm###whm#..",
+    "..#ssss###hmm#..",
+    "...#sss######...",
+    ".##hh#whh#mm#...",
+    "#hmss#hmm#smm#..",
+    "###.#########...",
+    ".#wwhhhhhhhmms#.",
+    ".##############.",
+  ],
+  fox: [
+    "..##.....##.....",
+    "..#w#...#h#.....",
+    "..#hw###hm#.....",
+    "..#hmwwhhhm#....",
+    "..#hwhshhmmm#...",
+    "..#hhshmmmmms#..",
+    ".#hmmmms##mms#..",
+    ".#hmmmsm##hwww##",
+    "..#mmsmwhhhhhm##",
+    "...#mhhmmmmms#..",
+    ".##.##mmmmm##...",
+    "#ww#hhhhhhmm#...",
+    "#hhm#hmmm#mm#...",
+    ".#mm#########...",
+    ".#wwhhhhhhhmms#.",
+    ".##############.",
+  ],
+}
 const colors = {
   Blue: { h: "#67e9ff", m: "#249cff", s: "#3752ba", a: "#ffe277" },
   Orange: { h: "#ffcd58", m: "#ff8538", s: "#c44736", a: "#e14b53" },
@@ -170,6 +248,12 @@ export interface Pose {
   stoneRows: number
 }
 
+export function spriteKey(team: Team, pose: Pose) {
+  return pose.stoneRows === 16
+    ? [team.art, "statue", pose.facing].join("/")
+    : [team.side, team.art, pose.facing, pose.shock, pose.stoneRows].join("/")
+}
+
 export function pixels(team: Team, pose?: Pose) {
   const { facing = "DOWN", shock = false, stoneRows = 0 } = pose ?? {}
   const palette: Record<string, string> = {
@@ -179,6 +263,9 @@ export function pixels(team: Team, pose?: Pose) {
   }
   const stonePalette: Record<string, string> = { "#": "#100e23", ...granite }
   const profile = facing === "LEFT" || facing === "RIGHT"
+  const statue = (
+    profile ? stoneRight : facing === "UP" ? stoneBack : stoneFront
+  )[team.art]
   const rows = (profile ? right : facing === "UP" ? back : front)[
     team.art
   ].slice()
@@ -197,9 +284,9 @@ export function pixels(team: Team, pose?: Pose) {
   }
   return rows.flatMap((row, y) => {
     const frozen = y >= 16 - stoneRows
-    const line = frozen ? statue[team.art][y]! : row
+    const line = frozen ? statue[y]! : row
     return Array.from(line, (key, i) => ({
-      x: facing === "LEFT" && !frozen ? 15 - i : i,
+      x: facing === "LEFT" ? 15 - i : i,
       y,
       fill: frozen ? stonePalette[key] : palette[key],
     })).filter((p) => p.fill)

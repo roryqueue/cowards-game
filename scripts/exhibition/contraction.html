@@ -465,7 +465,10 @@
             pose = value % 5
           const x = (square % 12) * 72,
             y = Math.floor(square / 12) * 72
-          const sprite = sprites[i < 8 ? "Bluerook" : "Orangefox"][pose]
+          const sprite =
+            sprites[i < 8 ? "Bluerook" : "Orangefox"][
+              pose === 4 ? game.stonePoses[i] : pose
+            ]
           for (const p of sprite)
             rect(x + 12 + 3 * p.x, y + 12 + 3 * p.y, 3, 3, p.fill)
           if (pose < 4) {

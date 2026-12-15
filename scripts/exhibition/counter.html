@@ -152,7 +152,8 @@
             x = 72 * (q % 12),
             y = 72 * Math.floor(q / 12),
             d = v % 5
-          for (const p of sprites[i < 8 ? "Bluerook" : "Orangefox"][d])
+          const pose = d === 4 ? shot.stonePoses[i] : d
+          for (const p of sprites[i < 8 ? "Bluerook" : "Orangefox"][pose])
             rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
           if (d < 4) {
             ctx.save()

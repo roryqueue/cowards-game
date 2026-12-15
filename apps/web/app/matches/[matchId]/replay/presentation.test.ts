@@ -10,7 +10,7 @@ import {
   canAnimate,
   effectDuration,
 } from "./presentation.js"
-import { pixels } from "./pixel-art.js"
+import { pixels, spriteKey } from "./pixel-art.js"
 
 const data = firstRecording()
 if (data.status !== "ready") throw Error("missing recording")
@@ -85,7 +85,8 @@ it("follows the public practice opponent across seats", () => {
   expect(look.top.art).toBe("rook")
 })
 
-it("shows four distinct poses for both costumes in either seat and rests on a neutral statue", () => {
+it("keeps four distinct poses per costume through every row of petrification", () => {
+  const statues = new Map<string, ReturnType<typeof pixels>>()
   for (const seats of [
     { bottom: "a", top: "b" },
     { bottom: "b", top: "a" },
@@ -100,7 +101,18 @@ it("shows four distinct poses for both costumes in either seat and rests on a ne
         4,
       )
       for (const d of directions) {
-        expect(draw(d, 16, true)).toEqual(draw("DOWN", 16))
+        const frozen = draw(d, 16)
+        const key = spriteKey(team, { facing: d, stoneRows: 16, shock: false })
+        if (statues.has(key)) expect(statues.get(key)).toEqual(frozen)
+        statues.set(key, frozen)
+        expect(draw(d, 16, true)).toEqual(frozen)
+        const live = draw(d)
+        for (let rows = 1; rows < 16; rows++) {
+          expect(draw(d, rows)).toEqual([
+            ...live.filter((p) => p.y < 16 - rows),
+            ...frozen.filter((p) => p.y >= 16 - rows),
+          ])
+        }
         for (const shock of [true, false]) {
           const sprite = draw(d, 0, shock)
           expect(
@@ -111,11 +123,16 @@ it("shows four distinct poses for both costumes in either seat and rests on a ne
           )
         }
       }
-      expect(draw("LEFT")).toEqual(
-        draw("RIGHT").map((p) => ({ ...p, x: 15 - p.x })),
-      )
+      for (const rows of [0, 16])
+        expect(draw("LEFT", rows)).toEqual(
+          draw("RIGHT", rows).map((p) => ({ ...p, x: 15 - p.x })),
+        )
     }
   }
+  expect(statues.size).toBe(8)
+  expect(
+    new Set([...statues.values()].map((s) => JSON.stringify(s))).size,
+  ).toBe(8)
 })
 
 it("strikes simultaneous victims from their previous facing and freezes them once", () => {
@@ -132,7 +149,7 @@ it("strikes simultaneous victims from their previous facing and freezes them onc
     })
     expect(soldierFrame(victim, 0.56).pose.stoneRows).toBe(8)
     expect(soldierFrame(victim, 1)).toMatchObject({
-      pose: { stoneRows: 16, shock: false },
+      pose: { facing: victim.previousFacing, stoneRows: 16, shock: false },
       jump: 0,
       land: 0,
     })
@@ -143,7 +160,7 @@ it("strikes simultaneous victims from their previous facing and freezes them onc
   ).toBe(false)
   for (const v of victims) {
     const still = next.soldiers.find((s) => s.id === v.id)!
-    expect(soldierFrame(still, 0).pose.stoneRows).toBe(16)
+    expect(soldierFrame(still, 0).pose).toEqual(soldierFrame(v, 1).pose)
   }
 })
 
@@ -157,6 +174,7 @@ it("petrifies without a strike on a recorded no-Advance change", () => {
     const frame = soldierFrame(soldier, i / 100)
     expect(frame.strike).toBe(1)
     expect(frame.pose.shock).toBe(false)
+    expect(frame.pose.facing).toBe("UP")
     return frame.pose.stoneRows
   })
   expect([...new Set(rows)]).toEqual(Array.from({ length: 17 }, (_, i) => i))

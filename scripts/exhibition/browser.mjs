@@ -339,6 +339,7 @@ try {
       }
       const target = await page.locator("#full").getAttribute("href")
       await page.locator("#full").click()
+      await page.waitForURL(new URL(target, url).href)
       await page.waitForFunction(
         ([key, n]) =>
           game.key === key && +document.querySelector("#jump").value === +n,

@@ -96,6 +96,7 @@ export function sample(row) {
   if (row.rival) assert.equal(lost(blue ? 1 : 0), row.rival.losses.contraction)
   return {
     key: view.key,
+    stonePoses: view.stonePoses,
     stage: row.stage,
     opponent: row.b,
     names: [view.bottom, view.top],

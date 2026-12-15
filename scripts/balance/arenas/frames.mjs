@@ -37,7 +37,8 @@ function description({ type, payload: p }, row) {
             " wins"
   }
 }
-export function encode(board, row) {
+export const directions = ["UP", "RIGHT", "DOWN", "LEFT"]
+export function encode(board, row, stonePoses = []) {
   const inset = board.bounds.minX
   assert.deepEqual(board.bounds, {
     minX: inset,
@@ -53,29 +54,36 @@ export function encode(board, row) {
   )
   return [
     inset,
-    row.setup.soldiers.map(({ id }) => {
+    row.setup.soldiers.map(({ id }, index) => {
       const {
         position: p,
         status,
         facing,
       } = board.soldiers.find((s) => s.id === id)
       if (!p) return -1
-      const dir =
-        status === "STONE" ? 4 : ["UP", "RIGHT", "DOWN", "LEFT"].indexOf(facing)
+      const dir = directions.indexOf(facing)
       assert(dir >= 0)
-      return (12 * p.y + p.x) * 5 + dir
+      // STONE never turns. Keep its pose once per Soldier, outside the
+      // packed frames used for historical opening comparisons.
+      if (status === "STONE") stonePoses[index] = 4 + dir
+      return (12 * p.y + p.x) * 5 + (status === "STONE" ? 4 : dir)
     }),
   ]
 }
 export function game(row, replay, markLanes = false) {
   const { bottom, top, slot, setup, key, match } = row
   const frames = []
+  const stonePoses = []
   const switched = new Set()
   for (const event of replay.projection.events) {
     let text = description(event, row)
     if (!text) continue
     const { sequence, context: c, type, payload: p } = event
-    const [inset, pieces] = encode(replay.states[sequence].board, row)
+    const [inset, pieces] = encode(
+      replay.states[sequence].board,
+      row,
+      stonePoses,
+    )
     let lane
     if (markLanes && type === "MOVE_ADVANCED" && !switched.has(p.soldierId)) {
       const position = (n) =>
@@ -118,6 +126,7 @@ export function game(row, replay, markLanes = false) {
   }
   return {
     key,
+    stonePoses,
     matchId: match.matchId,
     bottom,
     top,

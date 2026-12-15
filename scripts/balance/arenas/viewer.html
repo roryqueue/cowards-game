@@ -253,8 +253,9 @@
         </div>
         <p>
           Blue starts at the bottom. Arrows show ACTIVE Soldiers’ facing. Grey
-          statues are STONE. Number colours show teams. Square blocks are
-          terrain. The gold frame marks the affected Soldier.
+          statues are STONE and keep their last facing. Number colours show
+          teams. Square blocks are terrain. The gold frame marks the affected
+          Soldier.
         </p>
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
@@ -432,7 +433,8 @@
             ctx.strokeStyle = "#ffda77"
             ctx.strokeRect(x + 3, y + 3, 66, 66)
           }
-          for (const p of sprites[side + art][d])
+          const pose = d === 4 ? game.stonePoses[j] : d
+          for (const p of sprites[side + art][pose])
             rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
           if (d < 4) {
             ctx.save()

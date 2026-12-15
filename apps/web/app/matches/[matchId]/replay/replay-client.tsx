@@ -373,7 +373,7 @@ export function ReplayClient({
               </p>
               <p>
                 {preset === "Arcade"
-                  ? "Grey statues are STONE. A gold ring marks your selection."
+                  ? "Grey statues are STONE and keep their last facing. A gold ring marks your selection."
                   : "Diamonds are STONE. A dark ring marks your selection."}
               </p>
               <p>Select a Soldier to inspect its position and facing.</p>

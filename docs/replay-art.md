@@ -7,7 +7,7 @@ The [replay client](../apps/web/app/matches/%5BmatchId%5D/replay/replay-client.t
 In [the replay folder](../apps/web/app/matches/%5BmatchId%5D/replay/) start with these files.
 
 - `presentation.ts` assigns Smoke to the foundry and Standard Cross to the garden. `scenery.tsx` draws the distant landscape. `arcade.ts` paints the 24-pixel floor tiles, playable rim, void and terrain blocks from the recorded board bounds. Background art has no collision or visibility meaning.
-- `pixel-art.ts` holds 16×16 front, back, profile and statue masks for each costume. Score portraits use the front. On the board, two eyes mean DOWN, a visible back means UP and the brim or muzzle points RIGHT or LEFT. LEFT mirrors the RIGHT profile. In a duel the earlier public handle in string order wears the round helmet and the other wears fox ears. This keeps the costumes stable across the two seats of a pairing. A different opponent can change the costume. In solo practice the built-in opponent wears fox ears. The bottom side always has a Blue stripe, the top side two Orange studs. Large cells show every Soldier number. Compact cells reserve numbers for the selection and the current Action. A grey statue uses the same pose for every facing. Classic uses numbered pieces and diamonds, with arrows taking priority on compact boards.
+- `pixel-art.ts` holds 16×16 front, back, profile and statue masks for each costume. Score portraits use the front. On the board, two eyes mean DOWN, a visible back means UP and the brim or muzzle points RIGHT or LEFT. LEFT mirrors the RIGHT profile. In a duel the earlier public handle in string order wears the round helmet and the other wears fox ears. This keeps the costumes stable across the two seats of a pairing. A different opponent can change the costume. In solo practice the built-in opponent wears fox ears. The bottom side always has a Blue stripe, the top side two Orange studs. Large cells show every Soldier number. Compact cells reserve numbers for the selection and the current Action. Each grey statue keeps the Soldier’s last facing. The plinth and cracks distinguish STONE from ACTIVE. Classic uses numbered pieces and diamonds, with arrows taking priority on compact boards.
 - `presentation-controls.tsx` stores the viewer’s preset and motion choice on this browser. Missing arena art falls back to Classic. No server settings or external assets are needed.
 - `replay-board-model.ts` derives transitions from consecutive public positions. `presentation.ts` supplies durations. `replay-board.tsx` projects both looks into the same Pixi canvas, stops the automatic ticker and draws only on demand. The texture cache belongs to the mounted board.
 
@@ -22,9 +22,9 @@ In [the replay folder](../apps/web/app/matches/%5BmatchId%5D/replay/) start with
 | FALLEN transition            | Tumble past the old edge, leaving a cross on the former square                       |  400 ms |
 | CONTRACTION_RESOLVED         | Crack the lost ring and show every fall together                                     |  530 ms |
 
-`petrification.ts` uses the last ACTIVE facing during the transition. Each frozen row replaces the corresponding costume row. Once all 16 rows are stone, both palettes share one statue texture per costume. The foot marks retain the side. Each Backstab uses its own victim’s back, regardless of the attacker’s facing. Classic keeps its original timing.
+`petrification.ts` uses the last ACTIVE facing during the transition. Each frozen row replaces the corresponding costume row. Once all 16 rows are stone, both palettes share one statue texture per costume and direction. Stills and later events use the facing retained in the Chronicle. The foot marks retain the side. Each Backstab uses its own victim’s back, regardless of the attacker’s facing. Classic keeps its original timing.
 
-To compare, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500. Blue 8 becomes STONE without an Advance at #1199.
+To compare, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500 and stays facing right. Blue 8 becomes STONE without an Advance at #1199 and keeps facing up. In the original recording, step from [#477](http://127.0.0.1:3000/matches/vanguard/replay?sequence=477) to see Blue 5 and Orange 4 freeze together facing opposite directions.
 
 A Push and the mover’s subsequent Advance have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of one event interval and shows stills at 8× and above. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
 
@@ -34,7 +34,7 @@ A Push and the mover’s subsequent Advance have separate frames. Confirmations 
 
 ## Offline arena viewer
 
-The [study generator](../scripts/balance/arenas/view.mjs) embeds a separate set of still sprites. The packed square’s remainder modulo five selects UP, RIGHT, DOWN, LEFT or STONE, in that order. ACTIVE Soldiers also have a facing arrow. STONE uses all 16 frozen rows with no arrow. Number colour retains the team. The staged lesson uses its own arrows.
+The [study generator](../scripts/balance/arenas/view.mjs) embeds a separate set of still sprites. The packed square’s remainder modulo five selects UP, RIGHT, DOWN, LEFT or STONE, in that order. ACTIVE Soldiers also have a facing arrow. For STONE, the viewer reads the Soldier’s entry in `stonePoses`. Indices 4–7 select the same four directions in granite, without an arrow. The arena and exhibition viewers share this convention so the packed frames used in comparisons stay unchanged. Number colour retains the team. The staged lesson uses its own arrows.
 
 Existing HTML keeps its embedded art. With the verified Turning Pockets recordings and pinned snapshot already present, rebuild into a temporary directory from the repository root. These commands read the saved Matches without playing new ones.
 
@@ -46,4 +46,4 @@ node --import tsx scripts/balance/arenas/browser.mjs
 open "$ARENA_VIEW_DIR/watch.html"
 ```
 
-Choose **Pockets · The reply to Haven**. Seek to #2039 and watch Blue 8 at (7,7). The next visible event, #2041, shows a grey statue with a blue number. Step back to see the downward facing again. These are study event numbers, separate from the public Smoke recordings.
+Choose **Pockets · The reply to Haven**. Seek to #2039 and watch Blue 8 at (7,7). The next visible event, #2041, shows a grey statue with a blue number. Step back to compare the same downward pose in Blue. These are study event numbers, separate from the public Smoke recordings.

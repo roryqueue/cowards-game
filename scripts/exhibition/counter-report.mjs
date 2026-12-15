@@ -58,6 +58,7 @@ function shot(view, i, j = i, highlight = false) {
     text,
     inset,
     pieces,
+    stonePoses: view.stonePoses,
     ...(highlight ? { focus } : {}),
     href: "watch.html#" + view.key + "@" + view.frames[j][0],
   }
