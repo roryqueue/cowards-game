@@ -50,6 +50,26 @@ export function practiceScore(rows, stage, model, rival) {
     return null
   return fourStarts(group, false)
 }
+// Compare opponents only within the same submission, side and initiative.
+export function practiceContrast(rows, stage, calibrated) {
+  const [left, right] = rivalIds(calibrated)
+  const groups = ["a", "b"].flatMap((model) =>
+    [left, right].map((rival) => practiceScore(rows, stage, model, rival)),
+  )
+  if (!groups.every(Boolean)) return null
+  const different = []
+  for (const entry of rows.filter((r) => r.b === left)) {
+    const other = rows.find(
+      (r) =>
+        r.a === entry.a && r.b === right && condition(r) === condition(entry),
+    )
+    if (entry.result !== other.result) different.push([entry, other])
+  }
+  return {
+    points: groups.reduce((sum, group) => sum + group.points, 0),
+    different,
+  }
+}
 export function score(rows, reverse = false) {
   if (
     new Set(rows.map((r) => [r.stage, r.a, r.b, r.arena].join("/"))).size !== 1

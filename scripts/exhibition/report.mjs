@@ -22,6 +22,7 @@ import {
   condition,
   score,
   practiceScore,
+  practiceContrast,
   total,
 } from "./results.mjs"
 
@@ -555,13 +556,31 @@ function pairsReport(
       }
       practice.push([
         sideNames[i],
-        rival === "cautious" ? "Cautious" : "Pincer",
+        opponentNames[rival],
         tally(first),
         tally(last),
         delta(first?.points ?? null, last?.points ?? null),
       ])
     }
   }
+  const contrasts = [
+    ["Initial", practiceContrast(before, "initial", state.roster)],
+    ["Revised", practiceContrast(after, "revision", state.roster)],
+  ]
+  const [left, right] = rivalIds(state.roster).map((id) => opponentNames[id])
+  const comparison = contrasts
+    .map(([name, contrast]) => {
+      if (!contrast) return `<section><h3>${name}</h3>Excluded</section>`
+      const { points, different } = contrast
+      const links = different
+        .map(
+          ([a, b]) =>
+            `<p>${labels[a.a]} · ${condition(a)}<br>${left} ${ending(a)} · ${right} ${ending(b)}</p>`,
+        )
+        .join("")
+      return `<section><h3>${name} · ${points}/16 points</h3><b>${different.length}/8</b> openings with different outcomes${links}</section>`
+    })
+    .join("")
   const result = (row) =>
     link(
       row,
@@ -614,6 +633,9 @@ function pairsReport(
  <p>Each row combines four matched starts. Pair 1 practiced as Blue first and Orange second. Pair 2 took the complementary starts. Each entrant faced both opponents under the same conditions before and after revision.</p>
  ${grid(["Entries", "Opponent", "Initial", "Revised", "Δ pt"], practice)}
  ${swings.length ? '<h3>Changed outcomes</h3><p class="swings">Select an ending to compare ACTIVE counts, initial → revised.<br>' + swings.join("<br>") + "</p>" : ""}
+ <h2>What changed with the opponent?</h2>
+ <p>Each opening keeps the same submission, side and initiative. Compare the endings where a win, draw or loss changed between ${left} and ${right}. Scores count points earned by all four entrants. The links show remaining ACTIVE Soldiers.</p>
+ <div class="columns contrasts">${comparison}</div>
  <h2>Compare the decisions</h2>
  <p>Follow a linked Action to see the first different choice in a Match, initial on the left and revised on the right. Expand a comparison for every outcome and the number of ACTIVE Soldiers at the end. Each sample had different practice starts.</p>
  <div class="columns">${comparisons}</div>

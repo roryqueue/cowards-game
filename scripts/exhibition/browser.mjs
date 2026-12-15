@@ -3,7 +3,14 @@ import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
 import { readFileSync, mkdirSync, existsSync } from "node:fs"
 import { chromium } from "@playwright/test"
-import { soldiers, matrix, pairMatrix, authors } from "./design.mjs"
+import {
+  soldiers,
+  matrix,
+  pairMatrix,
+  authors,
+  opponentNames,
+  rivalIds,
+} from "./design.mjs"
 
 const [name = "rehearsal", target = "report"] = process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
@@ -80,9 +87,14 @@ try {
         .evaluateAll((links) => links.map((el) => el.href))
       assert.equal(new Set([...links, ...practice]).size, 40)
       links.push(...practice)
+      const opponents = await page
+        .locator("table:has(th:text-is('Opponent')) tbody td:nth-child(2)")
+        .allTextContents()
+      const expected = rivalIds(state.roster).map((id) => opponentNames[id])
+      assert.deepEqual(opponents, [...expected, ...expected])
     }
     const clips = await page
-      .locator("article a, main > p a[href^='watch.html#']")
+      .locator("article a, .contrasts a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
     if (!feedback) {
       if (!state.calibration || (await page.locator("article").count()))

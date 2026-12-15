@@ -8,7 +8,12 @@ import {
   hash,
   protocol,
 } from "./design.mjs"
-import { score, practiceScore, condition } from "./results.mjs"
+import {
+  score,
+  practiceScore,
+  practiceContrast,
+  condition,
+} from "./results.mjs"
 import { authorPacket } from "./feedback.mjs"
 
 const entries = Object.fromEntries(
@@ -77,6 +82,30 @@ test("only the prescribed four starts support an opponent comparison", () => {
       }
       assert.equal(tally(group.slice(1)), null)
     }
+})
+
+test("practice contrasts match the same entrant and opening, including draws", () => {
+  for (const calibrated of [true, false]) {
+    const rows = pairMatrix("initial", calibrated).map((r, i) => ({
+      ...r,
+      result: "WLDL"[i % 4],
+      status: "ok",
+    }))
+    const compare = (input) => practiceContrast(input, "initial", calibrated)
+    const { points, different } = compare(rows.toReversed())
+    assert.equal(points, 6)
+    assert.equal(different.length, 4)
+    for (const [left, right] of different) {
+      assert.equal(left.a, right.a)
+      assert.equal(condition(left), condition(right))
+      assert.notEqual(left.b, right.b)
+      assert.deepEqual([left.result, right.result], ["W", "D"])
+    }
+    assert.equal(compare(rows.slice(1)), null)
+    assert.equal(compare([...rows.slice(1), rows[1]]), null)
+    rows[0].status = "player violation"
+    assert.equal(compare(rows), null)
+  }
 })
 
 test("revision packets include both opponents and reject another sample or stage", () => {
