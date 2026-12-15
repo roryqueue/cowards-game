@@ -26,6 +26,15 @@ export const settings = modes.E
 export const legacyBrief = "2.4.1"
 export const brief = "2.5.0"
 export const pairsBrief = "2.6.0"
+export const calibratedBrief = "2.7.0"
+export const opponentNames = {
+  cautious: "Cautious",
+  pincer: "Pincer",
+  r1: "Rival 1",
+  r2: "Rival 2",
+}
+export const rivalIds = (calibrated) =>
+  calibrated ? ["r1", "r2"] : ["cautious", "pincer"]
 export const pairs = [
   ["a1", "b1"],
   ["a2", "b2"],
@@ -35,13 +44,13 @@ export const rivals = (paired) =>
   paired
     ? { cautious: opponent, pincer: roster(settings.orders).pincer }
     : { cautious: opponent }
-export function pairMatrix(stage) {
+export function pairMatrix(stage, calibrated = false) {
   return pairs.flatMap(([a, b], i) => {
     const final = stage === "final"
     const games = final
       ? [a + "-" + b]
       : [a, b].flatMap((seat) =>
-          ["cautious", "pincer"].map((r) => seat + "-" + r),
+          rivalIds(calibrated).map((r) => seat + "-" + r),
         )
     return schedule(games, ["E"])
       .filter(
@@ -52,13 +61,16 @@ export function pairMatrix(stage) {
       .map((row) => ({ ...row, stage, key: stage + "-" + row.group }))
   })
 }
-export function pairPlan(stage, entries) {
-  const hashes = Object.fromEntries(
-    Object.entries(rivals(true)).map(([name, source]) => [
-      name,
-      digest(source),
-    ]),
-  )
+export function pairPlan(stage, entries, roster) {
+  const ids = rivalIds(roster)
+  const hashes = roster
+    ? Object.fromEntries(ids.map((id) => [id, roster[id].sha]))
+    : Object.fromEntries(
+        Object.entries(rivals(true)).map(([name, source]) => [
+          name,
+          digest(source),
+        ]),
+      )
   for (const seat of pairs.flat()) hashes[seat] = entries[seat].sha
   assert.equal(
     new Set(Object.values(hashes)).size,
@@ -68,13 +80,12 @@ export function pairPlan(stage, entries) {
   assert.equal(
     new Set([
       ...pairs.flat().map((s) => entries[s].alias.toLowerCase()),
-      "cautious",
-      "pincer",
+      ...ids.map((id) => opponentNames[id].toLowerCase()),
     ]).size,
     6,
     "Duplicate name",
   )
-  return pairMatrix(stage).map((row) => ({
+  return pairMatrix(stage, roster).map((row) => ({
     ...row,
     match: identity(row, { [settings.orders]: hashes }),
   }))
@@ -134,6 +145,17 @@ export function images() {
     .split("\n")
 }
 export function packet(version = brief) {
+  if (version === calibratedBrief) {
+    const files = packet(pairsBrief)
+    files["brief.md"] = files["brief.md"]
+      .replace(pairsBrief, calibratedBrief)
+      .replace(
+        "trained Cautious and Pincer",
+        "Rival 1 (r1) and Rival 2 (r2), two frozen development Strategies",
+      )
+    assert(!/Cautious|Pincer/.test(files["brief.md"]))
+    return files
+  }
   assert([legacyBrief, brief, pairsBrief].includes(version))
   const types = readFileSync("packages/spec/src/types.ts", "utf8")
   const part = (a, b) => types.slice(types.indexOf(a), types.indexOf(b))
@@ -169,7 +191,7 @@ export function packet(version = brief) {
     "example.ts": structuredExamples.typescript,
   }
 }
-export function protocol(version = brief) {
+export function protocol(version = brief, roster) {
   const base = {
     brief: version,
     packetHash: hash(packet(version)),
@@ -192,17 +214,23 @@ export function protocol(version = brief) {
     },
     repeats: ["initial-alpha-smoke-0", "final-alpha-beta-standard-cross-3"],
   }
-  if (version === pairsBrief) {
-    base.pincer = digest(rivals(true).pincer)
+  if (version === pairsBrief || version === calibratedBrief) {
+    assert.equal(Boolean(roster), version === calibratedBrief)
+    if (roster) {
+      delete base.opponent
+      base.roster = roster
+    } else base.pincer = digest(rivals(true).pincer)
     base.scoring.arenaWeights = [1]
     base.scoring.practice = "model and opponent across both pairs"
     base.scoring.finals = "equal weight for both complete pairs"
     base.scheduleHash = hash(
-      ["initial", "revision", "final"].flatMap(pairMatrix),
+      ["initial", "revision", "final"].flatMap((stage) =>
+        pairMatrix(stage, roster),
+      ),
     )
     base.repeats = [
-      pairMatrix("initial")[0].key,
-      pairMatrix("final").at(-1).key,
+      pairMatrix("initial", roster)[0].key,
+      pairMatrix("final", roster).at(-1).key,
     ]
   }
   return base
@@ -230,4 +258,12 @@ export function fixture(seat, stage) {
         stage === "initial" ? "Workshop example" : from + " → " + to,
     },
   }
+}
+
+export function repeatKeys(state) {
+  if (state.calibration) return state.repeats
+  return protocol(
+    state.roster ? calibratedBrief : state.paired ? pairsBrief : brief,
+    state.roster,
+  ).repeats
 }

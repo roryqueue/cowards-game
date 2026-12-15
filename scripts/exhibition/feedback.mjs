@@ -1,7 +1,7 @@
 // Only consume a public projection and its reconstructed public boards.
 // Keep exact outcomes and count each Soldier's first departure from ACTIVE.
 import assert from "node:assert/strict"
-import { pairMatrix } from "./design.mjs"
+import { pairMatrix, rivalIds, calibratedBrief } from "./design.mjs"
 
 const short = (id) =>
   id.replace("bottom-soldier-", "B").replace("top-soldier-", "O")
@@ -136,8 +136,12 @@ export function practiceEvidence(replay, side) {
 }
 
 export function authorPacket(rows, paired = false) {
+  const calibrated = paired && rivalIds(true).includes(rows[0]?.b)
+  const [first, second] = rivalIds(calibrated)
   if (paired) {
-    const expected = pairMatrix("initial").filter((r) => r.a === rows[0]?.a)
+    const expected = pairMatrix("initial", calibrated).filter(
+      (r) => r.a === rows[0]?.a,
+    )
     assert.equal(expected.length, 4)
     const fields = ({ stage, arena, a, b, slot, bottom, top }) => ({
       stage,
@@ -186,8 +190,8 @@ export function authorPacket(rows, paired = false) {
   const axis = paired ? "opponent" : "arena"
   for (const [i, preferred, outcome] of paired
     ? [
-        [0, "pincer", "L"],
-        [1, "cautious", "W"],
+        [0, second, "L"],
+        [1, first, "W"],
         [2, null, "L"],
       ]
     : [
@@ -221,7 +225,9 @@ export function authorPacket(rows, paired = false) {
     exchanges,
   }
   if (paired) {
-    packet.format = "practice-2.6.0"
+    packet.format = calibrated
+      ? "practice-" + calibratedBrief
+      : "practice-2.6.0"
     delete packet.opponent
     packet.legend = packet.legend.replace("1–8", "1–4")
   }

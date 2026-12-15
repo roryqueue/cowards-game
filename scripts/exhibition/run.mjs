@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { existsSync } from "node:fs"
-import { limit, protocol, pairsBrief } from "./design.mjs"
+import { limit, repeatKeys } from "./design.mjs"
 import { rawPath, rawBytes, verify } from "./evidence.mjs"
 import { read, save, write } from "./session.mjs"
 
@@ -13,14 +13,9 @@ export function run(dir, state, stage) {
     "Session stopped or unresolved reservation",
   )
   const { rows } = read(dir + "/" + stage + ".json")
+  const keys = repeatKeys(state)
   const repeats =
-    stage === "calibration"
-      ? state.repeats
-      : [
-          protocol(state.paired ? pairsBrief : undefined).repeats[
-            stage === "initial" ? 0 : 1
-          ],
-        ]
+    stage === "calibration" ? keys : [keys[stage === "initial" ? 0 : 1]]
   const extra = repeats.map((id) => rows.find((r) => r.key === id))
   assert(extra.every(Boolean))
   for (const row of [...rows, ...extra].entries()) {

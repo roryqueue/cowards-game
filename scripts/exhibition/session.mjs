@@ -15,6 +15,8 @@ import {
   protocol,
   packet,
   pairsBrief,
+  calibratedBrief,
+  rivalIds,
   authors,
   rivals,
   pairPlan,
@@ -51,11 +53,14 @@ export function locked(dir, work) {
     unlinkSync(lock)
   }
 }
-export function prepare(dir, kind) {
+export function prepare(dir, kind, selection) {
   assert(["files", "fixtures", "pairs"].includes(kind))
   const paired = kind === "pairs"
+  const roster = selection?.roster
+  if (selection) assert(paired && roster)
+  const version = roster ? calibratedBrief : paired ? pairsBrief : brief
   const base = {
-    ...protocol(paired ? pairsBrief : brief),
+    ...protocol(version, roster),
     images: images(),
     kind,
   }
@@ -72,11 +77,14 @@ export function prepare(dir, kind) {
     ensure(dir + "/" + sub)
   for (const [file, data] of Object.entries(packet(base.brief)))
     write(dir + "/brief/" + file, data)
-  for (const [name, source] of Object.entries(rivals(paired)))
+  for (const [name, source] of Object.entries(
+    selection?.sources ?? rivals(paired),
+  ))
     write(dir + "/private/" + name + ".ts", source)
   write(dir + "/protocol.json", base)
   save(dir, {
     ...(paired ? { paired: true } : {}),
+    ...(roster ? { roster } : {}),
     protocol: hash(base),
     entries: { initial: {}, revision: {} },
     attempts: {},
@@ -86,12 +94,16 @@ export function prepare(dir, kind) {
 export function load(dir, live = true) {
   const state = read(dir + "/state.json")
   const base = read(dir + "/protocol.json")
-  assert.equal(!!state.paired, base.brief === pairsBrief)
+  assert.equal(
+    !!state.paired,
+    [pairsBrief, calibratedBrief].includes(base.brief),
+  )
+  assert.equal(!!state.roster, base.brief === calibratedBrief)
   assert.equal(!!state.paired, base.kind === "pairs")
   assert.equal(hash(base), state.protocol, "Changed protocol")
   assert.equal(
     hash({
-      ...protocol(base.brief),
+      ...protocol(base.brief, state.roster),
       images: live ? images() : base.images,
       kind: base.kind,
     }),
@@ -104,12 +116,21 @@ export function load(dir, live = true) {
       digest(data),
       "Brief mismatch",
     )
-  for (const [name, source] of Object.entries(rivals(state.paired)))
-    assert.equal(
-      digest(readFileSync(dir + "/private/" + name + ".ts")),
-      digest(source),
-      "Opponent mismatch",
-    )
+  if (state.roster) {
+    for (const id of rivalIds(true)) {
+      assert.equal(
+        digest(readFileSync(dir + "/private/" + id + ".ts")),
+        state.roster[id].sha,
+        "Opponent mismatch",
+      )
+    }
+  } else
+    for (const [name, source] of Object.entries(rivals(state.paired)))
+      assert.equal(
+        digest(readFileSync(dir + "/private/" + name + ".ts")),
+        digest(source),
+        "Opponent mismatch",
+      )
   for (const stage of ["initial", "revision"])
     for (const [seat, entry] of Object.entries(state.entries[stage])) {
       assert(authors(state).includes(seat))
@@ -298,7 +319,9 @@ function manifest(state, stage) {
     authors(state).every((s) => entries[s]?.status === "accepted"),
     "All accepted submissions required",
   )
-  const schedule = state.paired ? pairPlan : plan
+  const schedule = state.paired
+    ? (stage, entries) => pairPlan(stage, entries, state.roster)
+    : plan
   const rows = schedule(stage, entries)
   if (stage === "revision") rows.push(...schedule("final", entries))
   return {

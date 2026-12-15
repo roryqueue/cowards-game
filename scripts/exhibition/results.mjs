@@ -8,7 +8,10 @@ import {
   matrix,
   pairMatrix,
   pairsBrief,
-  protocol,
+  repeatKeys,
+  calibratedBrief,
+  rivalIds,
+  opponentNames,
   soldiers,
 } from "./design.mjs"
 import { read } from "./session.mjs"
@@ -26,10 +29,11 @@ export const points = { W: 1, D: 0.5, L: 0 }
 // Check the exact assignment before combining their complementary starts.
 export function practiceScore(rows, stage, model, rival) {
   assert(["initial", "revision"].includes(stage))
-  assert(["a", "b"].includes(model) && ["cautious", "pincer"].includes(rival))
+  const calibrated = rivalIds(true).includes(rival)
+  assert(["a", "b"].includes(model) && rivalIds(calibrated).includes(rival))
   const selected = (r) => r.a[0] === model && r.b === rival
   const group = rows.filter(selected)
-  const expected = pairMatrix(stage).filter(selected)
+  const expected = pairMatrix(stage, calibrated).filter(selected)
   if (
     group.length !== expected.length ||
     !expected.every((e) =>
@@ -75,7 +79,11 @@ function project(row, replay, names) {
   const { stage, a, arena, slot, arenaVariant } = row
   const events = replay.projection.events
   const key = [
-    stage === "calibration" ? row.b : stage,
+    stage === "calibration"
+      ? row.b
+      : rivalIds(true).includes(row.b)
+        ? stage + row.b
+        : stage,
     stage !== "calibration" && row.b === "pincer" ? a + "pincer" : a,
     slot.ordinal,
     arena === "smoke" ? "smoke" : "cross",
@@ -134,7 +142,7 @@ export function results(dir, state, stage) {
   const rows = state[manifest]
     ? read(dir + "/" + manifest + ".json").rows.filter((r) => r.stage === stage)
     : state.paired
-      ? pairMatrix(stage)
+      ? pairMatrix(stage, state.roster)
       : matrix(stage)
   return rows.map((row) => {
     const attempt = state.attempts[row.key]
@@ -153,8 +161,7 @@ export function results(dir, state, stage) {
             entry.alias,
           ]),
         ),
-        pincer: "Pincer",
-        cautious: "Cautious",
+        ...opponentNames,
       }
       return { ...row, ...record, ...project(row, replay, names) }
     } catch {
@@ -163,9 +170,7 @@ export function results(dir, state, stage) {
   })
 }
 export function repeats(dir, state) {
-  const keys = state.calibration
-    ? state.repeats
-    : protocol(state.paired ? pairsBrief : undefined).repeats
+  const keys = repeatKeys(state)
   return keys.map((key) => {
     const check = state.attempts["repeat-" + key]
     if (!check) return "missing"
@@ -190,7 +195,8 @@ export function viewer(rows, version = legacyBrief) {
       (r) =>
         r.a === "alpha" &&
         !r.slot.ordinal &&
-        (![pairsBrief, "2.7.0"].includes(version) || r.arena === "smoke"),
+        (![pairsBrief, calibratedBrief].includes(version) ||
+          r.arena === "smoke"),
     )
     .map((r) => ({
       name: r.arenaVariant.name,
@@ -224,7 +230,7 @@ export function viewer(rows, version = legacyBrief) {
  for(const option of el("match").options){
  const g=games.find(g=>g.key.startsWith(option.value+"-"))
  const [stage,,n]=option.value.split("-")
- option.textContent=${version === "2.7.0" ? 'g.bottom+" vs "+g.top+" · "+g.first+" first"' : 'stage+" · "+n+" · "+g.bottom+" vs "+g.top'}
+ option.textContent=${version === calibratedBrief ? 'g.bottom+" vs "+g.top+" · "+g.first+" first"' : 'stage+" · "+n+" · "+g.bottom+" vs "+g.top'}
  }
  for (const [target, name] of clips)`,
     )
@@ -232,7 +238,7 @@ export function viewer(rows, version = legacyBrief) {
     .replace("game?.art[", "game?.art?.[")
     .replace(
       "ARENA STUDY · V2.2",
-      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : version === "2.7.0" ? "2.7" : "2.5"}</a>`,
+      `<a style="color:#ffda77" href="index.html">← RESULTS · V${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : version === calibratedBrief ? "2.7" : "2.5"}</a>`,
     )
     .replace(/\/\*DATA\*\/\s*null/, () => data)
 }

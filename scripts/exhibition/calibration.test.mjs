@@ -164,3 +164,74 @@ test(
     )
   },
 )
+
+test("a staged roster stays private, pins opponent code and changes only the practice pair", async (t) => {
+  const { digest } = await import("../balance/counterplay/schedule.mjs")
+  const { pairPlan, repeatKeys, calibratedBrief, pairs } =
+    await import("./design.mjs")
+  const { prepare, load, freeze, read } = await import("./session.mjs")
+  const { authorPacket } = await import("./feedback.mjs")
+  const { practiceScore } = await import("./results.mjs")
+  const root = mkdtempSync(tmpdir() + "/staged-test-")
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = root + "/blank"
+  const sources = { r1: "privateSample1", r2: "privateSample2" }
+  const roster = {
+    manifest: "test",
+    r1: { sha: digest(sources.r1) },
+    r2: { sha: digest(sources.r2) },
+  }
+  prepare(dir, "pairs", { roster, sources })
+  const state = load(dir, false)
+  const instructions = readFileSync(dir + "/brief/brief.md", "utf8")
+  assert.match(instructions, /Rival 1.*Rival 2/)
+  assert.doesNotMatch(instructions, /privateSample|Cautious|Pincer|Astra|Sol /)
+  assert.equal(read(dir + "/protocol.json").brief, calibratedBrief)
+  assert.deepEqual(state.attempts, {})
+  const authors = Object.fromEntries(
+    pairs
+      .flat()
+      .map((id) => [id, { alias: id, sha: digest(id), status: "accepted" }]),
+  )
+  state.entries.initial = authors
+  for (const id of pairs.flat())
+    writeFileSync(sourcePath(dir, id, "initial"), id)
+  freeze(dir, state, "initial")
+  assert.deepEqual(load(dir, false), state)
+  const rows = read(dir + "/initial.json").rows
+  assert.deepEqual(rows, pairPlan("initial", authors, roster))
+  assert.deepEqual(repeatKeys(state), [
+    rows[0].key,
+    pairPlan("final", authors, roster).at(-1).key,
+  ])
+  const simulated = rows.map((r) => ({
+    ...r,
+    result: "W",
+    status: "ok",
+    view: {},
+    violations: [],
+    practice: { moments: [null, null, null] },
+  }))
+  assert.equal(practiceScore(simulated, "initial", "a", "r2").points, 4)
+  for (const row of rows) {
+    const key = row.bottom === row.b ? "bottom" : "top"
+    assert(row.match[key + "StrategyRevisionId"].endsWith(roster[row.b].sha))
+  }
+  for (const id of pairs.flat()) {
+    const packet = authorPacket(
+      simulated.filter((r) => r.a === id),
+      true,
+    )
+    assert.equal(packet.format, "practice-2.7.0")
+    assert.deepEqual(
+      packet.starts.map((s) => s.opponent),
+      ["r1", "r1", "r2", "r2"],
+    )
+    assert.doesNotMatch(
+      JSON.stringify(packet),
+      /cautious|pincer|privateSample/i,
+    )
+  }
+  writeFileSync(dir + "/private/r1.ts", "changed")
+  assert.throws(() => load(dir, false), /Opponent mismatch/)
+})

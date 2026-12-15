@@ -10,7 +10,7 @@ import {
 import { validatePracticeSource } from "../../apps/runtime-service/src/local-provider.ts"
 import { read, write, sourcePath, load } from "./session.mjs"
 import { rawPath, rawBytes, verify } from "./evidence.mjs"
-import { rivals, limit, protocol, pairsBrief } from "./design.mjs"
+import { rivals, limit, repeatKeys } from "./design.mjs"
 
 const [dir, stage, key] = process.argv.slice(2)
 const state =
@@ -24,30 +24,22 @@ assert(
     state.attempts[key]?.status === "reserved" &&
     state.running === key,
 )
-assert(
-  !repeat ||
-    (stage === "calibration"
-      ? state.repeats
-      : protocol(state.paired ? pairsBrief : undefined).repeats
-    ).includes(id),
-)
+assert(!repeat || repeatKeys(state).includes(id))
 const row = read(dir + "/" + stage + ".json").rows.find((r) => r.key === id)
 const { match } = row
 function entrant(seat, id) {
-  const source =
-    (stage === "calibration" ? undefined : rivals(state.paired)[seat]) ??
-    readFileSync(sourcePath(dir, seat, stage), "utf8")
+  const source = state.roster?.[seat]
+    ? readFileSync(dir + "/private/" + seat + ".ts", "utf8")
+    : ((stage === "calibration" ? undefined : rivals(state.paired)[seat]) ??
+      readFileSync(sourcePath(dir, seat, stage), "utf8"))
   const checked = validatePracticeSource({
     source,
     sourceFormat: "typescript",
     includePrivateArtifact: true,
   })
   assert(checked.ok && id.endsWith(checked.sourceHash))
-  if (state.entries[stage][seat])
-    assert.equal(
-      checked.metadata.sourceArtifact.hash,
-      state.entries[stage][seat].artifact,
-    )
+  const entry = state.entries[stage][seat] ?? state.roster?.[seat]
+  if (entry) assert.equal(checked.metadata.sourceArtifact.hash, entry.artifact)
   return { ...checked, id, source }
 }
 const request = admitPractice({

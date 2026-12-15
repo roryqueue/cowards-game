@@ -8,6 +8,9 @@ import {
   seats,
   authors,
   pairsBrief,
+  calibratedBrief,
+  opponentNames,
+  rivalIds,
   pairs,
 } from "./design.mjs"
 import {
@@ -24,7 +27,7 @@ import {
 
 const sheet = readFileSync(new URL("report.css", import.meta.url), "utf8")
 const html = (title, body, version = legacyBrief) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · ${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : "2.5"}</span></header><main><h1>${title}</h1>${body}</main></html>`
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Coward’s Game</title><style>${sheet}</style><header>COWARD’S GAME <span>LOCAL / UNRANKED · ${version === legacyBrief ? "2.4" : version === pairsBrief ? "2.6" : version === calibratedBrief ? "2.7" : "2.5"}</span></header><main><h1>${title}</h1>${body}</main></html>`
 const link = (r, label, n = 0) =>
   r.view
     ? `<a href="watch.html#${r.view.key}@${n}">${label}</a>`
@@ -270,7 +273,7 @@ function firstChange(before, after, alias) {
     const frame = row.view.frames.find((f) => f[0] >= action.sequence)
     return link(row, action.text, frame?.[0] ?? action.sequence)
   }
-  return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against ${r.b === "pincer" ? "Pincer" : "Cautious"}.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
+  return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against ${opponentNames[r.b]}.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
 }
 function highlight(final, preferRecovery = false) {
   const moments = final.flatMap((r) =>
@@ -483,6 +486,7 @@ function pairsReport(
   track,
   checks,
 ) {
+  const version = state.roster ? calibratedBrief : pairsBrief
   const labels = Object.fromEntries(
     authors(state).map((s, i) => [s, entries[i].alias]),
   )
@@ -536,7 +540,7 @@ function pairsReport(
     )
   }
   for (const [i, m] of ["a", "b"].entries()) {
-    for (const rival of ["cautious", "pincer"]) {
+    for (const rival of rivalIds(state.roster)) {
       const first = practiceScore(before, "initial", m, rival)
       const last = practiceScore(after, "revision", m, rival)
       if (first && last) {
@@ -545,7 +549,7 @@ function pairsReport(
           const next = after.find((t) => t.group === r.group)
           if (r.result !== next.result)
             swings.push(
-              `${labels[r.a]} vs ${rival === "pincer" ? "Pincer" : "Cautious"} · ${condition(r)} · ${ending(r)} → ${ending(next)}`,
+              `${labels[r.a]} vs ${opponentNames[rival]} · ${condition(r)} · ${ending(r)} → ${ending(next)}`,
             )
         }
       }
@@ -569,12 +573,7 @@ function pairsReport(
       const rows = before.filter((r) => r.a === seat)
       const starts = rows.map((r) => {
         const revised = after.find((t) => t.group === r.group)
-        return [
-          r.b === "pincer" ? "Pincer" : "Cautious",
-          condition(r),
-          result(r),
-          result(revised),
-        ]
+        return [opponentNames[r.b], condition(r), result(r), result(revised)]
       })
       const comparable = rows.filter((r) => valid.has(r.a[0] + r.b))
       const same =
@@ -620,15 +619,15 @@ function pairsReport(
  <div class="columns">${comparisons}</div>
  <h2>Run record</h2>
  <p>${[...before, ...after, ...final].filter((r) => r.view).length}/40 recorded · ${Math.round(state.elapsed / 1000)} s of 2,700 s · Unscored repeats (initial / final) · ${checks.join(" / ")}.</p>
- <small>Brief ${pairsBrief} · TypeScript · v1.4 rules · runtime ABI v1.19</small>`
+ <small>Brief ${version} · TypeScript · v1.4 rules · runtime ABI v1.19</small>`
   const path = dir + "/report/"
   writeFileSync(
     path + "watch.html",
-    viewer([...final, ...before, ...after], pairsBrief),
+    viewer([...final, ...before, ...after], version),
   )
   writeFileSync(
     path + "index.html",
-    html(sideNames.join(" vs "), body, pairsBrief),
+    html(sideNames.join(" vs "), body, version),
   )
   console.table(
     table.map((row) => row.map((cell) => cell.replace(/<\/?b>/g, ""))),
