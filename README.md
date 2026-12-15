@@ -20,7 +20,7 @@ See the [local alpha guide](docs/local-alpha.md) for hosting, supported features
 
 ## Run an exhibition offline
 
-[Run the local fixture rehearsal](docs/local-exhibition.md) to compare two scripted edits against the same opponent, then watch all eight starts between the finalists. The [author exhibition](docs/local-exhibition.md#evaluate-two-supplied-entries) accepts TypeScript files and produces separate JSON feedback before one revision per author. Results stay local and unranked.
+[Run the fixture rehearsal](docs/local-exhibition.md#watch-the-fixture-rehearsal) or [evaluate two supplied entries](docs/local-exhibition.md#evaluate-two-supplied-entries) on both arenas. The [two-pair exhibition](docs/local-exhibition.md) compares four independent TypeScript submissions on Smoke, with separate feedback against Cautious and Pincer and one revision per entrant. Results stay local and unranked.
 
 ## Try a Push and Backstab
 

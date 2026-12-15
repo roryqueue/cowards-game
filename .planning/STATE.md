@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.5
-milestone_name: Local author exhibition
+milestone: v2.6
+milestone_name: Two independent author pairs
 status: implemented_locally
 last_updated: "2026-12-14"
 ---
 
 # Project state
 
-**[v2.4.1 and v2.5 completed locally](v2.5.md#local-result) · December 14, 2026.** [Watch or audit Astra vs Sol](../docs/local-exhibition.md#watch-astra-vs-sol-on-this-computer). Both entries improved from 7/8 to 8/8 against Cautious. Revised Astra won all eight finals. In Standard Cross, Orange first, one center Soldier survived a 6–3 deficit. All 40 starts were valid and both repeats were identical in 28m 17s of a 45-minute worker budget. One local unranked pair on known boards. No broader ranking, release or new run is authorized. The arena author trial remains paused.
+**[v2.6 completed locally](v2.6.md#local-result) · December 14, 2026.** [Watch or audit both pairs](../docs/local-exhibition.md). On Smoke, Pair 1 split 2–2 by initiative and Astra 2 won Pair 2 by 4–0. Sol’s 3/4 against Pincer concealed two opposing changes. Practice was near its ceiling even with a second opponent. The 40 starts and two identical repeats took 25m 56s within 45 minutes. Fresh author contexts were used for both stages. Results cover two specific pairings on one known board. The arena trial remains paused.
+
+**[v2.4.1 and v2.5 completed locally](v2.5.md#local-result) · December 14, 2026.** [Watch or audit the original Astra vs Sol pair](../docs/local-exhibition.md#watch-astra-vs-sol-on-this-computer). Both entries improved from 7/8 to 8/8 against Cautious. Revised Astra won all eight finals across Smoke and Standard Cross. Keep this earlier run separate.
 
 **[v2.4 rehearsed locally](v2.4-local.md#local-result) · December 14, 2026.** Open `.strategy-lab/exhibition/rehearsal/report/index.html` or `.strategy-lab/exhibition/rehearsal/demo.webm` for the scripted fixture rehearsal. The ignored `blank` session has no submissions and preserves the earlier brief.
 

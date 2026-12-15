@@ -8,9 +8,12 @@ Open the [two-pair Smoke exhibition](../.planning/v2.6.md) with a browser. No se
 
 ```sh
 open .strategy-lab/exhibition/pairs26/report/index.html
+open .strategy-lab/exhibition/pairs26/demo.webm
 ```
 
 Each final has its own four replays. The links show the first entrant’s side, initiative and outcome. **Compare the decisions** jumps to the first different Action in an opening, prioritizing changed outcomes. Expand an author’s starts to see each initial and revised Match with its final ACTIVE count. Practice points require all four prescribed starts across the two samples of a model against one opponent. Each sample covers only two starts per opponent.
+
+For the comeback, choose **Sol 2 vs Astra 2** under **Watch the finals** and press **Play**. The viewer lists Blue first. The **Changed outcomes** links jump directly to both endings of each practice reversal.
 
 To rebuild the HTML and audit saved evidence without launching Matches, use the installed workspace and local Docker images.
 
