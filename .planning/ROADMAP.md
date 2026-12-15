@@ -56,6 +56,10 @@ The [defender study](v2.7-defense.md#local-result) compared two facing policies 
 
 The separate new-author trial and Latch revision remain paused.
 
+## v2.7.1 · Local UI review
+
+[Six fixes and three open decisions](v2.7.1.md) cover the guest lesson, account setup, Workshop, competition polling and replay. Observe how players reach a second revision before moving Workshop controls.
+
 ## Test the first two revisions
 
 Run the [uncoached playtest](../docs/playtest.md) with 10–15 newcomers. Keep the sample replay distinct from an owned Match. Fix blockers first, then repeated confusion that stops a second revision. Check voluntary play and retest with 3–5 fresh players before expanding scope.
