@@ -13,12 +13,19 @@ export function run(dir, state, stage) {
     "Session stopped or unresolved reservation",
   )
   const { rows } = read(dir + "/" + stage + ".json")
-  const repeat = protocol(state.paired ? pairsBrief : undefined).repeats[
-    stage === "initial" ? 0 : 1
-  ]
-  for (const row of [...rows, rows.find((r) => r.key === repeat)].entries()) {
+  const repeats =
+    stage === "calibration"
+      ? state.repeats
+      : [
+          protocol(state.paired ? pairsBrief : undefined).repeats[
+            stage === "initial" ? 0 : 1
+          ],
+        ]
+  const extra = repeats.map((id) => rows.find((r) => r.key === id))
+  assert(extra.every(Boolean))
+  for (const row of [...rows, ...extra].entries()) {
     const [index, scheduled] = row
-    const key = (index === rows.length ? "repeat-" : "") + scheduled.key
+    const key = (index >= rows.length ? "repeat-" : "") + scheduled.key
     if (state.attempts[key]) {
       assert.deepEqual(
         verify(scheduled, rawBytes(dir, key)).record,

@@ -13,7 +13,10 @@ import { rawPath, rawBytes, verify } from "./evidence.mjs"
 import { rivals, limit, protocol, pairsBrief } from "./design.mjs"
 
 const [dir, stage, key] = process.argv.slice(2)
-const state = load(dir)
+const state =
+  stage === "calibration"
+    ? (await import("./calibration.mjs")).loadCalibration(dir)
+    : load(dir)
 const repeat = key.startsWith("repeat-")
 const id = repeat ? key.slice(7) : key
 assert(
@@ -23,13 +26,16 @@ assert(
 )
 assert(
   !repeat ||
-    protocol(state.paired ? pairsBrief : undefined).repeats.includes(id),
+    (stage === "calibration"
+      ? state.repeats
+      : protocol(state.paired ? pairsBrief : undefined).repeats
+    ).includes(id),
 )
 const row = read(dir + "/" + stage + ".json").rows.find((r) => r.key === id)
 const { match } = row
 function entrant(seat, id) {
   const source =
-    rivals(state.paired)[seat] ??
+    (stage === "calibration" ? undefined : rivals(state.paired)[seat]) ??
     readFileSync(sourcePath(dir, seat, stage), "utf8")
   const checked = validatePracticeSource({
     source,
