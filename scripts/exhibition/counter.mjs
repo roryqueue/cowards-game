@@ -14,6 +14,12 @@ import {
 import { ensure, load, read, save, sourcePath, write } from "./session.mjs"
 import { rawBytes, rawPath, verify } from "./evidence.mjs"
 import { repeats } from "./results.mjs"
+import {
+  defenseLabels,
+  defenseSources,
+  defenders,
+  archiveHash,
+} from "./defense.mjs"
 
 export const labels = {
   a1: "Astra 1",
@@ -73,13 +79,16 @@ export function probes(sources) {
   }
 }
 
-export function counterRows(entries) {
+export function counterRows(entries, defense = false) {
+  const names = defense ? defenseLabels : labels
   const hashes = Object.fromEntries(
-    Object.keys(labels).map((id) => [id, entries[id].sha]),
+    Object.keys(names).map((id) => [id, entries[id].sha]),
   )
-  assert.equal(new Set(Object.values(hashes)).size, 8)
+  assert.equal(new Set(Object.values(hashes)).size, Object.keys(names).length)
   return schedule(
-    groups.flatMap(([b, c]) => ["a1-" + b, "a2-" + c]),
+    defense
+      ? defenders.flat().map((a) => a + "-contest")
+      : groups.flatMap(([b, c]) => ["a1-" + b, "a2-" + c]),
     ["E"],
   )
     .filter((r) => r.arena === "smoke")
@@ -91,10 +100,11 @@ export function counterRows(entries) {
     }))
 }
 
-function manifest(entries, imageIds, source, controls) {
-  const rows = counterRows(entries)
+function manifest(entries, imageIds, source, controls, defense) {
+  const rows = counterRows(entries, defense)
   const { versions, tuple, runtime, lock, node, soldiers } = protocol()
   return {
+    ...(defense ? { defense: true } : {}),
     source,
     controls,
     entries,
@@ -130,7 +140,26 @@ export function prepareCounter(dir, previous) {
       artifact: entry.artifact,
     }
   }
-  for (const [id, source] of Object.entries(probes(sources))) {
+  freeze(dir, previous, prior, entries, sources, false)
+}
+
+export function prepareDefense(dir, previous) {
+  const prior = loadCounter(previous)
+  assert.equal(prior.counter, archiveHash)
+  assert(!prior.running && !prior.stop)
+  assert.deepEqual(repeats(previous, prior), ["identical", "identical"])
+  const entries = {},
+    sources = {}
+  for (const id of ["a1", "a2", "contest"]) {
+    entries[id] = prior.entries.counter[id]
+    sources[id] = readFileSync(sourcePath(previous, id, "counter"), "utf8")
+  }
+  freeze(dir, previous, prior, entries, sources, true)
+}
+
+function freeze(dir, previous, prior, entries, sources, defense) {
+  const generated = defense ? defenseSources(sources) : probes(sources)
+  for (const [id, source] of Object.entries(generated)) {
     const checked = validatePracticeSource(
       { source, sourceFormat: "typescript", includePrivateArtifact: true },
       (r) => checkOpening(r, settings.orders, settings.visibility),
@@ -142,7 +171,7 @@ export function prepareCounter(dir, previous) {
         JSON.stringify(checked.validation?.errors ?? checked.error),
     )
     entries[id] = {
-      alias: labels[id],
+      alias: (defense ? defenseLabels : labels)[id],
       sha: digest(source),
       artifact: checked.metadata.sourceArtifact.hash,
     }
@@ -150,15 +179,21 @@ export function prepareCounter(dir, previous) {
   }
   const controls = {},
     raw = {}
-  for (const r of counterRows(entries).filter(archived)) {
-    const key = "final-" + r.group
+  for (const r of counterRows(entries, defense).slice(0, 8)) {
+    const key = defense ? r.key : "final-" + r.group
     const { record } = verify(r, rawBytes(previous, key))
     assert.deepEqual(record, prior.attempts[key])
     assert.equal(record.status, "ok")
     controls[r.key] = record
     raw[r.key] = readFileSync(rawPath(previous, key))
   }
-  const base = manifest(entries, images(), prior.revision, controls)
+  const base = manifest(
+    entries,
+    images(),
+    defense ? prior.counter : prior.revision,
+    controls,
+    defense,
+  )
   mkdirSync(dir, { mode: 0o700 })
   for (const sub of ["report", "raw", "private"]) ensure(dir + "/" + sub)
   for (const [id, source] of Object.entries(sources)) {
@@ -169,6 +204,7 @@ export function prepareCounter(dir, previous) {
     write(rawPath(dir, key), bytes)
   write(dir + "/counter.json", base)
   save(dir, {
+    ...(defense ? { defense: true } : {}),
     counter: hash(base),
     entries: { counter: entries },
     attempts: controls,
@@ -180,6 +216,7 @@ export function loadCounter(dir, live = true) {
   const state = read(dir + "/state.json"),
     base = read(dir + "/counter.json")
   assert.equal(hash(base), state.counter, "Changed counterplay manifest")
+  if (state.defense) assert.equal(base.source, archiveHash)
   assert.equal(
     hash(
       manifest(
@@ -187,13 +224,16 @@ export function loadCounter(dir, live = true) {
         live ? images() : base.images,
         base.source,
         base.controls,
+        state.defense,
       ),
     ),
     state.counter,
     "Changed schedule or environment",
   )
   assert.deepEqual(state.repeats, base.repeats)
-  for (const [id, label] of Object.entries(labels)) {
+  for (const [id, label] of Object.entries(
+    state.defense ? defenseLabels : labels,
+  )) {
     assert.equal(base.entries[id].alias, label)
     assert.equal(
       digest(readFileSync(sourcePath(dir, id, "counter"))),
@@ -201,7 +241,7 @@ export function loadCounter(dir, live = true) {
       "Changed Strategy",
     )
   }
-  for (const r of base.rows.filter(archived)) {
+  for (const r of base.rows.slice(0, 8)) {
     assert.equal(base.controls[r.key]?.status, "ok")
     assert.deepEqual(state.attempts[r.key], base.controls[r.key])
   }
