@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { digest } from "../balance/counterplay/schedule.mjs"
 import {
   brief,
+  authors,
   fixture,
   hash,
   limit,
@@ -235,10 +236,14 @@ test(
     assert.equal(Object.keys(state.attempts).length, 42)
     assert(state.elapsed > 0 && state.elapsed <= limit)
     assert.deepEqual(repeats(dir, state), ["identical", "identical"])
-    if (state.entries.initial.alpha.brief === brief) {
+    const first = authors(state)[0]
+    if (state.paired || state.entries.initial[first].brief === brief) {
       const practice = results(dir, state, "initial")
-      for (const seat of seats) {
-        const packet = authorPacket(practice.filter((row) => row.a === seat))
+      for (const seat of authors(state)) {
+        const packet = authorPacket(
+          practice.filter((row) => row.a === seat),
+          state.paired,
+        )
         assert.equal(
           JSON.stringify(packet, null, 2),
           readFileSync(
@@ -268,8 +273,8 @@ test(
         row.rival.phases,
       )
     }
-    if (state.entries.revision.alpha.noteHash) {
-      const path = dir + "/private/alpha/revision.txt"
+    if (state.entries.revision[first].noteHash) {
+      const path = dir + "/private/" + first + "/revision.txt"
       const original = readFileSync(path)
       writeFileSync(path, "changed")
       assert.throws(() => load(dir, false), /Changed private note/)
@@ -284,7 +289,7 @@ test(
       results(dir, load(dir, false), "revision")[0].status,
       "missing recording",
     )
-    const file = sourcePath(dir, "alpha", "revision")
+    const file = sourcePath(dir, first, "revision")
     writeFileSync(file, "changed")
     assert.throws(() => load(dir, false), /Changed submission/)
   },

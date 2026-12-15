@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { pathToFileURL } from "node:url"
 import { readFileSync, mkdirSync, existsSync } from "node:fs"
 import { chromium } from "@playwright/test"
-import { soldiers, matrix } from "./design.mjs"
+import { soldiers, matrix, pairMatrix, authors } from "./design.mjs"
 
 const [name = "rehearsal", target = "report"] = process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,48}$/.test(name))
@@ -14,7 +14,7 @@ const base = ".strategy-lab/exhibition/" + name
 const state = JSON.parse(readFileSync(base + "/state.json"))
 const notes = []
 for (const stage of ["initial", "revision"])
-  for (const seat of ["alpha", "beta"]) {
+  for (const seat of authors(state)) {
     const file = base + "/private/" + seat + "/" + stage + ".txt"
     if (existsSync(file)) notes.push(readFileSync(file, "utf8").trim())
   }
@@ -74,6 +74,13 @@ try {
       .locator(feedback ? "td a" : ".game a")
       .evaluateAll((links) => links.map((el) => el.href))
     assert.equal(new Set(links).size, 8)
+    if (state.paired) {
+      const practice = await page
+        .locator("details td a")
+        .evaluateAll((links) => links.map((el) => el.href))
+      assert.equal(new Set([...links, ...practice]).size, 40)
+      links.push(...practice)
+    }
     const clips = await page
       .locator("article a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
@@ -131,7 +138,7 @@ try {
           }
         return cells
       })
-      const row = matrix("final")[i]
+      const row = state.paired ? pairMatrix("final")[0] : matrix("final")[i]
       assert.deepEqual(
         cells.sort(),
         [
@@ -173,7 +180,9 @@ try {
     await page.close()
     console.log(
       width,
-      "checked eight full starts, controls and",
+      "checked",
+      links.length,
+      "full starts, controls and",
       clips.length,
       "jumps",
     )

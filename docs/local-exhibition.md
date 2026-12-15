@@ -1,6 +1,55 @@
-# Local exhibition · v2.5
+# Local exhibitions
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
+
+## v2.6 · Watch both pairs
+
+Open the [two-pair Smoke exhibition](../.planning/v2.6.md) with a browser. No server is required.
+
+```sh
+open .strategy-lab/exhibition/pairs26/report/index.html
+```
+
+Each final has its own four replays. The links show the first entrant’s side, initiative and outcome. **Compare the decisions** jumps to the first different Action in an opening, prioritizing changed outcomes. Expand an author’s starts to see each initial and revised Match with its final ACTIVE count. Practice points require all four prescribed starts across the two samples of a model against one opponent. Each sample covers only two starts per opponent.
+
+To rebuild the HTML and audit saved evidence without launching Matches, use the installed workspace and local Docker images.
+
+```sh
+nvm use
+node --import tsx scripts/exhibition/cli.mjs pairs26 report
+EXHIBITION_AUDIT=pairs26 node --import tsx --test scripts/exhibition/{check,pairs}.test.mjs
+node --import tsx scripts/exhibition/browser.mjs pairs26
+```
+
+### Run a new two-pair session
+
+Use a fresh name for an authorized new experiment. The `pairs` argument selects [brief 2.6.0](exhibition-pairs.md). The packet includes the full contract, example and types. Use a private input directory containing `a1`, `b1`, `a2` and `b2`. Each subdirectory holds that author’s `initial.ts`, `initial.txt` and `initial.json`, then the equivalent `revision` files. Fill the JSON metadata from the generated `attribution.json` template. Keep the same model in a1 and a2, another in b1 and b2. Give each submission a distinct alias, for example Astra 1 and Astra 2. Disclose any assistance. The runner checks identity consistency, hashes and file sizes. Token usage and attribution are self-reported.
+
+```sh
+session=trial26
+inputs=/path/to/private/entries
+exhibition() { node --import tsx scripts/exhibition/cli.mjs "$session" "$@"; }
+d=".strategy-lab/exhibition/$session"
+exhibition prepare pairs
+open "$d/brief"
+import_entries() {
+  for seat in a1 b1 a2 b2; do
+    file="$inputs/$seat/$1"
+    exhibition import "$1" "$seat" "$file.ts" "$file.json" "$file.txt" || return 1
+  done
+}
+import_entries initial && exhibition practice && exhibition feedback
+```
+
+Deliver only each seat’s own `feedback/<seat>/results.json`, with its original packet, source and note. Each JSON file is limited to 32 KiB and four starts. The three public examples prefer a first own loss against Pincer, a first opposing loss against Cautious and a last loss from a third start. Keep each author’s input separate. Do not disclose other submissions, notes or results. The local trial used a fresh context for each turn.
+
+```sh
+import_entries revision && exhibition freeze && exhibition play
+exhibition report
+open "$d/report/index.html"
+```
+
+One 45-minute execution budget covers both pairs and two unscored repeats. The first and last scheduled Matches are repeated. Use the same stop and recovery procedure described below. Earlier two-entry sessions keep their original schedule and feedback.
 
 ## Watch Astra vs Sol on this computer
 
@@ -39,7 +88,7 @@ Scout switches signal 1 to 2 and trained Reckless changes pressure 6 to −5. Th
 
 ## Evaluate two supplied entries
 
-Keep each session local to one trusted operator. Use a new name such as `trial`. New sessions use author packet 2.5.0. Existing sessions, including the old `blank`, retain their original brief. Use a fresh name for the new format. The shell function takes the command followed by its arguments.
+Keep each session local to one trusted operator. Use a new name such as `trial`. Two-entry sessions use author packet 2.5.0 by default. Existing sessions, including the old `blank`, retain their original brief. The shell function takes the command followed by its arguments.
 
 ```sh
 session=trial

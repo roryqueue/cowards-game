@@ -18,6 +18,7 @@ import {
   arenaName,
   condition,
   score,
+  practiceScore,
   total,
 } from "./results.mjs"
 
@@ -87,7 +88,9 @@ export function feedback(dir, state) {
             entry.brief,
           ),
         }
-    receipts[seat] = hash(state.paired ? files["results.json"] : files)
+    receipts[seat] = hash(
+      state.paired ? JSON.stringify(files["results.json"], null, 2) : files,
+    )
     for (const [file, content] of Object.entries(files)) {
       const dest = path + "/" + file
       const text =
@@ -234,8 +237,14 @@ function exchange(before, after, seat, alias) {
       ),
     ),
   )
+  return firstChange(
+    before.filter((r) => r.a === seat && paired.includes(r.arena)),
+    after,
+    alias,
+  )
+}
+function firstChange(before, after, alias) {
   const choices = before
-    .filter((r) => r.a === seat && paired.includes(r.arena))
     .map((r) => {
       const next = after.find((t) => t.group === r.group)
       if (next?.status !== "ok") return
@@ -261,7 +270,7 @@ function exchange(before, after, seat, alias) {
     const frame = row.view.frames.find((f) => f[0] >= action.sequence)
     return link(row, action.text, frame?.[0] ?? action.sequence)
   }
-  return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against Cautious.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
+  return `<article><small>${arenaName(r.arena)} / ${condition(r)}</small><h3>${alias} · choice ${i + 1}</h3>First different Action in this opening against ${r.b === "pincer" ? "Pincer" : "Cautious"}.<p>${jump(r)} → ${jump(next)}</p>Result · ${r.result === next.result ? "unchanged (" + r.result + ")" : r.result + " → " + next.result}. Backstabs suffered · ${r.summary.backstabsTaken} → ${next.summary.backstabsTaken}.</article>`
 }
 function highlight(final) {
   const moments = final.flatMap((r) =>
@@ -320,6 +329,9 @@ function comeback(final, a, b) {
 }
 function finalBreakdown(final, a, b) {
   if (!arenas.every((arena) => score(group(final, arena)))) return ""
+  return comeback(final, a, b) + lossTable(final, a, b)
+}
+function lossTable(final, a, b) {
   const records = final.map((r) => r.practice),
     opponents = final.map((r) => r.rival)
   const metrics = [
@@ -342,7 +354,6 @@ function finalBreakdown(final, a, b) {
     ),
   ])
   return (
-    comeback(final, a, b) +
     "<details><summary>Compare Pushes and losses across the eight finals</summary><p>Each finalist started with 64 Soldiers across eight Matches. Each loss counts only the first exit from ACTIVE.</p>" +
     grid(["Public events", a, b], rows) +
     "</details>"
@@ -362,7 +373,7 @@ export function report(dir, state) {
   const all = [...before, ...after, ...final]
   const checks = repeats(dir, state)
   const missing = all.filter((r) => r.status !== "ok")
-  const entries = seats.map(
+  const entries = authors(state).map(
     (s) =>
       state.entries.revision[s] ??
       state.entries.initial[s] ?? { alias: s, track: "absent" },
@@ -378,6 +389,18 @@ export function report(dir, state) {
     missing.length || state.stop || checks.some((c) => c !== "identical")
       ? `<section class="warning"><strong>Incomplete or excluded · ${missing.length} of 40 conditions</strong><p>${state.stop ?? "Only complete valid groups score."} No failed run earns a draw.</p><details open><summary>Condition log</summary>${missing.map((r) => `<div>${r.key} · ${status(r)}</div>`).join("")}</details></section>`
       : ""
+  if (state.paired)
+    return pairsReport(
+      dir,
+      state,
+      before,
+      after,
+      final,
+      entries,
+      warning,
+      track,
+      checks,
+    )
   const table = entries.map((entry, i) => {
     const groups = arenas.map((arena) => score(group(final, arena), i === 1))
     return [entry.alias, ...groups.map(tally), rate(total(groups))]
@@ -423,6 +446,132 @@ export function report(dir, state) {
     viewer([...final, ...before, ...after], version),
   )
   writeFileSync(path + "index.html", html(a + " vs " + b, body, version))
+  console.table(
+    table.map((row) => row.map((cell) => cell.replace(/<\/?b>/g, ""))),
+  )
+  console.log(path + "index.html")
+}
+
+// Each column is an independent final. Practice uses complementary starts
+// from the two samples, never a two-start group on its own.
+function pairsReport(
+  dir,
+  state,
+  before,
+  after,
+  final,
+  entries,
+  warning,
+  track,
+  checks,
+) {
+  const labels = Object.fromEntries(
+    authors(state).map((s, i) => [s, entries[i].alias]),
+  )
+  const sideNames = ["a", "b"].map((m) => {
+    const aliases = pairs.map((pair) => labels[pair[m === "a" ? 0 : 1]])
+    const short = aliases[0].replace(/ 1$/, "")
+    return aliases[1] === short + " 2" ? short : aliases.join(" + ")
+  })
+  const groups = pairs.map(([a]) => final.filter((r) => r.a === a))
+  const table = sideNames.map((name, i) => {
+    const scores = groups.map((g) => score(g, i === 1))
+    const points = scores.every(Boolean)
+      ? scores[0].points + scores[1].points
+      : null
+    return [
+      name,
+      ...scores.map(tally),
+      points === null ? "—" : `<b>${points}/8</b> · ${rate(total(scores))}`,
+    ]
+  })
+  const gameLists = groups
+    .map((rows, i) => {
+      const [a, b] = pairs[i].map((s) => labels[s])
+      const games = rows
+        .map(
+          (r) =>
+            `<div class="game">${link(r, condition(r) + " ↗")} <strong>${status(r)}</strong></div>`,
+        )
+        .join("")
+      return `<section><small>PAIR ${i + 1}</small><h3>${a} vs ${b}</h3>${games}</section>`
+    })
+    .join("")
+  const practice = []
+  const valid = new Set()
+  for (const [i, m] of ["a", "b"].entries()) {
+    for (const rival of ["cautious", "pincer"]) {
+      const first = practiceScore(before, "initial", m, rival)
+      const last = practiceScore(after, "revision", m, rival)
+      if (first && last) valid.add(m + rival)
+      practice.push([
+        sideNames[i],
+        rival === "cautious" ? "Cautious" : "Pincer",
+        tally(first),
+        tally(last),
+        delta(first?.points ?? null, last?.points ?? null),
+      ])
+    }
+  }
+  const result = (row) =>
+    link(
+      row,
+      status(row) +
+        (row.status === "ok" ? " · " + row.practice.phases.at(-1).own : ""),
+    )
+  const comparisons = authors(state)
+    .map((seat) => {
+      const rows = before.filter((r) => r.a === seat)
+      const starts = rows.map((r) => {
+        const revised = after.find((t) => t.group === r.group)
+        return [
+          r.b === "pincer" ? "Pincer" : "Cautious",
+          condition(r),
+          result(r),
+          result(revised),
+        ]
+      })
+      const changed = rows.filter((r) => valid.has(r.a[0] + r.b))
+      return `<section><h3>${labels[seat]}</h3>${firstChange(changed, after, labels[seat])}
+      <details><summary>Compare all four starts</summary>${grid(["Against", "Start", "Initial", "Revised"], starts)}</details></section>`
+    })
+    .join("")
+  const endings = groups
+    .map((rows, i) =>
+      score(rows) ? comeback(rows, ...pairs[i].map((s) => labels[s])) : "",
+    )
+    .join("")
+  const clips = groups
+    .map((rows) => (score(rows) ? highlight(rows) : ""))
+    .join("")
+  const body = `<p>Smoke · Two independent pairs · Structured orders · Stone cover</p>
+ <p>${entries.slice(0, 2).map(byline).join(" &nbsp; / &nbsp; ")}<br>${track} Two samples on one known board cannot establish a model ranking.</p>
+ ${warning}
+ <h2>Final exhibition</h2>
+ ${grid(["Entries", "Pair 1", "Pair 2", "Combined"], table)}
+ <p>W–D–L · Win 1, draw ½, loss 0. Both pairs count equally. Each link gives the first entrant’s side, initial initiative and result.</p>
+ <div class="columns">${gameLists}</div>
+ ${groups.every((g) => score(g)) ? lossTable(final, ...sideNames) : ""}
+ ${endings}
+ ${clips ? '<h2>Watch the finals</h2><div class="columns">' + clips + "</div>" : ""}
+ <h2>Did practice results improve?</h2>
+ <p>Each row combines four matched starts. Pair 1 practiced as Blue first and Orange second. Pair 2 took the complementary starts. Each entrant faced both opponents under the same conditions before and after revision.</p>
+ ${grid(["Entries", "Opponent", "Initial", "Revised", "Δ pt"], practice)}
+ <h2>Compare the decisions</h2>
+ <p>Follow a linked Action to see the first different choice in a Match, initial on the left and revised on the right. Expand a comparison for every outcome and the number of ACTIVE Soldiers at the end. Each sample had different practice starts.</p>
+ <div class="columns">${comparisons}</div>
+ <h2>Run record</h2>
+ <p>${[...before, ...after, ...final].filter((r) => r.view).length}/40 recorded · ${Math.round(state.elapsed / 1000)} s of 2,700 s · Unscored repeats (initial / final) · ${checks.join(" / ")}.</p>
+ <small>Brief ${pairsBrief} · TypeScript · v1.4 rules · runtime ABI v1.19</small>`
+  const path = dir + "/report/"
+  writeFileSync(
+    path + "watch.html",
+    viewer([...final, ...before, ...after], pairsBrief),
+  )
+  writeFileSync(
+    path + "index.html",
+    html(sideNames.join(" vs "), body, pairsBrief),
+  )
   console.table(
     table.map((row) => row.map((cell) => cell.replace(/<\/?b>/g, ""))),
   )

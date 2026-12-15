@@ -149,7 +149,7 @@ export function load(dir, live = true) {
         dir + (state.revision ? "/private/issued/" : "/feedback/") + seat + "/"
       assert.equal(
         state.paired
-          ? hash(read(path + "results.json"))
+          ? hash(readFileSync(path + "results.json", "utf8"))
           : hash({
               "watch.html": readFileSync(path + "watch.html", "utf8"),
               "results.json": read(path + "results.json"),
