@@ -1,3 +1,4 @@
+import { workshopTemplateSource } from "@cowards/persistence/workshop"
 import { createDatabasePool } from "@cowards/persistence/db"
 import { checkWorkshopDatabase } from "@cowards/persistence/local-workshop"
 import { randomUUID } from "node:crypto"
@@ -104,7 +105,7 @@ for (const scenario of [
       const source =
         fresh || failure || contact || structured || stone
           ? draft + "\n// " + marker
-          : draft.replace(
+          : workshopTemplateSource.replace(
               "input.soldierMemory",
               JSON.stringify({ secret: marker }),
             )
@@ -212,9 +213,10 @@ for (const scenario of [
           await expect(jump).toHaveAttribute("aria-pressed", "true")
         }
         await page.getByRole("button", { name: "See before" }).click()
-        await expect(page.locator(".replay-reading")).toContainText(
-          "The attacker can face any direction",
-        )
+        const reading = page.locator(".replay-reading")
+        await expect(reading).toContainText("Whose back is exposed?")
+        await reading.getByRole("button", { name: "Show result" }).click()
+        await expect(reading).toContainText("stood directly behind")
       }
     },
   )
@@ -237,11 +239,12 @@ test("Practice series survives reload and opens a mirrored Match from the full s
     exact: true,
   })
   const marker = "private-series-" + randomUUID()
-  const draft = await editor.inputValue()
-  const source = draft + "\n// " + marker
+  // Use a known Action for the exact per-player totals below. The editable
+  // Cautious starter now chooses MOVE or TURN and never selects TURN_TO_STONE.
+  const source = workshopTemplateSource + "\n// " + marker
   await editor.fill(source)
   await expect(editor).toHaveValue(source)
-  await page.getByLabel("Revision label").fill("Cautious practice")
+  await page.getByLabel("Revision label").fill("Deliberate STONE")
   await page.getByRole("button", { name: "Validate source" }).click()
   await expect(
     page.getByText("Ready to submit", { exact: true }).first(),
