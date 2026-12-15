@@ -1820,17 +1820,24 @@ textarea.workshop-source {
 
   .site-header[data-local="true"] .site-nav {
     gap: 0;
+    flex-wrap: nowrap;
     border-top: 1px solid var(--border);
   }
 
   .site-header[data-local="true"] .site-nav a {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     display: grid;
     place-items: center;
     min-height: 44px;
     min-width: 44px;
-    padding: 0 3px;
+    padding: 0;
     font-size: clamp(12px, 3.5vw, 14px);
+  }
+
+  @media (max-width: 359px) {
+    .site-header[data-local="true"] .site-nav a {
+      font-family: Arial, sans-serif;
+    }
   }
 
   .app-page {
