@@ -81,7 +81,10 @@ try {
     const links = await page
       .locator(feedback ? "td a" : ".game a")
       .evaluateAll((links) => links.map((el) => el.href))
-    assert.equal(new Set(links).size, state.calibration ? 48 : 8)
+    assert.equal(
+      new Set(links).size,
+      state.counter ? 32 : state.calibration ? 48 : 8,
+    )
     if (state.paired) {
       const practice = await page
         .locator("details td a")
@@ -97,6 +100,68 @@ try {
     const clips = await page
       .locator("article a, .contrasts a, main > p a[href^='watch.html#']")
       .evaluateAll((links) => links.map((el) => el.href))
+    if (state.counter) {
+      await page.locator("#def").selectOption("1")
+      await page.locator("#moment").selectOption("ending")
+      await page.reload()
+      assert.equal(await page.locator("#def").inputValue(), "1")
+      assert.equal(await page.locator("#moment").inputValue(), "ending")
+      await page.goto(url)
+      await page.reload()
+      const all = await page.evaluate(() => {
+        const links = new Set()
+        for (const pair of el("pair").options)
+          for (const defender of el("def").options)
+            for (const slot of el("slot").options)
+              for (const moment of el("moment").options) {
+                for (const option of [pair, defender, slot, moment])
+                  option.selected = true
+                display()
+                if (document.documentElement.scrollWidth > innerWidth)
+                  throw Error("Comparison overflow")
+                for (const a of document.querySelectorAll("article a"))
+                  links.add(a.href)
+                for (const [i, index] of pair.value.split(",").entries()) {
+                  const m = data[index][defender.value][slot.value]
+                  const shot = m[moment.value]
+                  const panel = el("snapshots").children[i]
+                  const canvas = panel.querySelector("canvas")
+                  if (!shot) {
+                    if (canvas || moment.value === "ending")
+                      throw Error("Unexpected board")
+                    continue
+                  }
+                  if (
+                    panel.querySelector("a").getAttribute("href") !== shot.href
+                  )
+                    throw Error("Wrong comparison target")
+                  const ctx = canvas.getContext("2d")
+                  const edge = Math.round(
+                    432 - 864 / (12 - 2 * Math.min(shot.inset, 3)),
+                  )
+                  if (ctx.getImageData(432, edge, 1, 1).data[0] !== 255)
+                    throw Error("Missing comparison outline")
+                  const cells = new Set()
+                  for (const piece of shot.pieces) {
+                    if (piece < 0) continue
+                    const cell = Math.floor(piece / 5)
+                    const x = cell % 12,
+                      y = Math.floor(cell / 12)
+                    if (
+                      cells.has(cell) ||
+                      Math.min(x, y, 11 - x, 11 - y) < shot.inset
+                    )
+                      throw Error("Invalid comparison position")
+                    cells.add(cell)
+                  }
+                }
+              }
+        return [...links]
+      })
+      await page.reload()
+      clips.splice(0, clips.length, ...all)
+      assert(clips.length >= 32)
+    }
     if (!feedback) {
       if (!state.calibration || (await page.locator("article").count()))
         assert(clips.length >= 3)
@@ -153,7 +218,7 @@ try {
         return cells
       })
       const row =
-        state.paired || state.calibration
+        state.paired || state.calibration || state.counter
           ? pairMatrix("final")[0]
           : matrix("final")[i]
       assert.deepEqual(

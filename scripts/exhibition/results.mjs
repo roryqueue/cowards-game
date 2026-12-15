@@ -99,7 +99,7 @@ function project(row, replay, names) {
   const { stage, a, arena, slot, arenaVariant } = row
   const events = replay.projection.events
   const key = [
-    stage === "calibration"
+    stage === "calibration" || stage === "counter"
       ? row.b
       : rivalIds(true).includes(row.b)
         ? stage + row.b
@@ -152,7 +152,7 @@ function project(row, replay, names) {
     actions,
     summary,
     practice: practiceEvidence(replay, side),
-    ...(["final", "calibration"].includes(stage)
+    ...(["final", "calibration", "counter"].includes(stage)
       ? { rival: practiceEvidence(replay, side === "top" ? "bottom" : "top") }
       : {}),
   }
