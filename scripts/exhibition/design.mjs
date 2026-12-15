@@ -21,6 +21,9 @@ import {
 export const hash = (value) => digest(JSON.stringify(value))
 export const seats = ["alpha", "beta"]
 export const limit = 45 * 60_000
+export const counterLimit = 30 * 60_000
+export const stageLimit = (stage) =>
+  stage === "counter" ? counterLimit : limit
 export const opponent = trainedStrategy("cautious")
 export const settings = modes.E
 export const legacyBrief = "2.4.1"
@@ -261,7 +264,7 @@ export function fixture(seat, stage) {
 }
 
 export function repeatKeys(state) {
-  if (state.calibration) return state.repeats
+  if (state.calibration || state.counter) return state.repeats
   return protocol(
     state.roster ? calibratedBrief : state.paired ? pairsBrief : brief,
     state.roster,

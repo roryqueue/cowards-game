@@ -10,13 +10,16 @@ import {
 import { validatePracticeSource } from "../../apps/runtime-service/src/local-provider.ts"
 import { read, write, sourcePath, load } from "./session.mjs"
 import { rawPath, rawBytes, verify } from "./evidence.mjs"
-import { rivals, limit, repeatKeys } from "./design.mjs"
+import { rivals, stageLimit, repeatKeys } from "./design.mjs"
 
 const [dir, stage, key] = process.argv.slice(2)
+const limit = stageLimit(stage)
 const state =
-  stage === "calibration"
-    ? (await import("./calibration.mjs")).loadCalibration(dir)
-    : load(dir)
+  stage === "counter"
+    ? (await import("./counter.mjs")).loadCounter(dir)
+    : stage === "calibration"
+      ? (await import("./calibration.mjs")).loadCalibration(dir)
+      : load(dir)
 const repeat = key.startsWith("repeat-")
 const id = repeat ? key.slice(7) : key
 assert(
@@ -30,7 +33,9 @@ const { match } = row
 function entrant(seat, id) {
   const source = state.roster?.[seat]
     ? readFileSync(dir + "/private/" + seat + ".ts", "utf8")
-    : ((stage === "calibration" ? undefined : rivals(state.paired)[seat]) ??
+    : ((stage === "calibration" || stage === "counter"
+        ? undefined
+        : rivals(state.paired)[seat]) ??
       readFileSync(sourcePath(dir, seat, stage), "utf8"))
   const checked = validatePracticeSource({
     source,
