@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
+import { practiceEvidence } from "./feedback.mjs"
 import { game } from "../balance/arenas/frames.mjs"
 import { studySprites } from "../balance/arenas/sprites.mjs"
 import { matrix, protocol, soldiers } from "./design.mjs"
@@ -81,7 +82,14 @@ function project(row, replay, names) {
     backstabsTaken: count("SOLDIER_STONED", "BACKSTAB"),
     noAdvance: count("SOLDIER_STONED", "NO_ADVANCE"),
   }
-  return { view, actions, summary }
+  return {
+    view,
+    actions,
+    summary,
+    ...(stage === "initial"
+      ? { practice: practiceEvidence(replay, side) }
+      : {}),
+  }
 }
 export function results(dir, state, stage) {
   const manifest = stage === "final" ? "revision" : stage

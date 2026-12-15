@@ -1,3 +1,4 @@
+import { practiceEvidence, authorPacket } from "./feedback.mjs"
 // Local tests use a disposable directory and the already-installed Docker images.
 // None of these tests launches a Match.
 import assert from "node:assert/strict"
@@ -256,3 +257,90 @@ test(
     assert.throws(() => load(dir, false), /Changed submission/)
   },
 )
+
+test("packet counts first ACTIVE exits and separates Pushes, including blocked attempts", () => {
+  const events = []
+  function add(type, payload = {}, phaseNumber = 1, roundNumber = 1) {
+    events.push({
+      type,
+      payload,
+      sequence: events.length,
+      context: { phaseNumber, roundNumber },
+    })
+  }
+  const soldierId = "bottom-soldier-1"
+  add("MATCH_STARTED")
+  add("ROUND_STARTED")
+  add("ACTION_EMITTED", {
+    soldierId,
+    action: { type: "MOVE", direction: "LEFT" },
+  })
+  add("PUSH_BLOCKED", { soldierId, targetSoldierId: "top-soldier-5" })
+  add("PUSH_RESOLVED", {
+    soldierId: "bottom-soldier-2",
+    targetSoldierId: "top-soldier-5",
+  })
+  add("PUSH_BLOCKED", { soldierId: "top-soldier-3" })
+  add("SOLDIER_STONED", { soldierId, reason: "BACKSTAB" })
+  add("SOLDIER_FELL", { soldierId, reason: "BOARD_CONTRACTION" }, 1, 4)
+  add(
+    "SOLDIER_FELL",
+    { soldierId: "bottom-soldier-2", reason: "BOARD_CONTRACTION" },
+    1,
+    4,
+  )
+  add("ROUND_STARTED", {}, 2)
+  add("MATCH_ENDED", {}, 2)
+  const states = events.map((e, i) => ({
+    board: {
+      bounds: { minX: 0, maxX: 11 },
+      soldiers: soldiers.filter((s, j) => i < 9 || j >= 2),
+      terrainStones: [],
+    },
+  }))
+  const replay = { mode: "public", projection: { events }, states }
+  const summary = practiceEvidence(replay, "bottom")
+  assert.equal(summary.losses.backstab, 1)
+  assert.equal(summary.losses.contraction, 1)
+  assert.deepEqual(summary.pushes, { successful: 1, blocked: 1 })
+  assert.deepEqual(summary.phases, [
+    { phase: 1, own: 6, opponent: 8 },
+    { phase: 2, own: 6, opponent: 8 },
+  ])
+  assert.throws(() => practiceEvidence({ ...replay, mode: "owner" }, "bottom"))
+})
+
+test("both packets use identical caps and exclude the other author, private fields and final results", () => {
+  const rows = initial.map((row) => ({
+    ...row,
+    result: "L",
+    view: { frames: ["private-marker"] },
+    status: "ok",
+    violations: [],
+    practice: {
+      losses: {},
+      pushes: {},
+      phases: [],
+      moments: [{ event: 2 }, { event: 3 }, { event: 4 }],
+    },
+  }))
+  for (const seat of seats) {
+    const own = rows.filter((r) => r.a === seat)
+    const packet = authorPacket(own)
+    assert.equal(packet.starts.length, 8)
+    assert.equal(new Set(packet.exchanges.map((e) => e.start)).size, 3)
+    assert.deepEqual(packet, authorPacket(own))
+    assert.doesNotMatch(
+      JSON.stringify(packet),
+      /private-marker|alpha|beta|revision|objective|memory|awareness|source/i,
+    )
+    assert.throws(() => authorPacket(own.slice(1)))
+    assert.throws(() => authorPacket([...own.slice(1), own[2]]))
+    assert.throws(() =>
+      authorPacket([...own.slice(1), { ...own[0], stage: "final" }]),
+    )
+    assert.throws(() =>
+      authorPacket([...own.slice(1), rows.find((r) => r.a !== seat)]),
+    )
+  }
+})

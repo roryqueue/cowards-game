@@ -102,6 +102,12 @@ export function load(dir, live = true) {
   for (const stage of ["initial", "revision"])
     for (const [seat, entry] of Object.entries(state.entries[stage])) {
       assert(seats.includes(seat))
+      if (entry.noteHash)
+        assert.equal(
+          digest(readFileSync(dir + "/private/" + seat + "/" + stage + ".txt")),
+          entry.noteHash,
+          "Changed private note",
+        )
       assert.equal(
         digest(readFileSync(sourcePath(dir, seat, stage))),
         entry.sha,
@@ -180,7 +186,7 @@ export function metadata(meta, kind) {
     provenance: kind === "fixtures" ? "scripted" : "self-reported",
   }
 }
-export function submit(dir, state, stage, seat, file, info) {
+export function submit(dir, state, stage, seat, file, info, notePath) {
   assert(["initial", "revision"].includes(stage) && seats.includes(seat))
   const { kind, brief: version } = read(dir + "/protocol.json")
   assert(
@@ -212,6 +218,15 @@ export function submit(dir, state, stage, seat, file, info) {
       assert.equal(meta.track, initial.track)
   }
   const record = { ...meta, sha: digest(source) }
+  let note
+  if (notePath) {
+    assert(
+      file && statSync(notePath).isFile() && statSync(notePath).size <= 4096,
+      "Invalid private note",
+    )
+    note = readFileSync(notePath)
+    record.noteHash = digest(note)
+  }
   const old = state.entries[stage][seat]
   if (old) {
     assert.equal(hash(record), old.receipt, "Submission already consumed")
@@ -219,6 +234,7 @@ export function submit(dir, state, stage, seat, file, info) {
   }
   assert(!state.stop && !state[stage], "Session closed")
   write(sourcePath(dir, seat, stage), source)
+  if (note) write(dir + "/private/" + seat + "/" + stage + ".txt", note)
   const entry = { ...record, receipt: hash(record), status: "system failure" }
   state.entries[stage][seat] = entry
   try {

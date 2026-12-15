@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { ensure, save, write } from "./session.mjs"
-import { hash, seats } from "./design.mjs"
+import { authorPacket } from "./feedback.mjs"
+import { legacyBrief, hash, seats } from "./design.mjs"
 import {
   results,
   viewer,
@@ -43,18 +44,21 @@ export function feedback(dir, state) {
     const entry = state.entries.initial[seat]
     const path = dir + "/feedback/" + seat
     ensure(path)
+    const legacy = entry.brief === legacyBrief
     const files = {
       "watch.html": viewer(rows),
-      "results.json": rows.map((r) => ({
-        arena: r.arena,
-        start: condition(r),
-        outcome: status(r),
-        ...r.summary,
-        replay: "watch.html#" + r.view.key + "@0",
-      })),
+      "results.json": legacy
+        ? rows.map((r) => ({
+            arena: r.arena,
+            start: condition(r),
+            outcome: status(r),
+            ...r.summary,
+            replay: "watch.html#" + r.view.key + "@0",
+          }))
+        : authorPacket(rows),
       "index.html": html(
         entry.alias + " · Practice",
-        `<p>${entry.track} · Against trained Cautious, Structured orders and Stone cover. Your side and initial initiative are listed first. Review your own eight starts and return one complete revision under the original brief.</p><p>P / B / N counts your successful Pushes, Backstabs suffered and no-Advance losses. Scores show W–D–L and points. Any violation excludes its group.</p>` +
+        `<p>${entry.track} · Against trained Cautious, Structured orders and Stone cover. Your side and initial initiative are listed first. ${legacy ? "Review your own eight starts and return one complete revision under the original brief." : 'Send the author only <a href="results.json">the JSON packet</a>. The replay links below are for the operator.'}</p><p>P / B / N counts your successful Pushes, Backstabs suffered and no-Advance losses. Scores show W–D–L and points. Any violation excludes its group.</p>` +
           arenas
             .map((arena) => {
               const set = group(rows, arena)
@@ -296,8 +300,9 @@ export function report(dir, state) {
     seats
       .map((seat, i) => exchange(before, after, seat, entries[i].alias))
       .join("")
+  const version = entries.find((e) => e.brief)?.brief ?? "—"
   const body = `<p>${track} Two known development arenas. One pair cannot establish a general ranking.</p>
- <p>${entries.map((e) => e.alias + " · " + e.track).join(" &nbsp; / &nbsp; ")}<br>Structured orders · Stone cover · TypeScript · Brief 2.4.1</p>
+ <p>${entries.map((e) => e.alias + " · " + e.track).join(" &nbsp; / &nbsp; ")}<br>Structured orders · Stone cover · TypeScript · Brief ${version}</p>
  ${warning}
  <h2>Final exhibition</h2>
  ${grid(["Finalist", "Smoke", "Standard Cross", "Share"], table)}
