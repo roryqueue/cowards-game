@@ -285,7 +285,7 @@ describe("candidate-only approved lifecycle repairs", () => {
           expectedViolation ? "RUNTIME_VIOLATION" : "STRATEGY_EVALUATED",
         ])
         expect(resumed.machine.state.players[0].strategyMemory).toEqual(
-          expectedViolation ? {} : { case: "retained-prefix" },
+          expectedViolation ? null : { case: "retained-prefix" },
         )
       })
     },

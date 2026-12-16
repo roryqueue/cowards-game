@@ -15,7 +15,7 @@ export const createScenarioSoldier = (
   position: { x: 5, y: 5 },
   facing: "UP",
   lastSuccessfulMoveDirection: null,
-  soldierMemory: {},
+  soldierMemory: null,
   ...overrides,
 })
 

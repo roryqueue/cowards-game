@@ -85,6 +85,13 @@ describe("replay package integration", () => {
       },
     })
     if (!recorded.ok) throw new Error(recorded.failure.code)
+    if (execution.kind !== "completed") throw new Error("Match failed")
+    const { initialState } = execution.recorderMaterial
+    expect(initialState.players.map((p) => p.strategyMemory)).toEqual([
+      null,
+      null,
+    ])
+    for (const s of initialState.soldiers) expect(s.soldierMemory).toBeNull()
     const { chronicle, finalState } = recorded
     const chronicleWithIntegrity = {
       ...chronicle,
@@ -151,6 +158,7 @@ describe("replay package integration", () => {
     expect(publicProjection.events.map((event) => event.type)).toContain(
       "AWARENESS_GRID_OBSERVED",
     )
+    expect(publicSerialized).not.toMatch(/"(strategyMemory|soldierMemory)"/)
     expect(publicSerialized).not.toContain(PRIVATE_STRATEGY_MEMORY_MARKER)
     expect(publicSerialized).not.toContain(PRIVATE_SOLDIER_MEMORY_MARKER)
     expect(publicSerialized).not.toContain(PRIVATE_OBJECTIVE_PAYLOAD_MARKER)

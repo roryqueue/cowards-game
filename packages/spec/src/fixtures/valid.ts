@@ -57,7 +57,7 @@ const createStartingSoldiers = (
       position,
       facing,
       lastSuccessfulMoveDirection: null,
-      soldierMemory: {},
+      soldierMemory: null,
     }),
   )
 
@@ -120,7 +120,7 @@ export const standardStrategyInput: StrategyInput = StrategyInputSchema.parse({
   },
   mySoldiers: bottomSoldiers.map(toSnapshot),
   enemySoldiers: topSoldiers.map(toSnapshot),
-  strategyMemory: {},
+  strategyMemory: null,
 }) as StrategyInput
 
 export const standardSoldierBrainInput: SoldierBrainInput =
@@ -133,7 +133,7 @@ export const standardSoldierBrainInput: SoldierBrainInput =
     maxCycles: MAX_ACTIVATION_CYCLES,
     hasAdvancedThisActivation: false,
     objective: { role: "advance" },
-    soldierMemory: {},
+    soldierMemory: null,
   }) as SoldierBrainInput
 
 export const blockedMovementScenario = {

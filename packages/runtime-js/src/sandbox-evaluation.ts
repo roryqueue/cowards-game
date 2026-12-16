@@ -565,7 +565,7 @@ const runtimeInput = {
     },
   ],
   enemySoldiers: [],
-  strategyMemory: {},
+  strategyMemory: null,
 }
 
 const soldierBrainInput = {
@@ -580,7 +580,7 @@ const soldierBrainInput = {
   awarenessGrid: { cells: [] },
   cycleIndex: 0,
   maxCycles: 12,
-  soldierMemory: {},
+  soldierMemory: null,
 }
 
 const specAdapter = (id: StrategyRuntimeAdapterId) =>

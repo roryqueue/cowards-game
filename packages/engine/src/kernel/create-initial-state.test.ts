@@ -94,15 +94,11 @@ describe("candidate initial-state constant and clone ownership", () => {
     expect(first.terrainStones).not.toBe(first.arenaVariant.terrainStones)
     expect(first.players).not.toBe(second.players)
     expect(first.players[0]).not.toBe(second.players[0])
-    expect(first.players[0].strategyMemory).not.toBe(
-      second.players[0].strategyMemory,
-    )
+    for (const entry of first.players) expect(entry.strategyMemory).toBeNull()
     expect(first.soldiers).not.toBe(second.soldiers)
     expect(first.soldiers[0]).not.toBe(second.soldiers[0])
     expect(first.soldiers[0]?.position).not.toBe(second.soldiers[0]?.position)
-    expect(first.soldiers[0]?.soldierMemory).not.toBe(
-      second.soldiers[0]?.soldierMemory,
-    )
+    for (const entry of first.soldiers) expect(entry.soldierMemory).toBeNull()
   })
 
   it("isolates later states, fixtures, and authority hashes from first-state mutation", () => {

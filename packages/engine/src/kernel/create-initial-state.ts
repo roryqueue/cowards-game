@@ -80,7 +80,7 @@ const createPlayer = (
   id,
   side,
   strategyRevisionId,
-  strategyMemory: {},
+  strategyMemory: null,
 })
 
 const createStartingSoldiers = (
@@ -96,7 +96,7 @@ const createStartingSoldiers = (
     position: clonePosition(position),
     facing,
     lastSuccessfulMoveDirection: null,
-    soldierMemory: {},
+    soldierMemory: null,
   }))
 
 export const createCandidateInitialGameState = (

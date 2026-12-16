@@ -1070,14 +1070,15 @@ const projectionAsState = (
   versionedInitialInitiativePlayerId?: string | undefined,
 ): CanonicalSemanticGameState | undefined => {
   if (!isRecord(projection)) return undefined
+  // Public snapshots omit private memory. Supply inert placeholders for shape validation only.
   const players = Array.isArray(projection.players)
     ? projection.players.map((player) =>
-        isRecord(player) ? { ...player, strategyMemory: {} } : player,
+        isRecord(player) ? { ...player, strategyMemory: null } : player,
       )
     : projection.players
   const soldiers = Array.isArray(projection.soldiers)
     ? projection.soldiers.map((soldier) =>
-        isRecord(soldier) ? { ...soldier, soldierMemory: {} } : soldier,
+        isRecord(soldier) ? { ...soldier, soldierMemory: null } : soldier,
       )
     : projection.soldiers
   const current = {

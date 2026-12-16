@@ -105,10 +105,20 @@ for (const scenario of [
       const source =
         fresh || failure || contact || structured || stone
           ? draft + "\n// " + marker
-          : workshopTemplateSource.replace(
-              "input.soldierMemory",
-              JSON.stringify({ secret: marker }),
-            )
+          : `export default {
+              selectActivations(input) {
+                const opening = input.phaseNumber === 1 && input.roundNumber === 1
+                if (input.strategyMemory !== (opening ? null : "${marker}")) throw new Error("Commander memory")
+                return { activationOrders: [], strategyMemory: "${marker}" }
+              },
+              soldierBrain(input) {
+                if (input.soldierMemory !== (input.cycleIndex === 0 ? null : false)) throw new Error("Soldier memory")
+                const action = input.cycleIndex === 0
+                  ? { type: "TURN", direction: input.self.facing }
+                  : { type: "TURN_TO_STONE" }
+                return { action, soldierMemory: input.cycleIndex === 0 ? false : "${marker}" }
+              }
+            }`
       expect(source).toContain(marker)
       await editor.fill(source)
       await page.getByRole("button", { name: "Validate source" }).click()

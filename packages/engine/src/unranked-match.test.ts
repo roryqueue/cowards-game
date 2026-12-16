@@ -1,6 +1,7 @@
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
   parseRetainedSelection,
+  type SoldierBrainInput,
   type StrategyResult,
 } from "@cowards/spec"
 import { describe, expect, it } from "vitest"
@@ -336,7 +337,9 @@ describe("Structured orders", () => {
               expect((i.objective as typeof point).targetX).toBe(0)
               ;(i.objective as typeof point).targetX = 77
             }
-            expect(i.soldierMemory).not.toHaveProperty("secret")
+            expect(i.soldierMemory).toEqual(
+              i.cycleIndex === 0 ? null : { cycle: 1 },
+            )
             return {
               ok: true,
               value: {
@@ -359,5 +362,167 @@ describe("Structured orders", () => {
       expect(
         first.result.events.some((e) => e.type === "RUNTIME_VIOLATION"),
       ).toBe(false)
+  })
+})
+
+describe("Match memory", () => {
+  const smoke = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
+    (a) => a.id === "arena:smoke:v1",
+  )!
+  // Advance, then attempt an immediate reversal to close the slot early.
+  const advanceAndStop = ({ self, cycleIndex }: SoldierBrainInput) => {
+    const reverse = self.facing === "UP" ? "DOWN" : "UP"
+    return {
+      type: "MOVE",
+      direction: cycleIndex === 0 ? self.facing! : reverse,
+    } as const
+  }
+
+  it("remembers Astra's starting side and each Soldier's last call independently, even after contraction", () => {
+    function play(matchId: string) {
+      const sides = new Map<string, unknown[]>()
+      const calls = new Map<string, unknown[]>()
+      const result = runUnrankedMatchV119({
+        ...input,
+        matchId,
+        arenaVariant: smoke,
+        runtime: {
+          selectActivations(i) {
+            const first = i.mySoldiers[0]!
+            const history = sides.get(first.ownerPlayerId) ?? []
+            history.push(i.strategyMemory)
+            sides.set(first.ownerPlayerId, history)
+            // A truthy {} used to bypass the opening side calculation.
+            const side =
+              i.strategyMemory ?? (first.position!.y === 11 ? "bottom" : "top")
+            const start = [0, 1, 3, 6][i.roundNumber - 1]!
+            const roster = [
+              ...i.mySoldiers.slice(start),
+              ...i.mySoldiers.slice(0, start),
+            ]
+            return {
+              ok: true,
+              value: {
+                activationOrders: roster
+                  .filter((s) => s.status === "ACTIVE")
+                  .slice(0, i.activationCount)
+                  .map((s) => ({ soldierId: s.id, objective: i.phaseNumber })),
+                strategyMemory: side,
+              },
+            }
+          },
+          runSoldierBrain(i) {
+            const history = calls.get(i.self.id) ?? []
+            history.push(i.soldierMemory)
+            calls.set(i.self.id, history)
+            return {
+              ok: true,
+              value: {
+                action:
+                  i.objective !== 1
+                    ? { type: "TURN_TO_STONE" }
+                    : advanceAndStop(i),
+                soldierMemory: [i.self.id, history.length],
+              },
+            }
+          },
+        },
+      })
+      expect(result.kind).toBe("completed")
+      for (const side of ["bottom", "top"]) {
+        const history = sides.get(side)!
+        expect(history.length).toBeGreaterThan(4)
+        expect(history).toEqual([null, ...Array(history.length - 1).fill(side)])
+        for (let n = 1; n <= 8; n++) {
+          const id = side + "-soldier-" + n
+          const seen = calls.get(id)!
+          // All eight Advance in Phase 1. The first two activate twice.
+          expect(seen.length).toBeGreaterThanOrEqual(n <= 2 ? 5 : 2)
+          expect(seen).toEqual(seen.map((_, k) => (k === 0 ? null : [id, k])))
+        }
+      }
+    }
+    play("memory-a")
+    play("memory-b")
+  })
+
+  it("discards invalid memory updates without replacing the last accepted value", () => {
+    const run = runUnrankedMatchV119({
+      ...input,
+      runtime: {
+        selectActivations(i) {
+          return {
+            ok: true,
+            value:
+              i.roundNumber === 1
+                ? { activationOrders: [], strategyMemory: false }
+                : {
+                    activationOrders: [{ soldierId: "absent" }],
+                    strategyMemory: null,
+                  },
+          }
+        },
+        runSoldierBrain(i) {
+          return {
+            ok: true,
+            value: {
+              action: { type: "TURN", direction: i.self.facing! },
+              soldierMemory: i.cycleIndex === 0 ? 0 : "x".repeat(2049),
+            },
+          }
+        },
+      },
+    })
+    if (run.kind !== "completed") throw new Error("Match failed")
+    expect(run.result.events.some((e) => e.type === "RUNTIME_VIOLATION")).toBe(
+      true,
+    )
+    expect(run.result.state.players.map((p) => p.strategyMemory)).toEqual([
+      false,
+      false,
+    ])
+    expect(run.result.state.soldiers[0]!.soldierMemory).toBe(0)
+  })
+
+  it("replaces both fields with exact JSON values, including an explicit clear", () => {
+    const values = [false, 0, "", {}, [], null, "again"]
+    const received: unknown[] = []
+    const soldier: unknown[] = []
+    const result = runUnrankedMatchV119({
+      ...input,
+      arenaVariant: smoke,
+      runtime: {
+        selectActivations(i) {
+          if (i.mySoldiers[0]!.ownerPlayerId === "bottom")
+            received.push(i.strategyMemory)
+          return {
+            ok: true,
+            value: {
+              activationOrders: [],
+              strategyMemory:
+                values[(i.phaseNumber - 1) * 4 + i.roundNumber - 1] ?? null,
+            },
+          }
+        },
+        runSoldierBrain(i) {
+          if (i.self.id === "bottom-soldier-1") soldier.push(i.soldierMemory)
+          return {
+            ok: true,
+            value: {
+              action:
+                i.self.id === "bottom-soldier-1" &&
+                i.cycleIndex > 0 &&
+                i.cycleIndex < values.length
+                  ? { type: "TURN", direction: i.self.facing! }
+                  : advanceAndStop(i),
+              soldierMemory: values[i.cycleIndex] ?? null,
+            },
+          }
+        },
+      },
+    })
+    expect(result.kind).toBe("completed")
+    expect(received.slice(0, 8)).toEqual([null, ...values])
+    expect(soldier.slice(0, 8)).toEqual([null, ...values])
   })
 })

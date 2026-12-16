@@ -158,6 +158,12 @@ const stateWith = (
   return {
     ...created.state,
     versions: HISTORICAL_V1_4_VERSIONS,
+    // These frozen scenarios predate null initialization. Pin their input
+    // alongside the historical Soldier values above, independent of new Matches.
+    players: [
+      { ...created.state.players[0], strategyMemory: {} },
+      { ...created.state.players[1], strategyMemory: {} },
+    ],
     soldiers,
     ...overrides,
   }
