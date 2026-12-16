@@ -10,6 +10,8 @@ import { buildStrategyRevision } from "@cowards/runtime-js"
 import { openPracticeContainer } from "@cowards/runtime-js/worker"
 import {
   BOTTOM_STARTING_POSITIONS,
+  soloPracticeCondition,
+  PERSONAL_OPPONENT,
   CANONICAL_ARENA_CATALOG_V1_37,
   TOP_STARTING_POSITIONS,
   type Chronicle,
@@ -495,6 +497,112 @@ def soldier_brain(data):
     ).toThrow(/Practice/)
   }, 20000)
 
+  it.runIf(docker)(
+    "reconstructs every solo opening with a preset and a personal mirror on both arenas",
+    () => {
+      const checked = validatePracticeSource({
+        sourceFormat: "typescript",
+        source,
+        includePrivateArtifact: true,
+      })
+      if (!checked.ok) throw Error("Fixture failed validation")
+      const author = {
+        ...checked,
+        source,
+        id: "strategy-revision:workshop:typescript:" + "a".repeat(64),
+      }
+      for (const {
+        id,
+        name,
+        terrainStones,
+        initialBounds,
+      } of CANONICAL_ARENA_CATALOG_V1_37.arenas.filter((a) =>
+        ["arena:smoke:v1", "arena:standard-cross:v1"].includes(a.id),
+      )) {
+        const arenaVariant = { id, name, terrainStones, initialBounds }
+        for (const opponent of [match.topPlayerId, PERSONAL_OPPONENT]) {
+          const rival = opponent === PERSONAL_OPPONENT ? author : top
+          for (const side of ["bottom", "top"] as const)
+            for (const order of ["first", "second"] as const) {
+              const { seed, ordinal } = soloPracticeCondition(side, order)
+              const blue = side === "bottom"
+              const seats = {
+                bottomPlayerId: blue ? match.bottomPlayerId : opponent,
+                topPlayerId: blue ? opponent : match.bottomPlayerId,
+              }
+              const strategies = blue
+                ? { bottom: author, top: rival }
+                : { bottom: rival, top: author }
+              const admitted = admitPractice({
+                ...request,
+                strategies,
+                match: {
+                  ...match,
+                  ...seats,
+                  seed,
+                  arenaVariant,
+                  bottomStrategyRevisionId: strategies.bottom.id,
+                  topStrategyRevisionId: strategies.top.id,
+                },
+              })
+              expect(admitted.match.candidateMatch?.conditionOrdinal).toBe(
+                ordinal,
+              )
+              const { chronicle, finalState } = executePractice(
+                verifyPractice(admitted),
+              )
+              expect(createReplay(chronicle).ok).toBe(true)
+              const visible = projectPublicChronicle(chronicle)
+              const first = order === "first" ? match.bottomPlayerId : opponent
+              expect(
+                visible.events.find((e) => e.type === "ACTION_EMITTED")?.context
+                  .actingPlayerId,
+              ).toBe(first)
+              expect(visible.reproducibility.strategyRevisionIds).toEqual([
+                strategies.bottom.id,
+                strategies.top.id,
+              ])
+              expect(visible.snapshots.at(-1)?.outcome).toEqual(
+                finalState.outcome,
+              )
+              expect(finalState.outcome?.type).toBe("WIN")
+              expect(JSON.stringify(visible)).not.toMatch(
+                /owner-only|strategyMemory|soldierMemory|objectivePayload/,
+              )
+              expectGeometry(visible, seats, arenaVariant)
+            }
+        }
+      }
+    },
+    240000,
+  )
+  it("admits identical revision IDs only for an exact personal mirror", () => {
+    const id = "strategy-revision:workshop:typescript:" + "b".repeat(64)
+    const revision = { ...bottom, id }
+    const mirror = {
+      ...request,
+      match: {
+        ...match,
+        topPlayerId: PERSONAL_OPPONENT,
+        bottomStrategyRevisionId: id,
+        topStrategyRevisionId: id,
+      },
+      strategies: { bottom: revision, top: revision },
+    }
+    expect(admitPractice(mirror).match.topStrategyRevisionId).toBe(id)
+    expect(() =>
+      admitPractice({
+        ...mirror,
+        strategies: { bottom: revision, top: { ...top, id } },
+      }),
+    ).toThrow()
+    expect(() =>
+      admitPractice({
+        ...mirror,
+        match: { ...mirror.match, topPlayerId: match.topPlayerId },
+      }),
+    ).toThrow()
+  })
   it("binds all 20 series positions to the scheduled opponent, side and initiative", () => {
     const identities = new Set<string>()
     for (let index = 0; index < 20; index++) {
@@ -532,7 +640,7 @@ def soldier_brain(data):
     expect(accepted.initialInitiativePlayerId).toBe(swapped.topPlayerId)
     expect(accepted.candidateMatch?.conditionOrdinal).toBe(2)
     expect(() =>
-      admitPractice({ ...args, match: { ...swapped, seed: match.seed } }),
+      admitPractice({ ...args, match: { ...swapped, seed: "invalid" } }),
     ).toThrow()
     expect(() =>
       admitPractice({
@@ -816,38 +924,49 @@ def soldier_brain(data):
       expect(
         visible.events.some((event) => event.type === "RUNTIME_VIOLATION"),
       ).toBe(false)
-      const board = visible.snapshots[0]!.board
-      expect(board.bounds).toEqual(arena.initialBounds)
-      expect(board.terrainStones).toEqual(arena.terrainStones)
-      for (const [player, starts, facing] of [
-        [input.match.bottomPlayerId, BOTTOM_STARTING_POSITIONS, "UP"],
-        [input.match.topPlayerId, TOP_STARTING_POSITIONS, "DOWN"],
-      ] as const) {
-        const soldiers = board.soldiers.filter(
-          (s) =>
-            s.ownerPlayerId === player &&
-            s.status === "ACTIVE" &&
-            s.facing === facing,
-        )
-        expect(soldiers).toHaveLength(starts.length)
-        expect(soldiers.map((s) => s.position)).toEqual(
-          expect.arrayContaining([...starts]),
-        )
-      }
-      for (const { board } of visible.snapshots) {
-        const { minX, maxX, minY, maxY } = board.bounds
-        for (const p of [
-          ...board.soldiers.map((s) => s.position),
-          ...board.terrainStones,
-        ]) {
-          if (!p) continue
-          expect(p.x).toBeGreaterThanOrEqual(minX)
-          expect(p.x).toBeLessThanOrEqual(maxX)
-          expect(p.y).toBeGreaterThanOrEqual(minY)
-          expect(p.y).toBeLessThanOrEqual(maxY)
-        }
-      }
+      expectGeometry(visible, input.match, input.match.arenaVariant)
     },
     30000,
   )
 })
+
+function expectGeometry(
+  visible: ReturnType<typeof projectPublicChronicle>,
+  seats: Pick<typeof match, "bottomPlayerId" | "topPlayerId">,
+  arena: typeof match.arenaVariant,
+) {
+  const board = visible.snapshots[0]!.board
+  expect(board.bounds).toEqual(arena.initialBounds)
+  expect(board.terrainStones).toHaveLength(arena.terrainStones.length)
+  expect(board.terrainStones).toEqual(
+    expect.arrayContaining([...arena.terrainStones]),
+  )
+  for (const [player, starts, facing] of [
+    [seats.bottomPlayerId, BOTTOM_STARTING_POSITIONS, "UP"],
+    [seats.topPlayerId, TOP_STARTING_POSITIONS, "DOWN"],
+  ] as const) {
+    const soldiers = board.soldiers.filter(
+      (s) =>
+        s.ownerPlayerId === player &&
+        s.status === "ACTIVE" &&
+        s.facing === facing,
+    )
+    expect(soldiers).toHaveLength(starts.length)
+    expect(soldiers.map((s) => s.position)).toEqual(
+      expect.arrayContaining([...starts]),
+    )
+  }
+  for (const { board } of visible.snapshots) {
+    const { minX, maxX, minY, maxY } = board.bounds
+    for (const p of [
+      ...board.soldiers.map((s) => s.position),
+      ...board.terrainStones,
+    ]) {
+      if (!p) continue
+      expect(p.x).toBeGreaterThanOrEqual(minX)
+      expect(p.x).toBeLessThanOrEqual(maxX)
+      expect(p.y).toBeGreaterThanOrEqual(minY)
+      expect(p.y).toBeLessThanOrEqual(maxY)
+    }
+  }
+}

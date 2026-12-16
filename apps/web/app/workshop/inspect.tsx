@@ -250,7 +250,7 @@ export function Inspect({
       {!prior && hasEarlier && (
         <p>
           No compatible earlier revision found. Comparison requires the same
-          arena, starting side and verified opponent code.
+          arena, side, initiative and verified opponent code.
         </p>
       )}
       {message && (
@@ -301,7 +301,10 @@ export function Inspect({
         <>
           <a href="#draft-editor">Back to editor</a>
           <h3>Owner review</h3>
-          <p>{pair[0]?.team} starts first · Both teams’ event totals</p>
+          <p>
+            {pair[0]?.team} starts {pair[0]?.initialInitiative} · Both teams’
+            event totals
+          </p>
           <p>
             {pair.length === 2
               ? pair[0]?.opponentRevision === pair[1]?.opponentRevision

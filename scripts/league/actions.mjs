@@ -1,3 +1,4 @@
+import { soloPracticeCondition } from "@cowards/spec"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
 import { Problem } from "../../apps/mcp/workshop.ts"
@@ -43,6 +44,15 @@ export function author(dir, s, n, api, now = Date.now) {
           : turn.started === null
             ? allowance(turn)
             : Math.max(0, turn.started + allowance(turn) - now())
+      // Only accepted submissions for this seat in this season qualify. Keep
+      // superseded entries private, including revisions replaced on the same day.
+      const personal = new Map()
+      for (let d = 1; d <= n; d++) {
+        const history = d === n ? turn : read(turnPath(dir, d, s))
+        for (const entry of [...(history.submissions ?? []), history.entry]) {
+          if (entry) personal.set(entry.id, entry)
+        }
+      }
       const status = () => ({
         day: n,
         seat: s,
@@ -50,12 +60,19 @@ export function author(dir, s, n, api, now = Date.now) {
         secondsLeft: Math.ceil(left() / 1000),
         locked: !!turn.finished,
         saved: !!turn.entry,
+        revisionId: turn.entry?.id ?? null,
+        revisionIds: [...personal.keys()],
         carried: turn.entry?.carried ?? false,
         practiceUsed: turn.practice.length,
         slots: turn.practice.map((p, i) => ({
           slot: i + 1,
           arena: p.arena,
           startingSide: p.startingSide ?? "bottom",
+          initialInitiative: p.initialInitiative ?? "first",
+          revisionId: p.revision,
+          opponentRevisionId: p.opponentRevisionId,
+          seed: p.seed,
+          matchId: p.matchId,
           opponent: p.opponent,
           status: !p.id
             ? "unconfirmed"
@@ -174,6 +191,11 @@ export function author(dir, s, n, api, now = Date.now) {
           "Deadline passed during compilation. Prior entry retained.",
         )
         if (st.training) turn.proposal ??= args.notebook
+        // A turn opened on an older build only stored its latest entry.
+        if (!turn.submissions && turn.entry && !turn.entry.carried) {
+          const { id, sourceHash, source } = turn.entry
+          turn.submissions = [{ id, sourceHash, source }]
+        }
         turn.entry = {
           ...args,
           id: revision.id,
@@ -181,6 +203,15 @@ export function author(dir, s, n, api, now = Date.now) {
           carried: false,
           accepted: now(),
         }
+        if (!personal.has(revision.id)) {
+          turn.submissions ??= []
+          turn.submissions.push({
+            id: revision.id,
+            sourceHash: revision.sourceHash,
+            source: args.source,
+          })
+        }
+        personal.set(revision.id, turn.entry)
         save()
         return status()
       }
@@ -196,13 +227,22 @@ export function author(dir, s, n, api, now = Date.now) {
             (pending + 1) +
             " before launching another. No slot consumed.",
         )
+        const own = c.revisionId.safeParse(args.opponent).success
+        const opponent = own ? personal.get(args.opponent) : undefined
         check(
-          st.training || ["cautious", "reckless"].includes(args.opponent),
+          own
+            ? !!opponent
+            : st.training || ["cautious", "reckless"].includes(args.opponent),
           "Opponent unavailable in this season",
         )
-        const slot = { ...args }
+        const slot = {
+          ...args,
+          revision: turn.entry.id,
+          opponentRevisionId: opponent?.id,
+          seed: soloPracticeCondition(args.startingSide, args.initialInitiative)
+            .seed,
+        }
         if (st.challenge) {
-          slot.revision = turn.entry.id
           slot.changed =
             reviewing && turn.entry.source !== previous().entry.source
         }
@@ -212,7 +252,7 @@ export function author(dir, s, n, api, now = Date.now) {
           const start = now()
           try {
             const { runSolo } = await import("./solo.mjs")
-            const r = runSolo(dir, turn.entry, slot)
+            const r = runSolo(dir, turn.entry, slot, opponent)
             slot.id = slot.matchId = r.matchId
             slot.outcome = { result: r.result, finalActive: r.finalActive }
             slot.local = true
@@ -220,7 +260,7 @@ export function author(dir, s, n, api, now = Date.now) {
             return {
               slot: turn.practice.length,
               ...status(),
-              completed: practiceSummary(r, slot.startingSide),
+              completed: practiceSummary(r, slot),
             }
           } catch (e) {
             slot.failed = true
@@ -233,9 +273,11 @@ export function author(dir, s, n, api, now = Date.now) {
         const run = await api.requestData("workshop/tests", c.run, {
           revisionId: turn.entry.id,
           presetId: args.arena === "smoke" ? "smoke-v1" : "standard-v1",
-          opponentId: "opponent:" + args.opponent,
+          opponentId: opponent?.id ?? "opponent:" + args.opponent,
           startingSide: slot.startingSide,
+          initialInitiative: slot.initialInitiative,
         })
+        slot.opponentRevisionId ??= run.opponentRevisionId
         slot.id = c.matchSetId.parse(run.matchSetId)
         save()
         return { ...status(), slot: turn.practice.length }
@@ -246,7 +288,7 @@ export function author(dir, s, n, api, now = Date.now) {
         if (slot.local)
           return practiceSummary(
             (await import("./solo.mjs")).soloWindow(dir, slot.matchId, 0),
-            slot.startingSide,
+            slot,
           )
         const run = await api.requestData(
           "workshop/tests/" + encodeURIComponent(slot.id),
@@ -257,11 +299,21 @@ export function author(dir, s, n, api, now = Date.now) {
           "Mismatched result",
         )
         if (
-          (run.startingSide ?? "bottom") !== (slot.startingSide ?? "bottom")
+          (run.startingSide ?? "bottom") !== (slot.startingSide ?? "bottom") ||
+          (run.initialInitiative ?? "first") !==
+            (slot.initialInitiative ?? "first") ||
+          (slot.seed &&
+            (run.seed !== slot.seed ||
+              run.revisionId !== slot.revision ||
+              run.arenaVariantId !== "arena:" + slot.arena + ":v1" ||
+              !slot.opponentRevisionId ||
+              run.opponentRevisionId !== slot.opponentRevisionId))
         ) {
           slot.failed = true
           save()
-          throw new Problem("Practice result has the wrong starting side.")
+          throw new Problem(
+            "Practice result has mismatched conditions or revisions.",
+          )
         }
         if (!["complete", "pending", "running"].includes(run.status)) {
           slot.failed = true
@@ -287,7 +339,7 @@ export function author(dir, s, n, api, now = Date.now) {
           slot.outcome = { result: r.result, finalActive: r.finalActive }
           save()
         }
-        return practiceSummary(r, slot.startingSide)
+        return practiceSummary(r, slot)
       }
       if (name === "replay") {
         if (turn.practice.some((x) => x.local && x.matchId === args.matchId))
@@ -332,11 +384,26 @@ export async function replay(api, id, sequence, summary = false) {
   check(r.matchId === id && r.sequence === sequence, "Unexpected replay")
   return r
 }
-function practiceSummary(r, startingSide = "bottom") {
+function practiceSummary(r, slot) {
+  const {
+    startingSide = "bottom",
+    initialInitiative = "first",
+    seed,
+    opponent,
+    opponentRevisionId,
+    revision: revisionId,
+    arena,
+  } = slot
   return {
     status: "complete",
     matchId: r.matchId,
     startingSide,
+    initialInitiative,
+    seed,
+    opponent,
+    opponentRevisionId,
+    revisionId,
+    arena,
     team: startingSide === "top" ? "Orange" : "Blue",
     result: r.result,
     finalActive: r.finalActive,

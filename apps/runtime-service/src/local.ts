@@ -44,6 +44,9 @@ import {
   parseDuelMatchId,
   practiceSeriesSlot,
   soloPracticeCondition,
+  soloInitiative,
+  PERSONAL_OPPONENT,
+  isLocalRevision,
 } from "@cowards/spec"
 import { privateArtifactRequestAuthorized, readBody } from "./server.js"
 
@@ -99,10 +102,20 @@ function practiceCondition(input: Record<string, unknown>) {
       input.matchId,
     ) ||
     (opponent !== "player:opponent:cautious" &&
-      opponent !== "player:opponent:reckless")
+      opponent !== "player:opponent:reckless" &&
+      opponent !== PERSONAL_OPPONENT)
   )
     throw new Error("Practice request required")
-  const condition = soloPracticeCondition(side)
+  if (
+    opponent === PERSONAL_OPPONENT &&
+    (!isLocalRevision(input.bottomStrategyRevisionId) ||
+      !isLocalRevision(input.topStrategyRevisionId))
+  )
+    throw new Error("Invalid personal opponent")
+  const condition = soloPracticeCondition(
+    side,
+    soloInitiative(side, input.seed),
+  )
   return {
     entrantA: {
       entrantKey: side === "top" ? "practice:local" : "practice:bottom",
@@ -125,7 +138,10 @@ export function admitPractice(raw: unknown) {
     request.contractVersion !== protocol ||
     typeof request.requestId !== "string" ||
     !request.requestId ||
-    input.topStrategyRevisionId === input.bottomStrategyRevisionId ||
+    (input.topStrategyRevisionId === input.bottomStrategyRevisionId &&
+      ((input.topPlayerId !== PERSONAL_OPPONENT &&
+        input.bottomPlayerId !== PERSONAL_OPPONENT) ||
+        !isDeepStrictEqual(strategies.bottom, strategies.top))) ||
     Object.keys(request).some(
       (key) =>
         !["contractVersion", "requestId", "match", "strategies"].includes(key),

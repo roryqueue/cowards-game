@@ -73,12 +73,30 @@ export function practiceSeriesSlot(index: number) {
   }
 }
 
-// Solo practice gives the author initial initiative on either side.
-export function soloPracticeCondition(startingSide: PlayerSide) {
+export type SoloInitiative = "first" | "second"
+export function soloPracticeCondition(
+  startingSide: PlayerSide,
+  initialInitiative: SoloInitiative = "first",
+) {
   if (startingSide !== "bottom" && startingSide !== "top")
     throw new RangeError("Invalid practice starting side")
-  const { ordinal, seed } = practiceSeriesSlot(startingSide === "top" ? 2 : 0)
+  if (initialInitiative !== "first" && initialInitiative !== "second")
+    throw new RangeError("Invalid initial initiative")
+  const { ordinal, seed } = practiceSeriesSlot(
+    (startingSide === "top" ? 2 : 0) + (initialInitiative === "second" ? 1 : 0),
+  )
   return { ordinal, seed }
+}
+
+// Stored solo Matches have one slot. Recover the canonical row from its
+// validated seats and one of the two legacy replay seeds.
+export function soloInitiative(
+  side: PlayerSide,
+  seed: unknown,
+): SoloInitiative {
+  for (const initiative of ["first", "second"] as const)
+    if (soloPracticeCondition(side, initiative).seed === seed) return initiative
+  throw new RangeError("Unknown solo practice seed")
 }
 
 // Unranked head-to-head sets use the same four positions and replay seeds.

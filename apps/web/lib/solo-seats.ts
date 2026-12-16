@@ -1,3 +1,4 @@
+import { PERSONAL_OPPONENT } from "@cowards/spec/local-settings"
 import type { PlayerSide } from "@cowards/spec"
 
 export const LOCAL_WORKSHOP_PLAYER_ID = "player:workshop-local"
@@ -16,7 +17,11 @@ export function soloSeat(match: {
   const opponent = top ? match.bottomPlayerId : match.topPlayerId
   if (
     (!top && match.bottomPlayerId !== LOCAL_WORKSHOP_PLAYER_ID) ||
-    !["player:opponent:cautious", "player:opponent:reckless"].includes(opponent)
+    ![
+      "player:opponent:cautious",
+      "player:opponent:reckless",
+      PERSONAL_OPPONENT,
+    ].includes(opponent)
   )
     throw new Error("Mismatched local Workshop Match.")
   return {
@@ -26,4 +31,15 @@ export function soloSeat(match: {
     localIndex: top ? 1 : 0,
     opponentIndex: top ? 0 : 1,
   }
+}
+
+export function soloOpponentId(player: string, revision?: string) {
+  return player === PERSONAL_OPPONENT
+    ? (revision ?? "")
+    : player.replace(/^player:/, "")
+}
+export function soloOpponentLabel(id: string) {
+  if (id === "opponent:cautious") return "Cautious"
+  if (id === "opponent:reckless") return "Reckless"
+  return id ? "My revision · " + id.slice(-8) : "Unknown opponent"
 }

@@ -3,7 +3,11 @@ import type { Note } from "./team.js"
 
 export type Example = { id: string; label: string; source: string }
 export const rival = (id: string) =>
-  id.endsWith("reckless") ? "Reckless" : "Cautious"
+  id.endsWith("personal")
+    ? "My revision"
+    : id.endsWith("reckless")
+      ? "Reckless"
+      : "Cautious"
 
 const options = [
   {
@@ -71,8 +75,10 @@ export function brief(note: Note, language: string, source?: string) {
       " (" +
       o.opponentRevision.slice(-8) +
       (o.side === "top"
-        ? "). I play Orange at the top and act first. "
-        : "). I play Blue at the bottom and act first. ") +
+        ? "). I play Orange at the top and act "
+        : "). I play Blue at the bottom and act ") +
+      (o.initialInitiative ?? "first") +
+      ". " +
       revisionLabel(o.revision) +
       ".",
     "The Commander sees the board at Round selection. Each Soldier chooses one Action per Cycle from its refreshed 5×5 view. UNKNOWN is not necessarily empty.",

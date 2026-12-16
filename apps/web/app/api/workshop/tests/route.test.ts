@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest"
+import { beforeEach, afterEach, expect, it, vi } from "vitest"
 import { POST } from "./route.js"
 import { workshopServer } from "../../../workshop/server.js"
 
@@ -20,7 +20,11 @@ const launch = (fields: Record<string, unknown>) =>
     }),
   )
 
+beforeEach(() => {
+  vi.stubGlobal("cowardsLocalWrites", undefined)
+})
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.clearAllMocks()
 })
@@ -72,6 +76,31 @@ it("ignores owner claims and blocks guest launches when the host requires an acc
       presetId: "smoke-v1",
       opponentId: "opponent:cautious",
     },
+    "user:local",
+  )
+})
+
+it("accepts only canonical solo starts and rejects personal opponents for the fixed series", async () => {
+  vi.stubEnv("COWARDS_LOCAL_WORKSHOP", "1")
+  vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/cowards_workshop_test")
+  const opponentId = "strategy-revision:workshop:typescript:" + "a".repeat(64)
+  for (const bad of [
+    { startingSide: "left" },
+    { initialInitiative: "top" },
+    { initialInitiative: null },
+    { opponentId: "opponent:personal" },
+    { opponentId: "strategy-revision:workshop:typescript:invalid" },
+    { practiceSeries: true, opponentId },
+    { practiceSeries: true, initialInitiative: "second" },
+    { practiceSeries: true, startingSide: "top" },
+  ]) {
+    expect((await launch(bad)).status).toBe(400)
+  }
+  expect(workshopServer.launchTest).not.toHaveBeenCalled()
+  const input = { opponentId, startingSide: "top", initialInitiative: "second" }
+  expect((await launch(input)).status).toBe(201)
+  expect(workshopServer.launchTest).toHaveBeenCalledWith(
+    expect.objectContaining(input),
     "user:local",
   )
 })

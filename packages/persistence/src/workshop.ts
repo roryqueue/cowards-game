@@ -31,6 +31,9 @@ import {
   type LocalOrderContract,
   practiceSeriesSlot,
   soloPracticeCondition,
+  type SoloInitiative,
+  isLocalRevision,
+  PERSONAL_OPPONENT,
   type PlayerSide,
   STRATEGY_RUNTIME_ABI_VERSION,
   STRATEGY_RUNTIME_ABI_VERSION_V1_17,
@@ -2145,7 +2148,7 @@ const createWorkshopMatchSetId = (): MatchSetId =>
   `${WORKSHOP_MATCH_SET_PREFIX}${randomUUID()}` as MatchSetId
 
 const findWorkshopOpponent = (
-  opponentId: WorkshopOpponentSummary["id"],
+  opponentId: string,
 ): (typeof WORKSHOP_OPPONENTS)[number] => {
   const opponent = WORKSHOP_OPPONENTS.find(
     (candidate) => candidate.id === opponentId,
@@ -2247,6 +2250,7 @@ const preparePracticeOpponent = async (
 export const createLocalWorkshopPractice = async (
   pool: Pool,
   input: Parameters<typeof createWorkshopTestMatchSet>[1] & {
+    initialInitiative?: SoloInitiative
     spriteId?: string | undefined
     practiceSeries?: boolean | undefined
     startingSide?: PlayerSide | undefined
@@ -2257,14 +2261,29 @@ export const createLocalWorkshopPractice = async (
   WorkshopTestSummary & {
     matchIds: MatchId[]
     startingSide?: PlayerSide
+    initialInitiative?: SoloInitiative
+    revisionId?: string
+    seed?: string
+    arenaVariantId?: string
     opponentRevisionId?: StrategyRevisionId
   }
 > => {
   if (!localWorkshopEnabled()) {
     throw new WorkshopInputError("Local practice is unavailable.")
   }
-  const opponent = findWorkshopOpponent(input.opponentId)
   const series = input.practiceSeries === true
+  const personal = !series && isLocalRevision(input.opponentId)
+  const opponent = personal
+    ? { id: "opponent:personal", playerId: PERSONAL_OPPONENT }
+    : findWorkshopOpponent(input.opponentId)
+  if (
+    input.initialInitiative !== undefined &&
+    (series || !["first", "second"].includes(input.initialInitiative))
+  )
+    throw new WorkshopInputError(
+      "Choose first or second for a single practice Match.",
+    )
+  const initialInitiative = input.initialInitiative ?? "first"
   const rematch = input.rematchOpponent
   const offset = rematch === undefined ? 0 : practiceRematchOffset(rematch)
   if (offset === null || (rematch !== undefined && !series)) {
@@ -2305,7 +2324,7 @@ export const createLocalWorkshopPractice = async (
           bottomPlayerId:
             side === "bottom" ? WORKSHOP_PLAYER_ID : opponent.playerId,
           topPlayerId: side === "top" ? WORKSHOP_PLAYER_ID : opponent.playerId,
-          seed: soloPracticeCondition(side).seed,
+          seed: soloPracticeCondition(side, initialInitiative).seed,
         },
       ]
   const queued = await withTransaction(pool, async (client) => {
@@ -2380,6 +2399,26 @@ export const createLocalWorkshopPractice = async (
       )
     await repositories.lockStrategyRevision(revision.id)
     const opponents = new Map<string, StrategyRevisionId>()
+    if (personal) {
+      const result = await client.query(
+        `select id from strategy_revisions where id=$1 and strategy_id=$2
+         and validation->>'valid'='true' and metadata->'tags' @> '["local-practice"]'::jsonb`,
+        [input.opponentId, revision.strategyId],
+      )
+      if (!result.rows.length)
+        throw new WorkshopInputError(
+          "Choose a valid revision from your own account.",
+        )
+      if (
+        revisionOrders(input.opponentId) !== contract ||
+        revisionVisibility(input.opponentId) !== visibility
+      )
+        throw new WorkshopInputError(
+          "Both revisions must use the same order format and visibility.",
+        )
+      await repositories.lockStrategyRevision(input.opponentId)
+      opponents.set("personal", input.opponentId)
+    }
     const pending: MatchSetMatchSummary[] = []
     for (const { index, slug, bottomPlayerId, topPlayerId, seed } of slots) {
       let opponentRevisionId = opponents.get(slug)
@@ -2428,6 +2467,10 @@ export const createLocalWorkshopPractice = async (
       ...(!series
         ? {
             startingSide: side,
+            initialInitiative,
+            seed: slots[0]!.seed,
+            revisionId: revision.id,
+            arenaVariantId: arena.id,
             opponentRevisionId: opponents.get(slots[0]!.slug)!,
           }
         : {}),
@@ -2447,7 +2490,7 @@ export const createWorkshopTestMatchSet = async (
   pool: Pool,
   input: {
     revisionId: StrategyRevisionId
-    opponentId: WorkshopOpponentSummary["id"]
+    opponentId: string
     presetId: MatchSetPresetId
     matchSetId?: MatchSetId | undefined
     now?: Date | undefined

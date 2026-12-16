@@ -1,3 +1,5 @@
+import { opponentCode } from "../solo-compatibility.js"
+import { soloInitiative } from "@cowards/spec"
 import type { ReplayReadyDto } from "../../matches/types.js"
 import { caption } from "../../matches/[matchId]/replay/exchanges.js"
 import { matchStory } from "../../matches/[matchId]/replay/match-story.js"
@@ -26,8 +28,10 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
     m.topPlayerId !== match.topPlayerId ||
     m.arenaVariantId !==
       (run.arena === "Smoke" ? "arena:smoke:v1" : "arena:standard-cross:v1") ||
+    (run.summary.seed !== undefined && seed !== run.summary.seed) ||
     revision !== run.revisionId ||
     !opponentRevision ||
+    !opponentCode(revision, opponentRevision, opponent) ||
     opponentRevision !== run.summary.opponentRevisionId
   )
     return null
@@ -39,6 +43,7 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
     arena: run.arena,
     side,
     seed,
+    initialInitiative: soloInitiative(side, seed),
   }
   const moments = timeline.flatMap((entry, i) =>
     story.visible.has(i) && entry.privacy === "public"
@@ -101,6 +106,7 @@ export function matched(a: Evidence["opening"], b: Evidence["opening"]) {
     a.opponentRevision === b.opponentRevision &&
     a.opponent === b.opponent &&
     recordedSide(a.side) === recordedSide(b.side) &&
+    (a.initialInitiative ?? "first") === (b.initialInitiative ?? "first") &&
     a.seed === b.seed &&
     a.arena === b.arena
   )

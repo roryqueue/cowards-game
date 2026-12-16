@@ -1,5 +1,5 @@
 import type { MatchSprites, SpriteChoice } from "@cowards/spec/local-sprites"
-import { practiceOpponents } from "@cowards/spec"
+import { practiceOpponents, PERSONAL_OPPONENT } from "@cowards/spec"
 import type { ReplayReadyDto } from "../../types.js"
 import type { ReplayBoardModel } from "./replay-board-model.js"
 
@@ -42,8 +42,11 @@ export function presentation(
         ? "garden"
         : null
   const name = (player: string) =>
-    practiceOpponents.find(({ slug }) => player === "player:opponent:" + slug)
-      ?.label
+    player === PERSONAL_OPPONENT
+      ? "Saved revision"
+      : practiceOpponents.find(
+          ({ slug }) => player === "player:opponent:" + slug,
+        )?.label
   // Keep the same costume when a pair changes seats. Side always determines
   // the palette and foot marker. Practice has no public author label.
   const swap = seats

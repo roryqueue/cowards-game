@@ -301,11 +301,14 @@ func practiceInitialPlayer(m runtimeServiceMatch) string {
 		entrant, opponent = duelPlayerA, duelPlayerB
 		slot, _ = strconv.Atoi(duel[2])
 	} else if practiceSingleMatchID.MatchString(m.MatchID) {
-		// Solo practice always gives entrant A initial initiative.
+		// Recover the solo condition from the frozen roles and replay seed.
 		if m.TopPlayerID == practicePlayer {
 			slot, opponent = 2, m.BottomPlayerID
 		}
-		if opponent != "player:opponent:cautious" && opponent != "player:opponent:reckless" {
+		if (slot == 0 && m.Seed == "seed:smoke:001:practice1") || (slot == 2 && m.Seed == "seed:smoke:001:practice") {
+			slot++
+		}
+		if opponent != "player:opponent:cautious" && opponent != "player:opponent:reckless" && opponent != personalOpponent {
 			return ""
 		}
 	} else {
@@ -355,13 +358,19 @@ func localVisibility(id string) string {
 	return "clear-v1"
 }
 
+const personalOpponent = "player:opponent:personal"
+
+func personalPractice(m runtimeServiceMatch) bool {
+	return practiceSingleMatchID.MatchString(m.MatchID) && (m.BottomPlayerID == personalOpponent || m.TopPlayerID == personalOpponent)
+}
+
 func validPracticeMatch(m runtimeServiceMatch) bool {
 	// The versioned series and its rematches share the frozen JSON / Clear roster.
 	if practiceBatchMatchID.MatchString(m.MatchID) && (localOrders(m.BottomStrategyRevisionID) != "json-v1" || localVisibility(m.BottomStrategyRevisionID) != "clear-v1") {
 		return false
 	}
 	if practiceInitialPlayer(m) == "" || localVisibility(m.BottomStrategyRevisionID) != localVisibility(m.TopStrategyRevisionID) || localOrders(m.BottomStrategyRevisionID) != localOrders(m.TopStrategyRevisionID) ||
-		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || m.BottomStrategyRevisionID == m.TopStrategyRevisionID ||
+		m.BottomStrategyRevisionID == "" || m.TopStrategyRevisionID == "" || (m.BottomStrategyRevisionID == m.TopStrategyRevisionID && !personalPractice(m)) ||
 		!validateGoCanonicalArena(m.ArenaVariant).OK {
 		return false
 	}
@@ -416,8 +425,15 @@ func (w *localWorkshop) execute(ctx context.Context, input *practiceRequest) (ma
 	if !validPracticeMatch(m) {
 		return nil, errors.New("invalid practice Match")
 	}
+	if personalPractice(m) {
+		var sameOwner bool
+		err := w.pool.QueryRow(ctx, `select a.strategy_id=b.strategy_id from strategy_revisions a, strategy_revisions b where a.id=$1 and b.id=$2`, m.BottomStrategyRevisionID, m.TopStrategyRevisionID).Scan(&sameOwner)
+		if err != nil || !sameOwner {
+			return nil, errors.New("invalid personal opponent")
+		}
+	}
 	strategy := func(player string) string {
-		if player == practicePlayer || player == duelPlayerA || player == duelPlayerB {
+		if player == practicePlayer || player == personalOpponent || player == duelPlayerA || player == duelPlayerB {
 			return ""
 		}
 		return "strategy:" + strings.TrimPrefix(player, "player:opponent:")

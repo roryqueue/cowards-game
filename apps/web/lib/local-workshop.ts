@@ -4,6 +4,10 @@ import { getAccountSessionId } from "./account-service-adapter.js"
 import { localWorkshopEnabled } from "./workshop-read-service-adapter.js"
 import {
   SERVICE_API_VERSION,
+  isLocalRevision,
+  PERSONAL_OPPONENT,
+  soloInitiative,
+  matchOrders,
   isPracticeSeriesId,
   isDuelMatchId,
   practiceSeriesSlot,
@@ -188,16 +192,34 @@ function soloSummary(
   ) {
     throw new Error("Mismatched local Workshop Match.")
   }
-  const { side } = soloSeat(match)
+  const { side, opponent } = soloSeat(match)
   // Older services can omit this field. Keep the Match inspectable, but
   // never substitute today's opponent for an unknown historical revision.
   const id = "opponentRevisionId" in row ? row.opponentRevisionId : null
+  const seed =
+    "seed" in row && typeof row.seed === "string" ? row.seed : undefined
+  const revisionId =
+    "revisionId" in row && isLocalRevision(row.revisionId)
+      ? row.revisionId
+      : undefined
+  const personal = opponent === PERSONAL_OPPONENT
+  if (personal) {
+    if (!isLocalRevision(id) || !revisionId || !seed)
+      throw Error("Incomplete self-play identity.")
+    matchOrders(revisionId, id)
+  }
   return {
     startingSide: side,
+    ...(seed !== undefined
+      ? { seed, initialInitiative: soloInitiative(side, seed) }
+      : {}),
+    ...(revisionId && { revisionId }),
+    ...("arenaVariantId" in row && { arenaVariantId: readArena(row) }),
     ...(typeof id === "string" &&
-    /^strategy-revision:(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
-      id,
-    )
+    (personal ||
+      /^strategy-revision:(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
+        id,
+      ))
       ? { opponentRevisionId: id }
       : {}),
     matchSetId,
@@ -247,12 +269,6 @@ export async function readRecentSolo(
     }
   })
 }
-
-const isLocalRevision = (id: unknown): id is string =>
-  typeof id === "string" &&
-  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
-    id,
-  )
 
 function readArena(value: object): SeriesRef["arenaVariantId"] {
   if (

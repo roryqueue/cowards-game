@@ -23,9 +23,13 @@ import {
   type DraftSettings,
 } from "./local-draft.js"
 import { peekSource } from "./peek.js"
-import { soloSeat } from "../../lib/solo-seats.js"
-import { StartingSide } from "./starting-side.js"
-import type { PlayerSide } from "@cowards/spec"
+import {
+  soloSeat,
+  soloOpponentId,
+  soloOpponentLabel,
+} from "../../lib/solo-seats.js"
+import { StartingSide, PersonalOpponents } from "./starting-side.js"
+import type { PlayerSide, SoloInitiative } from "@cowards/spec"
 import { previousSolo, rematchNotice } from "./solo-compatibility.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
@@ -332,6 +336,8 @@ export function WorkshopClient({
         ? "opponent:cautious"
         : (initialData.opponents[0]?.id ?? ""),
   )
+  const [initialInitiative, setInitialInitiative] =
+    useState<SoloInitiative>("first")
   const [startingSide, setStartingSide] = useState<PlayerSide>("bottom")
   const [selectedPresetId, setSelectedPresetId] = useState(
     initial?.orderContract === "structured-v1"
@@ -355,6 +361,11 @@ export function WorkshopClient({
       const arena = initialData.presets.find((p) => p.id === saved.arena)
       if (revision) setSelectedRevisionId(revision.id)
       if (opponent) setSelectedOpponentId(opponent.id)
+      else if (
+        initialData.revisions.some((r) => r.valid && r.id === saved.opponent)
+      )
+        setSelectedOpponentId(saved.opponent)
+      if (saved.initialInitiative === "second") setInitialInitiative("second")
       if (arena) setSelectedPresetId(arena.id)
       if (saved.startingSide === "top") setStartingSide("top")
     }
@@ -369,6 +380,7 @@ export function WorkshopClient({
           revision: selectedRevisionId,
           opponent: selectedOpponentId,
           arena: selectedPresetId,
+          initialInitiative,
           startingSide,
         },
       },
@@ -380,6 +392,7 @@ export function WorkshopClient({
     selectedOpponentId,
     selectedPresetId,
     startingSide,
+    initialInitiative,
   ])
   const [solo, setSolo] = useState(initialSolo ?? [])
   const [reviewId, setReviewId] = useState<string>()
@@ -1070,6 +1083,7 @@ export function WorkshopClient({
     opponentId: string
     presetId: string
     startingSide: PlayerSide
+    initialInitiative: SoloInitiative
   }) => {
     if (!run && (!selectedRevision || !canLaunchTest)) {
       return
@@ -1090,7 +1104,10 @@ export function WorkshopClient({
           opponentId,
           presetId,
           ...(localPractice
-            ? { startingSide: run?.startingSide ?? startingSide }
+            ? {
+                startingSide: run?.startingSide ?? startingSide,
+                initialInitiative: run?.initialInitiative ?? initialInitiative,
+              }
             : {}),
         }),
       })
@@ -1141,9 +1158,10 @@ export function WorkshopClient({
         : "standard-v1"
       : selectedPresetId
     const opponentId = repeat
-      ? soloSeat(repeat.summary.matches[0]!).opponent.endsWith("reckless")
-        ? "opponent:reckless"
-        : "opponent:cautious"
+      ? soloOpponentId(
+          soloSeat(repeat.summary.matches[0]!).opponent,
+          repeat.summary.opponentRevisionId,
+        )
       : selectedOpponentId
     runningQuick.current = true
     setQuick(true)
@@ -1172,6 +1190,9 @@ export function WorkshopClient({
         revisionId: revision.id,
         opponentId,
         presetId,
+        initialInitiative: repeat
+          ? (repeat.summary.initialInitiative ?? "first")
+          : initialInitiative,
         startingSide: repeat
           ? soloSeat(repeat.summary.matches[0]!).side
           : startingSide,
@@ -1201,10 +1222,12 @@ export function WorkshopClient({
   const configure = (run: SoloRun) => {
     setStartingSide(soloSeat(run.summary.matches[0]!).side)
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
+    setInitialInitiative(run.summary.initialInitiative ?? "first")
     setSelectedOpponentId(
-      soloSeat(run.summary.matches[0]!).opponent.endsWith("reckless")
-        ? "opponent:reckless"
-        : "opponent:cautious",
+      soloOpponentId(
+        soloSeat(run.summary.matches[0]!).opponent,
+        run.summary.opponentRevisionId,
+      ),
     )
   }
   const opened = useRef(false)
@@ -1253,9 +1276,9 @@ export function WorkshopClient({
   ) => {
     const match = summary.matches[0]
     if (!match) return null
-    const opponent = soloSeat(match).opponent.endsWith("cautious")
-      ? "Cautious"
-      : "Reckless"
+    const opponent = soloOpponentLabel(
+      soloOpponentId(soloSeat(match).opponent, summary.opponentRevisionId),
+    )
     const saved = revisions.find((r) => r.id === revisionId)
     const revision = saved?.label || "Revision " + revisionId.slice(-8)
     return (
@@ -1265,7 +1288,8 @@ export function WorkshopClient({
         </strong>
         <span>
           {revision} · {arena} · {soloSeat(match).team} ({soloSeat(match).side})
-          · {revisionLabel(revisionId)}
+          · {summary.initialInitiative ?? "first"} initiative ·{" "}
+          {revisionLabel(revisionId)}
         </span>
         {canOpenReplay(match) && (
           <a href={getReplayHref(match.matchId)}>
@@ -1333,12 +1357,15 @@ export function WorkshopClient({
               </strong>
               {quick ? null : recentMatch && reviewed ? (
                 <p>
-                  {soloSeat(recentMatch).opponent.endsWith("reckless")
-                    ? "Reckless"
-                    : "Cautious"}{" "}
+                  {soloOpponentLabel(
+                    soloOpponentId(
+                      soloSeat(recentMatch).opponent,
+                      reviewed.summary.opponentRevisionId,
+                    ),
+                  )}{" "}
                   · {revisionLabel(reviewed.revisionId)} · You play{" "}
                   {soloSeat(recentMatch).team} ({soloSeat(recentMatch).side})
-                  and act first.{" "}
+                  and act {reviewed.summary.initialInitiative ?? "first"}.{" "}
                   {inFlight
                     ? "This can take a minute. The replay will appear here."
                     : recentMatch.status === "failed_system"
@@ -1367,7 +1394,8 @@ export function WorkshopClient({
                     {isDirty
                       ? "Your edits are in the draft."
                       : "Edit a copy, then save and run it."}{" "}
-                    Use the same arena, side and opponent to compare revisions.
+                    Use the same arena, side, initiative and opponent to compare
+                    revisions.
                   </p>
                 )}
               {quickMessage && <p role="status">{quickMessage}</p>}
@@ -1377,6 +1405,8 @@ export function WorkshopClient({
           <div className={styles.links}>
             <StartingSide
               side={startingSide}
+              initiative={initialInitiative}
+              onInitiative={setInitialInitiative}
               onChange={setStartingSide}
               disabled={!editorReady || quick || launchingTest}
             />
@@ -1692,16 +1722,16 @@ export function WorkshopClient({
                   disabled={disabledRun}
                   onClick={() => void runDraft()}
                 >
-                  Save &amp; run ·{" "}
-                  {selectedOpponentId.endsWith("reckless")
-                    ? "Reckless"
-                    : "Cautious"}{" "}
-                  /{" "}
+                  Save &amp; run · {soloOpponentLabel(selectedOpponentId)} /{" "}
                   {selectedPresetId === "smoke-v1" ? "Smoke" : "Standard Cross"}
                 </button>
                 <span>
                   {launchNotice ||
-                    "You start at the " + startingSide + " and act first."}
+                    "You start at the " +
+                      startingSide +
+                      " and act " +
+                      initialInitiative +
+                      "."}
                 </span>
               </div>
             )}
@@ -2055,8 +2085,8 @@ export function WorkshopClient({
                   {settingsLabel(practiceSettings)}
                 </h2>
                 <p>
-                  Play Cautious or Reckless in a single Match, or pair two
-                  revisions with matching orders and visibility in{" "}
+                  Play a preset or your own revision in a single Match, or pair
+                  two revisions with matching orders and visibility in{" "}
                   <a href="/competitions">Competitions</a>. Practice series use
                   JSON and Clear. Select a compatible saved revision or load a
                   fresh example, then validate and submit it.
@@ -2742,6 +2772,15 @@ export function WorkshopClient({
                     {opponent.label}
                   </option>
                 ))}
+                {localPractice && (
+                  <PersonalOpponents
+                    settings={practiceSettings}
+                    revisions={revisions.filter(
+                      (r) =>
+                        r.valid && r.metadata.tags?.includes("local-practice"),
+                    )}
+                  />
+                )}
               </select>
             </label>
             <label>
@@ -2772,6 +2811,8 @@ export function WorkshopClient({
             {localPractice && (
               <StartingSide
                 side={startingSide}
+                initiative={initialInitiative}
+                onInitiative={setInitialInitiative}
                 onChange={setStartingSide}
                 disabled={!editorReady || quick || launchingTest}
               />

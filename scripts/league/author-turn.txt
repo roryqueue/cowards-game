@@ -6,7 +6,7 @@ Use that same prefix replacing start with:
 status
 validate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts
 submit .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts 'public statement' 'private notebook'
-practice '{"arena":"smoke","opponent":"cautious","startingSide":"top"}' (also standard-cross or reckless, startingSide may be bottom or top and defaults to bottom, you act first, waits for result, run only one at a time. If your shell yields a running session wait for it to finish. Check status and poll result for pending slots before another practice.)
+practice '{"arena":"smoke","opponent":"cautious","startingSide":"top","initialInitiative":"second"}' (also standard-cross or reckless, or use an exact ID from your status revisionIds as opponent. Choose startingSide bottom or top and initialInitiative first or second. Defaults are bottom and first. Each launch uses one slot and waits for result, run only one at a time. If your shell yields a running session wait for it to finish. Check status and poll result for pending slots before another practice.)
 result '{"slot":1}'
 standings '{"day":1}' (only previously released days)
 scout '{"day":1,"team":"SEAT","offset":0}' (optional team, rival, offset, 8 per page)

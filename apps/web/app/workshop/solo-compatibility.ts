@@ -1,5 +1,7 @@
 import {
   localRevisionModifiers,
+  PERSONAL_OPPONENT,
+  isLocalRevision,
   revisionOrders,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
@@ -8,7 +10,22 @@ import type { SoloRun, WorkshopOpponentSummary } from "./types.js"
 
 // Solo opponents use the same source under different local settings. Only
 // remove the prefix appropriate to the other seat of this particular Match.
-export function opponentCode(revision: string, opponentRevision?: string) {
+export function opponentCode(
+  revision: string,
+  opponentRevision?: string,
+  player?: string,
+) {
+  if (player === PERSONAL_OPPONENT)
+    return isLocalRevision(opponentRevision) &&
+      revisionOrders(revision) === revisionOrders(opponentRevision) &&
+      revisionVisibility(revision) === revisionVisibility(opponentRevision)
+      ? opponentRevision
+      : null
+  if (
+    player &&
+    !["player:opponent:cautious", "player:opponent:reckless"].includes(player)
+  )
+    return null
   const prefix =
     "strategy-revision:" +
     localRevisionModifiers(
@@ -23,8 +40,19 @@ export function opponentCode(revision: string, opponentRevision?: string) {
 export function previousSolo(run: SoloRun, earlier: SoloRun[]) {
   const { summary, revisionId, arena } = run
   const match = summary.matches[0]
-  const code = opponentCode(revisionId, summary.opponentRevisionId)
-  if (!match || !code || summary.status !== "complete") return
+  const code = opponentCode(
+    revisionId,
+    summary.opponentRevisionId,
+    match && soloSeat(match).opponent,
+  )
+  if (
+    !match?.hasReplay ||
+    !code ||
+    !summary.seed ||
+    !summary.initialInitiative ||
+    summary.status !== "complete"
+  )
+    return
   let crossSetting: SoloRun | undefined
   for (const other of earlier) {
     const prior = other.summary.matches[0]
@@ -32,10 +60,16 @@ export function previousSolo(run: SoloRun, earlier: SoloRun[]) {
       !prior?.hasReplay ||
       other.summary.status !== "complete" ||
       other.arena !== arena ||
+      summary.seed !== other.summary.seed ||
+      summary.initialInitiative !== other.summary.initialInitiative ||
       other.revisionId === revisionId ||
       prior.bottomPlayerId !== match.bottomPlayerId ||
       prior.topPlayerId !== match.topPlayerId ||
-      opponentCode(other.revisionId, other.summary.opponentRevisionId) !== code
+      opponentCode(
+        other.revisionId,
+        other.summary.opponentRevisionId,
+        soloSeat(prior).opponent,
+      ) !== code
     )
       continue
     // Equal validated opponent IDs also imply equal orders and visibility.
@@ -53,7 +87,12 @@ export function rematchNotice(
   const match = run.summary.matches[0]
   const player = match && soloSeat(match).opponent
   const current = opponents.find((o) => "player:" + o.id === player)
-  const code = opponentCode(run.revisionId, run.summary.opponentRevisionId)
+  const code = opponentCode(
+    run.revisionId,
+    run.summary.opponentRevisionId,
+    player,
+  )
+  if (player === PERSONAL_OPPONENT && code) return ""
   if (!current || !code)
     return "The recorded opponent is unknown. Play both revisions against the same opponent to compare them."
   if (code !== current.revisionId)

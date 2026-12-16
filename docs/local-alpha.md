@@ -22,7 +22,11 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 
 ## Choose your starting side
 
-In **Solo practice** or **Practice Match**, set **Starting side** to **Bottom · Blue** (default) or **Top · Orange**. You act first on either side. This applies to **Save & run** and **Launch test**. The Coach offers the same choice for a new baseline. Testing from a recorded start keeps that side. Compare revisions on the same side, arena and opponent version. Fixed series still play both sides with both initiative orders.
+In **Solo practice** or **Practice Match**, set **Starting side** to **Bottom · Blue** (default) or **Top · Orange**. Set **Initial initiative** to **Act first** (default) or **Act second** independently. Both choices apply to **Save & run** and **Launch test**. Coach offers the same controls for a new baseline. Fixed series still play both sides with both initiative orders.
+
+To test against your last entry, submit a revision, then edit and submit another. Under **Practice Match**, select the new revision and choose the earlier one under **Opponent → My revisions**. Match the order format and visibility. For a mirror, choose the same revision twice. Select **Top · Orange** and **Act second**, then **Launch test**. Blue acts first. **Inspect my decisions** shows only Orange’s observations.
+
+**Rematch** and **Test draft from this start** keep a personal opponent fixed even after further submissions. Compare revisions against the same opponent version on the same arena, side and initiative. A changed preset or an unknown opponent version calls for a fresh baseline. Reviews across local settings are labeled separately.
 
 ## Coach your team
 
@@ -51,9 +55,9 @@ Automatic changes require the exact current trained Reckless or Cautious source.
 
 1. Open [Home](http://127.0.0.1:3000/). Choose a prediction in the staged lesson, then rewind. The arrow shows facing. A sideways Push can displace a Soldier. An ACTIVE enemy directly behind it at a Cycle check turns it to STONE. Contraction removes the outer ring.
 2. Choose **Play Scout with Stone cover** and sign in or register. Keep **Starting side** on **Bottom · Blue** for this walkthrough. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
-3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded side, arena, orders and visibility. New solo Matches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
+3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded side, arena, orders and visibility. Preset rematches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
 4. Choose **Back to editor**, then **Change signal to 2**. **Save & run** is directly below the code, one Tab away. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
-5. **Rematch** selects a Match from your latest 12 solo runs. For a fair comparison, play both revisions against the same opponent. **Test draft from this start** uses your current draft and the current trained opponent. Later positions can change. Public replay links keep the Soldier’s view private.
+5. **Rematch** selects a Match from your latest 12 solo runs. For a fair comparison, play both revisions against the same opponent. **Test draft from this start** uses your current draft against that personal revision or the current version of the preset. Later positions can change. Public replay links keep the Soldier’s view private.
 
 The Workshop shortcuts take you to **Code** for the editor, **Setup** for language, orders and visibility, and **Practice** for the saved revision, opponent and arena. Keep the arena and opponent the same for a matched comparison.
 
@@ -128,7 +132,7 @@ Use exactly these three integer fields. Check each coordinate against the curren
 
 The lead Scout gets an objective. Soldiers added by the engine use (5,5) and signal 0 as their own fallback. The Scout heads for (5,5). When sight two squares up or down the route is obscured, signal 1 tries a step right into a visible empty square if that would avoid an immediate reversal. Signal 2 turns toward the blocker. With Clear this branch never fires. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
 
-**Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON and Clear.
+**Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious, Reckless or a compatible saved revision of your own, or use **Save & run** when signed in. For two different authors, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON and Clear.
 
 A 12×12 board allows 2,304 messages plus omission per selected Soldier. That shrinks with the board. Coordinates can form a codebook. Selection, ordering, memory and visible behavior can still convey information. Public replays keep the objective, code and private memories hidden.
 

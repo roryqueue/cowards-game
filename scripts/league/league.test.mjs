@@ -41,6 +41,8 @@ test("start delivers the memory contract in every author format", async (t) => {
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
     )
     assert.match(packet.brief, /startingSide/)
+    assert.match(packet.brief, /initialInitiative/)
+    assert.match(packet.brief, /revisionIds/)
     assert.match(packet.interface, /type PlayerSide = "bottom" \| "top"/)
     assert.equal(
       packet.interface.match(/readonly startingSide: PlayerSide/g)?.length,
@@ -77,11 +79,15 @@ test("challenge revisions require two own prior Matches and a completed trial, t
       if (path === "workshop/revisions") return saved
       if (path === "workshop/tests") {
         assert.equal(body.startingSide, "top")
-        return { matchSetId: solo }
+        return { matchSetId: solo, opponentRevisionId: "preset" }
       }
       if (path === "workshop/tests/" + encodeURIComponent(solo))
         return {
           matchSetId: solo,
+          revisionId: "frozen",
+          opponentRevisionId: "preset",
+          arenaVariantId: "arena:smoke:v1",
+          seed: "seed:smoke:001:practice1",
           startingSide: "top",
           matchCount: 1,
           status: "complete",
@@ -503,4 +509,81 @@ test("training allows free practice choices and restricts rival information to p
     keepPrevious: true,
   })
   assert.equal(locked.locked, true)
+})
+
+test("same-seat submissions survive replacement and carry, with one ordinary slot per launch", async (t) => {
+  const dir = fixture(t)
+  const id = (key) =>
+    "strategy-revision:workshop:typescript:structured-v1:stone-cover-v1:" +
+    key.repeat(64)
+  const launches = []
+  const api = {
+    requestData: async (path, _schema, body) => {
+      if (path === "workshop/revisions")
+        return {
+          ...saved,
+          revision: { ...saved.revision, id: id(body.source) },
+        }
+      assert.equal(path, "workshop/tests")
+      launches.push(body)
+      return {
+        matchSetId: "match-set:workshop:practice:solo",
+        opponentRevisionId: body.opponentId,
+      }
+    },
+  }
+  const own = author(dir, "a", 1, api),
+    other = author(dir, "b", 1, api)
+  await own("start")
+  await other("start")
+  await own("submit", { ...sub, source: "a" })
+  // Upgrade a mid-turn save that predates the private revision list.
+  const path = turnPath(dir, 1, "a")
+  const first = read(path)
+  delete first.submissions
+  write(path, first)
+  await own("submit", { ...sub, source: "b" })
+  await own("submit", { ...sub, source: "d" })
+  assert.deepEqual((await own("status")).revisionIds, [
+    id("a"),
+    id("b"),
+    id("d"),
+  ])
+  await other("submit", { ...sub, source: "c" })
+  const args = {
+    arena: "standard-cross",
+    startingSide: "top",
+    initialInitiative: "second",
+    opponent: id("a"),
+  }
+  assert.deepEqual((await other("status")).revisionIds, [id("c")])
+  await assert.rejects(other("practice", args), /unavailable/)
+  await assert.rejects(own("practice", { ...args, initialInitiative: "last" }))
+  await assert.rejects(own("practice", { ...args, opponent: "vice" }))
+  assert.equal((await other("status")).practiceUsed, 0)
+  assert.equal((await own("status")).practiceUsed, 0)
+  const run = await author(dir, "a", 1, api)("practice", args)
+  assert.equal(run.practiceUsed, 1)
+  assert.equal(run.slots[0].revisionId, id("d"))
+  assert.equal(run.slots[0].opponentRevisionId, id("a"))
+  assert.equal(run.slots[0].seed, "seed:smoke:001:practice")
+  assert.deepEqual(launches, [
+    {
+      revisionId: id("d"),
+      opponentId: id("a"),
+      presetId: "standard-v1",
+      startingSide: "top",
+      initialInitiative: "second",
+    },
+  ])
+  write(statePath(dir), { ...state(dir), stage: "released" })
+  open(dir)
+  const next = author(dir, "a", 2, api)
+  assert.deepEqual((await next("start")).revisionIds, [
+    id("a"),
+    id("b"),
+    id("d"),
+  ])
+  await next("practice", { ...args, opponent: id("d") })
+  assert.equal(launches[1].opponentId, launches[1].revisionId)
 })

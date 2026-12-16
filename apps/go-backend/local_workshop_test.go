@@ -324,8 +324,16 @@ func TestLocalWorkshopTopSolo(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Seed = base.Match.Seed
+	if !validPracticeMatch(m) || practiceInitialPlayer(m) != m.BottomPlayerID {
+		t.Fatal("top second must give the opponent initiative")
+	}
+	m.BottomStrategyRevisionID = m.TopStrategyRevisionID
 	if validPracticeMatch(m) {
-		t.Fatal("wrong initiative admitted")
+		t.Fatal("mirror admitted for a preset")
+	}
+	m.BottomPlayerID = personalOpponent
+	if !validPracticeMatch(m) {
+		t.Fatal("personal mirror rejected")
 	}
 }
 

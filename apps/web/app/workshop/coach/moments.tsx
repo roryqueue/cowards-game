@@ -76,6 +76,7 @@ export function Moments({
               <option key={matchId(r)} value={matchId(r)}>
                 {r.arena} vs {rival(soloSeat(r.summary.matches[0]!).opponent)} ·{" "}
                 {soloSeat(r.summary.matches[0]!).team} ·{" "}
+                {r.summary.initialInitiative ?? "first"} ·{" "}
                 {matchId(r).slice(-8, -2)}
               </option>
             ))}
@@ -92,9 +93,9 @@ export function Moments({
       ) : (
         <>
           <p>
-            {data.result} · {soloColor(data.opening.side)} acted first ·{" "}
-            {rival(data.opening.opponent)} version{" "}
-            {data.opening.opponentRevision.slice(-8)}
+            {data.result} · {soloColor(data.opening.side)} acted{" "}
+            {data.opening.initialInitiative} · {rival(data.opening.opponent)}{" "}
+            version {data.opening.opponentRevision.slice(-8)}
           </p>
           {Number.isFinite(event) &&
             event >= 0 &&

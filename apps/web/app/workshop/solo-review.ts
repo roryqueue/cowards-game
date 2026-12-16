@@ -1,6 +1,6 @@
 import { soloSeat, LOCAL_WORKSHOP_PLAYER_ID } from "../../lib/solo-seats.js"
 import { opponentCode } from "./solo-compatibility.js"
-import type { FullBoardSnapshot } from "@cowards/spec"
+import { soloInitiative, type FullBoardSnapshot } from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
 import { matchStory, stats } from "../matches/[matchId]/replay/match-story.js"
 import { getOwnerAwarenessGridInspection } from "../matches/[matchId]/replay/replay-state.js"
@@ -65,6 +65,7 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
     side,
     team,
     seed,
+    initialInitiative: soloInitiative(side, seed),
     actions,
     result: story.result,
     active: story.active[team],
@@ -77,15 +78,11 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
 }
 export type SoloReview = NonNullable<ReturnType<typeof summarizeSolo>>
 function sameOpponent(a: SoloReview, b: SoloReview) {
-  if (
-    a.opponent !== b.opponent ||
-    !["player:opponent:cautious", "player:opponent:reckless"].includes(
-      a.opponent,
-    )
+  if (a.opponent !== b.opponent) return false
+  const code = opponentCode(a.revision, a.opponentRevision, a.opponent)
+  return (
+    !!code && code === opponentCode(b.revision, b.opponentRevision, b.opponent)
   )
-    return false
-  const code = opponentCode(a.revision, a.opponentRevision)
-  return !!code && code === opponentCode(b.revision, b.opponentRevision)
 }
 export function samePosition(a: SoloReview, b: SoloReview) {
   return (
@@ -93,6 +90,7 @@ export function samePosition(a: SoloReview, b: SoloReview) {
     a.arena === b.arena &&
     sameOpponent(a, b) &&
     a.side === b.side &&
+    a.initialInitiative === b.initialInitiative &&
     a.seed === b.seed
   )
 }

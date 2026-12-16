@@ -7,6 +7,7 @@ import { gzipSync, gunzipSync } from "node:zlib"
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
   duelSlot,
+  PERSONAL_OPPONENT,
   soloPracticeCondition,
   localRevisionModifiers,
 } from "@cowards/spec"
@@ -40,11 +41,23 @@ function revision(source) {
     checked.sourceHash
   return { ...checked, id, source }
 }
-export function trial(source, opponent, arena, saved, startingSide = "bottom") {
-  assert(Object.hasOwn(pool, opponent))
-  const { ordinal } = soloPracticeCondition(startingSide)
+export function trial(
+  source,
+  opponent,
+  arena,
+  saved,
+  startingSide = "bottom",
+  initialInitiative = "first",
+  personal,
+) {
+  assert(personal ? personal.id === opponent : Object.hasOwn(pool, opponent))
+  const { ordinal } = soloPracticeCondition(startingSide, initialInitiative)
   const author = revision(source),
-    rival = revision(pool[opponent])
+    rival = revision(personal?.source ?? pool[opponent])
+  if (personal) {
+    assert.equal(rival.sourceHash, personal.sourceHash)
+    rival.id = personal.id
+  }
   const [bottom, top] =
     startingSide === "top" ? [rival, author] : [author, rival]
   if (saved) {
@@ -55,15 +68,22 @@ export function trial(source, opponent, arena, saved, startingSide = "bottom") {
     CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
       (a) => a.id === "arena:" + arena + ":v1",
     )
-  const { seed, bottomPlayerId, topPlayerId } = duelSlot(ordinal)
+  const condition = duelSlot(ordinal)
+  const seat = (player) =>
+    personal
+      ? player === "player:duel:a"
+        ? "player:workshop-local"
+        : PERSONAL_OPPONENT
+      : player
   const requestId = randomUUID()
-  const matchId =
-    "match:match-set:workshop:practice:duel-v1:" + requestId + ":" + ordinal
+  const matchId = personal
+    ? "match:match-set:workshop:practice:" + requestId + ":0"
+    : "match:match-set:workshop:practice:duel-v1:" + requestId + ":" + ordinal
   const match = {
     matchId,
-    seed,
-    bottomPlayerId,
-    topPlayerId,
+    seed: condition.seed,
+    bottomPlayerId: seat(condition.bottomPlayerId),
+    topPlayerId: seat(condition.topPlayerId),
     arenaVariant: { id, name, initialBounds, terrainStones },
     bottomStrategyRevisionId: bottom.id,
     topStrategyRevisionId: top.id,
@@ -78,7 +98,7 @@ export function trial(source, opponent, arena, saved, startingSide = "bottom") {
       }),
     ),
   )
-  return { matchId, chronicle }
+  return { matchId, chronicle, opponentRevisionId: rival.id }
 }
 function windowFor(matchId, chronicle, sequence) {
   const data = buildReadyReplayFromStoredChronicle(
@@ -91,14 +111,17 @@ function windowFor(matchId, chronicle, sequence) {
   return scout.parse({ ...page, scouting: scouting(data) })
 }
 const path = (dir, id) => dir + "/private/" + id.split(":").at(-2) + ".json.gz"
-export function runSolo(dir, entry, slot) {
-  const { matchId, chronicle } = trial(
+export function runSolo(dir, entry, slot, personal) {
+  const { matchId, chronicle, opponentRevisionId } = trial(
     entry.source,
     slot.opponent,
     slot.arena,
     entry,
     slot.startingSide,
+    slot.initialInitiative,
+    personal,
   )
+  slot.opponentRevisionId = opponentRevisionId
   writeFileSync(path(dir, matchId), gzipSync(JSON.stringify(chronicle)), {
     flag: "wx",
     mode: 0o600,

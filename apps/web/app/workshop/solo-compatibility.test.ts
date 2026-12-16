@@ -28,6 +28,8 @@ function run(key: string, opponent: string | null, settings = ""): SoloRun {
             ),
           }
         : {}),
+      seed: "seed:smoke:001:practice",
+      initialInitiative: "first",
       matchSetId: key,
       matchCount: 1,
       status: "complete",
@@ -85,4 +87,27 @@ it("does not promise a comparison on name alone or infer a missing opponent", ()
   ).toBeUndefined()
   expect(previousSolo(unknown, [current])).toBeUndefined()
   expect(rematchNotice(unknown, opponents)).toContain("unknown")
+})
+
+it("matches personal opponents only by exact revision, side and initiative", () => {
+  const a = run("a", null),
+    b = run("b", null)
+  for (const entry of [a, b]) {
+    entry.summary.matches[0]!.topPlayerId = "player:opponent:personal"
+    entry.summary.opponentRevisionId = a.revisionId
+    entry.summary.initialInitiative = "second"
+    entry.summary.seed = "seed:smoke:001:practice1"
+  }
+  expect(previousSolo(b, [a])).toBe(a)
+  expect(rematchNotice(a, opponents)).toBe("")
+  for (const change of [
+    { opponentRevisionId: b.revisionId },
+    { initialInitiative: "first" as const },
+    { seed: "seed:smoke:001:practice" },
+    { opponentRevisionId: "bad" },
+  ]) {
+    expect(
+      previousSolo(b, [{ ...a, summary: { ...a.summary, ...change } }]),
+    ).toBeUndefined()
+  }
 })

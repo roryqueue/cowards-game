@@ -22,7 +22,10 @@ import {
   parsePracticeSeriesMatchId,
   parseDuelMatchId,
   practiceSeriesSlot,
-  soloPracticeCondition,
+  soloInitiative,
+  PERSONAL_OPPONENT,
+  isLocalRevision,
+  matchOrders,
   BOTTOM_STARTING_POSITIONS,
   CANONICAL_ARENA_CATALOG_V1_37,
   INITIAL_BOUNDS,
@@ -767,13 +770,22 @@ export function parsePracticeChronicle(matchId: string, data: unknown) {
   const index = parsePracticeSeriesMatchId(matchId)
   const slot =
     index === null ? parseDuelMatchId(matchId) : practiceSeriesSlot(index)
+  if (!slot) {
+    const seat = soloSeat(metadata)
+    soloInitiative(seat.side, artifact.reproducibility.seed)
+    if (seat.opponent === PERSONAL_OPPONENT) {
+      const [bottom, top] = artifact.reproducibility.strategyRevisionIds
+      if (!isLocalRevision(bottom) || !isLocalRevision(top))
+        throw Error("Invalid personal opponent.")
+      matchOrders(bottom, top)
+    }
+  }
   if (
     metadata.matchId !== matchId ||
     !["arena:smoke:v1", "arena:standard-cross:v1"].includes(
       metadata.arenaVariantId,
     ) ||
-    artifact.reproducibility.seed !==
-      (slot?.seed ?? soloPracticeCondition(soloSeat(metadata).side).seed) ||
+    (slot && artifact.reproducibility.seed !== slot.seed) ||
     (slot &&
       (metadata.bottomPlayerId !== slot.bottomPlayerId ||
         metadata.topPlayerId !== slot.topPlayerId))

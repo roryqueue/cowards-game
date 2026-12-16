@@ -1,12 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.2
-milestone_name: Strategy API clarity
+milestone: v3.0.3
+milestone_name: Practice conditions and self-play
 status: implemented
 last_updated: "2026-12-16"
 ---
 
 # Project state
+
+**[v3.0.3 · Practice conditions and self-play](practice-tools.md#session-1) · December 16, 2026.** Workshop, Coach, MCP and league seats can choose side and initial initiative independently, play an earlier compatible revision or mirror the current one. Defaults remain bottom and first. Use the frozen seats, revision IDs and seed for owner views and comparisons. League practice still costs one of four slots. Rebuild local services and issue fresh packets. Next is [Session 2 · Private Activation inspector](practice-tools.md#session-2).
+
+Verification passed with `pnpm check:product`, `pnpm league:test`, focused Vitest (web, MCP, replay and Docker runtime), `go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .` against disposable Postgres and desktop Playwright in `alpha.spec.ts`. Covered all 16 opening cases, a live rematch after resubmission, Coach restore, two MCP accounts and an isolated training seat with simulated submission transport. Replay passed separately after a timeout under load. Optional Redis was skipped. No tournament or independent playtest.
 
 **[v3.0.2 · Strategy API clarity](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) · December 16, 2026.** Both callbacks require read-only `startingSide` from the owning player. Every new Match starts with null memory per player and per Soldier. Restart local services and issue fresh author packets for new play. Saved recordings stay intact. Re-running earlier revisions can change decisions and private hashes. For exact historical reproduction or verification of frozen exhibition packets, use the original checkout. No season was rerun.
 

@@ -1,6 +1,6 @@
 import { spriteIdSchema } from "@cowards/spec/local-sprites"
 import { readWriteBody } from "../../../../lib/local-write.js"
-import { practiceRematchOffset } from "@cowards/spec"
+import { practiceRematchOffset, isLocalRevision } from "@cowards/spec"
 import {
   allowLocalWorkshopWrite,
   readRecentSolo,
@@ -44,6 +44,16 @@ const readLaunchRequest = (
     return { error: "revisionId, opponentId, and presetId are required" }
   }
 
+  if (
+    body.opponentId !== "opponent:cautious" &&
+    body.opponentId !== "opponent:reckless" &&
+    (!localWorkshopEnabled() ||
+      body.practiceSeries ||
+      !isLocalRevision(body.opponentId))
+  )
+    return {
+      error: "Choose a preset or one of your own revisions for solo practice.",
+    }
   const side = body.startingSide
   if (
     side !== undefined &&
@@ -52,16 +62,25 @@ const readLaunchRequest = (
       (side !== "bottom" && side !== "top"))
   )
     return { error: "Choose bottom or top for a single practice Match." }
+  const initiative = body.initialInitiative
+  if (
+    initiative !== undefined &&
+    (!localWorkshopEnabled() ||
+      body.practiceSeries ||
+      (initiative !== "first" && initiative !== "second"))
+  )
+    return { error: "Choose first or second for a single practice Match." }
   const sprite = spriteIdSchema.optional().safeParse(body.spriteId)
   if (!sprite.success || (sprite.data && !localWorkshopEnabled()))
     return { error: "Choose a local team sprite." }
   return {
+    ...(initiative !== undefined ? { initialInitiative: initiative } : {}),
     ...(side !== undefined ? { startingSide: side } : {}),
     ...(sprite.data ? { spriteId: sprite.data } : {}),
     ...(body.practiceSeries === true ? { practiceSeries: true } : {}),
     ...(body.rematchOpponent ? { rematchOpponent: body.rematchOpponent } : {}),
     revisionId: body.revisionId,
-    opponentId: body.opponentId as WorkshopLaunchTestRequest["opponentId"],
+    opponentId: body.opponentId,
     presetId: body.presetId as WorkshopLaunchTestRequest["presetId"],
   }
 }

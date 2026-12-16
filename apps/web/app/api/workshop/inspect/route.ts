@@ -34,6 +34,8 @@ export async function GET(request: Request) {
     const { artifact, metadata } = stored
     const { localIndex, opponentIndex } = soloSeat(metadata)
     if (
+      (run.summary.seed &&
+        artifact.reproducibility.seed !== run.summary.seed) ||
       metadata.bottomPlayerId !== run.summary.matches[0]?.bottomPlayerId ||
       metadata.topPlayerId !== run.summary.matches[0]?.topPlayerId ||
       artifact.reproducibility.strategyRevisionIds[localIndex] !==

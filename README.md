@@ -1,5 +1,7 @@
 # Coward’s Game
 
+**v3.0.3 · [Practice conditions and self-play](docs/local-alpha.md#choose-your-starting-side)** — Choose either side, act first or second and test against a preset or a saved revision of your own. Workshop, Coach, MCP and restricted league practice share the four starts.
+
 **v3.0.2 · [Strategy API clarity](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Both callbacks receive `startingSide` for the entire Match. Bottom starts facing UP and top faces DOWN. Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
 
 **[Official rules](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)** — Each team activates 1, 2, 3 then 4 distinct Soldiers over a Phase’s four Rounds, or all its ACTIVE Soldiers if fewer remain. The game fills missing orders by Soldier number with no objective.
@@ -62,7 +64,7 @@ Open [Strategy Workshop](http://127.0.0.1:3000/workshop). New local drafts start
 
 [Replay controls and team markers](docs/local-alpha.md#watch-a-match) · [Art and timing guide](docs/replay-art.md) · [Try Scout on Standard Cross](docs/local-alpha.md#your-first-two-strategies)
 
-The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
+The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Choose bottom or top and first or second initiative independently. The default is bottom with first initiative. The two replay seeds follow the same mapping as fixed practice series. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
 - The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal service tokens each time and keeps an installation-specific PostgreSQL password outside the repository.
 - Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
@@ -144,4 +146,4 @@ Open the [Strategy balance and counterplay report](docs/balance-report.html) in 
 
 Read the [v3.0.2 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-The current development version is **v3.0.2**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
+The current development version is **v3.0.3**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.

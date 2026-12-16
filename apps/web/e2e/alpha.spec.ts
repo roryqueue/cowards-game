@@ -138,6 +138,69 @@ test("top solo practice keeps the owner, first initiative and matching replay si
   await expect(pick).toHaveValue("top")
 })
 
+test("self-play keeps the top second author and frozen opponent through a rematch", async ({
+  page,
+}) => {
+  test.setTimeout(420000)
+  await register(page)
+  const original = await submit(page, "typescript")
+  const panel = page.locator(".workshop-test-panel")
+  const opponent = panel.getByRole("combobox", {
+    name: "Opponent",
+    exact: true,
+  })
+  await opponent.selectOption(original.id)
+  await panel.getByLabel("Starting side").selectOption("top")
+  await panel.getByLabel("Initial initiative").selectOption("second")
+  const launch = () =>
+    page.waitForResponse(
+      (r) =>
+        r.request().method() === "POST" &&
+        r.url().endsWith("/api/workshop/tests"),
+    )
+  const first = launch()
+  await page.getByRole("button", { name: "Launch test" }).click()
+  const mirror = await (await first).json()
+  expect(mirror).toMatchObject({
+    startingSide: "top",
+    initialInitiative: "second",
+    revisionId: original.id,
+    opponentRevisionId: original.id,
+  })
+  const latest = page.getByRole("link", { name: /Watch latest Match/ })
+  await expect(latest).toBeVisible({ timeout: 160000 })
+  await page.getByRole("button", { name: "Inspect my decisions" }).click()
+  await expect(page.getByLabel("Orange choice")).toBeVisible({ timeout: 30000 })
+  await expect(page.getByLabel("Recorded perception")).toBeVisible()
+  await latest.click()
+  await expectFullStart(page, mirror.arenaVariantId)
+  await page.getByText("Final result", { exact: true }).click()
+  await page.getByRole("link", { name: "Rematch", exact: true }).click()
+  await expect(opponent).toHaveValue(original.id)
+  await expect(panel.getByLabel("Initial initiative")).toHaveValue("second")
+  await expect(panel.getByLabel("Starting side")).toHaveValue("top")
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await expect(editor).toHaveValue(new RegExp(original.secret))
+  await editor.fill((await editor.inputValue()) + "\n// revision two")
+  const next = launch()
+  await page.getByRole("button", { name: /Save & run · My revision/ }).click()
+  const rematch = await (await next).json()
+  expect(rematch).toMatchObject({
+    startingSide: "top",
+    initialInitiative: "second",
+    opponentRevisionId: original.id,
+    seed: mirror.seed,
+    arenaVariantId: mirror.arenaVariantId,
+  })
+  expect(rematch.revisionId).not.toBe(original.id)
+  await page
+    .getByRole("button", { name: "Compare revisions", exact: true })
+    .click({ timeout: 160000 })
+  await expect(page.getByText(/Matched arena, opponent revision/)).toBeVisible({
+    timeout: 30000,
+  })
+})
+
 test("compiled friends server limits writes and exposes only local routes", async ({
   request,
 }) => {

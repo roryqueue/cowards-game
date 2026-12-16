@@ -5,9 +5,9 @@ import {
   revisionLabel,
   settingsForRevision,
 } from "../local-draft.js"
-import { soloSeat, soloColor } from "../../../lib/solo-seats.js"
-import { StartingSide } from "../starting-side.js"
-import type { PlayerSide } from "@cowards/spec"
+import { soloSeat, soloColor, soloOpponentId } from "../../../lib/solo-seats.js"
+import { StartingSide, PersonalOpponents } from "../starting-side.js"
+import type { PlayerSide, SoloInitiative } from "@cowards/spec"
 import { rematchNotice } from "../solo-compatibility.js"
 import type { SoloRun, SoloSummary, WorkshopOpponentSummary } from "../types.js"
 import { post, checkVersion, submit, title, type Revision } from "./api.js"
@@ -57,6 +57,8 @@ export function Coach({
     target?.revisionId ?? saved[0]?.id ?? "template:reckless",
   )
   const [focus, setFocus] = useState(target && matchId(target))
+  const [initialInitiative, setInitialInitiative] =
+    useState<SoloInitiative>("first")
   const [startingSide, setStartingSide] = useState<PlayerSide>("bottom")
   const [arena, setArena] = useState("Standard Cross")
   const [opponent, setOpponent] = useState("opponent:cautious")
@@ -78,6 +80,9 @@ export function Coach({
       r.summary.status === "complete" &&
       r.summary.opponentRevisionId === note?.opening.opponentRevision &&
       r.arena === note?.opening.arena &&
+      r.summary.seed === note?.opening.seed &&
+      (r.summary.initialInitiative ?? "first") ===
+        (note?.opening.initialInitiative ?? "first") &&
       soloSeat(r.summary.matches[0]!).opponent === note?.opening.opponent &&
       soloSeat(r.summary.matches[0]!).team === soloColor(note!.opening.side),
   )
@@ -173,11 +178,18 @@ export function Coach({
       const opponentId =
         mode === "new"
           ? opponent
-          : note!.opening.opponent.replace(/^player:/, "")
+          : soloOpponentId(
+              note!.opening.opponent,
+              note!.opening.opponentRevision,
+            )
       const summary = await post<SoloSummary>("tests", handle, {
         revisionId,
         presetId: board === "Smoke" ? "smoke-v1" : "standard-v1",
         opponentId,
+        initialInitiative:
+          mode === "new"
+            ? initialInitiative
+            : (note!.opening.initialInitiative ?? "first"),
         startingSide:
           mode === "new"
             ? startingSide
@@ -279,16 +291,27 @@ export function Coach({
                 {o.label}
               </option>
             ))}
+            {current && (
+              <PersonalOpponents
+                revisions={revisions}
+                settings={settingsForRevision(current.id)}
+              />
+            )}
           </select>
         </label>
-        <StartingSide side={startingSide} onChange={setStartingSide} />
+        <StartingSide
+          side={startingSide}
+          initiative={initialInitiative}
+          onInitiative={setInitialInitiative}
+          onChange={setStartingSide}
+        />
         <button className={s.primary} onClick={() => launch("new")}>
           Play baseline
         </button>
       </div>
       <p>
-        {soloColor(startingSide)} starts at the {startingSide} and acts first.
-        Watch for a decision you’d change.
+        {soloColor(startingSide)} starts at the {startingSide} and acts{" "}
+        {initialInitiative}. Watch for a decision you’d change.
       </p>
     </>
   )
@@ -420,7 +443,8 @@ export function Coach({
                   <small>
                     {note.opening.arena} vs {rival(note.opening.opponent)} ·{" "}
                     {note.opening.opponentRevision.slice(-8)} ·{" "}
-                    {soloColor(note.opening.side)} starts first
+                    {soloColor(note.opening.side)} acts{" "}
+                    {note.opening.initialInitiative ?? "first"}
                   </small>
                   <p>
                     <a

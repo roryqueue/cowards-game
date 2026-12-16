@@ -14,7 +14,7 @@ const messages: Record<number, string> = {
   400: "Check the request, ownership and settings. Only JSON / Clear supports fixed series.",
   401: "Session unavailable. Check the configured account and sign in again.",
   403: "The local friends server denied this request.",
-  404: "Unavailable here. Check the ID, ownership, recent history and v3.0.2 server build.",
+  404: "Unavailable here. Check the ID, ownership, recent history and v3.0.3 server build.",
   409: "Already taken or incompatible. Check the room, revision or account before retrying.",
   413: "Request too large. Strategy source is limited to 64 KiB.",
   429: "Local limit reached. Check pending Matches and wait before retrying.",

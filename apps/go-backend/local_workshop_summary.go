@@ -47,6 +47,7 @@ type practiceMatchSummary struct {
 }
 
 type soloPractice struct {
+	Seed string `json:"seed"`
 	practiceSeriesRef
 	OpponentRevisionID string               `json:"opponentRevisionId,omitempty"`
 	Match              practiceMatchSummary `json:"match"`
@@ -56,7 +57,7 @@ func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPra
 	rows, err := w.pool.Query(ctx, `select match_set_id,
         case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end,arena_variant->>'id',
         id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,
-        case when bottom_player_id=$2 then top_strategy_revision_id else bottom_strategy_revision_id end
+        case when bottom_player_id=$2 then top_strategy_revision_id else bottom_strategy_revision_id end, seed
         from local_workshop_matches where id ~ $1 and $2 in (bottom_player_id,top_player_id)
         and (case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end) in (select id from strategy_revisions where strategy_id=$3)
         order by created_at desc,match_set_id desc limit 12`, practiceSingleMatchID.String(), practicePlayer, practiceStrategy(owner))
@@ -66,12 +67,13 @@ func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPra
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (soloPractice, error) {
 		var run soloPractice
 		m := &run.Match
-		err := row.Scan(&run.MatchSetID, &run.RevisionID, &run.ArenaVariantID, &m.MatchID, &m.Status, &m.BottomPlayerID, &m.TopPlayerID, &m.HasReplay, &m.Outcome, &run.OpponentRevisionID)
+		err := row.Scan(&run.MatchSetID, &run.RevisionID, &run.ArenaVariantID, &m.MatchID, &m.Status, &m.BottomPlayerID, &m.TopPlayerID, &m.HasReplay, &m.Outcome, &run.OpponentRevisionID, &run.Seed)
 		return run, err
 	})
 }
 
 type practiceTestSummary struct {
+	Seed                string                 `json:"seed,omitempty"`
 	ArenaVariantID      string                 `json:"arenaVariantId"`
 	Matches             []practiceMatchSummary `json:"matches"`
 	RevisionID          string                 `json:"revisionId,omitempty"`
@@ -129,7 +131,7 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id, owner string) (
 			local, opponent = opponent, local
 		}
 		if batch == nil {
-			summary.OpponentRevisionID = opponent
+			summary.Seed, summary.RevisionID, summary.OpponentRevisionID = seed, local, opponent
 		} else {
 			slot := len(summary.Matches)
 			if slot == 0 {

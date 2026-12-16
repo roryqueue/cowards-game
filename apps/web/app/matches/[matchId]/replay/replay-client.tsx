@@ -1,5 +1,6 @@
 "use client"
 
+import { practiceFirstTeam } from "../../../workshop/replay-window.js"
 import { revisionLabel } from "../../../workshop/local-draft.js"
 import {
   memo,
@@ -221,6 +222,10 @@ export function ReplayClient({
   const evidenceRows = localMatch
     ? [
         { label: "status", value: "Local · Unranked" },
+        {
+          label: "Initial initiative",
+          value: practiceFirstTeam(data) ?? "Unavailable",
+        },
         {
           label: "arena",
           value: look.arena,

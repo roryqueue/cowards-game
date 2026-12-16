@@ -1,3 +1,4 @@
+import { soloPracticeCondition } from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
 import { caption } from "../matches/[matchId]/replay/exchanges.js"
 import { matchStory, stats } from "../matches/[matchId]/replay/match-story.js"
@@ -46,6 +47,7 @@ export function replayWindow(data: ReplayReadyDto, sequence: number) {
   return {
     matchId: metadata.matchId,
     arena: metadata.arenaVariantId,
+    firstTeam: practiceFirstTeam(data),
     blue: metadata.bottomPlayerId,
     orange: metadata.topPlayerId,
     result: story.result,
@@ -144,4 +146,12 @@ export function scouting(data: ReplayReadyDto) {
       phases.push({ sequence: e.sequence, active, center })
   }
   return { sides, phases, reversals }
+}
+
+// Both arenas and all practice schedules use the same two replay seeds.
+export function practiceFirstTeam(data: ReplayReadyDto) {
+  const { seed } = data.projection.reproducibility
+  if (seed === soloPracticeCondition("bottom").seed) return "Blue"
+  if (seed === soloPracticeCondition("top").seed) return "Orange"
+  return undefined
 }

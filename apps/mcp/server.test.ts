@@ -105,13 +105,17 @@ it("reports admission limits without leaking response text, following redirects 
   )
   const result = await call("launch_practice", {
     revisionId,
-    opponent: "reckless",
+    opponent: revisionId,
     arena: "smoke",
     startingSide: "top",
+    initialInitiative: "second",
   })
-  expect(
-    JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body)).startingSide,
-  ).toBe("top")
+  expect(JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body))).toMatchObject({
+    startingSide: "top",
+    initialInitiative: "second",
+    opponentId: revisionId,
+    revisionId,
+  })
   expect(result.isError).toBe(true)
   expect(result.structuredContent).toMatchObject({
     status: 429,

@@ -40,3 +40,10 @@ export function matchOrders(bottom: string, top: string) {
     throw new Error("Both revisions must use the same visibility.")
   return contract
 }
+
+export const PERSONAL_OPPONENT = "player:opponent:personal"
+export const isLocalRevision = (id: unknown): id is string =>
+  typeof id === "string" &&
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
+    id,
+  )

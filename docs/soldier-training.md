@@ -4,11 +4,11 @@
 
 ## Comparing solo Matches
 
-**Rematch** and **Edit Strategy** open the saved Strategy with its recorded settings. To compare two edits, play both against the same trained opponent on the same arena. The fixed JSON / Clear series and its four-Match rematches use a separate opponent lineup.
+**Rematch** and **Edit Strategy** open the saved Strategy with its recorded settings. To compare two edits, play both against the same trained opponent or the same personal revision on the same arena, side and initial initiative. The fixed JSON / Clear series and its four-Match rematches use a separate opponent lineup.
 
 Within your last 12 solo Matches, **Compare revisions** looks back for a completed Match with a different Strategy Revision on the same arena against the same opponent code. It skips incompatible runs and prefers matching orders and visibility. **Compare revisions across settings** identifies a change in orders or visibility. That difference can also explain a changed Action.
 
-The Workshop checks the recorded opponent, side and seed again when you open the comparison. If no pair qualifies, you can still inspect your own decisions. A missing opponent version never counts as a match.
+The Workshop checks the recorded opponent, side, initiative and seed again when you open the comparison. If no pair qualifies, you can still inspect your own decisions. A missing opponent version never counts as a match.
 
 ## Use just the fallback
 

@@ -32,6 +32,7 @@ export const matchId = text
   .max(180)
   .regex(/^match:match-set:workshop:practice:[a-z0-9:-]+:\d+$/)
 export const roomId = z.uuid()
+export const initialInitiative = z.enum(["first", "second"])
 export const startingSide = z.enum(["bottom", "top"])
 export const arena = z.enum(["smoke", "standard-cross"])
 export const guide = z.object({
@@ -98,6 +99,8 @@ const condition = z.object({
 })
 export const run = WorkshopTestSummarySchema.extend({
   startingSide: startingSide.optional(),
+  initialInitiative: initialInitiative.optional(),
+  seed: text.optional(),
   opponentRevisionId: text.optional(),
   conditions: z.array(condition).optional(),
   revisionId: revisionId.optional(),
@@ -126,6 +129,7 @@ export const replay = z.object({
   arena: text,
   blue: text,
   orange: text,
+  firstTeam: z.enum(["Blue", "Orange"]).optional(),
   result: text,
   finalActive: totals,
   sequence: count,
@@ -186,6 +190,7 @@ export const evidence = z.object({
     opponent: text,
     arena: text,
     side: text,
+    initialInitiative: initialInitiative.optional(),
     seed: text,
   }),
   actions: z.array(choice),

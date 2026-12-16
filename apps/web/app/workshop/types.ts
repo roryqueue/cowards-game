@@ -3,6 +3,7 @@ import type {
   LocalVisibility,
   MatchSetId,
   PlayerSide,
+  SoloInitiative,
   RuntimeViolationType,
   StrategyRevision,
   StrategyRevisionId,
@@ -152,16 +153,18 @@ export type WorkshopSubmitResponse =
     }
 
 export interface WorkshopLaunchTestRequest {
+  initialInitiative?: SoloInitiative
   startingSide?: PlayerSide
   spriteId?: string
   practiceSeries?: boolean
   rematchOpponent?: string
   revisionId: StrategyRevisionId
-  opponentId: WorkshopOpponentSummary["id"]
+  opponentId: WorkshopOpponentSummary["id"] | StrategyRevisionId
   presetId: WorkshopPresetSummary["id"]
 }
 
 export interface WorkshopLaunchTestResponse {
+  initialInitiative?: SoloInitiative
   startingSide?: PlayerSide
   matchSetId: MatchSetId
   matchIds: string[]
@@ -176,7 +179,11 @@ export interface WorkshopErrorResponse {
 }
 
 export type SoloSummary = WorkshopTestSummary & {
+  initialInitiative?: SoloInitiative
   startingSide?: PlayerSide
+  seed?: string
+  revisionId?: string
+  arenaVariantId?: string
   opponentRevisionId?: string
 }
 export interface SoloRun {
