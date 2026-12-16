@@ -131,7 +131,10 @@ export function prepare(dir, fixtures = false) {
     stage: "prepared",
     connected: [],
   })
-  for (const n of [1, 2, 3])
+  connections(dir, [1, 2, 3])
+}
+function connections(dir, days) {
+  for (const n of days)
     for (const s of seats) {
       const args = [
         "--import",
@@ -145,6 +148,41 @@ export function prepare(dir, fixtures = false) {
         mcpServers: { cowards_league: { command: process.execPath, args } },
       })
     }
+}
+// Keep the original public comparison and private room journal unchanged.
+export const lastDay = (st) => (st.extended ? 6 : 3)
+export const comparisonLabel = (n) =>
+  n === 3 ? "comparison" : "comparison-" + n
+export function extend(dir) {
+  const st = state(dir)
+  assert(
+    st.stage === "complete" && st.day === 3 && !st.extended,
+    "Only a completed three-day season can extend",
+  )
+  assert.deepEqual(
+    roster.parse(read(dir + "/roster.json")),
+    st.teams,
+    "Roster locked",
+  )
+  for (const n of [1, 2, 3]) {
+    const d = read(releasePath(dir, n))
+    assert(d.day === n && d.games.length === 48)
+    assert.deepEqual(d.teams, st.teams)
+    for (const s of seats) {
+      const t = read(turnPath(dir, n, s))
+      assert(t.finished && t.entry?.id)
+    }
+  }
+  assert.equal(read(dir + "/public/comparison.json").games.length, 96)
+  for (const n of [4, 5, 6]) {
+    assert(
+      !existsSync(releasePath(dir, n)) &&
+        !existsSync(dir + "/private/day-" + n + "-runs.json"),
+    )
+    for (const s of seats) assert(!existsSync(turnPath(dir, n, s)))
+  }
+  connections(dir, [4, 5, 6])
+  write(statePath(dir), { ...st, extended: true, stage: "released" })
 }
 export async function provision(dir) {
   const st = state(dir)
@@ -171,7 +209,7 @@ export function open(dir) {
   const st = state(dir)
   assert(
     ["prepared", "released"].includes(st.stage) &&
-      st.day < 3 &&
+      st.day < lastDay(st) &&
       st.connected.length === 4,
     "Provision teams or finish the current day first",
   )
@@ -253,6 +291,7 @@ export function summary(dir) {
     stage: st.stage,
     fixtures: st.fixtures,
     day: st.day,
+    scheduledDays: lastDay(st),
     accounts: st.connected.length,
     turns,
     report: existsSync(dir + "/public/index.html")

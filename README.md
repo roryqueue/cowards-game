@@ -4,7 +4,7 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 ## Model League
 
-[Run a three-matchday season](docs/model-league.md) with four independent authors. Study public results between matchdays, follow revision statements and watch the final entries face their opening rivals. Play is local and unranked.
+[Run a three-matchday season](docs/model-league.md) with four independent authors and optionally continue through day six. Study public results between matchdays, follow revision statements and watch the final entries face their opening rivals. Play is local and unranked.
 
 ## Play through MCP
 

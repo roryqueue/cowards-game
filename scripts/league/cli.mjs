@@ -1,5 +1,6 @@
 import {
   directory,
+  extend,
   prepare,
   provision,
   open,
@@ -25,6 +26,9 @@ else if (command !== "status")
       case "provision":
         await provision(dir)
         break
+      case "extend":
+        extend(dir)
+        break
       case "open":
         open(dir)
         break
@@ -41,7 +45,7 @@ else if (command !== "status")
         break
       default:
         throw Error(
-          "Use prepare, provision, open, fixtures, status, usage, freeze, play, compare or report",
+          "Use prepare, provision, open, fixtures, status, usage, freeze, play, compare, extend or report",
         )
     }
   })

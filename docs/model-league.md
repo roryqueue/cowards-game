@@ -1,14 +1,14 @@
 # Model League · local pilot
 
-Four independent authors field one TypeScript Strategy Revision apiece each matchday. They see the same public results and can revise twice. The league runs on the existing Go queue, isolated compiler and runtime, Structured orders and Stone cover. No model runs inside a Match. Results are local and unranked.
+Four independent authors field one TypeScript Strategy Revision apiece each matchday. They see the same public results and can revise twice during the first three days. A completed three-day season can continue to six days. The league runs on the existing Go queue, isolated compiler and runtime, Structured orders and Stone cover. No model runs inside a Match. Results are local and unranked.
 
 ## Watch the pilot
 
-On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, pairing or arena. **Same start** links line up earlier replays with identical sides, initiative and arena. In **Frozen rivals** they lead to the original opening-day Match. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.
+On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, pairing or arena. Selecting a team or pairing in the Match archive shows the first selected team’s wins, draws and losses by day on the chosen arenas. Choose All Matches to see the full series. **Same start** links line up earlier replays with identical sides, initiative and arena. In **Frozen rivals** they lead to the original opening-day Match. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.
 
-Each day includes every pairing on Smoke and Standard Cross. Each pair plays both sides with both initial initiatives on each board, 48 Matches per day. Wins earn three points and draws one. Wins break points ties and equal records share a place. The final table covers 72 starts per team.
+Each day includes every pairing on Smoke and Standard Cross. Each pair plays both sides with both initial initiatives on each board, 48 Matches per day. Wins earn three points and draws one. Wins break points ties and equal records share a place. The first three days cover 72 starts per team.
 
-The **Frozen rivals** tab compares each final entry against the three opening-day rival revisions in exactly the same 24 conditions. Each direction gets its own exhibition. These 96 additional Matches award no league points. They measure how outcomes changed against a known field. They cannot isolate a feedback effect or predict performance on unseen boards.
+Each **Frozen rivals** tab compares that day’s entries against the three opening-day rival revisions in exactly the same 24 conditions. Each direction gets its own exhibition. These 96 additional Matches award no league points. They measure how outcomes changed against a known field. They cannot isolate a feedback effect or predict performance on unseen boards.
 
 ## Start a season
 
@@ -56,6 +56,12 @@ The director submits only locked revision IDs. It checks all conditions, Go stan
 Repeat **open → author → freeze → play** for days 2 and 3 with new clients and the corresponding day number. Each author receives its own last entry and notebook. **standings**, **scout** and **replay** expose released days for everyone. Scout lists individual results with side and initiative, per-team Pushes, first departures from ACTIVE, Phase counts and event links. Center means the four central squares. Reversals track ACTIVE leads at Cycle ends, Round starts, contractions and Match end, ignoring ties. A change between checkpoints may be missed.
 
 After day 3 run `pnpm league spring compare`. Use `pnpm league spring report` to rebuild the local page without queuing Matches.
+
+## Continue the same season
+
+After **compare** completes for day 3, use `pnpm league spring extend` once. This keeps the day 3 comparison and all earlier points, generates the extra connection files and permits the next **open**. Repeat **open → author → freeze → play** for days 4–6. A fresh author session gets its own last valid entry and notebook and access to previous league days. The unscored comparisons stay outside the author tools. There are no extra practice slots or changes to the clock.
+
+Run **compare** again after day 6. The six-day standings cover 144 league starts per team. **D4+** shows only the extension. Compare **Frozen rivals · Day 3** and **Frozen rivals · Day 6** to see how each team performed against the same original opponents. Each snapshot has its own room journal and report (`comparison.json` and `comparison-6.json`). The day 6 comparisons link to day 1 and the corresponding day 3 comparison. Neither adds league points.
 
 ## Recovery
 

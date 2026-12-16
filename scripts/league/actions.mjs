@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
 import { Problem } from "../../apps/mcp/workshop.ts"
 import * as c from "../../apps/mcp/contracts.ts"
-import { parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
+import { day, parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
 import {
   seats,
   account,
@@ -24,7 +24,7 @@ export const rules = {
   visibility: "stone-cover-v1",
 }
 export function author(dir, s, n, api, now = Date.now) {
-  check(seats.includes(s) && [1, 2, 3].includes(n), "Invalid seat or day")
+  check(seats.includes(s) && day.safeParse(n).success, "Invalid seat or day")
   api ??= account(dir, s)
   const path = turnPath(dir, n, s)
   return async (name, input = {}) =>
@@ -82,7 +82,12 @@ export function author(dir, s, n, api, now = Date.now) {
         return {
           ...status(),
           roster: st.teams,
-          brief: load("brief.md"),
+          brief: st.extended
+            ? load("brief.md").replace(
+                "over three matchdays.",
+                "over six matchdays. This same season was extended after day 3. All earlier league points count.",
+              )
+            : load("brief.md"),
           interface: load("interface.d.ts"),
           example: load("example.ts"),
           source: turn.entry?.source ?? null,

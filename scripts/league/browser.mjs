@@ -23,7 +23,7 @@ try {
     await expect(page.locator(".game")).toHaveCount(12)
     await page.selectOption("#team", "ab")
     await expect(page.locator(".game")).toHaveCount(4)
-    const last = page.getByRole("button", { name: "Day 3" })
+    const last = page.getByRole("button", { name: "Day 3", exact: true })
     if (await last.count()) {
       await last.click()
       await expect(page.locator(".matches a")).toHaveCount(8)
@@ -39,13 +39,43 @@ try {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width)
-    const comparison = page.getByRole("button", { name: "Frozen rivals" })
-    if (await comparison.count()) {
-      await comparison.click()
+    const end = page.getByRole("button", { name: "Day 6", exact: true })
+    if (await end.count()) {
+      await end.click()
+      await expect(page.locator(".matches a")).toHaveCount(20)
+      await expect(page.locator("#evolution tbody tr")).toHaveCount(4)
+      await expect(page.locator("#series")).toContainText("D6 ")
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width)
+    }
+    const comparisons = page.getByRole("button", { name: /Frozen rivals/ })
+    for (let i = 0; i < (await comparisons.count()); i++) {
+      await comparisons.nth(i).click()
       await page.selectOption("#team", "")
       await page.selectOption("#arena", "")
       await expect(page.locator(".game")).toHaveCount(96)
-      await expect(page.locator(".matches a")).toHaveCount(96)
+      await expect(page.locator(".matches a")).toHaveCount(96 * (i + 1))
+      await expect(page.locator("#series")).toBeEmpty()
+      if (i === 1) {
+        const prior = read(dir + "/public/comparison.json")
+        const final = read(dir + "/public/comparison-6.json")
+        const rows = await page
+          .locator(".matches")
+          .evaluateAll((nodes) =>
+            nodes.map((n) =>
+              Array.from(n.querySelectorAll("a"), (a) => a.href),
+            ),
+          )
+        for (const [j, g] of final.games.entries()) {
+          const same = (m) =>
+            ["arena", "blue", "orange", "first"].every((k) => m[k] === g[k])
+          expect(rows[j]).toEqual([
+            day.games.find(same).url,
+            prior.games.find((m) => same(m) && m.subject === g.subject).url,
+          ])
+        }
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)

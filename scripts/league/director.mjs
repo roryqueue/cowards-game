@@ -13,6 +13,8 @@ import {
   arenas,
   state,
   statePath,
+  lastDay,
+  comparisonLabel,
   releasePath,
   read,
   write,
@@ -248,12 +250,12 @@ export async function run(dir, comparison = false, retry = false) {
   const st = state(dir)
   assert(
     comparison
-      ? st.day === 3 && st.stage === "released"
+      ? st.day === lastDay(st) && st.stage === "released"
       : st.stage === "locked",
     "Lock all teams first, or check status for completed play.",
   )
   const clients = Object.fromEntries(seats.map((s) => [s, account(dir, s)]))
-  const label = comparison ? "comparison" : "day-" + st.day
+  const label = comparison ? comparisonLabel(st.day) : "day-" + st.day
   const file = dir + "/private/" + label + "-runs.json"
   const records = existsSync(file) ? read(file) : {}
   const save = () => write(file, records)
@@ -331,7 +333,7 @@ export async function run(dir, comparison = false, retry = false) {
   }
   assert.equal(new Set(games.map((g) => g.id)).size, comparison ? 96 : 48)
   if (comparison) {
-    write(dir + "/public/comparison.json", {
+    write(dir + "/public/" + label + ".json", {
       fixtures: st.fixtures,
       games,
       changes: compare(read(releasePath(dir, 1)).games, games),

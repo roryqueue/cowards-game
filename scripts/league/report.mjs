@@ -1,16 +1,28 @@
 import { existsSync, readFileSync } from "node:fs"
-import { read, write, state, releasePath } from "./store.mjs"
+import {
+  read,
+  write,
+  state,
+  releasePath,
+  lastDay,
+  comparisonLabel,
+} from "./store.mjs"
 
 export function report(dir) {
   const st = state(dir)
   const days = []
-  for (let n = 1; n <= 3; n++) {
+  for (let n = 1; n <= lastDay(st); n++) {
     if (!existsSync(releasePath(dir, n))) break
     days.push(read(releasePath(dir, n)))
   }
   if (!days.length) return
-  const path = dir + "/public/comparison.json"
-  const data = { days, comparison: existsSync(path) ? read(path) : null }
+  const comparisons = []
+  for (const n of [3, 6]) {
+    const path = dir + "/public/" + comparisonLabel(n) + ".json"
+    if (n <= days.length && existsSync(path))
+      comparisons.push({ ...read(path), checkpoint: n })
+  }
+  const data = { days, comparisons, total: lastDay(st) }
   const template = readFileSync(
     new URL("./report.html", import.meta.url),
     "utf8",

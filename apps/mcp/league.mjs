@@ -41,7 +41,7 @@ export const team = z.strictObject({
   handle: z.string().regex(/^cg[a-f0-9]{8}[abcd]$/),
 })
 export const roster = z.strictObject({ a: team, b: team, c: team, d: team })
-const day = z.number().int().min(1).max(3)
+export const day = z.number().int().min(1).max(6)
 const seat = z.enum(["a", "b", "c", "d"])
 const source = z
   .string()

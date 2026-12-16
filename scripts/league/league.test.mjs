@@ -275,3 +275,59 @@ test("Standard Cross checks the whole geometry regardless of terrain order", asy
   soldiers[0].position = { x: -1, y: 11 }
   assert.throws(() => verifyOpening(r, "standard-cross"))
 })
+
+test("extend only a completed season and retain the frozen lineup and all earlier releases", async (t) => {
+  const { extend, comparisonLabel } = await import("./store.mjs")
+  const dir = fixture(t)
+  assert.throws(() => extend(dir))
+  const st = state(dir)
+  for (const day of [1, 2, 3]) {
+    write(releasePath(dir, day), {
+      day,
+      teams: st.teams,
+      games: schedule(false).flatMap(fake),
+      table: [],
+      standings: [day],
+      statements: [],
+    })
+    for (const s of seats)
+      write(turnPath(dir, day, s), {
+        finished: 1,
+        entry: { ...sub, id: s + day, source: s + day },
+      })
+  }
+  const path = dir + "/public/comparison.json"
+  const checkpoint = { games: schedule(true).flatMap(fake) }
+  write(path, checkpoint)
+  write(statePath(dir), { ...st, day: 3, stage: "complete" })
+  extend(dir)
+  assert.throws(() => extend(dir))
+  assert.notEqual(comparisonLabel(3), comparisonLabel(6))
+  assert(existsSync(dir + "/connect/6-d.json"))
+  for (const day of [4, 5, 6]) {
+    open(dir)
+    assert.equal(summary(dir).day, day)
+    for (const s of seats) {
+      const call = author(dir, s, day, {})
+      const packet = await call("start")
+      assert.match(packet.brief, /six matchdays/)
+      assert.equal(packet.source, s + "3")
+      assert.equal(packet.notebook, sub.notebook)
+      assert.deepEqual((await call("standings", { day: day - 1 })).standings, [
+        day - 1,
+      ])
+      await assert.rejects(call("standings", { day }), /prior/)
+      await call("finish")
+    }
+    await freeze(dir)
+    write(releasePath(dir, day), {
+      day,
+      standings: [day],
+      statements: [],
+      games: [],
+    })
+    write(statePath(dir), { ...state(dir), stage: "released" })
+  }
+  assert.throws(() => open(dir))
+  assert.deepEqual(read(path), checkpoint)
+})

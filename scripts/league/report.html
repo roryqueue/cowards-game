@@ -102,7 +102,7 @@
     #table:not(.unscored) tbody tr:first-child {
       background: #e0eadb;
     }
-    #table td:first-child {
+    td:first-child {
       overflow-wrap: anywhere;
       max-width: 30vw;
     }
@@ -199,6 +199,7 @@
     <h2 id="heading"></h2>
     <div id="table"></div>
     <p class="note" id="terms"></p>
+    <section id="evolution"></section>
     <h2 id="title"></h2>
     <div class="cards" id="notes"></div>
     <h2>Match archive</h2>
@@ -215,6 +216,7 @@
       </select>
     </div>
     <p class="note" id="count" aria-live="polite"></p>
+    <p id="series"></p>
     <div class="games" id="archive"></div>
     <p class="note">
       Local and unranked · Each team fields one frozen revision per matchday.
@@ -226,7 +228,7 @@
   </script>
   <script>
     const q = (id) => document.getElementById(id)
-    const { days, comparison } = JSON.parse(q("data").textContent)
+    const { days, comparisons, total } = JSON.parse(q("data").textContent)
     const teams = days[0].teams
     const name = (s) => teams[s].name
     const el = (type, text, cls) => {
@@ -245,7 +247,9 @@
     q("label").textContent =
       (days[0].fixtures ? "Scripted rehearsal · " : "Local pilot · ") +
       days.length +
-      " of 3 matchdays complete"
+      " of " +
+      total +
+      " matchdays complete"
     q("team").add(new Option("All teams", ""))
     const seats = Object.keys(teams)
     for (const s of seats) q("team").add(new Option(name(s), s))
@@ -260,15 +264,33 @@
       const team = q("team").value,
         arena = q("arena").value,
         kind = q("kind").value
-      const games = current.games.filter(
-        (g) =>
-          [...team].every((s) => [g.blue, g.orange].includes(s)) &&
-          (!arena || g.arena === arena) &&
-          (!kind ||
-            (kind === "swing"
-              ? g.reversals.length
-              : g.stats.some((x) => x.name === "Violations" && x.count))),
-      )
+      const matches = (g) =>
+        [...team].every((s) => [g.blue, g.orange].includes(s)) &&
+        (!arena || g.arena === arena) &&
+        (!kind ||
+          (kind === "swing"
+            ? g.reversals.length
+            : g.stats.some((x) => x.name === "Violations" && x.count)))
+      const games = current.games.filter(matches)
+      const series = q("series")
+      series.replaceChildren()
+      if (team && !current.checkpoint && !kind) {
+        const record = days.slice(0, current.day).map((d) => {
+          const starts = d.games.filter(matches)
+          const wins = starts.filter((g) => g.winner === team[0]).length
+          const draws = starts.filter((g) => !g.winner).length
+          return (
+            "D" +
+            d.day +
+            " " +
+            [wins, draws, starts.length - wins - draws].join("–")
+          )
+        })
+        series.append(
+          el("strong", name(team[0]) + " W–D–L · "),
+          record.join("  /  "),
+        )
+      }
       q("count").textContent =
         games.length +
         " Matches · Blue starts at the bottom · ★ has first initiative"
@@ -294,7 +316,7 @@
                 " ACTIVE" +
                 (g.subject
                   ? g.subject === s
-                    ? " · Final"
+                    ? " · Day " + current.checkpoint
                     : " · Opening"
                   : ""),
             ),
@@ -317,6 +339,22 @@
               "Day " +
                 day.day +
                 " · " +
+                result(old) +
+                " " +
+                old.finalActive.Blue +
+                "–" +
+                old.finalActive.Orange,
+            ),
+          )
+        }
+        if (current.checkpoint === 6) {
+          const old = comparisons[0].games.find(
+            (m) => m.subject === g.subject && sameStart(m, g),
+          )
+          prior.append(
+            link(
+              old.url,
+              "Day 3 · " +
                 result(old) +
                 " " +
                 old.finalActive.Blue +
@@ -390,16 +428,19 @@
       }
     }
     function select(day) {
-      const comp = day === comparison
+      const comp = !!day.checkpoint
       current = day
       for (const b of document.querySelectorAll("nav button"))
         b.setAttribute(
           "aria-pressed",
-          String(b.dataset.n === (comp ? "comparison" : String(day.day))),
+          String(
+            b.dataset.n ===
+              (comp ? "comparison" + day.checkpoint : String(day.day)),
+          ),
         )
       q("heading").textContent = comp
-        ? "Against opening rivals"
-        : day.day === 3
+        ? "Day " + day.checkpoint + " against opening rivals"
+        : day.day === total
           ? "Final standings"
           : "Standings after matchday " + day.day
       const table = el("table", "")
@@ -426,8 +467,53 @@
       q("table").classList.toggle("unscored", comp)
       q("table").replaceChildren(table)
       q("terms").textContent = comp
-        ? "Unscored · 24 matched starts per team. Compare points and the number of improved or regressed outcomes."
+        ? "Unscored · 24 matched starts per team. Before, Better and Worse use day 1 as the baseline."
         : "3 points per win · 1 per draw · Wins break ties · Day shows this matchday’s points"
+      const evolution = q("evolution")
+      evolution.replaceChildren()
+      if (total === 6 && (comp ? day.checkpoint === 6 : day.day > 3)) {
+        const scores = el("table", "")
+        const head = scores.createTHead().insertRow()
+        const included = comp ? days : days.slice(0, day.day)
+        const labels = comp
+          ? ["Team", "Day 1", "Day 3", "Day 6", "Change"]
+          : ["Team", ...included.map((d) => "D" + d.day), "D4+"]
+        for (const title of labels) head.append(el("th", title))
+        const body = scores.createTBody()
+        for (const { team } of comp ? day.changes : day.standings) {
+          const pts = included.map(
+            (d) => d.table.find((r) => r.team === team).points,
+          )
+          const row = body.insertRow()
+          const cells = [name(team)]
+          if (comp) {
+            const vs = comparisons.map(
+              (c) => c.changes.find((r) => r.team === team).after,
+            )
+            const delta = vs[1] - vs[0]
+            cells.push(pts[0], ...vs, delta > 0 ? "+" + delta : delta)
+          } else
+            cells.push(
+              ...pts,
+              pts.slice(3).reduce((x, y) => x + y, 0),
+            )
+          for (const cell of cells) row.insertCell().textContent = cell
+        }
+        evolution.append(
+          el(
+            "h2",
+            comp ? "Progress against the same rivals" : "Points by matchday",
+          ),
+          scores,
+          el(
+            "p",
+            comp
+              ? "Change compares day 6 with day 3 against the same opening entries."
+              : "D4+ totals the extra matchdays so far.",
+            "note",
+          ),
+        )
+      }
       q("title").textContent = comp
         ? "Points against each frozen rival"
         : "Before the Matches"
@@ -453,12 +539,14 @@
       }
       archive()
     }
-    for (const day of [...days, ...(comparison ? [comparison] : [])]) {
+    for (const day of [...days, ...comparisons]) {
       const b = el(
         "button",
-        day === comparison ? "Frozen rivals" : "Day " + day.day,
+        day.checkpoint
+          ? "Frozen rivals · Day " + day.checkpoint
+          : "Day " + day.day,
       )
-      b.dataset.n = day === comparison ? "comparison" : day.day
+      b.dataset.n = day.checkpoint ? "comparison" + day.checkpoint : day.day
       b.onclick = () => select(day)
       document.querySelector("nav").append(b)
     }
