@@ -21,6 +21,21 @@ try {
     await expect(page.locator(".game")).toHaveCount(24)
     await page.selectOption("#arena", "standard-cross")
     await expect(page.locator(".game")).toHaveCount(12)
+    await page.selectOption("#team", "ab")
+    await expect(page.locator(".game")).toHaveCount(4)
+    const last = page.getByRole("button", { name: "Day 3" })
+    if (await last.count()) {
+      await last.click()
+      await expect(page.locator(".matches a")).toHaveCount(8)
+      const first = day.games.find(
+        (g) =>
+          g.blue === "a" && g.orange === "b" && g.arena === "standard-cross",
+      )
+      await expect(page.locator(".matches a").first()).toHaveAttribute(
+        "href",
+        first.url,
+      )
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width)
@@ -30,6 +45,10 @@ try {
       await page.selectOption("#team", "")
       await page.selectOption("#arena", "")
       await expect(page.locator(".game")).toHaveCount(96)
+      await expect(page.locator(".matches a")).toHaveCount(96)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width)
     }
     for (const arena of arenas) {
       const g = day.games.find((g) => g.arena === arena)

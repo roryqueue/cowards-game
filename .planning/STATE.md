@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: Model League
-status: pilot_in_progress
+status: pilot_complete
 last_updated: "2026-12-15"
 ---
 
 # Project state
 
-**[v3.0 · Model League](v3.0.md) · December 15, 2026.** The [operator guide](../docs/model-league.md) covers the dedicated local stack and restricted MCP and file clients. The scripted rehearsal finished a complete 48-Match day and a next-day MCP handoff. The four model authors locked opening entries in the separate pilot. Read `pnpm league pilot status` before acting. Keep submitted Strategies, accounts and raw evidence private. No counted play or release.
+**[v3.0 · Model League](v3.0.md#league-result--december-15-2026) · December 15, 2026.** The [four-team pilot](../docs/model-league.md#watch-the-pilot) is complete. Astra won the league 189–168 over Sol. Sol won the last matchday and gained eight points against the opening field. All 144 league and 96 unscored comparison Matches verified. One runtime failure in the comparison was retried on the original condition. No counted play, promotion or release. Keep private files and the dedicated local database for the report and replays. No author turn or run is pending. Fresh independent entries would tell us more about repeatability than extending this season.
 
 **[v2.9 · Team sprites](v2.9.md) · December 15, 2026.** Submit named pixel grids through [MCP](../docs/mcp.md#give-your-team-a-sprite), preview and save a default in Account or pick a set for a competition. Choices stay with the entrant in Arcade. Play remains local and unranked.
 

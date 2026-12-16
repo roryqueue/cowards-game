@@ -61,6 +61,7 @@
     }
     button,
     select {
+      max-width: 100%;
       padding: 10px 13px;
       border: 1px solid #bac5bb;
       border-radius: 7px;
@@ -98,8 +99,23 @@
     td:last-child {
       font-weight: bold;
     }
-    tbody tr:first-child {
+    #table:not(.unscored) tbody tr:first-child {
       background: #e0eadb;
+    }
+    #table td:first-child {
+      overflow-wrap: anywhere;
+      max-width: 30vw;
+    }
+    .matches {
+      grid-column: 1/-1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 16px;
+      font-size: 14px;
+    }
+    details a {
+      display: inline-block;
+      margin: 6px 14px 0 0;
     }
     .cards {
       display: grid;
@@ -231,7 +247,14 @@
       days.length +
       " of 3 matchdays complete"
     q("team").add(new Option("All teams", ""))
-    for (const s of Object.keys(teams)) q("team").add(new Option(name(s), s))
+    const seats = Object.keys(teams)
+    for (const s of seats) q("team").add(new Option(name(s), s))
+    for (const [i, s] of seats.entries())
+      for (const t of seats.slice(i + 1))
+        q("team").add(new Option(name(s) + " vs " + name(t), s + t))
+    const sameStart = (a, b) =>
+      ["blue", "orange", "first", "arena"].every((key) => a[key] === b[key])
+    const result = (g) => (g.winner ? name(g.winner) + " wins" : "Draw")
     let current
     function archive() {
       const team = q("team").value,
@@ -239,7 +262,7 @@
         kind = q("kind").value
       const games = current.games.filter(
         (g) =>
-          (!team || [g.blue, g.orange].includes(team)) &&
+          [...team].every((s) => [g.blue, g.orange].includes(s)) &&
           (!arena || g.arena === arena) &&
           (!kind ||
             (kind === "swing"
@@ -280,10 +303,32 @@
         }
         const last = el("div", "")
         last.append(
-          link(g.url, g.winner ? name(g.winner) + " wins" : "Draw"),
+          link(g.url, result(g)),
           el("div", g.arena === "smoke" ? "Smoke" : "Standard Cross", "note"),
         )
         card.append(last)
+        const prior = el("div", "", "matches")
+        for (const day of days) {
+          if (g.subject ? day.day !== 1 : day.day >= current.day) continue
+          const old = day.games.find((m) => sameStart(m, g))
+          prior.append(
+            link(
+              old.url,
+              "Day " +
+                day.day +
+                " · " +
+                result(old) +
+                " " +
+                old.finalActive.Blue +
+                "–" +
+                old.finalActive.Orange,
+            ),
+          )
+        }
+        if (prior.childElementCount) {
+          prior.prepend(el("span", "Same start · Blue–Orange", "note"))
+          card.append(prior)
+        }
         const extra = el("details", "")
         extra.append(
           el(
@@ -378,6 +423,7 @@
             ])
           row.insertCell().textContent = t
       }
+      q("table").classList.toggle("unscored", comp)
       q("table").replaceChildren(table)
       q("terms").textContent = comp
         ? "Unscored · 24 matched starts per team. Compare points and the number of improved or regressed outcomes."

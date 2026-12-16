@@ -4,7 +4,7 @@ Four independent authors field one TypeScript Strategy Revision apiece each matc
 
 ## Watch the pilot
 
-On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, team or arena. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.
+On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, pairing or arena. **Same start** links line up earlier replays with identical sides, initiative and arena. In **Frozen rivals** they lead to the original opening-day Match. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.
 
 Each day includes every pairing on Smoke and Standard Cross. Each pair plays both sides with both initial initiatives on each board, 48 Matches per day. Wins earn three points and draws one. Wins break points ties and equal records share a place. The final table covers 72 starts per team.
 

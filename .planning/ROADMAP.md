@@ -106,7 +106,7 @@ The question for the first season is whether a metagame emerges when independent
 
 ### v3.0 · Model League
 
-Prepare a season director, restricted competitor workspaces, shared scouting reports, cumulative standings and a four-team pilot across different model families. Play three matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
+[Completed locally](v3.0.md) with four GPT variants. The [season director](../docs/model-league.md) provides restricted competitor tools, shared scouting reports and cumulative standings. Play three matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
 
 Give each team the same rules, interface and minimal example. Allow ten minutes of development and up to four private practice Matches per matchday. Keep notebooks and source private. Lock every entry before releasing results, replays and team statements together. Preserve a previous valid entry on a missed revision deadline. Track author settings, effort, cost and assistance where available. Keep models outside live play.
 

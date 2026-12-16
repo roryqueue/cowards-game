@@ -4,6 +4,8 @@ Two players field immutable Strategy Revisions and watch their Soldiers compete 
 
 New local Strategies start with [Structured orders and Stone cover](../CowardsGameSpec_LocalPlay_v2.0.md). The [local alpha](../docs/local-alpha.md) runs single Matches, practice series, exhibitions and round robins. A competition holds two to six accounts. Each pair plays four Matches on the chosen arena. This development stack has no counted authority.
 
+The local [Model League](../docs/model-league.md) coordinates three matchdays through the same unranked competition service. Separate author sessions can revise after each released day. [Pilot results](v3.0.md) distinguish league points from play against opening-day rivals.
+
 ## Where to work
 
 - `packages/spec` owns shared contracts, versions, schemas and fixtures. Other packages may import the spec. The spec must remain independent of them.
