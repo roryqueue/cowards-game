@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Soldier } from "@cowards/spec"
 import * as enginePackage from "./index.js"
-import { getRoundPlayerOrder } from "./activation.js"
+import { createActivationSlots, getRoundPlayerOrder } from "./activation.js"
 import { MATCH_KERNEL } from "./kernel/driver.js"
 import type { CandidateStrategyRuntime, MatchMachine } from "./kernel/types.js"
 import { createInitialGameState } from "./state.js"
@@ -87,6 +87,46 @@ const bottomSelectionEffect = (state: GameState) => {
 }
 
 describe("activation selection and runtime inputs", () => {
+  it.each([1, 2, 3, 4] as const)(
+    "requires the Round %i quota independently for every pair of roster sizes",
+    (roundNumber) => {
+      const initial = createInitialGameState(baseInput)
+      const bottom = baseInput.bottomPlayerId
+      const top = baseInput.topPlayerId
+      for (let a = 0; a <= 8; a++) {
+        for (let b = 0; b <= 8; b++) {
+          const soldiers = initial.soldiers.map((s, i): Soldier => {
+            if (i % 8 >= 8 - (s.ownerPlayerId === bottom ? a : b)) return s
+            return i % 2
+              ? { ...s, status: "STONE" }
+              : { ...s, status: "FALLEN", position: null }
+          })
+          const slots = createActivationSlots(
+            { ...initial, soldiers, roundNumber, activationCount: roundNumber },
+            new Map(),
+            bottom,
+            top,
+          )
+          for (const [owner, side, count] of [
+            [bottom, "bottom", a],
+            [top, "top", b],
+          ] as const) {
+            expect(
+              slots
+                .filter((s) => s.actingPlayerId === owner)
+                .map((s) => s.soldierId),
+            ).toEqual(
+              Array.from(
+                { length: Math.min(roundNumber, count) },
+                (_, i) => `${side}-soldier-${9 - count + i}`,
+              ),
+            )
+          }
+        }
+      }
+    },
+  )
+
   it("does not expose retired contiguous activation lifecycle routes from the package root", () => {
     expect(enginePackage).not.toHaveProperty("resolveActivationSelection")
     expect(enginePackage).not.toHaveProperty("resolveActivationCycle")

@@ -2,6 +2,7 @@
 
 ## Simulation and evidence
 
+- Enforce [mandatory selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) in new Matches. Preserve earlier recordings without filling historical slots.
 - Follow the [Cycle-interleaved rules](../CowardsGameSpec_CycleInterleaved_v1.4.md), [architecture](../CowardsGame_Technical_Architecture_Spec_v1.4.md) and [integrity addendum](../CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). The original v1 specifications provide background. Resolve conflicts in favor of the current rules and the addendum’s specific rulings.
 - The engine must be pure, deterministic and serializable. Keep time, randomness, I/O and UI logic out of transitions. Preserve Round, Activation, Cycle, Action, Advance, STONE and FALLEN semantics.
 - Check legal state, event order, terminal outcomes and deterministic Chronicle reconstruction. Test board bounds, terrain, canonical starting positions and full Match starts in the browser when changing replay or Match creation.

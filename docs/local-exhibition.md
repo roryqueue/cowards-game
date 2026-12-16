@@ -1,5 +1,7 @@
 # Local exhibitions
 
+New play follows [mandatory Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection). The archived exhibitions below used optional selection. Their results and event numbers describe those recordings. Recheck any older SoldierBrain that assumes an objective is always present before entering it again.
+
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
 ## Defending the second Push

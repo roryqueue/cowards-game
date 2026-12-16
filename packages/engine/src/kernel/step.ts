@@ -1,5 +1,8 @@
 import {
+  HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE_ID,
+  CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE_ID,
   MAX_ACTIVATION_CYCLES,
+  REQUIRED_ACTIVATION_RULE,
   ROUND_ACTIVATION_COUNTS,
   SoldierBrainResultSchema,
   parseRetainedSelection,
@@ -372,6 +375,13 @@ const yieldSelection = (
   return { kind: "effect", machine: pending, request }
 }
 
+// Only explicit legacy execution preserves the old optional selection.
+const activationRule = (machine: MatchMachine) =>
+  machine.semanticTuple.tupleId === HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE_ID ||
+  machine.semanticTuple.tupleId === CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE_ID
+    ? "historical"
+    : REQUIRED_ACTIVATION_RULE
+
 const resolveSelection = (
   machine: MatchMachine,
   input: Extract<KernelInput, { kind: "runtime_resume" }>,
@@ -470,6 +480,7 @@ const resolveSelection = (
     ]),
     firstPlayerId,
     secondPlayerId,
+    activationRule(machine),
   )
   events.push(...slots.map(activationStartedEvent))
   const base: MatchMachine = {
@@ -955,6 +966,9 @@ export const stepCandidateMatch = (
         event("MATCH_STARTED", {
           matchId: machine.state.matchId,
           seed: machine.state.seed,
+          ...(activationRule(machine) === "historical"
+            ? {}
+            : { activationRule: REQUIRED_ACTIVATION_RULE }),
         }),
       ])
     }

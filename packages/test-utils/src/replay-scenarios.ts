@@ -76,6 +76,17 @@ const turn = (direction: Direction): Action => ({ type: "TURN", direction })
 
 const turnToStone: Action = { type: "TURN_TO_STONE" }
 
+// After six slots per team, both sides Advance in Round 4. Blue moves
+// inland. Orange stays on the rim so Contraction decides the Match.
+const reachContraction: ScriptedSelections = {
+  [activationKey(1, 4, bottomPlayerId)]: [
+    { soldierId: "bottom-soldier-8", actions: move("UP", 1) },
+  ],
+  [activationKey(1, 4, topPlayerId)]: [
+    { soldierId: "top-soldier-8", actions: move("RIGHT", 1) },
+  ],
+}
+
 const readObjectivePlanId = (
   objective: JsonValue | undefined,
 ): string | undefined => {
@@ -132,11 +143,14 @@ const createScriptedRuntime = (
 
       const planId = readObjectivePlanId(input.objective)
       const actions = planId === undefined ? undefined : actionPlans.get(planId)
-      const action =
-        actions?.[input.cycleIndex] ??
-        turn(
-          input.self.facing ?? input.self.lastSuccessfulMoveDirection ?? "UP",
-        )
+      // End automatically filled slots promptly. Scripted Soldiers keep
+      // their facing after completing their moves.
+      const action = actions
+        ? (actions[input.cycleIndex] ??
+          turn(
+            input.self.facing ?? input.self.lastSuccessfulMoveDirection ?? "UP",
+          ))
+        : turnToStone
 
       return {
         ok: true,
@@ -341,6 +355,7 @@ const createContractionScenario = (): CanonicalReplayScenario =>
       "contraction",
       "b",
       createScriptedRuntime({
+        ...reachContraction,
         [activationKey(1, 1, bottomPlayerId)]: [
           {
             soldierId: "bottom-soldier-1",
@@ -466,6 +481,7 @@ const createCompoundTourScenario = (): CanonicalReplayScenario =>
       "compound-tour",
       "b",
       createScriptedRuntime({
+        ...reachContraction,
         [activationKey(1, 1, bottomPlayerId)]: [
           {
             soldierId: "bottom-soldier-4",

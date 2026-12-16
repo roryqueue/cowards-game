@@ -91,6 +91,111 @@ const structured = {
     "strategy-revision:workshop:typescript:structured-v1:" + "2".repeat(64),
 }
 
+describe("mandatory local Activations", () => {
+  it.each([input, structured])(
+    "fills empty selections on both sides, including the last two survivors ($bottomStrategyRevisionId)",
+    (setup) => {
+      const run = runUnrankedMatchV119({
+        ...setup,
+        runtime: {
+          ...input.runtime,
+          selectActivations: () => ({
+            ok: true,
+            value: { activationOrders: [], strategyMemory: {} },
+          }),
+        },
+      })
+      if (run.kind !== "completed") throw new Error("Match failed")
+      for (const side of ["bottom", "top"]) {
+        const rounds: string[][] = []
+        for (const e of run.result.events) {
+          if (e.type === "ROUND_STARTED") rounds.push([])
+          if (
+            e.type === "ACTIVATION_STARTED" &&
+            e.context?.actingPlayerId === side
+          )
+            rounds.at(-1)!.push(e.context.soldierId!)
+        }
+        expect(rounds).toEqual(
+          [[1], [2, 3], [4, 5, 6], [7, 8]].map((ids) =>
+            ids.map((n) => side + "-soldier-" + n),
+          ),
+        )
+      }
+      expect(
+        run.result.events.some((e) => e.type === "RUNTIME_VIOLATION"),
+      ).toBe(false)
+    },
+  )
+
+  it("keeps priority and objectives, skipping already chosen and inactive Soldiers", () => {
+    const point = { targetX: 5, targetY: 5, signal: 3 }
+    const calls: unknown[] = []
+    const run = runUnrankedMatchV119({
+      ...structured,
+      runtime: {
+        selectActivations({ mySoldiers, roundNumber }) {
+          const active = mySoldiers.filter((s) => s.status === "ACTIVE")
+          const chosen = roundNumber === 3 ? [active[2]!, active[0]!] : []
+          return {
+            ok: true,
+            value: {
+              activationOrders: chosen.map((s) => ({
+                soldierId: s.id,
+                objective: point,
+              })),
+              strategyMemory: {},
+            },
+          }
+        },
+        runSoldierBrain(i) {
+          if (i.self.ownerPlayerId === "bottom")
+            calls.push([i.self.id, i.objective])
+          return input.runtime.runSoldierBrain()
+        },
+      },
+    })
+    expect(run.kind).toBe("completed")
+    expect(calls.slice(3, 6)).toEqual([
+      ["bottom-soldier-6", point],
+      ["bottom-soldier-4", point],
+      ["bottom-soldier-5", undefined],
+    ])
+  })
+
+  it("still activates after a player violation and applies no-Advance cleanup", () => {
+    const run = runUnrankedMatchV119({
+      ...input,
+      runtime: {
+        selectActivations: () => ({
+          ok: true,
+          value: {
+            activationOrders: [{ soldierId: "missing" }],
+            strategyMemory: {},
+          },
+        }),
+        runSoldierBrain: () => ({
+          ok: true,
+          value: {
+            action: { type: "TURN", direction: "RIGHT" },
+            soldierMemory: {},
+          },
+        }),
+      },
+    })
+    if (run.kind !== "completed") throw new Error("Match failed")
+    expect(run.result.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "RUNTIME_VIOLATION" }),
+        expect.objectContaining({
+          type: "SOLDIER_STONED",
+          payload: { soldierId: "bottom-soldier-1", reason: "NO_ADVANCE" },
+        }),
+      ]),
+    )
+  })
+})
+
 describe("Structured orders", () => {
   const bounds = { minX: 2, maxX: 7, minY: 3, maxY: 8 }
   const parse = (objective: unknown, extra = {}) =>

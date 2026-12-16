@@ -1,12 +1,16 @@
-# Coward’s Game v2.0 local play rules
+# Coward’s Game local play rules · v3.0.1
 
 New local Strategies use **Structured orders and Stone cover**. These settings govern the information a Commander can send and what a Soldier can see. They apply to unranked local play on Smoke and Standard Cross.
 
-The engine still identifies its rules as `cowards-rules-v1.4`. The [Cycle-interleaved rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [integrity rulings](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md) govern timing, movement, Backstab, contraction, outcomes and recording. This supplement defines the local choices for Round selection and SoldierBrain observations.
+The [official rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [integrity rulings](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md) govern timing, movement, Backstab, contraction, outcomes and recording. This supplement defines the local choices for Round selection and SoldierBrain observations.
 
 ## Round selection and orders
 
-At Round start each Commander sees the full board. Each Strategy chooses up to the Round quota of distinct friendly ACTIVE Soldiers. After transport checks, only the first 1, 2, 3 or 4 orders for the corresponding Round are retained and validated. A later order cannot replace an invalid retained order.
+The [v3.0.1 selection rule](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to both order formats. At Round start each Commander sees the full board. New local Matches require exactly `min(Round quota, friendly ACTIVE count)` distinct Activations per team. Quotas are 1, 2, 3 and 4 in successive Rounds of each Phase. Count ACTIVE Soldiers before any Actions, including Soldiers with no legal Advance. STONE and FALLEN Soldiers never count. New recordings carry `activationRule: "required-v1"`. Existing Chronicles keep their recorded selections.
+
+After transport checks, only the first 1, 2, 3 or 4 orders for the corresponding Round are retained and validated. A later order cannot replace an invalid retained order. Preserve the order and objectives of a valid selection. Fill missing slots with unselected friendly ACTIVE Soldiers in ascending Soldier number order, without objectives. A player violation still discards the invalid selection and records the violation. Fill all required slots in that case. System failures remain unscored.
+
+For example, with Soldiers 2, 4, 6 and 7 ACTIVE in Round 3, a single order for 6 produces 6, 2, 4. With only 2 and 6 ACTIVE, an empty list produces 2, 6. Normal interleaving, skipped slots after elimination and no-Advance cleanup still apply.
 
 Each Structured order (`structured-v1`) contains a `soldierId` and may include one `objective`. For example, a Strategy could send this order on the opening board.
 
@@ -42,4 +46,4 @@ An obscured cell keeps its coordinates and reports `UNKNOWN` with no occupant or
 - New drafts start with the new settings and matching source. Loading a revision or recovering a draft restores its own settings. In legacy requests, drafts and revision IDs, a missing order format means JSON and missing visibility means Clear. To change settings, [port a copy](docs/local-alpha.md#keep-or-port-an-existing-strategy) and submit a new revision.
 - Public replay reconstructs the board from the Chronicle. It omits source, objectives, private memory and recorded Awareness Grids. Signed-in owners can inspect their own recorded pre-Action views in recent solo Matches. Existing recordings keep their original interpretation.
 
-The implementation lives in [local settings](packages/spec/src/local-settings.ts), [order validation](packages/spec/src/local-orders.ts), [Soldier observations](packages/engine/src/runtime-inputs.ts) and [Workshop drafts](apps/web/app/workshop/local-draft.ts).
+The implementation lives in [slot creation](packages/engine/src/activation.ts), [local settings](packages/spec/src/local-settings.ts), [order validation](packages/spec/src/local-orders.ts), [Soldier observations](packages/engine/src/runtime-inputs.ts) and [Workshop drafts](apps/web/app/workshop/local-draft.ts).

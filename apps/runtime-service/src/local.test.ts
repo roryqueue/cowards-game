@@ -17,6 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   admitPractice,
+  checkOpening,
   checkStructuredOpening,
   createPracticeServer,
   executePractice,
@@ -131,6 +132,35 @@ describe("loopback practice runtime", () => {
       }),
     ).toThrow("same order")
   })
+
+  it.runIf(docker)(
+    "checks the first Soldier without an objective when the Commander omits the opening order",
+    () => {
+      const empty = source
+        .replace(
+          /activationOrders: input.mySoldiers.*\n/,
+          "activationOrders: [],\n",
+        )
+        .replace(
+          "soldierBrain() {",
+          `soldierBrain(input) {
+          if (input.self.id === "bottom-soldier-1" && input.objective === undefined)
+            return {action:{type:"INVALID"},soldierMemory:{}}
+        `,
+        )
+      const result = validatePracticeSource(
+        { sourceFormat: "typescript", source: empty },
+        (checked) => checkOpening(checked, "structured-v1", "stone-cover-v1"),
+      )
+      expect(result).toMatchObject({
+        ok: false,
+        validation: {
+          errors: [{ message: expect.stringContaining("SoldierBrain failed") }],
+        },
+      })
+    },
+    30000,
+  )
 
   it.runIf(docker)(
     "checks only the opening prefix and reports invalid retained fields",

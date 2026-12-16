@@ -11,8 +11,13 @@ The [local runtime service](../../apps/runtime-service/src/local.ts) calls
 `runUnrankedMatchV119` and passes the completed execution, version metadata and
 candidate Match to `recordChronicleFromExecution`. It checks the recording with
 `validateCandidateReplayV119`. Preserve the recorded version and revision IDs
-when loading historical Matches. The [v2.0 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md)
-apply the new settings at draft creation.
+when loading historical Matches.
+
+New Matches use [required Activations](../../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)
+even for older Strategies. When `MATCH_STARTED.payload.activationRule` is
+`required-v1`, check each team’s distinct Activation starts against the
+Round quota and ACTIVE roster in the Round start snapshot. Earlier Chronicles
+omit this marker and can have empty Rounds. Never fill slots during replay.
 
 A final state alone lacks transition boundaries. The legacy
 `buildChronicleFromResult` adapter returns `SNAPSHOT_MISSING` for that reason.

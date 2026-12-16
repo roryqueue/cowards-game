@@ -5,7 +5,10 @@ export const fields = [
     "objective",
     "Optional advice for this Activation. Structured orders use targetX, targetY and signal (0–15). Check for omission first.",
   ],
-  ["activationCount", "Maximum number of orders retained this Round."],
+  [
+    "activationCount",
+    "Round quota (1, 2, 3 or 4). Activate that many distinct ACTIVE Soldiers or all of them if fewer remain. The engine fills gaps in Soldier number order with no objective.",
+  ],
   [
     "board.bounds",
     "Current edges at selection. Check minX, maxX, minY and maxY.",

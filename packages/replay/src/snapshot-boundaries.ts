@@ -1,5 +1,7 @@
 import {
   MatchOutcomeSchema,
+  REQUIRED_ACTIVATION_RULE,
+  ROUND_ACTIVATION_COUNTS,
   type Chronicle,
   type ChronicleBoundarySnapshot,
   type ChronicleEvent,
@@ -506,6 +508,87 @@ const validateRequiredBoundaryInstances = (
   return errors
 }
 
+// A pre-v3.0.1 Chronicle can legitimately contain no Activations at all.
+// Count starts against each opening roster, before any Soldier can be lost.
+function validateRequiredActivations(
+  chronicle: Chronicle,
+  events: ChronicleEvent[],
+) {
+  const start = events[0]?.payload
+  if (
+    !start ||
+    typeof start !== "object" ||
+    Array.isArray(start) ||
+    start.activationRule !== REQUIRED_ACTIVATION_RULE
+  )
+    return []
+
+  const errors: ChronicleValidationError[] = []
+  const openings = new Map(
+    chronicle.snapshots
+      .filter((s) => s.kind === "ROUND_START")
+      .map((s) => [s.sequence, s.board]),
+  )
+  for (const [index, event] of events.entries()) {
+    if (event.type !== "ROUND_STARTED") continue
+    const board = openings.get(event.sequence)
+    const round = event.context.roundNumber
+    // Missing boundaries and context are checked separately.
+    if (!board || !round) continue
+
+    const quota = ROUND_ACTIVATION_COUNTS[round]
+    const selected: ChronicleEvent[] = []
+    // The engine emits all starts in a single batch immediately after selection.
+    for (let i = index + 1; i < events.length; i++) {
+      const next = events[i]!
+      if (next.type === "ACTIVATION_STARTED") selected.push(next)
+      else if (
+        next.type !== "STRATEGY_EVALUATED" &&
+        next.type !== "RUNTIME_VIOLATION"
+      )
+        break
+    }
+    const remaining = new Set(selected)
+    for (const owner of new Set(board.soldiers.map((s) => s.ownerPlayerId))) {
+      const active = new Set(
+        board.soldiers
+          .filter((s) => s.ownerPlayerId === owner && s.status === "ACTIVE")
+          .map((s) => s.id),
+      )
+      let required = Math.min(quota, active.size)
+      for (const slot of selected) {
+        const { actingPlayerId, soldierId } = slot.context
+        if (
+          required &&
+          actingPlayerId === owner &&
+          soldierId &&
+          active.delete(soldierId)
+        ) {
+          remaining.delete(slot)
+          required--
+        }
+      }
+      if (required)
+        errors.push(
+          error(
+            "SNAPSHOT_BOUNDARY_INVALID",
+            "Missing required Activations for a team at Round start.",
+            { sequence: event.sequence },
+          ),
+        )
+    }
+    if (remaining.size)
+      errors.push(
+        error(
+          "SNAPSHOT_BOUNDARY_INVALID",
+          "Extra, duplicate or ineligible Soldier selected at Round start.",
+          { sequence: event.sequence },
+        ),
+      )
+  }
+  return errors
+}
+
 export const validateSnapshotBoundaries = (
   chronicle: Chronicle,
 ): ChronicleValidationError[] => {
@@ -532,6 +615,7 @@ export const validateSnapshotBoundaries = (
   }
 
   errors.push(...validateRequiredBoundaryInstances(chronicle))
+  errors.push(...validateRequiredActivations(chronicle, events))
 
   return errors
 }

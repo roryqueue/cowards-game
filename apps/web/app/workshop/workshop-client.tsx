@@ -1820,6 +1820,12 @@ export function WorkshopClient({
                       </button>
                     </div>
                   )}
+                  <p className="workshop-muted">
+                    Each Round activates 1, 2, 3 or 4 Soldiers, or all your
+                    ACTIVE Soldiers if fewer remain. Missing orders go to
+                    unselected ACTIVE Soldiers in number order. Their
+                    SoldierBrain must handle an omitted objective.
+                  </p>
                   {structured ? (
                     <div className={styles.hint}>
                       <span>

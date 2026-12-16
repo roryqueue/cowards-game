@@ -12,7 +12,7 @@ import type {
 import { describe, expect, it } from "vitest"
 import {
   getCanonicalReplayScenario,
-  getCanonicalReplayScenarios,
+  getCanonicalReplayScenarioIds,
   type CanonicalReplayScenario,
 } from "./replay-scenarios.js"
 
@@ -313,24 +313,24 @@ const expectChronicleLayerFailure = (
   )
 }
 
-describe("[Chronicle validation] canonical replay scenarios", () => {
-  it("[Chronicle validation] every canonical scenario validates", () => {
-    for (const scenario of getCanonicalReplayScenarios()) {
-      validateScenario(scenario)
-    }
-  })
+describe.each(getCanonicalReplayScenarioIds())(
+  "[Chronicle validation] %s",
+  (id) => {
+    it("validates the recorded Match", () => {
+      validateScenario(getCanonicalReplayScenario(id))
+    })
 
-  it("[Chronicle validation] every canonical scenario reconstructs", () => {
-    for (const scenario of getCanonicalReplayScenarios()) {
+    it("reconstructs every event in sequence", () => {
+      const scenario = getCanonicalReplayScenario(id)
       const entries = reconstructScenario(scenario)
 
       expect(entries).toHaveLength(scenario.chronicle.events.length)
       expect(entries.map((entry) => entry.sequence)).toEqual(
         scenario.chronicle.events.map((event) => event.sequence),
       )
-    }
-  })
-})
+    })
+  },
+)
 
 describe("[engine legality] canonical replay scenario mechanics", () => {
   it("[engine legality] push scenario resolves into legal destination or fallout", () => {
@@ -406,6 +406,10 @@ describe("[engine legality] canonical replay scenario mechanics", () => {
     }
 
     const newBounds = readBounds(event.payload, scenario.id)
+    expect(entries.at(-1)?.state.outcome).toEqual({
+      type: "WIN",
+      winnerPlayerId: "bottom",
+    })
     expect(newBounds.minX).toBeGreaterThan(before.bounds.minX)
     expect(newBounds.maxX).toBeLessThan(before.bounds.maxX)
     expect(newBounds.minY).toBeGreaterThan(before.bounds.minY)

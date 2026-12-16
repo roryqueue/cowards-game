@@ -11,6 +11,8 @@ export const INITIAL_BOUNDS = Object.freeze({
 
 export const MAX_ACTIVATION_CYCLES = 12
 
+export const REQUIRED_ACTIVATION_RULE = "required-v1" as const
+
 export const ROUND_ACTIVATION_COUNTS = Object.freeze({
   1: 1,
   2: 2,

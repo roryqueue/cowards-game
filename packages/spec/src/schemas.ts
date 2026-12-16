@@ -11,6 +11,7 @@ import {
 } from "./analytics.js"
 import {
   OBJECTIVE_PAYLOAD_BYTES,
+  REQUIRED_ACTIVATION_RULE,
   SOLDIER_MEMORY_BYTES,
   STRATEGY_MEMORY_BYTES,
   STRATEGY_SOURCE_ARTIFACT_BYTES,
@@ -2280,6 +2281,7 @@ export const HistoricalV14ChronicleEventSchema = z.discriminatedUnion("type", [
     payload: z.object({
       matchId: z.string().min(1),
       seed: z.string().min(1).optional(),
+      activationRule: z.literal(REQUIRED_ACTIVATION_RULE).optional(),
     }),
   }),
   ChronicleEventBaseSchema.extend({

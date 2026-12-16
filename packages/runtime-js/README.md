@@ -10,7 +10,7 @@ It does not export executable runtime APIs, worker-thread helpers, filesystem ac
 
 ## Local execution
 
-The [local runtime service](../../apps/runtime-service/src/local.ts) uses `openPracticeContainer` from `@cowards/runtime-js/worker` for each side. It checks the submitted revision and its settings before dispatch. The web app and Go queue never execute player source. See [local execution and limits](../../docs/local-alpha.md) and the [v2.0 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md).
+The [local runtime service](../../apps/runtime-service/src/local.ts) uses `openPracticeContainer` from `@cowards/runtime-js/worker` for each side. It checks the submitted revision and its settings before dispatch. The web app and Go queue never execute player source. See [local execution and limits](../../docs/local-alpha.md) and the [v3.0.1 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md).
 
 ## Worker adapters
 
@@ -22,6 +22,8 @@ A TypeScript Strategy exports a default object with two synchronous methods.
 
 - `selectActivations(input)` returns activation orders and StrategyMemory.
 - `soldierBrain(input)` returns exactly one Action and SoldierMemory.
+
+Each Round, order `activationCount` distinct friendly ACTIVE Soldiers or all of them if fewer remain. The engine preserves a valid list and fills missing slots in Soldier number order without objectives. Handle an absent `input.objective` in every SoldierBrain. See [Round selection](../../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) for examples and invalid orders.
 
 The authoring API accepts TypeScript syntax, but support is transpile-only. It does not perform full typechecking or inject helper libraries.
 

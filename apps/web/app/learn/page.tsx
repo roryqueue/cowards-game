@@ -2,6 +2,19 @@ import type { JSX } from "react"
 
 export const dynamic = "force-dynamic"
 
+function RequiredActivations() {
+  return (
+    <p>
+      <strong>Required Activations.</strong> Each team activates 1, 2, 3 then 4
+      distinct Soldiers in successive Rounds of a Phase. If fewer are ACTIVE,
+      all must activate. The Commander picks the order. The game fills gaps in
+      Soldier number order, skipping those already chosen and giving no
+      objective. Your last Soldier must activate every Round and Advance to
+      avoid becoming STONE.
+    </p>
+  )
+}
+
 export default function LearnPage(): JSX.Element {
   if (process.env.COWARDS_LOCAL_WORKSHOP === "1")
     return (
@@ -43,6 +56,7 @@ export default function LearnPage(): JSX.Element {
         </section>
         <section className="app-panel" id="rules">
           <h2>Read the board</h2>
+          <RequiredActivations />
           <p>
             <strong>Facing and Backstab.</strong> In Arcade, look at the
             Soldier’s face. A visible back means it faces up. Classic uses
@@ -100,6 +114,7 @@ export default function LearnPage(): JSX.Element {
           Advance timing on a shrinking board. STONE blocks movement and FALLEN
           Soldiers are removed from active play.
         </p>
+        <RequiredActivations />
       </section>
 
       <section className="app-panel" id="trust">

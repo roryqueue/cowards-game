@@ -26,8 +26,17 @@ Every v1.4 implementation must align these surfaces:
 
 ## Engine Scheduler
 
-The engine keeps Strategy-level selection at Round start, then creates selected
-slot state:
+For [v3.0.1 Round selection](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection),
+the kernel validates both Commanders’ lists before the shared scheduler
+fills missing slots by Soldier number. This happens before snake ordering
+and applies to offline and live Matches. The Round quota is capped by each
+team’s ACTIVE count. A missing objective stays absent in SoldierBrain input.
+
+`MATCH_STARTED` carries `activationRule: "required-v1"` for new Matches.
+Replay checks each team’s distinct Activation starts against the Round
+start snapshot. Recordings without the marker retain their original slots.
+
+The engine creates the following state for each slot:
 
 - stable slot id/index/order
 - acting player id

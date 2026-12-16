@@ -11,6 +11,8 @@ Use the enclosed game rules, example and TypeScript interface. This version repl
 
 ## Input details
 
+The Round quota is `activationCount`. Each team activates that many distinct Soldiers or every ACTIVE Soldier if fewer remain. Valid orders keep their order and objectives. The engine adds unselected ACTIVE Soldiers in ascending number order to fill empty slots. Your SoldierBrain must handle a missing objective, including on automatically filled slots.
+
 Positions use the original coordinates throughout contraction. The current bounds are inclusive. A Soldier can have a null position. Only ACTIVE Soldiers can act. The Awareness Grid is row-major with the center at index 12. Cycle indices run from 0 through 11. A successful MOVE faces its direction. For an occupied destination, compare the target’s facing to the direction of movement. Only a perpendicular target can be pushed. A pushed Soldier keeps its facing and successful move history. A TURN leaves that history unchanged. Neither pushing a Soldier nor a blocked attempt gives the displaced or blocked Soldier an Advance.
 
 Supply both memory fields on their respective returns, using null if unused. Keep helper functions self-contained. The isolated validator rejects system APIs and certain identifiers even in comments, including process, crypto, performance and Buffer. The example illustrates the contract. You may choose any legal tactics.

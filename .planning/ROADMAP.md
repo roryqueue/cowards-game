@@ -114,6 +114,10 @@ After days 3 and 6, compare each team's current entry with every other team's fr
 
 The [second season](v3.0-challenge.md#results) added a common competitive prompt and required evidence for revision decisions. It used the same schedules and budgets. The [series of three replays](v3.0-challenge.md#how-one-flank-changed-the-rivalry) illustrates a specific change and counter.
 
+### v3.0.1 · Required Activations
+
+[Mandatory Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to new Matches. The first two seasons remain historical baselines under the prior rules.
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.

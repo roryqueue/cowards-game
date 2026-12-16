@@ -1,7 +1,10 @@
 export default {
   selectActivations(input) {
-    const s = input.mySoldiers.find(s => s.status === "ACTIVE")
-    return { activationOrders: s ? [{ soldierId: s.id }] : [], strategyMemory: null }
+    const activationOrders = input.mySoldiers
+      .filter(s => s.status === "ACTIVE")
+      .slice(0, input.activationCount)
+      .map(s => ({ soldierId: s.id }))
+    return { activationOrders, strategyMemory: null }
   },
   soldierBrain(input) {
     return { action: { type: "TURN", direction: "UP" }, soldierMemory: null }

@@ -1,5 +1,7 @@
 # Model League · local pilot
 
+**v3.0.1** uses [required Activations](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) in practice, league play and frozen comparisons. Restart older builds and prepare a fresh season so all authors get the updated brief. The Pilot and Challenge results below used optional selection. Keep their original recordings and standings separate.
+
 Four independent authors field one TypeScript Strategy Revision apiece each matchday. They see the same public results and can revise twice during the first three days. A completed three-day season can continue to six days. The league runs on the existing Go queue, isolated compiler and runtime, Structured orders and Stone cover. No model runs inside a Match. Results are local and unranked.
 
 ## Watch the pilot

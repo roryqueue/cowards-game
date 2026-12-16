@@ -79,7 +79,7 @@ New single Matches use the trained opponents. The fixed twenty-Match series and 
 
 ## Try cover
 
-Under the [v2.0 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
+Under the [v3.0.1 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
 
 | Visibility  | What an adjacent blocker hides                                 |
 | ----------- | -------------------------------------------------------------- |
@@ -97,6 +97,12 @@ Single Matches pair Cautious or Reckless with the same settings automatically. I
 
 See the [experiment notes](../.planning/v1.42.md) for staged positions and a reproducible command-line run.
 
+## Required Activations
+
+Each Phase requires 1, 2, 3 and 4 Activations per team in successive Rounds. If you have fewer ACTIVE Soldiers than the quota, all must activate. Your Commander picks the order. When a valid list is short, the game keeps your choices and adds unselected ACTIVE Soldiers in ascending number order with no objective. A selection violation discards the list and fills every required slot the same way. This applies to both JSON and Structured orders.
+
+Your last Soldier must activate every Round. If it finishes an Activation still ACTIVE without an Advance, it becomes STONE, even in the center. Earlier replays retain their original selections.
+
 ## Try Structured orders
 
 Structured orders are the starting format. A signal is a private convention between your Commander and SoldierBrain. The engine gives the number no special meaning.
@@ -112,7 +118,7 @@ The Strategy sees the whole board when choosing Soldiers for the Round. Give eac
 
 Use exactly these three integer fields. Check each coordinate against the current board’s inclusive minimum and maximum after contraction. Occupied squares and terrain are fine. Signals range from 0 to 15. You decide what they mean. Omit `objective` for no advice. Zero is a signal. Null, extra fields and strings are invalid. Only the first Round quota of orders counts, within the usual transport limits.
 
-The Scout heads for (5,5). When sight two squares up or down the route is obscured, signal 1 tries a step right into a visible empty square if that would avoid an immediate reversal. Signal 2 turns toward the blocker. With Clear this branch never fires. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
+The lead Scout gets an objective. Soldiers added by the engine use (5,5) and signal 0 as their own fallback. The Scout heads for (5,5). When sight two squares up or down the route is obscured, signal 1 tries a step right into a visible empty square if that would avoid an immediate reversal. Signal 2 turns toward the blocker. With Clear this branch never fires. Its SoldierBrain gets the same objective throughout the Activation and a fresh 5×5 Awareness Grid each applicable Cycle. No order moves a Soldier automatically. Try assigning a second Soldier to approach from the side.
 
 **Validate source** checks compilation and samples Blue’s first Smoke selection. Later invalid orders can still cause a player violation. Choose **Submit revision** and **Launch test** against Cautious or Reckless, or use **Save & run** when signed in. For two authored Strategies, [enter a competition](#enter-a-competition) with matching formats. Practice series require JSON and Clear.
 

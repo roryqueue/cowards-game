@@ -1,8 +1,10 @@
 import {
   ROUND_ACTIVATION_COUNTS,
+  REQUIRED_ACTIVATION_RULE,
   type ActivationOrder,
   type PlayerId,
 } from "@cowards/spec"
+import { getActiveSoldiers } from "./selectors.js"
 import {
   event,
   type ActivationCount,
@@ -36,13 +38,28 @@ export const createActivationSlots = (
   selections: ReadonlyMap<PlayerId, ActivationOrder[]>,
   firstPlayerId: PlayerId,
   secondPlayerId: PlayerId,
+  rule:
+    | typeof REQUIRED_ACTIVATION_RULE
+    | "historical" = REQUIRED_ACTIVATION_RULE,
 ): ActivationSlotState[] => {
-  const queues = new Map<PlayerId, ActivationOrder[]>(
-    [...selections.entries()].map(([playerId, orders]) => [
-      playerId,
-      [...orders],
-    ]),
-  )
+  // The kernel has already validated the retained prefixes. Complete them
+  // before interleaving, even if a player violation discarded all orders.
+  const queues = new Map<PlayerId, ActivationOrder[]>()
+  for (const playerId of [firstPlayerId, secondPlayerId]) {
+    const orders = [...(selections.get(playerId) ?? [])]
+    if (
+      rule === REQUIRED_ACTIVATION_RULE &&
+      orders.length < state.activationCount
+    ) {
+      // Roster order is Soldier number order and survives movement and losses.
+      for (const soldier of getActiveSoldiers(state, playerId)) {
+        if (orders.some((order) => order.soldierId === soldier.id)) continue
+        orders.push({ soldierId: soldier.id })
+        if (orders.length === state.activationCount) break
+      }
+    }
+    queues.set(playerId, orders)
+  }
   const order = getRoundPlayerOrder(
     firstPlayerId,
     secondPlayerId,

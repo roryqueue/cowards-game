@@ -44,8 +44,9 @@ export function SourceHelp({
     <details className={styles.help}>
       <summary>API help &amp; completion · Ctrl + Space</summary>
       <p>
-        At selection, choose Soldiers for the Round. In the brain, return one
-        Action per Cycle.{" "}
+        Choose the Round quota of distinct ACTIVE Soldiers or all who remain if
+        fewer. The game fills gaps in Soldier number order with no objective. In
+        the brain, return one Action per Cycle.{" "}
         {["rust", "zig"].includes(language)
           ? "Insert a JSON key for the stdin request."
           : "Insert an expression using input as the parameter name."}

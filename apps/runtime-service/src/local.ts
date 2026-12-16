@@ -321,15 +321,19 @@ export function checkOpening(
         return `Smoke opening rejected at ${path}. Use soldierId and omit objective or give exactly targetX and targetY (integers 0–11) and signal (integer 0–15). Check for extra fields and return strategyMemory.`
       return "Smoke opening selection failed (" + result.violation.type + ")."
     }
-    const first = result.value.activationOrders[0]
+    // Smoke starts with a one-Soldier quota and the entire roster ACTIVE.
+    // An empty list still calls the first Soldier's brain without an objective.
+    const first = result.value.activationOrders[0] ?? {
+      soldierId: input.mySoldiers[0]!.id,
+      objective: undefined,
+    }
     if (
-      first &&
       !input.mySoldiers.some(
         (s) => s.id === first.soldierId && s.status === "ACTIVE",
       )
     )
       return "Smoke opening rejected at soldierId. Choose one of your ACTIVE Soldiers."
-    if (first && visibility !== "clear-v1") {
+    if (visibility !== "clear-v1") {
       const brain = runtime.runSoldierBrain(
         createSoldierBrainInput(
           state,

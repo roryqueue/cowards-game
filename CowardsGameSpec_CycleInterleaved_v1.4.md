@@ -1,15 +1,19 @@
-# Coward's Game Rules Specification v1.4
+# Coward's Game Rules Specification · v3.0.1
 
-This document is the canonical rules source for `cowards-rules-v1.4`.
+This is the official ruleset for new Matches. **v3.0.1 requires full
+[Round selection](#round-selection)**. It retains the cycle timing and base
+compatibility identifier `cowards-rules-v1.4`. The filename is stable for links.
 It supersedes the Round and Backstab timing language in
 `CowardsGameSpec_Full_Consolidated_v1.md`. The v1 document remains a
 historical record for shipped v1.0-v1.3 evidence.
 
 ## Version Boundary
 
-All v1.4 engine output, Chronicles, replay fixtures, starter Strategies, and
-demo competition evidence must identify the corrected rules as
-`cowards-rules-v1.4`.
+New Matches identify mandatory selection with `activationRule: "required-v1"`
+in the `MATCH_STARTED` payload. Earlier Chronicles, including both v3.0
+Model League seasons, retain their recorded slots. Replaying them never adds
+orders. Explicit historical v1.14 and v1.17 runtime paths retain optional
+selection. A fresh Match with an old Strategy uses the current rules.
 
 The following v1 language is historical and not authoritative for v1.4:
 
@@ -28,7 +32,7 @@ or Advance.
 
 ## Round Selection
 
-Each Round keeps the existing activation count table.
+Each Phase has four Rounds. The quota applies separately to each team.
 
 | Round | Activation Count Per Player |
 | ----- | --------------------------: |
@@ -37,13 +41,33 @@ Each Round keeps the existing activation count table.
 | 3     |                           3 |
 | 4     |                           4 |
 
-At the start of the Round, each Strategy chooses up to `activationCount`
-ACTIVE Soldiers for selected Activation slots. Selected slots retain their
-Soldier, objective payload, per-Soldier memory, `advanced` flag, Cycle index,
-ended state, and terminal reason for the remainder of the Round.
+Each team must activate **exactly the smaller of the Round quota and its
+number of ACTIVE Soldiers at Round start**. Each Soldier can occupy one slot.
+Count pinned Soldiers even if they cannot Advance. Exclude STONE and FALLEN.
+A team with one ACTIVE Soldier must activate it every Round.
 
-Selection happens once per player per Round. Later Cycle layers do not re-run
-`selectActivations`.
+1. Each Commander sees the opening board and submits orders once. The input
+   `activationCount` is the Round quota. After transport checks, retain only
+   the first `activationCount` entries. Validate every retained order, including
+   its optional objective. IDs must be distinct, friendly and ACTIVE.
+2. Keep a valid list in its submitted order, including its objectives. If the
+   list is short or empty, append unselected friendly ACTIVE Soldiers in
+   ascending Soldier number order until the required count is reached.
+   Added slots have **no objective**. There is no pass.
+3. A player violation during selection discards the entire selection and its
+   memory update, records the violation and fills every required slot by the
+   same rule. Surplus entries cannot repair an invalid retained order. A
+   system failure stops execution without a score.
+4. Interleave the completed lists in snake order. Later Cycles never repeat
+   selection or replace a lost Soldier. Every slot follows the same
+   [no-Advance cleanup](#no-advance-cleanup), including automatic slots.
+
+For example, with 2, 4, 6 and 7 ACTIVE in Round 3, an order for 6 produces
+**6, 2, 4**. With only 2 and 6 ACTIVE, that order produces **6, 2**. With
+just 6 left, an empty list still activates **6**.
+
+A slot retains its Soldier, optional objective, per-Soldier memory, `advanced`
+flag, Cycle index, ended state and terminal reason for the rest of the Round.
 
 ## Round Snake Slot Order
 
@@ -55,7 +79,11 @@ slot order is:
 
 `P1S1 -> P2S1 -> P2S2 -> P1S2 -> P1S3 -> P2S3`
 
-That same selected-slot order repeats for every Cycle layer while slots remain
+Here S1, S2 and S3 are positions in each team’s completed list. If P2 has
+only one ACTIVE Soldier, skip P2S2 and P2S3. The remaining order is
+`P1S1 -> P2S1 -> P1S2 -> P1S3`.
+
+With both lists full, the order repeats for every Cycle layer while slots remain
 open:
 
 | Cycle Layer | Selected-Slot Opportunities        |

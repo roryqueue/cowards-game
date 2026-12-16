@@ -119,7 +119,8 @@ export fn _start() void {
     write("}}\n");
 }`
 
-// One scout approaches (5,5), which survives every contraction on both
+// Only the lead Scout gets a signal. Automatic selections default to signal 0.
+// Each Soldier approaches (5,5), which survives every contraction on both
 // arenas. Signal 1 peeks right around vertical cover. Signal 2 faces it.
 // The WASI examples read only these compact engine fields, not arbitrary JSON.
 export const structuredExamples = {
@@ -134,7 +135,7 @@ export const structuredExamples = {
   },
   soldierBrain(input) {
     const { x, y } = input.self.position
-    const { targetX, targetY, signal } = input.objective
+    const { targetX, targetY, signal } = input.objective ?? { targetX: 5, targetY: 5, signal: 0 }
     const dx = y === targetY ? Math.sign(targetX - x) : 0
     const dy = Math.sign(targetY - y)
     const direction = dy < 0 ? "UP" : dy > 0 ? "DOWN" : dx < 0 ? "LEFT" : "RIGHT"
@@ -163,7 +164,8 @@ export const structuredExamples = {
 
 
 def soldier_brain(input):
-    p, order = input["self"]["position"], input["objective"]
+    p = input["self"]["position"]
+    order = input.get("objective") or {"targetX": 5, "targetY": 5, "signal": 0}
     x = order["targetX"] - p["x"]
     y = order["targetY"] - p["y"]
     # 1: peek right if safe. Try 2 to face the stone instead.
@@ -196,13 +198,14 @@ fn main() {
             let rest = input.split_once(key).unwrap().1;
             rest.split([',','}']).next().unwrap().parse().unwrap()
         };
-        let x = number(r#""targetX":"#) - number(r#""x":"#);
-        let y = number(r#""targetY":"#) - number(r#""y":"#);
+        let advised = input.contains(r#""objective":{"#);
+        let x = (if advised { number(r#""targetX":"#) } else { 5 }) - number(r#""x":"#);
+        let y = (if advised { number(r#""targetY":"#) } else { 5 }) - number(r#""y":"#);
         let (direction, index) = if y < 0 { ("UP",7) } else if y > 0 { ("DOWN",17) }
             else if x < 0 { ("LEFT",11) } else { ("RIGHT",13) };
         // 1: peek right if safe. Try 2 to face the stone instead.
         let cell = |i: usize| input.split(r#""contents":""#).nth(i+1).unwrap();
-        let signal = number(r#""signal":"#);
+        let signal = if advised { number(r#""signal":"#) } else { 0 };
         let up = y <= 0 && cell(2).starts_with("UNKNOWN");
         let down = y >= 0 && cell(22).starts_with("UNKNOWN");
         let (direction, wait) = if signal != 0 && (up || down) {
@@ -256,12 +259,13 @@ export fn _start() void {
     const input = buf[0..size];
     write("{\"ok\":true,\"abiVersion\":\"${STRATEGY_RUNTIME_ABI_VERSION}\",\"value\":{");
     if (find(input,"\"methodName\":\"soldierBrain\"") != null) {
-        const x = number(input,"\"targetX\":") - number(input,"\"x\":");
-        const y = number(input,"\"targetY\":") - number(input,"\"y\":");
+        const advised = find(input,"\"objective\":{") != null;
+        const x = (if (advised) number(input,"\"targetX\":") else 5) - number(input,"\"x\":");
+        const y = (if (advised) number(input,"\"targetY\":") else 5) - number(input,"\"y\":");
         const index: usize = if (y<0) 7 else if (y>0) 17 else if (x<0) 11 else 13;
         const dir: []const u8 = if (y<0) "UP" else if (y>0) "DOWN" else if (x<0) "LEFT" else "RIGHT";
         // 1: peek right if safe. Try 2 to face the stone instead.
-        const signal = number(input,"\"signal\":");
+        const signal = if (advised) number(input,"\"signal\":") else 0;
         const up = y <= 0 and cell(input,2,"UNKNOWN");
         const down = y >= 0 and cell(input,22,"UNKNOWN");
         const blind = signal != 0 and (up or down);

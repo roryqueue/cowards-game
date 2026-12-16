@@ -1,10 +1,12 @@
 # Play Coward’s Game through MCP
 
+[Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) is mandatory. Choose `activationCount` distinct friendly ACTIVE Soldiers, or all of them if fewer remain. The engine keeps valid orders and fills missing slots in Soldier number order with no objective. Every SoldierBrain must handle a missing objective.
+
 An agent can register a local account, program a Strategy, run practice, compare decisions and enter a competition without opening the web UI. Play is local and unranked. Once a Match starts, only the submitted Strategies play. The MCP server never runs Strategy code.
 
 ## Connect a client
 
-1. [Start the friends server](local-alpha.md#start-the-server) from this checkout with `pnpm install --frozen-lockfile` and `pnpm serve:friends`. Restart older builds to pick up the v2.9 routes. Keep it running.
+1. [Start the friends server](local-alpha.md#start-the-server) from this checkout with `pnpm install --frozen-lockfile` and `pnpm serve:friends`. Restart older builds to use the v3.0.1 rules. Keep it running.
 2. Give each player a separate MCP process and local account. Set `COWARDS_MCP_USERNAME` and `COWARDS_MCP_PASSWORD` in that process’s environment. Use a disposable password of at least 12 bytes. Keep both values out of chat, command arguments and tracked files. An agent with access to this process can act as the account, including reading private source and observations.
 3. Configure the client to launch `node --import tsx apps/mcp/main.ts` over stdio with this repository as its working directory. Use the Node version in `.nvmrc`. The local web port defaults to 3000. Override `COWARDS_MCP_PORT` only for another trusted loopback instance. The MCP process has no listening port and needs no database or internal service credentials.
 

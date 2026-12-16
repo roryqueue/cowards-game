@@ -188,7 +188,13 @@ describe("successor Strategy observations", () => {
           }
         },
         runSoldierBrain() {
-          throw new Error("No Soldier should be selected in this fixture.")
+          return {
+            ok: true as const,
+            value: {
+              action: { type: "TURN_TO_STONE" as const },
+              soldierMemory: {},
+            },
+          }
         },
       },
     })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 import {
   getCanonicalReplayScenario,
   getCanonicalReplayScenarioIds,
@@ -27,13 +27,17 @@ const requiredEventTypesById = {
 } as const satisfies Record<CanonicalReplayScenarioId, string>
 
 describe("[engine legality] canonical replay scenarios", () => {
+  // Build the full set of Matches once for the read-only manifest checks.
+  let scenarios: ReturnType<typeof getCanonicalReplayScenarios>
+  beforeAll(() => {
+    scenarios = getCanonicalReplayScenarios()
+  }, 20000)
+
   it("exposes the exact canonical replay scenario IDs", () => {
     expect(getCanonicalReplayScenarioIds()).toEqual(expectedIds)
   })
 
   it("builds every canonical Chronicle through the scenario manifest", () => {
-    const scenarios = getCanonicalReplayScenarios()
-
     expect(scenarios.map((scenario) => scenario.id)).toEqual(expectedIds)
 
     for (const scenario of scenarios) {
@@ -53,7 +57,7 @@ describe("[engine legality] canonical replay scenarios", () => {
   })
 
   it("points visual checkpoints at existing Chronicle sequences", () => {
-    for (const scenario of getCanonicalReplayScenarios()) {
+    for (const scenario of scenarios) {
       for (const checkpoint of scenario.visualCheckpoints) {
         const event = scenario.chronicle.events[checkpoint.sequence]
 
@@ -83,9 +87,7 @@ describe("[engine legality] canonical replay scenarios", () => {
     expect(endgame.chronicle.snapshots.at(-1)?.kind).toBe("TERMINAL")
   })
 
-  it("returns scenarios by ID", () => {
-    for (const id of expectedIds) {
-      expect(getCanonicalReplayScenario(id).id).toBe(id)
-    }
+  it.each(expectedIds)("returns %s by ID", (id) => {
+    expect(getCanonicalReplayScenario(id).id).toBe(id)
   })
 })

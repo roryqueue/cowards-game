@@ -503,17 +503,23 @@ describe("validateChronicle", () => {
     })
   })
 
-  it("accepts a passive empty-selection Match that reaches Contraction without an Activation window", () => {
+  it("records mandatory Activations and no-Advance cleanup for empty selections", () => {
     const input = createCurrentReplayInput(passiveRuntime, {
       matchId: "validation-passive-contraction",
       maxPhases: 1,
     })
     const eventTypes = input.chronicle.events.map(({ type }) => type)
 
-    expect(eventTypes).toContain("CONTRACTION_RESOLVED")
-    expect(eventTypes).not.toContain("ACTIVATION_STARTED")
-    expect(eventTypes).not.toContain("AWARENESS_GRID_OBSERVED")
-    expect(eventTypes).not.toContain("ACTION_EMITTED")
+    expect(input.chronicle.events[0]?.payload).toMatchObject({
+      activationRule: "required-v1",
+    })
+    expect(eventTypes.filter((t) => t === "ACTIVATION_STARTED")).toHaveLength(
+      16,
+    )
+    expect(eventTypes).toContain("AWARENESS_GRID_OBSERVED")
+    expect(eventTypes).toContain("ACTION_EMITTED")
+    expect(eventTypes).toContain("SOLDIER_STONED")
+    expect(eventTypes).not.toContain("CONTRACTION_RESOLVED")
     expect(validateCurrentChronicle(input)).toEqual({
       ok: true,
       profile: "current-exact",

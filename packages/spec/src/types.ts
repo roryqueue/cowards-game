@@ -113,6 +113,7 @@ export type Action = MoveAction | TurnAction | TurnToStoneAction
 export interface StrategyInputV117 {
   phaseNumber: number
   roundNumber: 1 | 2 | 3 | 4
+  /** Round quota. Current play activates this many or every friendly ACTIVE Soldier if fewer. */
   activationCount: 1 | 2 | 3 | 4
   board: FullBoardSnapshot
   mySoldiers: SoldierSnapshot[]
@@ -138,6 +139,7 @@ export interface ActivationOrder {
 }
 
 export interface StrategyResult {
+  /** Missing slots use unselected ACTIVE Soldiers in number order with no objective. */
   activationOrders: ActivationOrder[]
   strategyMemory: StrategyMemory
 }

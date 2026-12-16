@@ -1,5 +1,7 @@
 # Offline Strategy studies
 
+**Version boundary.** The studies reported here predate [mandatory Activations](../../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection). Historical filters could leave slots unused. New runs fill them by Soldier number without objectives. Some frozen policies assume every Soldier receives an objective. Keep new results separate and check for runtime violations.
+
 These deterministic studies use the v1.19 kernel, repository Strategies and the practice Docker adapter without contacting the Workshop, a database or the closed league. They make no changes to game rules.
 
 ## Design

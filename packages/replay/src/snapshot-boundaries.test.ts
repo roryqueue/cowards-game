@@ -41,7 +41,7 @@ const turnToStoneRuntime: StrategyRuntime = {
   },
 }
 
-const passiveRuntime: StrategyRuntime = {
+const advancingRuntime: StrategyRuntime = {
   selectActivations(_input: StrategyInput) {
     return {
       ok: true,
@@ -55,7 +55,11 @@ const passiveRuntime: StrategyRuntime = {
     return {
       ok: true,
       value: {
-        action: { type: "TURN", direction: "RIGHT" },
+        // Advance once to survive until Contraction, even with empty orders.
+        action: {
+          type: _input.cycleIndex === 0 ? "MOVE" : "TURN",
+          direction: _input.self.facing!,
+        },
         soldierMemory: {},
       },
     }
@@ -103,7 +107,7 @@ const createChronicle = (
 }
 
 const createContractionChronicle = (): Chronicle => {
-  const chronicle = createChronicle(passiveRuntime)
+  const chronicle = createChronicle(advancingRuntime)
   const contractionSequence = chronicle.events.find(
     (event) => event.type === "CONTRACTION_RESOLVED",
   )?.sequence
@@ -147,6 +151,22 @@ const errorCodes = (chronicle: Chronicle) =>
   validateSnapshotBoundaries(chronicle).map((error) => error.code)
 
 describe("validateSnapshotBoundaries", () => {
+  it("checks the opening ACTIVE roster only for recordings with the required rule", () => {
+    const chronicle = createChronicle()
+    const slot = chronicle.events.find((e) => e.type === "ACTIVATION_STARTED")!
+    slot.context.soldierId = "ineligible"
+    const messages = () =>
+      validateSnapshotBoundaries(chronicle).map((e) => e.message)
+    expect(messages()).toContain(
+      "Missing required Activations for a team at Round start.",
+    )
+    const start = chronicle.events[0]!
+    start.payload = { matchId: chronicle.reproducibility.matchId }
+    expect(messages()).not.toContain(
+      "Missing required Activations for a team at Round start.",
+    )
+  })
+
   it("accepts legal built Chronicle snapshot boundaries", () => {
     expect(validateSnapshotBoundaries(createChronicle())).toEqual([])
     expect(validateSnapshotBoundaries(createContractionChronicle())).toEqual([])
