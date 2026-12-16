@@ -106,15 +106,15 @@ The question for the first season is whether a metagame emerges when independent
 
 ### v3.0 · Model League
 
-[Completed locally](v3.0.md) with four GPT variants. The [season director](../docs/model-league.md) provides restricted competitor tools, shared scouting reports and cumulative standings. Play three matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
+[Completed locally](v3.0.md#six-day-result) with four GPT variants. The [season director](../docs/model-league.md) provides restricted competitor tools, shared scouting reports and cumulative standings. The pilot continued from three to six matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
 
 Give each team the same rules, interface and minimal example. Allow ten minutes of development and up to four private practice Matches per matchday. Keep notebooks and source private. Lock every entry before releasing results, replays and team statements together. Preserve a previous valid entry on a missed revision deadline. Track author settings, effort, cost and assistance where available. Keep models outside live play.
 
-After 144 league Matches, compare each final entry with every other team's frozen opening entry over 96 unscored starts. Report gains and regressions separately from the title. Rehearse the workflow before inviting real authors.
+After days 3 and 6, compare each team's current entry with every other team's frozen opening entry over 96 unscored starts per checkpoint. Report gains and regressions separately from the 288-Match title. Rehearse the workflow before inviting real authors.
 
 ### v3.1 · The Metagame
 
-Expand to five matchdays if the pilot shows worthwhile adaptation. Add deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
+The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
 
 ### v3.2 · The Cup
 
