@@ -10,7 +10,7 @@ It does not export executable runtime APIs, worker-thread helpers, filesystem ac
 
 ## Local execution
 
-The [local runtime service](../../apps/runtime-service/src/local.ts) uses `openPracticeContainer` from `@cowards/runtime-js/worker` for each side. It checks the submitted revision and its settings before dispatch. The web app and Go queue never execute player source. See [local execution and limits](../../docs/local-alpha.md) and the [v3.0.1 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md).
+The [local runtime service](../../apps/runtime-service/src/local.ts) uses `openPracticeContainer` from `@cowards/runtime-js/worker` for each side. It checks the submitted revision and its settings before dispatch. The web app and Go queue never execute player source. See [local execution and limits](../../docs/local-alpha.md) and the [v3.0.2 local play rules](../../CowardsGameSpec_LocalPlay_v2.0.md).
 
 ## Worker adapters
 

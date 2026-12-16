@@ -9,7 +9,11 @@ import {
   workshopSignInRequired,
 } from "../../../../lib/local-workshop.js"
 import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
-import { localExample, newStrategy } from "../../../workshop/local-draft.js"
+import {
+  localExample,
+  memoryGuide,
+  newStrategy,
+} from "../../../workshop/local-draft.js"
 import { listPracticeTemplates } from "../../../workshop/server.js"
 
 export async function GET(request: Request) {
@@ -34,7 +38,8 @@ export async function GET(request: Request) {
         series:
           "JSON and Clear only. Four Matches per opponent or 20 for all five.",
         rules:
-          "Commander sees the full board. Activate 1, 2, 3, then 4 distinct friendly ACTIVE Soldiers each Phase, or all remaining if fewer. The engine keeps valid orders in sequence and fills missing slots by ascending Soldier number without objectives. Structured objectives are optional {targetX, targetY, signal} integers inside current bounds with signal 0–15. Each Cycle a Soldier sees a fresh 5×5 grid. UNKNOWN may be occupied. Keep StrategyMemory within 32 KiB, SoldierMemory within 2 KiB and source within 64 KiB.",
+          "Commander sees the full board. Activate 1, 2, 3, then 4 distinct friendly ACTIVE Soldiers each Phase, or all remaining if fewer. The engine keeps valid orders in sequence and fills missing slots by ascending Soldier number without objectives. Structured objectives are optional {targetX, targetY, signal} integers inside current bounds with signal 0–15. Each Cycle a Soldier sees a fresh 5×5 grid. UNKNOWN may be occupied. Keep source within 64 KiB. " +
+          memoryGuide,
       },
       { headers },
     )

@@ -13,6 +13,7 @@ import {
   type LocalVisibility,
 } from "@cowards/spec/local-settings"
 import {
+  memoryGuide,
   newStrategy,
   classic,
   localExample,
@@ -1880,6 +1881,17 @@ export function WorkshopClient({
                       : `${sourceFormatLanguageLabel(sourceFormat)} compiles to WASI. Read one JSON request from stdin and write one response to stdout. Allow up to 45 seconds for validation.`}
                 </p>
               </>
+            )}
+            {localPractice && (
+              <details className={styles.guide}>
+                <summary>Strategy and Soldier memory</summary>
+                <p>{memoryGuide}</p>
+                <p>
+                  Return <code>input.soldierMemory</code> unchanged to keep it.
+                  Check explicitly for null (None in Python) so you preserve
+                  false, zero and empty strings.
+                </p>
+              </details>
             )}
             {localPractice && initialData.soldierTraining && (
               <details className={styles.guide}>

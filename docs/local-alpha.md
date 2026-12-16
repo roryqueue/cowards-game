@@ -1,5 +1,7 @@
 # Playing together on one computer
 
+[Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. Memory can be cleared later.
+
 The local alpha runs unranked exhibitions and round robins on the host computer. Each player needs a separate account. Use separate browser profiles or [connect one local MCP process per player](mcp.md). Public replays work without signing in. The Workshop, Go backend, runtime and database listen on loopback. A room link alone does not provide remote access.
 
 ## Start the server
@@ -79,7 +81,7 @@ Solo Matches use trained opponents. The twenty-Match series and its four-Match r
 
 ## Try cover
 
-Under the [v3.0.1 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
+Under the [v3.0.2 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [Workshop](http://127.0.0.1:3000/workshop) drafts use **Structured orders · Stone cover**. All four languages support both order formats and all three visibility settings in single Matches and competitions.
 
 | Visibility  | What an adjacent blocker hides                                 |
 | ----------- | -------------------------------------------------------------- |

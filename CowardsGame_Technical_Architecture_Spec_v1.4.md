@@ -24,6 +24,22 @@ Every v1.4 implementation must align these surfaces:
 | Starters/templates    | Starter Strategies account for board changes between own Cycles.           |
 | Demo ladder           | Public evidence uses `/ladder/v1-4-demo`, not `v13-demo` or `v14-demo`.    |
 
+## Private memory
+
+Since v3.0.2, the kernel constructs every Match with independent JSON `null`
+values for each player’s StrategyMemory (32 KiB) and each Soldier’s
+SoldierMemory (2 KiB). The runtime receives the exact last accepted value
+for that owner. Valid results replace it, including explicit null. Invalid
+results cannot write it. Round and Phase changes preserve both fields.
+SoldierMemory also survives Cycle and Activation boundaries.
+
+The JSON types, limits, runtime ABI and Chronicle format are unchanged.
+Replay reconstructs public positions from recorded events without running
+Strategies. It cannot recover private memory from a public projection.
+Re-executing older source can change decisions and private state hashes.
+Use the original build for exact historical comparisons. See the
+[author examples](CowardsGameSpec_LocalPlay_v2.0.md#using-memory).
+
 ## Engine Scheduler
 
 For [v3.0.1 Round selection](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection),

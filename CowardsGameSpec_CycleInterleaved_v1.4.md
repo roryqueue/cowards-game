@@ -1,4 +1,4 @@
-# Coward's Game Rules Specification · v3.0.1
+# Coward's Game Rules Specification · v3.0.2
 
 Keep at least one Soldier ACTIVE while your opponent loses their last one.
 If both teams lose their last ACTIVE Soldier at the same time, the Match
@@ -15,6 +15,22 @@ board. After Round 4, the outer ring of the board falls away.
 Advance, even in the center. Moving into a new square under its own power
 counts, including stepping into a square after a successful Push. Being
 pushed, turning or trying a blocked move does not count.
+
+## Match memory
+
+Every Match starts each player’s **StrategyMemory** and each Soldier’s
+**SoldierMemory** independently at JSON `null`. The Commander receives that
+player’s last value across Rounds and Phases. SoldierBrain receives only
+that Soldier’s last value across Cycles, Activations, Rounds and Phases.
+
+Each valid return replaces the entire value. Return the input value to keep
+it or `null` to clear it. Invalid results never write memory. Any supported
+JSON value fits the contract, including `false`, `0`, `""`, `[]` and `{}`,
+within 32 KiB per player and 2 KiB per Soldier. Memory stays private and
+never carries into another Match.
+
+Use `phaseNumber === 1 && roundNumber === 1` to identify the opening Round.
+Memory can be null again later. See the [examples](CowardsGameSpec_LocalPlay_v2.0.md#using-memory).
 
 ## Round Selection
 
@@ -52,7 +68,7 @@ For example, with 2, 4, 6 and 7 ACTIVE in Round 3, an order for 6 produces
 **6, 2, 4**. With only 2 and 6 ACTIVE, that order produces **6, 2**. With
 just 6 left, an empty list still activates **6**.
 
-A slot retains its Soldier, optional objective, per-Soldier memory, `advanced`
+A slot retains its Soldier, optional objective, `advanced`
 flag, Cycle index, ended state and terminal reason for the rest of the Round.
 
 ## Round Snake Slot Order

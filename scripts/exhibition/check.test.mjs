@@ -14,6 +14,10 @@ import { tmpdir } from "node:os"
 import { digest } from "../balance/counterplay/schedule.mjs"
 import {
   brief,
+  legacyBrief,
+  pairsBrief,
+  calibratedBrief,
+  packet,
   authors,
   fixture,
   hash,
@@ -39,6 +43,25 @@ import { condition, score, total, results, repeats } from "./results.mjs"
 import { verdict, checkStart } from "./evidence.mjs"
 import { report, feedback } from "./report.mjs"
 import { run } from "./run.mjs"
+test("every generated author packet explains memory and opening detection", () => {
+  for (const version of [legacyBrief, brief, pairsBrief, calibratedBrief]) {
+    const files = packet(version)
+    assert.match(
+      files["brief.md"],
+      /null StrategyMemory per player and null SoldierMemory per Soldier/,
+    )
+    assert.match(files["brief.md"], /phaseNumber === 1 && roundNumber === 1/)
+    assert.match(
+      files["interface.d.ts"],
+      /Private to one Soldier. Starts at null each Match/,
+    )
+    assert.match(
+      files["interface.d.ts"],
+      /Private to one player. Starts at null each Match/,
+    )
+  }
+})
+
 const entries = (stage) =>
   Object.fromEntries(
     seats.map((seat) => {

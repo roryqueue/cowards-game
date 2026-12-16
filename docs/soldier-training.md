@@ -54,7 +54,7 @@ The Commander uses the full board to choose Soldiers. Cautious favors exposed tr
 | `blind`            | Trying a Push with an UNKNOWN landing                            |
 | `ally`, `allyFall` | Accepting friendly displacement and, separately, a friendly fall |
 
-The built-ins strongly penalize a friendly fall. Full cover can hide a landing but never a WALL. A Soldier remembers directions probed from the same square in this Activation. This infers a block from unchanged position. A displacement and return can fool it, and an opening may appear after the first attempt. The helper returns `{ x, y, tried }` as SoldierMemory. If you already store state, keep the helper’s memory under a separate key and pass just that value back on the next call. Stay within 2 KiB.
+The built-ins strongly penalize a friendly fall. Full cover can hide a landing but never a WALL. A Soldier remembers directions probed from the same square in this Activation. This infers a block from unchanged position. A displacement and return can fool it, and an opening may appear after the first attempt. Each Soldier starts each Match with `null` [SoldierMemory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory). It persists across Activations. The helper deliberately resets its probe list on Cycle 0. The helper returns `{ x, y, tried }` as SoldierMemory. If you already store state, keep the helper’s memory under a separate key and pass just that value back on the next call. Stay within 2 KiB.
 
 These are editable policies. A submitted Strategy can still walk off the board, accept a sacrifice or fail to Advance. The engine applies the same rules to every Action.
 

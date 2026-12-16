@@ -19,4 +19,6 @@ Both known development boards span 0–11 inclusive. Positive x goes right and p
 
 Use a default object with synchronous selectActivations(StrategyInputV119) returning StrategyResult and soldierBrain(SoldierBrainInputV119) returning SoldierBrainResult. See the attached declarations and complete example. Use only JSON memory (32 KiB StrategyMemory and 2 KiB SoldierMemory). No imports, persistent globals, clocks, random values, system access or asynchronous work. Keep calls below 1 second and output below 256 KiB.
 
+Each Match starts with null StrategyMemory per player and null SoldierMemory per Soldier. Values are private. Both persist across Rounds and Phases, and SoldierMemory persists across Cycles and Activations. Each valid return replaces the entire JSON value. Return null to clear or when unused. Preserve false, 0, "", [] and {} by testing explicitly for null. Use `phaseNumber === 1 && roundNumber === 1` for the opening Round because memory can be null again later.
+
 Invalid files consume the submission. Runtime violations including guest timeouts retain the engine outcome but exclude the four-start group. Infrastructure failures stop play and never score. No retries or substitute files. Only complete paired groups support comparisons.

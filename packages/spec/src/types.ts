@@ -32,7 +32,11 @@ export type BoardBounds = {
 
 export type SoldierStatus = "ACTIVE" | "STONE" | "FALLEN"
 
+/** Private to one Soldier. Starts at null each Match and persists across Cycles, Activations, Rounds and Phases (2 KiB). */
 export type SoldierMemory = JsonValue
+/** Private to one player. Starts at null each Match and persists across Rounds and Phases (32 KiB).
+ * Test phaseNumber === 1 && roundNumber === 1 for the opening Round. Memory can be cleared later.
+ */
 export type StrategyMemory = JsonValue
 
 export interface Soldier {
@@ -141,6 +145,7 @@ export interface ActivationOrder {
 export interface StrategyResult {
   /** Missing slots use unselected ACTIVE Soldiers in number order with no objective. */
   activationOrders: ActivationOrder[]
+  /** Replaces the previous JSON value. Return null to clear or the input value to keep it. */
   strategyMemory: StrategyMemory
 }
 
@@ -164,6 +169,7 @@ export type SoldierBrainInput =
 
 export interface SoldierBrainResult {
   action: Action
+  /** Replaces the previous JSON value. Return null to clear or the input value to keep it. */
   soldierMemory: SoldierMemory
 }
 

@@ -39,6 +39,7 @@ it("formats the preview from explicit fields and opts in to source only", () => 
   } as unknown as Note
   const preview = brief(note, "rust")
   expect(preview).toContain("Blue 3 fell")
+  expect(preview).toContain("null SoldierMemory per Soldier")
   expect(preview).not.toContain("secret")
   expect(brief(note, "rust", "my own source")).toContain("my own source")
 })

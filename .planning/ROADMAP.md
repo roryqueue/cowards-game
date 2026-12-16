@@ -118,6 +118,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Mandatory Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to new Matches. The first two seasons remain historical baselines under the prior rules.
 
+### v3.0.2 · Memory initialization
+
+[Implemented](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) for new Matches and author packets. Preserve recorded results under their original builds.
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.

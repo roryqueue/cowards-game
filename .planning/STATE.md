@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.1
-milestone_name: Required Activations
+milestone: v3.0.2
+milestone_name: Memory Initialization
 status: implemented
 last_updated: "2026-12-16"
 ---
 
 # Project state
+
+**[v3.0.2 · Memory initialization](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) · December 16, 2026.** Every new Match starts with null memory per player and per Soldier. Restart local services and issue fresh author packets for new play. Saved recordings stay intact. Re-running earlier revisions can change decisions and private hashes. For exact historical reproduction or verification of frozen exhibition packets, use the original checkout. No season was rerun.
 
 **[Model League · Tactics](v3.0.1-tactics.md#results) · December 16, 2026.** Sol won 393–321 under mandatory Activations. [Orange 7 reversed a losing start](v3.0.1-tactics.md#watch-orange-7-turn-the-pairing-around). All 480 league and comparison Matches verified. Teams chose 53 private practices from seven independent opponents. Practice use remained uneven and one review used placeholders. Preserve the completed local `strategy` season separately from the void `tactics` opening. No more play scheduled.
 

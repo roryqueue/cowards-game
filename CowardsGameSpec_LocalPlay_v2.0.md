@@ -1,8 +1,34 @@
-# Coward’s Game local play rules · v3.0.1
+# Coward’s Game local play rules · v3.0.2
 
 The Workshop defaults to **Structured orders and Stone cover**. These settings govern the information a Commander can send and what a Soldier can see. They apply to unranked local play on Smoke and Standard Cross.
 
 See the [official rules](CowardsGameSpec_CycleInterleaved_v1.4.md) for the Round sequence, Backstab timing and no-Advance cleanup. This guide explains orders and visibility.
+
+## Using memory
+
+Each Match starts with `null` StrategyMemory for each player and `null` SoldierMemory for each Soldier. A valid return replaces the entire private JSON value. Keep it by returning it unchanged. Return `null` to clear it or when unused (`None` in Python). Test for null explicitly so `false`, `0`, `""`, `[]` and `{}` survive. The [memory rules](CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) apply in every language and order format.
+
+In `selectActivations`, remember the starting row once. A later clear leaves the side unknown. Inferring it again from a Soldier who has moved could switch sides.
+
+```ts
+const { phaseNumber, roundNumber, strategyMemory } = input
+const opening = phaseNumber === 1 && roundNumber === 1
+const side = opening
+  ? input.mySoldiers[0].position.y === 11
+    ? "bottom"
+    : "top"
+  : strategyMemory
+return { activationOrders, strategyMemory: side }
+```
+
+In `soldierBrain`, this counter starts on the Soldier’s first call and continues across Cycles, Activations, Rounds and Phases. A Soldier can first act long after the opening Round.
+
+```ts
+const calls = input.soldierMemory === null ? 0 : input.soldierMemory
+return { action, soldierMemory: calls + 1 }
+```
+
+To keep the counter unchanged, return `{ action, soldierMemory: input.soldierMemory }`. A stateless Commander can return `{ activationOrders, strategyMemory: null }`. No value survives into the next Match.
 
 ## Round selection and orders
 

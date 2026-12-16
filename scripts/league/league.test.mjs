@@ -21,17 +21,39 @@ import { author, rules } from "./actions.mjs"
 import { matrix, table, schedule, compare } from "./director.mjs"
 import { report } from "./report.mjs"
 
-function fixture(t, challenge = false) {
+function fixture(t, challenge = false, training = false) {
   const parent = mkdtempSync(join(tmpdir(), "model-league-"))
   t.after(() => rmSync(parent, { recursive: true, force: true }))
   const dir = parent + "/rehearsal"
-  prepare(dir, true, challenge)
+  prepare(dir, true, challenge, training)
   const st = state(dir)
   st.connected = seats
   write(statePath(dir), st)
   open(dir)
   return dir
 }
+test("start delivers the memory contract in every author format", async (t) => {
+  for (const mode of ["pilot", "challenge", "training"]) {
+    const dir = fixture(t, mode !== "pilot", mode === "training")
+    const packet = await author(dir, "a", 1)("start")
+    assert.match(
+      packet.brief,
+      /null StrategyMemory per player and null SoldierMemory per Soldier/,
+    )
+    assert.match(packet.brief, /phaseNumber === 1 && roundNumber === 1/)
+    assert.match(
+      packet.interface,
+      /Private to one Soldier. Starts at null each Match/,
+    )
+    assert.match(
+      packet.interface,
+      /Private to one player. Starts at null each Match/,
+    )
+    assert.match(packet.example, /strategyMemory: null/)
+    assert.match(packet.example, /soldierMemory: null/)
+  }
+})
+
 const sub = {
   source: "private source",
   statement: "public",

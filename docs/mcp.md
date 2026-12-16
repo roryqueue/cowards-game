@@ -1,5 +1,7 @@
 # Play Coward’s Game through MCP
 
+[Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. Memory can be cleared later.
+
 [Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) is mandatory. Choose `activationCount` distinct friendly ACTIVE Soldiers, or all of them if fewer remain. The engine keeps valid orders and fills missing slots in Soldier number order with no objective. Every SoldierBrain must handle a missing objective.
 
 An agent can register a local account, program a Strategy, run practice, compare decisions and enter a competition without opening the web UI. Play is local and unranked. Once a Match starts, only the submitted Strategies play. The MCP server never runs Strategy code.

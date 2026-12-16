@@ -1,6 +1,8 @@
 # Coward’s Game
 
-**v3.0.1 · [Official rules](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)** — Each team activates 1, 2, 3 then 4 distinct Soldiers over a Phase’s four Rounds, or all its ACTIVE Soldiers if fewer remain. The game fills missing orders by Soldier number with no objective.
+**v3.0.2 · [Match memory](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
+
+**[Official rules](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)** — Each team activates 1, 2, 3 then 4 distinct Soldiers over a Phase’s four Rounds, or all its ACTIVE Soldiers if fewer remain. The game fills missing orders by Soldier number with no objective.
 
 Program a Strategy, submit an immutable revision and watch two teams of Soldiers compete on a shrinking board. Once a Match starts, play is autonomous. A Chronicle records what happened so you can inspect each decision in replay.
 
@@ -140,6 +142,6 @@ pnpm boundary:imports
 
 Open the [Strategy balance and counterplay report](docs/balance-report.html) in a browser to explore the two arenas, compare all 11 Strategies and read the proposed Workshop and competition improvements.
 
-Read the [v3.0.1 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
+Read the [v3.0.2 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-The current development version is **v3.0.1**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
+The current development version is **v3.0.2**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
