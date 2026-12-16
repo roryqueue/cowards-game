@@ -45,7 +45,7 @@ Automatic changes require the exact current trained Reckless or Cautious source.
 2. Choose **Play Scout with Stone cover** and sign in or register. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. You’re Blue. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
 3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded arena, orders and visibility. New solo Matches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
 4. Choose **Back to editor**, then **Change signal to 2**. **Save & run** is directly below the code, one Tab away. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
-5. **Rematch** selects a Match from your latest 12 solo runs. If the recorded opponent has changed or its version is unknown, check the notice before starting. **Test draft from this start** uses your current draft and the current trained opponent. Later positions can change. Public replay links keep the Soldier’s view private.
+5. **Rematch** selects a Match from your latest 12 solo runs. For a fair comparison, play both revisions against the same opponent. **Test draft from this start** uses your current draft and the current trained opponent. Later positions can change. Public replay links keep the Soldier’s view private.
 
 The Workshop shortcuts take you to **Code** for the editor, **Setup** for language, orders and visibility, and **Practice** for the saved revision, opponent and arena. Keep the arena and opponent the same for a matched comparison.
 
@@ -57,7 +57,7 @@ For independent sessions on a disposable stack see the [facilitator guide](playt
 
 ## Watch a Match
 
-Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. Try [#498](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=498), where Blue pushes a teammate into position for a Backstab. Then rewind [#938](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=938) to watch Orange use the edge against Blue. Old links to the [original recording](http://127.0.0.1:3000/matches/vanguard/replay?sequence=476) keep their original events.
+Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. Try [#498](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=498), where Blue pushes a teammate into position for a Backstab. Then rewind [#938](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=938) to watch Orange use the edge against Blue.
 
 - **Arcade** shows a foundry on Smoke and a forest on Standard Cross. Blue starts at the bottom with a single stripe. Orange starts at the top with two studs. A helmet or fox ears identify each team across seat swaps within a pairing. Two eyes face down, a visible back means up and the brim or muzzle points left or right in profile. A Soldier that turns to STONE keeps its last facing as a grey statue. Mossy blocks are terrain. A red cross on a standing Soldier means blocked, a cross on a vacated square marks a fall.
 - **Classic** shows facing arrows, numbered pieces and STONE diamonds. On compact boards select a Soldier to see the number in the inspector. Switch looks at any point. **Motion → System** follows reduced motion, **On** enables effects and **Off** holds still frames. Browser storage remembers these choices when available.
@@ -68,14 +68,14 @@ Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trai
 
 Open **Soldier training · TypeScript** near the editor. Load an editable solo opponent with the current visibility and orders. Cautious aims for the interior. Reckless seeks side contact and tries uncertain Pushes. To keep a TypeScript draft, choose **Append trainedStep** and call the helper inside your brain. See the [author guide](soldier-training.md) for examples and limits.
 
-New single Matches use the trained opponents. The fixed twenty-Match series and four-Match rematches keep the old versions. Replaying a previous Match never changes it. For an earlier replay, **Watch selected Match** and owner inspection follow the Match you opened. [How the Workshop compares revisions](soldier-training.md#comparing-solo-matches).
+Solo Matches use trained opponents. The twenty-Match series and its four-Match rematches use a fixed opponent lineup. [How the Workshop compares revisions](soldier-training.md#comparing-solo-matches).
 
 ## Keep or port an existing Strategy
 
-- **Load source** or **Rematch** opens an editable copy under the revision’s own settings. Recover a private draft before editing. Drafts and revision IDs without settings retain JSON / Clear. No saved Strategy, Match or Chronicle needs migration.
+- **Load source** or **Rematch** opens an editable copy under the revision’s own settings. Recover a private draft before editing.
 - To port a JSON Strategy, choose **Keep code and switch to Structured orders**, then **Visibility → Stone cover**. For example, replace `objective: { rally: [5, 5], hurry: true }` with `objective: { targetX: 5, targetY: 5, signal: 1 }`. Read the new fields in SoldierBrain, interpret 1 as hurry and handle `UNKNOWN` separately from `EMPTY`. Or omit the objective and guard its absence. Validate, label and submit a new revision. The original stays available.
-- **Order format** and **Strategy language** load fresh code. Language changes keep both settings. Changing visibility keeps the source. **New Scout** resets the current language to Structured / Stone cover. The Strategy library loads older JSON / Clear examples.
-- Bookmark [classic Workshop](http://127.0.0.1:3000/workshop?starter=classic) to start future drafts with JSON / Clear. The ordinary Workshop link returns to the new defaults. Neither link changes stored data. For the fixed four- or twenty-Match series, choose a JSON / Clear revision or **Load JSON / Clear starter**, validate and submit.
+- **Order format** and **Strategy language** load fresh code. Language changes keep both settings. Changing visibility keeps the source. **New Scout** resets the current language to Structured / Stone cover. The Strategy library loads JSON / Clear examples.
+- Bookmark [classic Workshop](http://127.0.0.1:3000/workshop?starter=classic) to start future drafts with JSON / Clear. The ordinary Workshop link starts with Structured orders and Stone cover. For the fixed four- or twenty-Match series, choose a JSON / Clear revision or **Load JSON / Clear starter**, validate and submit.
 
 ## Try cover
 
@@ -83,7 +83,7 @@ Under the [v3.0.1 local play rules](../CowardsGameSpec_LocalPlay_v2.0.md), new [
 
 | Visibility  | What an adjacent blocker hides                                 |
 | ----------- | -------------------------------------------------------------- |
-| Clear       | Nothing. The original 5×5 Awareness Grid stays visible.        |
+| Clear       | Nothing. The entire 5×5 Awareness Grid stays visible.          |
 | Stone cover | Terrain stones and STONE Soldiers of either side cast shadows. |
 | Full cover  | ACTIVE Soldiers on either side cast the same shadows too.      |
 
@@ -93,7 +93,7 @@ The Commander still sees the whole board at Round selection. Every applicable Cy
 2. Watch Blue approach the cross. Peek tries to step sideways when the square two ahead disappears. Open **Inspect my decisions** or **Compare revisions** in the Workshop. Use **Next obscured view** or the **Blue choice** menu. Compare the same 5×5 area on the actual board and in the recorded view. `?` is obscured, `·` empty and `×` a wall. The center is your Soldier. **Before #** and **View Action #** open the corresponding public replay events without private observations.
 3. Change only visibility and run again. With Clear, the same code sees the stone and everything behind it. With Full cover, even the opening friendly line can hide cells. Try Smoke against Reckless. When a potential Push destination is unknown, would you risk a blocked Cycle or look around first?
 
-Single Matches pair Cautious or Reckless with the same settings automatically. In **Competitions**, everyone must submit matching orders and visibility. Practice series keep JSON and Clear. Cover validation samples Blue’s Smoke selection and, if selected, its first SoldierBrain call. Later positions can still expose mistakes.
+Single Matches pair Cautious or Reckless with the same settings automatically. In **Competitions**, everyone must submit matching orders and visibility. Practice series keep JSON and Clear. Cover validation checks Blue’s opening selection on Smoke and the first SoldierBrain call, even if the Commander submits an empty list. Later positions can still expose mistakes.
 
 See the [experiment notes](../.planning/v1.42.md) for staged positions and a reproducible command-line run.
 
@@ -101,7 +101,7 @@ See the [experiment notes](../.planning/v1.42.md) for staged positions and a rep
 
 Each Phase requires 1, 2, 3 and 4 Activations per team in successive Rounds. If you have fewer ACTIVE Soldiers than the quota, all must activate. Your Commander picks the order. When a valid list is short, the game keeps your choices and adds unselected ACTIVE Soldiers in ascending number order with no objective. A selection violation discards the list and fills every required slot the same way. This applies to both JSON and Structured orders.
 
-Your last Soldier must activate every Round. If it finishes an Activation still ACTIVE without an Advance, it becomes STONE, even in the center. Earlier replays retain their original selections.
+Your last Soldier must activate every Round. If it finishes an Activation still ACTIVE without an Advance, it becomes STONE, even in the center.
 
 ## Try Structured orders
 
@@ -144,7 +144,7 @@ Use the [disposable playtest setup](playtest.md#prepare-and-reset) and a fresh a
 
 The optional `pnpm dev:local` launcher needs PostgreSQL client and server tools on your path. It creates a dedicated cluster under `${XDG_DATA_HOME:-~/.local/share}/cowards-game/postgres` with peer authentication on its private socket and SCRAM on loopback. It uses a separate `native.password` file alongside the Compose credential. Use `PGPORT` and `COWARDS_PGDATA` to select another port and directory. Stop this cluster with `pg_ctl -D "${XDG_DATA_HOME:-$HOME/.local/share}/cowards-game/postgres" stop` or substitute your chosen directory.
 
-For a pre-existing native cluster, including the old temporary-directory setup, start it separately, replace any shared password and verify its host authentication settings. Supply a dedicated loopback `DATABASE_URL` for `cowards_workshop`. The launcher leaves externally managed credentials and server configuration alone.
+For a native PostgreSQL cluster, start it separately, replace any shared password and verify its host authentication settings. Supply a dedicated loopback `DATABASE_URL` for `cowards_workshop`. The launcher leaves externally managed credentials and server configuration alone.
 
 ## Choose a team sprite
 
@@ -191,7 +191,7 @@ flowchart TD
   DB -->|pending jobs| Queue[Go worker and interrupted claim recovery]
   Queue -->|immutable pair and canonical start| Runtime
   Runtime -->|restricted compiler container| Compiler[TypeScript, Python, Rust, Zig]
-  Runtime --> Kernel[Pure TypeScript kernel and v1.19 Strategy ABI]
+  Runtime --> Kernel[TypeScript game engine]
   Kernel --> Bottom[Isolated bottom container]
   Kernel --> Top[Isolated top container]
   Kernel --> Chronicle[Chronicle recording and reconstruction]
@@ -201,7 +201,7 @@ flowchart TD
   Web -->|public replay projection| Players
 ```
 
-Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The local compiler and runner use Python 3.13.18. Validation selects the Python 3.9 grammar for existing Strategies. Diagnostics and interpreter behavior can still differ from the older image. Existing Chronicles remain available for replay. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and a JSON objective payload to 1 KiB. Structured orders also enforce the three-field limit. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
+Each side has a separate Docker container and a fresh process per call. The compiler and runner have read-only roots, no host mounts, no network and bounded resources. Only compilation and WASI artifact staging use writable temporary storage. Runtime limits include one CPU and 128 MiB per runner. The compiler has 768 MiB. The local compiler and runner use Python 3.13.18. Validation uses Python 3.9 grammar. The shared contract limits source to 64 KiB, StrategyMemory to 32 KiB, SoldierMemory to 2 KiB and a JSON objective payload to 1 KiB. Structured orders also enforce the three-field limit. The service keeps up to 12 checked compiler results in memory. Submission and execution look up exact source content and language. Each Match separately checks the submitted metadata, proof and artifact bytes against the compiler result before dispatching a copy. A restart or eviction requires compilation again. Local checks supply no production attestation.
 
 ## Feature support
 
@@ -212,7 +212,7 @@ Each side has a separate Docker container and a fresh process per call. The comp
 | Rust       | Rust 1.95.0 to WASI, Wasmtime 45           | Yes             | Yes                                | Yes                        | Yes           | No      |
 | Zig        | Zig 0.16.0 to WASI, Wasmtime 45            | Yes             | Yes                                | Yes                        | Yes           | No      |
 
-Single Matches and competitions support all six settings combinations in every language. The four- and twenty-Match series require JSON / Clear. See the [v2.0 checks](../.planning/STATE.md#project-state) and [original alpha verification](../.planning/v1.39.md). Historical replay decoding is unchanged. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
+Single Matches and competitions support all six settings combinations in every language. The four- and twenty-Match series require JSON / Clear. The local score table is separate from the hosted ladder. See [counted prerequisites](alpha-counted.md) for the provider, execution version and authority gaps.
 
 ## Measure player wait
 

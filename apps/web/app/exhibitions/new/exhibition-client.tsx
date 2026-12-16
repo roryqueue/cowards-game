@@ -179,9 +179,8 @@ export function ExhibitionClient({
         </div>
         {!counted ? (
           <p className="workshop-muted">
-            Flexible exhibitions may include any valid revision, including
-            revisions with historical provider evidence. Results remain
-            exhibition-only and do not affect trial standings.
+            Choose any valid revision. Exhibition results do not affect trial
+            standings.
           </p>
         ) : (
           <p className="workshop-muted">

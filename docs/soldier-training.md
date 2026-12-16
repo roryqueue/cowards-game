@@ -1,12 +1,10 @@
-# Soldier training · v2.2.1
+# Soldier training
 
 **Try it first.** In the [Workshop](http://127.0.0.1:3000/workshop), expand **Soldier training · TypeScript**, choose **Load Reckless** and play Cautious on Standard Cross. Change `"pressure": 6` to `"pressure": -5` and play again with the same settings. Inspect the first different choice. Did the Soldier leave a gap, or decline a useful fight?
 
 ## Comparing solo Matches
 
-**Rematch** and **Edit Strategy** open the saved Strategy with its recorded settings. New solo Matches always use the current trained Cautious or Reckless. An older replay keeps its original opponent. The Workshop warns before a new run if the opponent changed or its version is unknown. The fixed JSON / Clear series and its four-Match rematches keep their original opponents.
-
-For example, the [original](http://127.0.0.1:3000/matches/vanguard/replay) and [trained](http://127.0.0.1:3000/matches/vanguard-trained/replay) Smoke recordings both say Reckless. They use different opponent code. To compare two Vanguard edits, run both against trained Reckless in your own account.
+**Rematch** and **Edit Strategy** open the saved Strategy with its recorded settings. To compare two edits, play both against the same trained opponent on the same arena. The fixed JSON / Clear series and its four-Match rematches use a separate opponent lineup.
 
 Within your last 12 solo Matches, **Compare revisions** looks back for a completed Match with a different Strategy Revision on the same arena against the same opponent code. It skips incompatible runs and prefers matching orders and visibility. **Compare revisions across settings** identifies a change in orders or visibility. That difference can also explain a changed Action.
 

@@ -60,7 +60,7 @@ Open [Strategy Workshop](http://127.0.0.1:3000/workshop). New local drafts start
 
 [Replay controls and team markers](docs/local-alpha.md#watch-a-match) · [Art and timing guide](docs/replay-art.md) · [Try Scout on Standard Cross](docs/local-alpha.md#your-first-two-strategies)
 
-The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative under both the v1.19 scenario and the public replay reader. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
+The single-Match shortcut runs one unranked Match on Smoke or Standard Cross. Its fixed seed `seed:smoke:001:practice` gives the bottom player first initiative. The local Go backend claims the queued Match and calls a separate runtime service. Each side runs in its own Docker container. A separate PostgreSQL database stores the revisions and Chronicle. No competition results or production attestations are created.
 
 - The web app, Go and runtime service use loopback ports 3000, 8087 and 3107. Compose uses 55432 for PostgreSQL and 56379 for Redis. The launcher generates fresh internal service tokens each time and keeps an installation-specific PostgreSQL password outside the repository.
 - Stop the app with Ctrl+C. `pnpm workshop:down` stops the database and Redis and preserves the database volume.
@@ -81,7 +81,7 @@ The fixed practice series uses **JSON · Clear** throughout.
 3. Expand an opponent to inspect all four positions. **Replay** opens the full Match. **Review event** jumps to your first STONE, fall or runtime violation. **Your Soldiers** follows your side even when you start at the top. Jump to the first change or the last ACTIVE Soldier, then use **See before** and **Show result** to study the board.
 4. Choose **Set up rematch** on an opponent, edit, validate and submit again. Run the four positions. **Compare with** defaults to the latest compatible run by a different revision among the last 12 runs. **Open this comparison** works while both runs are in recent history.
 
-The fixed series retains the original Cautious and Reckless for comparisons. A full series covers those two, Centerline Bully, Corner Lurker and Backstab Hunter on the selected arena. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
+A full series covers Cautious, Reckless, Centerline Bully, Corner Lurker and Backstab Hunter on the selected arena. A rematch repeats one opponent’s four positions with the same sides, initiative orders and seeds. The explicit order determines initiative. Seeds ending in `:practice` (bottom first) and `:practice1` (top first) keep the public replay reader in sync.
 
 Each player may queue one active series or rematch. System errors never count as losses. Both runs must finish successfully on the same arena to compare them. Full series compare all 20 positions. A rematch compares only the matching four positions from a full series or another rematch against the same opponent revision. Rows show the baseline result first. A win beats a draw, and a draw beats a loss.
 

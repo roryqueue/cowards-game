@@ -51,7 +51,7 @@ export default function LearnPage(): JSX.Element {
             <a href="/workshop?starter=1">
               Play the recorded Vanguard Strategy
             </a>{" "}
-            with its original JSON orders and Clear visibility.
+            with JSON orders and Clear visibility.
           </p>
         </section>
         <section className="app-panel" id="rules">

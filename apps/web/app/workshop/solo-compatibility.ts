@@ -53,8 +53,8 @@ export function rematchNotice(
   const current = opponents.find((o) => "player:" + o.id === player)
   const code = opponentCode(run.revisionId, run.summary.opponentRevisionId)
   if (!current || !code)
-    return "The recorded opponent version is unknown. New solo Matches use the current trained opponent."
+    return "The recorded opponent is unknown. Play both revisions against the same opponent to compare them."
   if (code !== current.revisionId)
-    return `This replay used an older version of ${current.label}. You’ll face the current trained ${current.label}. Matches against these two versions can’t be compared.`
+    return `You’ll face a different ${current.label} Strategy. Play both revisions against this opponent to compare them.`
   return ""
 }

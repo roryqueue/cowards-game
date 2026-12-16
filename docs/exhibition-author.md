@@ -1,6 +1,6 @@
 # Author instructions · 2.5.0
 
-Use the enclosed game rules, example and TypeScript interface. This version replaces the earlier submission instructions. Design an autonomous Strategy to win against an unknown finalist. The practice opponent is the same frozen trained Cautious for both authors.
+Use the enclosed game rules, example and TypeScript interface. Design an autonomous Strategy to win against an unknown finalist. The practice opponent is the same frozen trained Cautious for both authors.
 
 ## Equal allowance
 

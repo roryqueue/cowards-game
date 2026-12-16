@@ -55,7 +55,9 @@ it("looks past newer seed opponents and prefers a matching setup over a settings
   expect(
     previousSolo(seed, [current, cross, run("e", original)])?.revisionId,
   ).toContain("e".repeat(64))
-  expect(rematchNotice(seed, opponents)).toContain("current trained Reckless")
+  expect(rematchNotice(seed, opponents)).toContain(
+    "different Reckless Strategy",
+  )
   expect(rematchNotice(cross, opponents)).toBe("")
 })
 

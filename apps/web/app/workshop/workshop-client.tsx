@@ -2206,12 +2206,6 @@ export function WorkshopClient({
                   <dd>{displayedValidation.sourceBytes}</dd>
                   <dt>sourceHash</dt>
                   <dd>{displayedValidation.sourceHash}</dd>
-                  <dt>runtimeVersion</dt>
-                  <dd>{displayedValidation.runtimeVersion}</dd>
-                  <dt>engineCompatibility.spec</dt>
-                  <dd>{displayedValidation.engineCompatibility.spec}</dd>
-                  <dt>engineCompatibility.engine</dt>
-                  <dd>{displayedValidation.engineCompatibility.engine}</dd>
                   {displayedChecker ? (
                     <>
                       <dt>checkerStatus</dt>

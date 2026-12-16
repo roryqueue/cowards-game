@@ -1,6 +1,6 @@
 # Local exhibitions
 
-New play follows [mandatory Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection). The archived exhibitions below used optional selection. Their results and event numbers describe those recordings. Recheck any older SoldierBrain that assumes an objective is always present before entering it again.
+[Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) is mandatory. The game fills missing slots in Soldier number order without objectives. Make sure your SoldierBrain can act without an objective.
 
 Use the installed workspace, Node from `.nvmrc` and running local Docker with the existing Linux amd64 practice images. The runner uses the local research path. It needs no server, database, network downloads, model or key. It never starts the friends stack. Run commands from the repository root.
 
@@ -210,7 +210,7 @@ Scout switches signal 1 to 2 and trained Reckless changes pressure 6 to −5. Th
 
 ## Evaluate two supplied entries
 
-Keep each session local to one trusted operator. Use a new name such as `trial`. Two-entry sessions use author packet 2.5.0 by default. Existing sessions, including the old `blank`, retain their original brief. The shell function takes the command followed by its arguments.
+Keep each session local to one trusted operator. Use a new name such as `trial`. Two-entry sessions use author packet 2.5.0 by default. The shell function takes the command followed by its arguments.
 
 ```sh
 session=trial
