@@ -1,3 +1,4 @@
+import { soloSeat } from "../../lib/solo-seats.js"
 import {
   buildSoldierInactivityExplanations,
   createReplay,
@@ -21,6 +22,7 @@ import {
   parsePracticeSeriesMatchId,
   parseDuelMatchId,
   practiceSeriesSlot,
+  soloPracticeCondition,
   BOTTOM_STARTING_POSITIONS,
   CANONICAL_ARENA_CATALOG_V1_37,
   INITIAL_BOUNDS,
@@ -756,7 +758,7 @@ export const buildReadyReplayFromPublicEvidence = ({
   }
 }
 
-export const LOCAL_WORKSHOP_PLAYER_ID = "player:workshop-local"
+export { LOCAL_WORKSHOP_PLAYER_ID } from "../../lib/solo-seats.js"
 
 // Owner inspection and public replay must agree on the arena and seats.
 export function parsePracticeChronicle(matchId: string, data: unknown) {
@@ -771,14 +773,10 @@ export function parsePracticeChronicle(matchId: string, data: unknown) {
       metadata.arenaVariantId,
     ) ||
     artifact.reproducibility.seed !==
-      (slot?.seed ?? "seed:smoke:001:practice") ||
-    metadata.bottomPlayerId !==
-      (slot?.bottomPlayerId ?? LOCAL_WORKSHOP_PLAYER_ID) ||
-    (slot
-      ? metadata.topPlayerId !== slot.topPlayerId
-      : !["player:opponent:cautious", "player:opponent:reckless"].includes(
-          metadata.topPlayerId,
-        ))
+      (slot?.seed ?? soloPracticeCondition(soloSeat(metadata).side).seed) ||
+    (slot &&
+      (metadata.bottomPlayerId !== slot.bottomPlayerId ||
+        metadata.topPlayerId !== slot.topPlayerId))
   ) {
     throw new Error("Mismatched practice Chronicle.")
   }

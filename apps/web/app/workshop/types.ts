@@ -2,6 +2,7 @@ import type {
   LocalOrderContract,
   LocalVisibility,
   MatchSetId,
+  PlayerSide,
   RuntimeViolationType,
   StrategyRevision,
   StrategyRevisionId,
@@ -151,6 +152,7 @@ export type WorkshopSubmitResponse =
     }
 
 export interface WorkshopLaunchTestRequest {
+  startingSide?: PlayerSide
   spriteId?: string
   practiceSeries?: boolean
   rematchOpponent?: string
@@ -160,6 +162,7 @@ export interface WorkshopLaunchTestRequest {
 }
 
 export interface WorkshopLaunchTestResponse {
+  startingSide?: PlayerSide
   matchSetId: MatchSetId
   matchIds: string[]
   status: WorkshopTestSummary["status"]
@@ -172,7 +175,10 @@ export interface WorkshopErrorResponse {
   error: string
 }
 
-export type SoloSummary = WorkshopTestSummary & { opponentRevisionId?: string }
+export type SoloSummary = WorkshopTestSummary & {
+  startingSide?: PlayerSide
+  opponentRevisionId?: string
+}
 export interface SoloRun {
   revisionId: string
   arena: string

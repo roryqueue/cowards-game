@@ -1,3 +1,4 @@
+import { soloSeat, soloColor } from "../../../lib/solo-seats.js"
 import { useEffect, useState } from "react"
 import { getReplayHref } from "../workshop-client-state.js"
 import type { SoloRun } from "../types.js"
@@ -68,11 +69,13 @@ export function Moments({
             onChange={(e) => {
               setSelected(e.target.value)
               setEvent(-1)
+              setMeasure("")
             }}
           >
             {runs.map((r) => (
               <option key={matchId(r)} value={matchId(r)}>
-                {r.arena} vs {rival(r.summary.matches[0]!.topPlayerId)} ·{" "}
+                {r.arena} vs {rival(soloSeat(r.summary.matches[0]!).opponent)} ·{" "}
+                {soloSeat(r.summary.matches[0]!).team} ·{" "}
                 {matchId(r).slice(-8, -2)}
               </option>
             ))}
@@ -89,8 +92,9 @@ export function Moments({
       ) : (
         <>
           <p>
-            {data.result} · Blue acted first · {rival(data.opening.opponent)}{" "}
-            version {data.opening.opponentRevision.slice(-8)}
+            {data.result} · {soloColor(data.opening.side)} acted first ·{" "}
+            {rival(data.opening.opponent)} version{" "}
+            {data.opening.opponentRevision.slice(-8)}
           </p>
           {Number.isFinite(event) &&
             event >= 0 &&

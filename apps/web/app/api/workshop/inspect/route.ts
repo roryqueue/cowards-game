@@ -8,13 +8,14 @@ import {
   parsePracticeChronicle,
   LOCAL_WORKSHOP_PLAYER_ID,
 } from "../../../matches/replay-ready.js"
+import { soloSeat } from "../../../../lib/solo-seats.js"
 import { summarizeSolo } from "../../../workshop/solo-review.js"
 
 const headers = { "cache-control": "private, no-store" }
 const missing = () =>
   Response.json({ error: "Position unavailable." }, { status: 404, headers })
 
-// All practice accounts share the same Blue player ID. Authorize the actual
+// All practice accounts share the same local player ID. Authorize the actual
 // Match via Go's account history before reading any owner observations.
 export async function GET(request: Request) {
   try {
@@ -31,11 +32,15 @@ export async function GET(request: Request) {
       await readPracticeChronicle(id, process.env),
     )
     const { artifact, metadata } = stored
-    const blue = LOCAL_WORKSHOP_PLAYER_ID
+    const { localIndex, opponentIndex } = soloSeat(metadata)
     if (
-      metadata.bottomPlayerId !== blue ||
+      metadata.bottomPlayerId !== run.summary.matches[0]?.bottomPlayerId ||
       metadata.topPlayerId !== run.summary.matches[0]?.topPlayerId ||
-      artifact.reproducibility.strategyRevisionIds[0] !== run.revisionId ||
+      artifact.reproducibility.strategyRevisionIds[localIndex] !==
+        run.revisionId ||
+      (run.summary.opponentRevisionId &&
+        artifact.reproducibility.strategyRevisionIds[opponentIndex] !==
+          run.summary.opponentRevisionId) ||
       metadata.arenaVariantId !==
         (run.arena === "Smoke" ? "arena:smoke:v1" : "arena:standard-cross:v1")
     )
@@ -43,8 +48,12 @@ export async function GET(request: Request) {
     const data = buildReadyReplayFromStoredChronicle(stored, {})
     const owner = buildReadyReplayFromStoredChronicle(
       stored,
-      { mode: "owner", allowOwnerDebug: true, ownerPlayerId: blue },
-      [blue],
+      {
+        mode: "owner",
+        allowOwnerDebug: true,
+        ownerPlayerId: LOCAL_WORKSHOP_PLAYER_ID,
+      },
+      [LOCAL_WORKSHOP_PLAYER_ID],
     )
     if (data.status !== "ready" || owner.status !== "ready") return missing()
     const result = summarizeSolo(data, owner)

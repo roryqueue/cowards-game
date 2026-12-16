@@ -309,6 +309,26 @@ func TestLocalWorkshopRevisionSettings(t *testing.T) {
 	}
 }
 
+func TestLocalWorkshopTopSolo(t *testing.T) {
+	base, _ := localPracticeExample()
+	m := base.Match
+	m.TopPlayerID, m.BottomPlayerID = m.BottomPlayerID, m.TopPlayerID
+	m.TopStrategyRevisionID, m.BottomStrategyRevisionID = m.BottomStrategyRevisionID, m.TopStrategyRevisionID
+	m.Seed = "seed:smoke:001:practice1"
+	if !validPracticeMatch(m) || practiceInitialPlayer(m) != m.TopPlayerID {
+		t.Fatal("top solo must give the author initiative")
+	}
+	input, response := practiceExampleFor(m, practicePlayer)
+	raw, _ := json.Marshal(response)
+	if _, err := practiceChronicle(&input, raw); err != nil {
+		t.Fatal(err)
+	}
+	m.Seed = base.Match.Seed
+	if validPracticeMatch(m) {
+		t.Fatal("wrong initiative admitted")
+	}
+}
+
 func TestLocalWorkshopSeries(t *testing.T) {
 	base, _ := localPracticeExample()
 	for slot := range 20 {

@@ -1,3 +1,4 @@
+import { soloSeat } from "./solo-seats.js"
 import { getCurrentAccountReadUser } from "./account-service-boundary.js"
 import { getAccountSessionId } from "./account-service-adapter.js"
 import { localWorkshopEnabled } from "./workshop-read-service-adapter.js"
@@ -183,18 +184,16 @@ function soloSummary(
     !match ||
     matches.length !== 1 ||
     match.matchId !== `match:${matchSetId}:0` ||
-    match.bottomPlayerId !== "player:workshop-local" ||
-    !["player:opponent:cautious", "player:opponent:reckless"].includes(
-      match.topPlayerId,
-    ) ||
     match.hasReplay !== (match.status === "complete")
   ) {
     throw new Error("Mismatched local Workshop Match.")
   }
+  const { side } = soloSeat(match)
   // Older services can omit this field. Keep the Match inspectable, but
   // never substitute today's opponent for an unknown historical revision.
   const id = "opponentRevisionId" in row ? row.opponentRevisionId : null
   return {
+    startingSide: side,
     ...(typeof id === "string" &&
     /^strategy-revision:(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
       id,

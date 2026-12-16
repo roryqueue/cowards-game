@@ -53,10 +53,12 @@ type soloPractice struct {
 }
 
 func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPractice, error) {
-	rows, err := w.pool.Query(ctx, `select match_set_id,bottom_strategy_revision_id,arena_variant->>'id',
-        id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,top_strategy_revision_id
-        from local_workshop_matches where id ~ $1 and bottom_player_id=$2
-        and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$3)
+	rows, err := w.pool.Query(ctx, `select match_set_id,
+        case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end,arena_variant->>'id',
+        id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,
+        case when bottom_player_id=$2 then top_strategy_revision_id else bottom_strategy_revision_id end
+        from local_workshop_matches where id ~ $1 and $2 in (bottom_player_id,top_player_id)
+        and (case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end) in (select id from strategy_revisions where strategy_id=$3)
         order by created_at desc,match_set_id desc limit 12`, practiceSingleMatchID.String(), practicePlayer, practiceStrategy(owner))
 	if err != nil {
 		return nil, err
@@ -120,15 +122,15 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id, owner string) (
 		if arena != summary.ArenaVariantID {
 			return nil, errors.New("mixed practice arenas")
 		}
+		if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {
+			return nil, errors.New("invalid practice condition")
+		}
+		if match.TopPlayerID == practicePlayer {
+			local, opponent = opponent, local
+		}
 		if batch == nil {
 			summary.OpponentRevisionID = opponent
 		} else {
-			if practiceInitialPlayer(runtimeServiceMatch{MatchID: match.MatchID, Seed: seed, BottomPlayerID: match.BottomPlayerID, TopPlayerID: match.TopPlayerID}) == "" {
-				return nil, errors.New("invalid practice series condition")
-			}
-			if match.TopPlayerID == practicePlayer {
-				local, opponent = opponent, local
-			}
 			slot := len(summary.Matches)
 			if slot == 0 {
 				summary.RevisionID = local

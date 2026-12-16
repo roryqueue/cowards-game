@@ -63,9 +63,10 @@ export const tools = {
     { source, statement: z.string().max(500), notebook: z.string().max(4000) },
   ],
   practice: [
-    "Use one of four private solo starts with the latest saved entry. Wait for the result before launching another.",
+    "Use one of four private solo starts with the latest saved entry. Choose bottom (Blue, default) or top (Orange). You act first. Wait for the result before launching another.",
     {
       arena: c.arena,
+      startingSide: c.startingSide.default("bottom"),
       opponent: z.enum([
         "cautious",
         "reckless",

@@ -55,6 +55,7 @@ export function author(dir, s, n, api, now = Date.now) {
         slots: turn.practice.map((p, i) => ({
           slot: i + 1,
           arena: p.arena,
+          startingSide: p.startingSide ?? "bottom",
           opponent: p.opponent,
           status: !p.id
             ? "unconfirmed"
@@ -219,7 +220,7 @@ export function author(dir, s, n, api, now = Date.now) {
             return {
               slot: turn.practice.length,
               ...status(),
-              completed: practiceSummary(r),
+              completed: practiceSummary(r, slot.startingSide),
             }
           } catch (e) {
             slot.failed = true
@@ -233,6 +234,7 @@ export function author(dir, s, n, api, now = Date.now) {
           revisionId: turn.entry.id,
           presetId: args.arena === "smoke" ? "smoke-v1" : "standard-v1",
           opponentId: "opponent:" + args.opponent,
+          startingSide: slot.startingSide,
         })
         slot.id = c.matchSetId.parse(run.matchSetId)
         save()
@@ -244,6 +246,7 @@ export function author(dir, s, n, api, now = Date.now) {
         if (slot.local)
           return practiceSummary(
             (await import("./solo.mjs")).soloWindow(dir, slot.matchId, 0),
+            slot.startingSide,
           )
         const run = await api.requestData(
           "workshop/tests/" + encodeURIComponent(slot.id),
@@ -253,6 +256,13 @@ export function author(dir, s, n, api, now = Date.now) {
           run.matchSetId === slot.id && run.matchCount === 1,
           "Mismatched result",
         )
+        if (
+          (run.startingSide ?? "bottom") !== (slot.startingSide ?? "bottom")
+        ) {
+          slot.failed = true
+          save()
+          throw new Problem("Practice result has the wrong starting side.")
+        }
         if (!["complete", "pending", "running"].includes(run.status)) {
           slot.failed = true
           save()
@@ -277,7 +287,7 @@ export function author(dir, s, n, api, now = Date.now) {
           slot.outcome = { result: r.result, finalActive: r.finalActive }
           save()
         }
-        return practiceSummary(r)
+        return practiceSummary(r, slot.startingSide)
       }
       if (name === "replay") {
         if (turn.practice.some((x) => x.local && x.matchId === args.matchId))
@@ -322,11 +332,12 @@ export async function replay(api, id, sequence, summary = false) {
   check(r.matchId === id && r.sequence === sequence, "Unexpected replay")
   return r
 }
-function practiceSummary(r) {
+function practiceSummary(r, startingSide = "bottom") {
   return {
     status: "complete",
     matchId: r.matchId,
-    team: "Blue",
+    startingSide,
+    team: startingSide === "top" ? "Orange" : "Blue",
     result: r.result,
     finalActive: r.finalActive,
     stats: r.stats,

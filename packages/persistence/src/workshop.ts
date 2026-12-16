@@ -30,6 +30,8 @@ import {
   type LocalVisibility,
   type LocalOrderContract,
   practiceSeriesSlot,
+  soloPracticeCondition,
+  type PlayerSide,
   STRATEGY_RUNTIME_ABI_VERSION,
   STRATEGY_RUNTIME_ABI_VERSION_V1_17,
   StrategyRevisionV117Schema,
@@ -2247,12 +2249,14 @@ export const createLocalWorkshopPractice = async (
   input: Parameters<typeof createWorkshopTestMatchSet>[1] & {
     spriteId?: string | undefined
     practiceSeries?: boolean | undefined
+    startingSide?: PlayerSide | undefined
     rematchOpponent?: string | undefined
   },
   owner: string = WORKSHOP_USER_ID,
 ): Promise<
   WorkshopTestSummary & {
     matchIds: MatchId[]
+    startingSide?: PlayerSide
     opponentRevisionId?: StrategyRevisionId
   }
 > => {
@@ -2268,7 +2272,15 @@ export const createLocalWorkshopPractice = async (
       "A rematch requires a known practice series opponent.",
     )
   }
-  const { arena, seed } = localWorkshopScenario(input.presetId)
+  if (
+    input.startingSide !== undefined &&
+    (series || !["bottom", "top"].includes(input.startingSide))
+  )
+    throw new WorkshopInputError(
+      "Choose bottom or top for a single practice Match.",
+    )
+  const side = input.startingSide ?? "bottom"
+  const { arena } = localWorkshopScenario(input.presetId)
   await assertWorkshopDatabaseSemanticAuthority(pool)
   await ensureWorkshopSeed(pool)
   const scope =
@@ -2290,9 +2302,10 @@ export const createLocalWorkshopPractice = async (
         {
           index: 0,
           slug: opponent.id.slice("opponent:".length),
-          bottomPlayerId: WORKSHOP_PLAYER_ID,
-          topPlayerId: opponent.playerId,
-          seed,
+          bottomPlayerId:
+            side === "bottom" ? WORKSHOP_PLAYER_ID : opponent.playerId,
+          topPlayerId: side === "top" ? WORKSHOP_PLAYER_ID : opponent.playerId,
+          seed: soloPracticeCondition(side).seed,
         },
       ]
   const queued = await withTransaction(pool, async (client) => {
@@ -2413,7 +2426,10 @@ export const createLocalWorkshopPractice = async (
     return {
       matches: pending,
       ...(!series
-        ? { opponentRevisionId: opponents.get(slots[0]!.slug)! }
+        ? {
+            startingSide: side,
+            opponentRevisionId: opponents.get(slots[0]!.slug)!,
+          }
         : {}),
     }
   })

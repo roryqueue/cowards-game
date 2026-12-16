@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { soloColor } from "../../../lib/solo-seats.js"
 import { differentChoice } from "../solo-review.js"
 import { matched, type Evidence } from "./evidence.js"
 import { watch, useRecording } from "./moments.js"
@@ -25,7 +26,7 @@ function Result({
   const instance = data.moments.find((m) => m.sequence === first)
   const next = move && data.moments.find((m) => m.sequence > move.sequence)
   const contraction = data.measures.find(
-    (m) => m.name === "Blue lost to contraction",
+    (m) => m.name === soloColor(data.opening.side) + " lost to contraction",
   )
   return (
     <article className={s.result}>
@@ -55,11 +56,12 @@ function Result({
       {index >= 0 &&
         (move ? (
           <a target="_blank" rel="noreferrer" href={watch(id, move.sequence)}>
-            Blue {move.soldier.split("-").at(-1)} at ({move.position.x},{" "}
-            {move.position.y}) · {move.action} · #{move.sequence} ↗
+            {soloColor(data.opening.side)} {move.soldier.split("-").at(-1)} at (
+            {move.position.x}, {move.position.y}) · {move.action} · #
+            {move.sequence} ↗
           </a>
         ) : (
-          <p>No further Blue Action.</p>
+          <p>No further {soloColor(data.opening.side)} Action.</p>
         ))}
       {next && <span>Next on the board · {next.fact}</span>}
       <a target="_blank" rel="noreferrer" href={watch(id)}>
@@ -117,7 +119,9 @@ export function Comparison({
           <p>
             {i < 0
               ? "Same recorded Soldier and Action sequence."
-              : "First different Soldier or Action at Blue choice " +
+              : "First different Soldier or Action at " +
+                soloColor(a.opening.side) +
+                " choice " +
                 (i + 1) +
                 ". After this, the original position may never recur."}
           </p>

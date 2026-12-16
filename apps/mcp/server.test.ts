@@ -107,7 +107,11 @@ it("reports admission limits without leaking response text, following redirects 
     revisionId,
     opponent: "reckless",
     arena: "smoke",
+    startingSide: "top",
   })
+  expect(
+    JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body)).startingSide,
+  ).toBe("top")
   expect(result.isError).toBe(true)
   expect(result.structuredContent).toMatchObject({
     status: 429,

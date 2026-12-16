@@ -1,3 +1,4 @@
+import { soloSeat, LOCAL_WORKSHOP_PLAYER_ID } from "../../lib/solo-seats.js"
 import { opponentCode } from "./solo-compatibility.js"
 import type { FullBoardSnapshot } from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
@@ -35,12 +36,13 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
     !story ||
     owner.mode !== "owner" ||
     owner.metadata.hash !== metadata.hash ||
-    owner.ownerPlayerId !== metadata.bottomPlayerId
+    owner.ownerPlayerId !== LOCAL_WORKSHOP_PLAYER_ID
   )
     return null
   const { strategyRevisionIds, seed } = data.projection.reproducibility
   if (strategyRevisionIds.length !== 2) return null
-  const actions = blueChoices(data, owner)
+  const { side, opponent, team, opponentIndex, localIndex } = soloSeat(metadata)
+  const actions = soloChoices(data, owner)
   const first = story.events.Backstabs[0]
   // A single Cycle check can catch Soldiers on both teams.
   const caught = new Set(
@@ -57,14 +59,15 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
       : null,
     id: metadata.matchId,
     arena: metadata.arenaVariantId,
-    opponent: metadata.topPlayerId,
-    opponentRevision: strategyRevisionIds[1]!,
-    revision: strategyRevisionIds[0]!,
-    side: metadata.bottomPlayerId,
+    opponent,
+    opponentRevision: strategyRevisionIds[opponentIndex]!,
+    revision: strategyRevisionIds[localIndex]!,
+    side,
+    team,
     seed,
     actions,
     result: story.result,
-    active: story.active.Blue,
+    active: story.active[team],
     facts: stats.map((name) => ({
       name,
       count: story.events[name].length,
@@ -113,14 +116,14 @@ export function differentChoice(a: RecordedChoice[], b: RecordedChoice[]) {
   return -1
 }
 
-export function blueChoices(
-  { timeline, states, metadata }: ReplayReadyDto,
+export function soloChoices(
+  { timeline, states }: ReplayReadyDto,
   owner?: ReplayReadyDto,
 ) {
   return timeline.flatMap((entry, index) => {
     if (
       entry.type !== "ACTION_EMITTED" ||
-      entry.context.actingPlayerId !== metadata.bottomPlayerId
+      entry.context.actingPlayerId !== LOCAL_WORKSHOP_PLAYER_ID
     )
       return []
     const observation = owner?.timeline[index - 1]
@@ -129,7 +132,7 @@ export function blueChoices(
     const soldier = state.board.soldiers.find(
       (s) =>
         s.id === entry.context.soldierId &&
-        s.ownerPlayerId === metadata.bottomPlayerId,
+        s.ownerPlayerId === LOCAL_WORKSHOP_PLAYER_ID,
     )
     if (!soldier?.position) return []
     const payload = entry.payload
@@ -142,7 +145,7 @@ export function blueChoices(
     const grid =
       owner &&
       observation?.type === "AWARENESS_GRID_OBSERVED" &&
-      observation.context.actingPlayerId === metadata.bottomPlayerId &&
+      observation.context.actingPlayerId === LOCAL_WORKSHOP_PLAYER_ID &&
       observation.sequence === state.sequence &&
       observation.context.activationId === entry.context.activationId &&
       observation.context.cycleIndex === entry.context.cycleIndex &&

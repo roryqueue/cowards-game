@@ -23,6 +23,9 @@ import {
   type DraftSettings,
 } from "./local-draft.js"
 import { peekSource } from "./peek.js"
+import { soloSeat } from "../../lib/solo-seats.js"
+import { StartingSide } from "./starting-side.js"
+import type { PlayerSide } from "@cowards/spec"
 import { previousSolo, rematchNotice } from "./solo-compatibility.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
@@ -329,6 +332,7 @@ export function WorkshopClient({
         ? "opponent:cautious"
         : (initialData.opponents[0]?.id ?? ""),
   )
+  const [startingSide, setStartingSide] = useState<PlayerSide>("bottom")
   const [selectedPresetId, setSelectedPresetId] = useState(
     initial?.orderContract === "structured-v1"
       ? "standard-v1"
@@ -352,6 +356,7 @@ export function WorkshopClient({
       if (revision) setSelectedRevisionId(revision.id)
       if (opponent) setSelectedOpponentId(opponent.id)
       if (arena) setSelectedPresetId(arena.id)
+      if (saved.startingSide === "top") setStartingSide("top")
     }
     setEditorReady(true)
   }, [initialData, localPractice])
@@ -364,11 +369,18 @@ export function WorkshopClient({
           revision: selectedRevisionId,
           opponent: selectedOpponentId,
           arena: selectedPresetId,
+          startingSide,
         },
       },
       "",
     )
-  }, [editorReady, selectedRevisionId, selectedOpponentId, selectedPresetId])
+  }, [
+    editorReady,
+    selectedRevisionId,
+    selectedOpponentId,
+    selectedPresetId,
+    startingSide,
+  ])
   const [solo, setSolo] = useState(initialSolo ?? [])
   const [reviewId, setReviewId] = useState<string>()
   const [gauntlet, setGauntlet] = useState<WorkshopTestSummary | null>(null)
@@ -1057,6 +1069,7 @@ export function WorkshopClient({
     revisionId: string
     opponentId: string
     presetId: string
+    startingSide: PlayerSide
   }) => {
     if (!run && (!selectedRevision || !canLaunchTest)) {
       return
@@ -1076,6 +1089,9 @@ export function WorkshopClient({
           revisionId,
           opponentId,
           presetId,
+          ...(localPractice
+            ? { startingSide: run?.startingSide ?? startingSide }
+            : {}),
         }),
       })
       const body = (await response.json()) as SoloSummary & {
@@ -1125,7 +1141,7 @@ export function WorkshopClient({
         : "standard-v1"
       : selectedPresetId
     const opponentId = repeat
-      ? repeat.summary.matches[0]?.topPlayerId.endsWith("reckless")
+      ? soloSeat(repeat.summary.matches[0]!).opponent.endsWith("reckless")
         ? "opponent:reckless"
         : "opponent:cautious"
       : selectedOpponentId
@@ -1156,6 +1172,9 @@ export function WorkshopClient({
         revisionId: revision.id,
         opponentId,
         presetId,
+        startingSide: repeat
+          ? soloSeat(repeat.summary.matches[0]!).side
+          : startingSide,
       })
       setQuickMessage(ok ? "" : "Check Practice Match for the launch status.")
     } finally {
@@ -1175,11 +1194,15 @@ export function WorkshopClient({
   const prior = reviewed && previousSolo(reviewed, earlier)
   const notice = reviewed ? rematchNotice(reviewed, initialData.opponents) : ""
   const launchNotice =
-    recentMatch?.topPlayerId === "player:" + selectedOpponentId ? notice : ""
+    recentMatch &&
+    soloSeat(recentMatch).opponent === "player:" + selectedOpponentId
+      ? notice
+      : ""
   const configure = (run: SoloRun) => {
+    setStartingSide(soloSeat(run.summary.matches[0]!).side)
     setSelectedPresetId(run.arena === "Smoke" ? "smoke-v1" : "standard-v1")
     setSelectedOpponentId(
-      run.summary.matches[0]?.topPlayerId.endsWith("reckless")
+      soloSeat(run.summary.matches[0]!).opponent.endsWith("reckless")
         ? "opponent:reckless"
         : "opponent:cautious",
     )
@@ -1230,7 +1253,7 @@ export function WorkshopClient({
   ) => {
     const match = summary.matches[0]
     if (!match) return null
-    const opponent = match.topPlayerId.endsWith("cautious")
+    const opponent = soloSeat(match).opponent.endsWith("cautious")
       ? "Cautious"
       : "Reckless"
     const saved = revisions.find((r) => r.id === revisionId)
@@ -1241,7 +1264,8 @@ export function WorkshopClient({
           {soloOutcome(match)} · vs {opponent}
         </strong>
         <span>
-          {revision} · {arena} · {revisionLabel(revisionId)}
+          {revision} · {arena} · {soloSeat(match).team} ({soloSeat(match).side})
+          · {revisionLabel(revisionId)}
         </span>
         {canOpenReplay(match) && (
           <a href={getReplayHref(match.matchId)}>
@@ -1294,7 +1318,9 @@ export function WorkshopClient({
           aria-label="Solo practice"
         >
           <div className={styles.intro}>
-            {!recentMatch && isScoutOpening && <ScoutExample />}
+            {!recentMatch && startingSide === "bottom" && isScoutOpening && (
+              <ScoutExample />
+            )}
             <div>
               <strong aria-live="polite">
                 {quick
@@ -1307,11 +1333,12 @@ export function WorkshopClient({
               </strong>
               {quick ? null : recentMatch && reviewed ? (
                 <p>
-                  {recentMatch.topPlayerId.endsWith("reckless")
+                  {soloSeat(recentMatch).opponent.endsWith("reckless")
                     ? "Reckless"
                     : "Cautious"}{" "}
-                  · {revisionLabel(reviewed.revisionId)} · Blue starts at the
-                  bottom and acts first.{" "}
+                  · {revisionLabel(reviewed.revisionId)} · You play{" "}
+                  {soloSeat(recentMatch).team} ({soloSeat(recentMatch).side})
+                  and act first.{" "}
                   {inFlight
                     ? "This can take a minute. The replay will appear here."
                     : recentMatch.status === "failed_system"
@@ -1320,7 +1347,7 @@ export function WorkshopClient({
                 </p>
               ) : (
                 <p>
-                  {isScoutOpening
+                  {isScoutOpening && startingSide === "bottom"
                     ? "On Standard Cross, a stone hides three squares. What will Scout see after stepping right?"
                     : isVanguard
                       ? "Play Vanguard Pressure on Smoke against trained Reckless."
@@ -1340,7 +1367,7 @@ export function WorkshopClient({
                     {isDirty
                       ? "Your edits are in the draft."
                       : "Edit a copy, then save and run it."}{" "}
-                    Use the same arena and opponent to compare revisions.
+                    Use the same arena, side and opponent to compare revisions.
                   </p>
                 )}
               {quickMessage && <p role="status">{quickMessage}</p>}
@@ -1348,6 +1375,11 @@ export function WorkshopClient({
             </div>
           </div>
           <div className={styles.links}>
+            <StartingSide
+              side={startingSide}
+              onChange={setStartingSide}
+              disabled={!editorReady || quick || launchingTest}
+            />
             {draft.saved && !isDirty && (
               <>
                 <button
@@ -1669,7 +1701,7 @@ export function WorkshopClient({
                 </button>
                 <span>
                   {launchNotice ||
-                    "Validates and saves a revision, then runs one Match."}
+                    "You start at the " + startingSide + " and act first."}
                 </span>
               </div>
             )}
@@ -2737,6 +2769,13 @@ export function WorkshopClient({
                 ))}
               </select>
             </label>
+            {localPractice && (
+              <StartingSide
+                side={startingSide}
+                onChange={setStartingSide}
+                disabled={!editorReady || quick || launchingTest}
+              />
+            )}
             <button
               disabled={!canLaunchTest}
               type="button"

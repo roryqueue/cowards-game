@@ -30,7 +30,7 @@ const choice = z
   .number()
   .int()
   .positive()
-  .describe("One-based Blue Action number.")
+  .describe("One-based Action number for your team.")
 type Result = Record<string, unknown>
 
 export function createServer(api = new Workshop()) {
@@ -246,12 +246,19 @@ export function createServer(api = new Workshop()) {
   )
   tool(
     "launch_practice",
-    "Queue one solo Match. Keep matchSetId and poll get_results. One solo run at a time.",
-    { revisionId, arena, spriteId, opponent: z.enum(["cautious", "reckless"]) },
-    ({ revisionId, arena, opponent, spriteId }) =>
+    "Queue one solo Match. Choose startingSide bottom (Blue, default) or top (Orange). You act first on either side. Keep matchSetId and poll get_results. One solo run at a time.",
+    {
+      revisionId,
+      arena,
+      startingSide: c.startingSide.optional(),
+      spriteId,
+      opponent: z.enum(["cautious", "reckless"]),
+    },
+    ({ revisionId, arena, opponent, spriteId, startingSide }) =>
       api.requestData("workshop/tests", c.run, {
         revisionId,
         spriteId,
+        startingSide,
         presetId: arena === "smoke" ? "smoke-v1" : "standard-v1",
         opponentId: "opponent:" + opponent,
       }),
@@ -345,7 +352,7 @@ export function createServer(api = new Workshop()) {
   )
   tool(
     "inspect_choice",
-    "Private owner review. Read one Blue Action, its pre-Action board and recorded 5×5 Awareness Grid from a recent solo Match.",
+    "Private owner review. Read one of your team’s Actions, its pre-Action board and recorded 5×5 Awareness Grid from a recent solo Match.",
     { matchId, choice },
     async ({ matchId, choice }) => {
       const data = await api.requestData(

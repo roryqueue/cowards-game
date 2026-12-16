@@ -514,6 +514,34 @@ def soldier_brain(data):
     expect(identities.size).toBe(20)
   })
 
+  it("admits the top solo seat with first initiative and rejects the wrong seed or opponent", () => {
+    const swapped = {
+      ...match,
+      bottomPlayerId: match.topPlayerId,
+      topPlayerId: match.bottomPlayerId,
+      bottomStrategyRevisionId: top.id,
+      topStrategyRevisionId: bottom.id,
+      seed: "seed:smoke:001:practice1",
+    }
+    const args = {
+      ...request,
+      match: swapped,
+      strategies: { bottom: top, top: bottom },
+    }
+    const { match: accepted } = admitPractice(args)
+    expect(accepted.initialInitiativePlayerId).toBe(swapped.topPlayerId)
+    expect(accepted.candidateMatch?.conditionOrdinal).toBe(2)
+    expect(() =>
+      admitPractice({ ...args, match: { ...swapped, seed: match.seed } }),
+    ).toThrow()
+    expect(() =>
+      admitPractice({
+        ...args,
+        match: { ...swapped, bottomPlayerId: swapped.topPlayerId },
+      }),
+    ).toThrow()
+  })
+
   it("reuses the same four scheduled conditions for each practice opponent", () => {
     for (let index = 0; index < 20; index++) {
       const full = admitPractice(seriesRequest(index))

@@ -73,12 +73,16 @@ test("challenge revisions require two own prior Matches and a completed trial, t
   const dir = fixture(t, true)
   const solo = "match-set:workshop:practice:solo"
   const api = {
-    requestData: async (path) => {
+    requestData: async (path, schema, body) => {
       if (path === "workshop/revisions") return saved
-      if (path === "workshop/tests") return { matchSetId: solo }
+      if (path === "workshop/tests") {
+        assert.equal(body.startingSide, "top")
+        return { matchSetId: solo }
+      }
       if (path === "workshop/tests/" + encodeURIComponent(solo))
         return {
           matchSetId: solo,
+          startingSide: "top",
           matchCount: 1,
           status: "complete",
           scoring: { complete: true },
@@ -117,9 +121,17 @@ test("challenge revisions require two own prior Matches and a completed trial, t
   for (const i of [0, 0, 2]) await call("replay", { matchId: games[i].id })
   await assert.rejects(call("finish"), /two different/)
   await call("replay", { matchId: games[1].id })
-  const trial = { arena: "smoke", opponent: "reckless" }
+  await assert.rejects(
+    call("practice", {
+      arena: "smoke",
+      opponent: "reckless",
+      startingSide: "left",
+    }),
+  )
+  const trial = { arena: "smoke", opponent: "reckless", startingSide: "top" }
   await call("practice", trial)
-  await call("result", { slot: 1 })
+  assert.equal((await call("status")).slots[0].startingSide, "top")
+  assert.equal((await call("result", { slot: 1 })).team, "Orange")
   await assert.rejects(call("finish"), /changed source/)
   await call("submit", { ...sub, source: "test change" })
   await call("practice", trial)

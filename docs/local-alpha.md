@@ -20,6 +20,10 @@ The first build downloads the compiler and runner images and toolchains. Keep th
 
 Use the same host name and port throughout. Separate profiles keep cookies and drafts apart. Tabs in the same profile share the signed-in account. Use disposable credentials and play only with people you trust on this machine. Anyone with access to the host, its database or Docker can inspect private data. The compiled server binds to 127.0.0.1 and allows only local play routes. Keep it and the internal services off public networks. Do not forward the ports or share a tunnel. For development with hot reload, use `pnpm dev:friends` instead.
 
+## Choose your starting side
+
+In **Solo practice** or **Practice Match**, set **Starting side** to **Bottom · Blue** (default) or **Top · Orange**. You act first on either side. This applies to **Save & run** and **Launch test**. The Coach offers the same choice for a new baseline. Testing from a recorded start keeps that side. Compare revisions on the same side, arena and opponent version. Fixed series still play both sides with both initiative orders.
+
 ## Coach your team
 
 Open **Workshop → Coach your team** after signing in. The launcher adds a private notebook to the local database on startup. No new keys or services are needed. A fresh account can start without visiting the code editor.
@@ -46,8 +50,8 @@ Automatic changes require the exact current trained Reckless or Cautious source.
 ## Your first two Strategies
 
 1. Open [Home](http://127.0.0.1:3000/). Choose a prediction in the staged lesson, then rewind. The arrow shows facing. A sideways Push can displace a Soldier. An ACTIVE enemy directly behind it at a Cycle check turns it to STONE. Contraction removes the outer ring.
-2. Choose **Play Scout with Stone cover** and sign in or register. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. You’re Blue. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
-3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded arena, orders and visibility. New solo Matches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
+2. Choose **Play Scout with Stone cover** and sign in or register. Keep **Starting side** on **Bottom · Blue** for this walkthrough. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
+3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded side, arena, orders and visibility. New solo Matches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
 4. Choose **Back to editor**, then **Change signal to 2**. **Save & run** is directly below the code, one Tab away. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
 5. **Rematch** selects a Match from your latest 12 solo runs. For a fair comparison, play both revisions against the same opponent. **Test draft from this start** uses your current draft and the current trained opponent. Later positions can change. Public replay links keep the Soldier’s view private.
 

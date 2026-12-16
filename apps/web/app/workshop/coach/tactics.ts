@@ -70,7 +70,9 @@ export function brief(note: Note, language: string, source?: string) {
       rival(o.opponent) +
       " (" +
       o.opponentRevision.slice(-8) +
-      "). Blue starts at the bottom and acts first. " +
+      (o.side === "top"
+        ? "). I play Orange at the top and act first. "
+        : "). I play Blue at the bottom and act first. ") +
       revisionLabel(o.revision) +
       ".",
     "The Commander sees the board at Round selection. Each Soldier chooses one Action per Cycle from its refreshed 5×5 view. UNKNOWN is not necessarily empty.",

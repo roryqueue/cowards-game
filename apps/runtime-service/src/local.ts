@@ -43,6 +43,7 @@ import {
   parsePracticeSeriesMatchId,
   parseDuelMatchId,
   practiceSeriesSlot,
+  soloPracticeCondition,
 } from "@cowards/spec"
 import { privateArtifactRequestAuthorized, readBody } from "./server.js"
 
@@ -91,22 +92,28 @@ function practiceCondition(input: Record<string, unknown>) {
       ordinal: slot.ordinal,
     }
   }
+  const side = input.topPlayerId === "player:workshop-local" ? "top" : "bottom"
+  const opponent = side === "top" ? input.bottomPlayerId : input.topPlayerId
   if (
     !/^match:match-set:workshop:practice:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:0$/.test(
       input.matchId,
     ) ||
-    (input.topPlayerId !== "player:opponent:cautious" &&
-      input.topPlayerId !== "player:opponent:reckless")
+    (opponent !== "player:opponent:cautious" &&
+      opponent !== "player:opponent:reckless")
   )
     throw new Error("Practice request required")
+  const condition = soloPracticeCondition(side)
   return {
     entrantA: {
-      entrantKey: "practice:bottom",
+      entrantKey: side === "top" ? "practice:local" : "practice:bottom",
       playerId: "player:workshop-local",
     },
-    entrantB: { entrantKey: "practice:top", playerId: input.topPlayerId },
-    baseSeed: "seed:smoke:001:practice",
-    ordinal: 0,
+    entrantB: {
+      entrantKey: side === "top" ? "practice:opponent" : "practice:top",
+      playerId: opponent,
+    },
+    baseSeed: condition.seed,
+    ordinal: condition.ordinal,
   }
 }
 

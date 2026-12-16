@@ -555,6 +555,25 @@ describe("Strategy Workshop validation helpers", () => {
         outcome: { type: "WIN", winnerPlayerId: match.topPlayerId },
       }),
     ).toBe("You lost")
+    const swapped = {
+      ...match,
+      bottomPlayerId: match.topPlayerId,
+      topPlayerId: match.bottomPlayerId,
+    }
+    for (const team of [match, swapped]) {
+      expect(
+        soloOutcome({
+          ...team,
+          outcome: { type: "WIN", winnerPlayerId: "player:workshop-local" },
+        }),
+      ).toBe("You won")
+      expect(
+        soloOutcome({
+          ...team,
+          outcome: { type: "WIN", winnerPlayerId: "player:opponent:cautious" },
+        }),
+      ).toBe("You lost")
+    }
     expect(soloOutcome({ ...match, outcome: { type: "DRAW" } })).toBe("Draw")
   })
 

@@ -277,10 +277,13 @@
   padding: 4px;
   font-weight: bold;
 }
+.cells[data-team="Orange"] [data-unit="FRIENDLY"],
+.cells[data-team="Orange"] [data-unit="SELF"],
 .cells [data-unit="ENEMY"] {
   background: #b54b24;
   color: white;
 }
+.cells[data-team="Orange"] [data-unit="ENEMY"],
 .cells [data-unit="FRIENDLY"],
 .cells [data-unit="SELF"] {
   background: #116a8a;

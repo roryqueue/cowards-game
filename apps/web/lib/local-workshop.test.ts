@@ -42,6 +42,22 @@ describe("local Workshop service reads", () => {
     expect(dto?.summary.scoring.rankings).toEqual([])
   })
 
+  it("recognizes top starts in status and rejects mismatched seats", async () => {
+    const read = (bottomPlayerId: string) =>
+      readPracticeTestSummary(matchSetId, env, async () =>
+        Response.json({
+          matches: [
+            { ...match, bottomPlayerId, topPlayerId: match.bottomPlayerId },
+          ],
+        }),
+      )
+    expect((await read(match.topPlayerId))?.summary).toMatchObject({
+      startingSide: "top",
+    })
+    await expect(read(match.bottomPlayerId)).rejects.toThrow("Mismatched")
+    await expect(read("player:opponent:other")).rejects.toThrow("Mismatched")
+  })
+
   it("keeps only valid solo opponent IDs across owner history and status", async () => {
     const valid =
       "strategy-revision:structured-v1:stone-cover-v1:" + "a".repeat(64)

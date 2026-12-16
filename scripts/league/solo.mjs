@@ -7,6 +7,7 @@ import { gzipSync, gunzipSync } from "node:zlib"
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
   duelSlot,
+  soloPracticeCondition,
   localRevisionModifiers,
 } from "@cowards/spec"
 import {
@@ -39,22 +40,25 @@ function revision(source) {
     checked.sourceHash
   return { ...checked, id, source }
 }
-export function trial(source, opponent, arena, saved) {
+export function trial(source, opponent, arena, saved, startingSide = "bottom") {
   assert(Object.hasOwn(pool, opponent))
-  const bottom = revision(source),
-    top = revision(pool[opponent])
+  const { ordinal } = soloPracticeCondition(startingSide)
+  const author = revision(source),
+    rival = revision(pool[opponent])
+  const [bottom, top] =
+    startingSide === "top" ? [rival, author] : [author, rival]
   if (saved) {
-    assert.equal(bottom.sourceHash, saved.sourceHash)
-    bottom.id = saved.id
+    assert.equal(author.sourceHash, saved.sourceHash)
+    author.id = saved.id
   }
   const { id, name, initialBounds, terrainStones } =
     CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
       (a) => a.id === "arena:" + arena + ":v1",
     )
-  const { seed, bottomPlayerId, topPlayerId } = duelSlot(0)
+  const { seed, bottomPlayerId, topPlayerId } = duelSlot(ordinal)
   const requestId = randomUUID()
   const matchId =
-    "match:match-set:workshop:practice:duel-v1:" + requestId + ":0"
+    "match:match-set:workshop:practice:duel-v1:" + requestId + ":" + ordinal
   const match = {
     matchId,
     seed,
@@ -93,6 +97,7 @@ export function runSolo(dir, entry, slot) {
     slot.opponent,
     slot.arena,
     entry,
+    slot.startingSide,
   )
   writeFileSync(path(dir, matchId), gzipSync(JSON.stringify(chronicle)), {
     flag: "wx",

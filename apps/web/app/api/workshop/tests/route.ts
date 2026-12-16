@@ -44,10 +44,19 @@ const readLaunchRequest = (
     return { error: "revisionId, opponentId, and presetId are required" }
   }
 
+  const side = body.startingSide
+  if (
+    side !== undefined &&
+    (!localWorkshopEnabled() ||
+      body.practiceSeries ||
+      (side !== "bottom" && side !== "top"))
+  )
+    return { error: "Choose bottom or top for a single practice Match." }
   const sprite = spriteIdSchema.optional().safeParse(body.spriteId)
   if (!sprite.success || (sprite.data && !localWorkshopEnabled()))
     return { error: "Choose a local team sprite." }
   return {
+    ...(side !== undefined ? { startingSide: side } : {}),
     ...(sprite.data ? { spriteId: sprite.data } : {}),
     ...(body.practiceSeries === true ? { practiceSeries: true } : {}),
     ...(body.rematchOpponent ? { rematchOpponent: body.rematchOpponent } : {}),

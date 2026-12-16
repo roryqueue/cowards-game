@@ -87,6 +87,57 @@ async function practice(page: Page, standard: boolean) {
   )
 }
 
+test("top solo practice keeps the owner, first initiative and matching replay side", async ({
+  page,
+}) => {
+  test.setTimeout(340000)
+  await register(page)
+  await page.goto("/workshop?starter=new")
+  const pick = page
+    .getByRole("region", { name: "Solo practice" })
+    .getByLabel("Starting side")
+  await expect(pick).toHaveValue("bottom")
+  await pick.selectOption("top")
+  await expect(
+    page.locator(".workshop-test-panel").getByLabel("Starting side"),
+  ).toHaveValue("top")
+  const launched = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await page.getByRole("button", { name: "Run Scout vs Cautious" }).click()
+  const response = await launched
+  expect(response.status()).toBe(201)
+  const run = await response.json()
+  expect(run.startingSide).toBe("top")
+  const match = run.matches[0]
+  expect(match.topPlayerId).toBe("player:workshop-local")
+  expect(match.bottomPlayerId).toBe("player:opponent:cautious")
+  const watch = page.getByRole("link", { name: /Watch latest Match/ })
+  await expect(watch).toBeVisible({ timeout: 250000 })
+  await page.reload()
+  await expect(page.getByText(/You play Orange/)).toBeVisible()
+  await page.getByRole("button", { name: "Inspect my decisions" }).click()
+  await expect(page.getByLabel("Orange choice")).toBeVisible({ timeout: 30000 })
+  await expect(page.getByLabel("Recorded perception")).toBeVisible()
+  const review = await page.request.get(
+    "/api/workshop/coach?match=" + encodeURIComponent(match.matchId),
+  )
+  const data = await review.json()
+  expect(data.opening.side).toBe("top")
+  expect(data.actions[0].soldier).toMatch(/^top-soldier-/)
+  expect(data.measures[0].name).toMatch(/^Orange /)
+  await watch.click()
+  await expectFullStart(page, "arena:standard-cross:v1")
+  expect(await page.content()).not.toMatch(
+    /awarenessGrid|objectivePayload|soldierMemory|strategyMemory/,
+  )
+  await page.getByText("Final result", { exact: true }).click()
+  await page.getByRole("link", { name: "Edit Strategy", exact: true }).click()
+  await expect(pick).toHaveValue("top")
+})
+
 test("compiled friends server limits writes and exposes only local routes", async ({
   request,
 }) => {

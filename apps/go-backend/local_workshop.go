@@ -301,6 +301,10 @@ func practiceInitialPlayer(m runtimeServiceMatch) string {
 		entrant, opponent = duelPlayerA, duelPlayerB
 		slot, _ = strconv.Atoi(duel[2])
 	} else if practiceSingleMatchID.MatchString(m.MatchID) {
+		// Solo practice always gives entrant A initial initiative.
+		if m.TopPlayerID == practicePlayer {
+			slot, opponent = 2, m.BottomPlayerID
+		}
 		if opponent != "player:opponent:cautious" && opponent != "player:opponent:reckless" {
 			return ""
 		}

@@ -2,7 +2,8 @@ import type { ReplayReadyDto } from "../../matches/types.js"
 import { caption } from "../../matches/[matchId]/replay/exchanges.js"
 import { matchStory } from "../../matches/[matchId]/replay/match-story.js"
 import { revisionLabel } from "../local-draft.js"
-import { blueChoices } from "../solo-review.js"
+import { soloSeat } from "../../../lib/solo-seats.js"
+import { soloChoices } from "../solo-review.js"
 import type { SoloRun } from "../types.js"
 
 // Accept only a public projection of the exact completed solo run. Neither a
@@ -10,10 +11,10 @@ import type { SoloRun } from "../types.js"
 export function evidence(data: ReplayReadyDto, run: SoloRun) {
   const story = matchStory(data)
   const { metadata: m, timeline } = data
-  const {
-    strategyRevisionIds: [revision, opponentRevision],
-    seed,
-  } = data.projection.reproducibility
+  const { strategyRevisionIds, seed } = data.projection.reproducibility
+  const { side, opponent, team, localIndex, opponentIndex } = soloSeat(m)
+  const revision = strategyRevisionIds[localIndex]
+  const opponentRevision = strategyRevisionIds[opponentIndex]
   const match = run.summary.matches[0]
   if (
     !story ||
@@ -34,9 +35,9 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
     id: m.matchId,
     revision,
     opponentRevision,
-    opponent: m.topPlayerId,
+    opponent,
     arena: run.arena,
-    side: m.bottomPlayerId,
+    side,
     seed,
   }
   const moments = timeline.flatMap((entry, i) =>
@@ -44,7 +45,7 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
       ? [{ sequence: entry.sequence, fact: caption(data, i), kind: entry.type }]
       : [],
   )
-  const actions = blueChoices(data).map(
+  const actions = soloChoices(data).map(
     ({ sequence, soldier, action, position }) => ({
       sequence,
       soldier,
@@ -52,13 +53,13 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
       position,
     }),
   )
-  const blue = (events: { index: number; side: string | null }[]) =>
+  const own = (events: { index: number; side: string | null }[]) =>
     events
-      .filter((e) => e.side === "Blue")
+      .filter((e) => e.side === team)
       .map((e) => timeline[e.index]!.sequence)
   const totals = {
-    "Blue caught from behind": blue(story.events.Backstabs),
-    "Blue lost to contraction": blue(
+    [team + " caught from behind"]: own(story.events.Backstabs),
+    [team + " lost to contraction"]: own(
       story.events.Falls.filter(
         (e) =>
           timeline[e.index]?.type === "CONTRACTION_RESOLVED" &&
@@ -67,10 +68,10 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
           ),
       ),
     ),
-    "Blue falls": blue(story.events.Falls),
-    "Blue Pushes": blue(story.events.Pushes),
-    "Blue turns to STONE": blue(story.events.STONE),
-    "Blue holds or turns": actions
+    [team + " falls"]: own(story.events.Falls),
+    [team + " Pushes"]: own(story.events.Pushes),
+    [team + " turns to STONE"]: own(story.events.STONE),
+    [team + " holds or turns"]: actions
       .filter((e) => e.action.startsWith("TURN "))
       .map((e) => e.sequence),
   }
@@ -89,13 +90,17 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
   }
 }
 export type Evidence = NonNullable<ReturnType<typeof evidence>>
+// Older saved coaching notes recorded the local player ID for bottom-only practice.
+function recordedSide(side: string) {
+  return side === "player:workshop-local" ? "bottom" : side
+}
 export function matched(a: Evidence["opening"], b: Evidence["opening"]) {
   return (
     a.revision !== b.revision &&
     revisionLabel(a.revision) === revisionLabel(b.revision) &&
     a.opponentRevision === b.opponentRevision &&
     a.opponent === b.opponent &&
-    a.side === b.side &&
+    recordedSide(a.side) === recordedSide(b.side) &&
     a.seed === b.seed &&
     a.arena === b.arena
   )

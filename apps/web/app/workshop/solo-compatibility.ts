@@ -3,6 +3,7 @@ import {
   revisionOrders,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
+import { soloSeat } from "../../lib/solo-seats.js"
 import type { SoloRun, WorkshopOpponentSummary } from "./types.js"
 
 // Solo opponents use the same source under different local settings. Only
@@ -49,7 +50,8 @@ export function rematchNotice(
   run: SoloRun,
   opponents: WorkshopOpponentSummary[],
 ) {
-  const player = run.summary.matches[0]?.topPlayerId
+  const match = run.summary.matches[0]
+  const player = match && soloSeat(match).opponent
   const current = opponents.find((o) => "player:" + o.id === player)
   const code = opponentCode(run.revisionId, run.summary.opponentRevisionId)
   if (!current || !code)

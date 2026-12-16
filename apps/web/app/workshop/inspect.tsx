@@ -27,7 +27,7 @@ async function source(id: string) {
   return r.text()
 }
 type Choice = SoloReview["actions"][number]
-function Sight({ move }: { move: Choice }) {
+function Sight({ move, team }: { move: Choice; team: SoloReview["team"] }) {
   const { cells, board, position } = move
   if (!cells || !board) return <p>Observation unavailable for this Action.</p>
 
@@ -55,7 +55,12 @@ function Sight({ move }: { move: Choice }) {
         {["Actual board", "Recorded perception"].map((label, i) => (
           <div key={label}>
             <strong>{i ? "Soldier saw" : "Actual board"}</strong>
-            <div className={styles.cells} aria-label={label} role="group">
+            <div
+              className={styles.cells}
+              data-team={team}
+              aria-label={label}
+              role="group"
+            >
               {cells.map((c) => {
                 const x = position.x + c.dx,
                   y = position.y + c.dy
@@ -83,9 +88,10 @@ function Sight({ move }: { move: Choice }) {
         ))}
       </div>
       <small>
-        Center is your Soldier. Blue is friendly, orange is enemy. ? obscured ·
-        empty × wall # terrain ◆ STONE. Outlines mark the same hidden squares on
-        both grids.
+        Center is your Soldier. {team} is friendly,{" "}
+        {team === "Blue" ? "Orange" : "Blue"} is enemy. ? obscured · empty ×
+        wall # terrain ◆ STONE. Outlines mark the same hidden squares on both
+        grids.
       </small>
     </>
   )
@@ -108,7 +114,7 @@ function Position({
         {title} · {revisionLabel(review.revision)} · {review.revision.slice(-8)}
       </strong>
       <h3>
-        {review.result} · {review.active} ACTIVE left for Blue
+        {review.result} · {review.active} ACTIVE left for {review.team}
       </h3>
       {review.facts.map(({ name, count, sequence }) => (
         <div key={name}>
@@ -133,7 +139,7 @@ function Position({
           <a href={replay + "?sequence=" + move.sequence}>
             View Action #{move.sequence}
           </a>
-          <Sight move={move} />
+          <Sight move={move} team={review.team} />
         </>
       ) : (
         <p>No recorded Action here.</p>
@@ -194,10 +200,12 @@ export function Inspect({
               : "The earlier Match couldn’t be loaded. Showing this Match only. "
             : "") +
             (shadow >= 0
-              ? "Look for the shadow at Blue choice " +
+              ? "Look for the shadow at " +
+                after.team +
+                " choice " +
                 (shadow + 1) +
                 ". What changes after that Action?"
-              : "Choose a Blue Action to inspect its recorded view."),
+              : "Choose one of your Actions to inspect its recorded view."),
         )
       } else {
         const first = firstDifference(before, after)
@@ -206,7 +214,9 @@ export function Inspect({
         setMessage(
           first < 0
             ? "Same recorded Soldier and Action sequence."
-            : "First different Soldier or Action at Blue choice " +
+            : "First different Soldier or Action at " +
+                after.team +
+                " choice " +
                 (first + 1) +
                 ".",
         )
@@ -240,7 +250,7 @@ export function Inspect({
       {!prior && hasEarlier && (
         <p>
           No compatible earlier revision found. Comparison requires the same
-          arena and verified opponent code.
+          arena, starting side and verified opponent code.
         </p>
       )}
       {message && (
@@ -261,7 +271,10 @@ export function Inspect({
               <div key={review.id}>
                 <b>{i ? "Selected revision" : "Earlier revision"}</b>
                 {move
-                  ? move.soldier.replace(/^bottom-soldier-/, "Blue ") +
+                  ? move.soldier.replace(
+                      /^(bottom|top)-soldier-/,
+                      review.team + " ",
+                    ) +
                     " · " +
                     move.action
                   : "No Action"}
@@ -288,7 +301,7 @@ export function Inspect({
         <>
           <a href="#draft-editor">Back to editor</a>
           <h3>Owner review</h3>
-          <p>Blue starts first · Both teams’ event totals</p>
+          <p>{pair[0]?.team} starts first · Both teams’ event totals</p>
           <p>
             {pair.length === 2
               ? pair[0]?.opponentRevision === pair[1]?.opponentRevision
@@ -319,7 +332,7 @@ export function Inspect({
             ))}
           </p>
           <label>
-            Blue choice{" "}
+            {pair[0]?.team} choice{" "}
             <select
               value={index}
               onChange={(e) => setIndex(Number(e.target.value))}

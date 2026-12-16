@@ -1,3 +1,4 @@
+import type { PlayerSide } from "./types.js"
 import { CANONICAL_SET_CONDITION_ROWS_V1_37 } from "./set-condition-policy-v1-37.js"
 
 // Frozen local exercise. A change to opponents, geometry or order needs a new
@@ -70,6 +71,14 @@ export function practiceSeriesSlot(index: number) {
     topPlayerId: players[row.top],
     initialInitiativePlayerId: players[row.initialInitiative],
   }
+}
+
+// Solo practice gives the author initial initiative on either side.
+export function soloPracticeCondition(startingSide: PlayerSide) {
+  if (startingSide !== "bottom" && startingSide !== "top")
+    throw new RangeError("Invalid practice starting side")
+  const { ordinal, seed } = practiceSeriesSlot(startingSide === "top" ? 2 : 0)
+  return { ordinal, seed }
 }
 
 // Unranked head-to-head sets use the same four positions and replay seeds.

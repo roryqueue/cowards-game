@@ -5,6 +5,9 @@ import {
   revisionLabel,
   settingsForRevision,
 } from "../local-draft.js"
+import { soloSeat, soloColor } from "../../../lib/solo-seats.js"
+import { StartingSide } from "../starting-side.js"
+import type { PlayerSide } from "@cowards/spec"
 import { rematchNotice } from "../solo-compatibility.js"
 import type { SoloRun, SoloSummary, WorkshopOpponentSummary } from "../types.js"
 import { post, checkVersion, submit, title, type Revision } from "./api.js"
@@ -54,6 +57,7 @@ export function Coach({
     target?.revisionId ?? saved[0]?.id ?? "template:reckless",
   )
   const [focus, setFocus] = useState(target && matchId(target))
+  const [startingSide, setStartingSide] = useState<PlayerSide>("bottom")
   const [arena, setArena] = useState("Standard Cross")
   const [opponent, setOpponent] = useState("opponent:cautious")
   const [editing, setEditing] = useState(
@@ -74,7 +78,8 @@ export function Coach({
       r.summary.status === "complete" &&
       r.summary.opponentRevisionId === note?.opening.opponentRevision &&
       r.arena === note?.opening.arena &&
-      r.summary.matches[0]?.topPlayerId === note?.opening.opponent,
+      soloSeat(r.summary.matches[0]!).opponent === note?.opening.opponent &&
+      soloSeat(r.summary.matches[0]!).team === soloColor(note!.opening.side),
   )
   const pending = runs.find((r) =>
     ["pending", "running"].includes(r.summary.status),
@@ -173,6 +178,12 @@ export function Coach({
         revisionId,
         presetId: board === "Smoke" ? "smoke-v1" : "standard-v1",
         opponentId,
+        startingSide:
+          mode === "new"
+            ? startingSide
+            : note!.opening.side === "top"
+              ? "top"
+              : "bottom",
       })
       setRuns((old) =>
         [{ revisionId, arena: board, summary }, ...old].slice(0, 12),
@@ -270,13 +281,14 @@ export function Coach({
             ))}
           </select>
         </label>
+        <StartingSide side={startingSide} onChange={setStartingSide} />
         <button className={s.primary} onClick={() => launch("new")}>
           Play baseline
         </button>
       </div>
       <p>
-        Blue starts at the bottom and acts first. Watch for a decision you’d
-        change.
+        {soloColor(startingSide)} starts at the {startingSide} and acts first.
+        Watch for a decision you’d change.
       </p>
     </>
   )
@@ -407,8 +419,8 @@ export function Coach({
                   </div>
                   <small>
                     {note.opening.arena} vs {rival(note.opening.opponent)} ·{" "}
-                    {note.opening.opponentRevision.slice(-8)} · Blue starts
-                    first
+                    {note.opening.opponentRevision.slice(-8)} ·{" "}
+                    {soloColor(note.opening.side)} starts first
                   </small>
                   <p>
                     <a

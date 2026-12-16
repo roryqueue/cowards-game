@@ -486,7 +486,8 @@ export function soloOutcome(match: WorkshopMatchSummary): string {
   const outcome = outcomeRecord(match.outcome)
   if (outcome?.type === "DRAW") return "Draw"
   const winner = outcome?.winnerPlayerId ?? match.winnerPlayerId
-  if (winner === match.bottomPlayerId) return "You won"
-  if (winner === match.topPlayerId) return "You lost"
+  if (winner === LOCAL_WORKSHOP_PLAYER_ID) return "You won"
+  if (winner === match.topPlayerId || winner === match.bottomPlayerId)
+    return "You lost"
   return "Complete"
 }
