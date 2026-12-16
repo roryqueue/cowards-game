@@ -26,6 +26,7 @@ export function report(dir) {
     days,
     comparisons,
     challenge: !!st.challenge,
+    training: !!st.training,
     total: st.challenge ? 6 : lastDay(st),
   }
   const template = readFileSync(

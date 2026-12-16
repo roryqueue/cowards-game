@@ -228,7 +228,7 @@
   </script>
   <script>
     const q = (id) => document.getElementById(id)
-    const { days, comparisons, total, challenge } = JSON.parse(
+    const { days, comparisons, total, challenge, training } = JSON.parse(
       q("data").textContent,
     )
     const teams = days[0].teams
@@ -249,9 +249,11 @@
     q("label").textContent =
       (days[0].fixtures
         ? "Scripted rehearsal · "
-        : challenge
-          ? "Challenge season · "
-          : "Local pilot · ") +
+        : training
+          ? "Tactics · Required Activations · "
+          : challenge
+            ? "Challenge season · "
+            : "Local pilot · ") +
       days.length +
       " of " +
       total +

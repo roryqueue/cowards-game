@@ -8,7 +8,9 @@ last_updated: "2026-12-16"
 
 # Project state
 
-**[v3.0.1 · Required Activations](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) · December 16, 2026.** New Matches fill the Round quota or activate every remaining ACTIVE Soldier. Missing orders receive no objective. Replay checks `required-v1` against the opening roster. The Pilot and Challenge used optional selection. Preserve both seasons. Start a fresh season for comparisons under the new rule.
+**[Model League · Tactics](v3.0.1-tactics.md#results) · December 16, 2026.** Sol won 393–321 under mandatory Activations. [Orange 7 reversed a losing start](v3.0.1-tactics.md#watch-orange-7-turn-the-pairing-around). All 480 league and comparison Matches verified. Teams chose 53 private practices from seven independent opponents. Practice use remained uneven and one review used placeholders. Preserve the completed local `strategy` season separately from the void `tactics` opening. No more play scheduled.
+
+**[v3.0.1 · Required Activations](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) · December 16, 2026.** New Matches fill the Round quota or activate every remaining ACTIVE Soldier. Missing orders receive no objective. Replay checks `required-v1` against the opening roster. The Pilot and Challenge used optional selection. Preserve both seasons. The Tactics season used the new rule throughout.
 
 **[Model League · second season](v3.0-challenge.md#results) · December 16, 2026.** Astra won 380–315. Sol converted eight losses to eight draws against identical Astra. [Follow a flanking run across three matchdays](v3.0-challenge.md#how-one-flank-changed-the-rivalry). The [challenge format](../docs/model-league.md#challenge-season) produced 19 complete reviews in 20 revision windows. Luna missed one and needed reminders. All 480 Matches verified. Both seasons and their data remain separate and local. No further play scheduled.
 
