@@ -122,6 +122,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Implemented](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) for new Matches and author packets. Both callbacks receive a fixed starting side. Player and Soldier memory start at null. Preserve recorded results under their original builds.
 
+### Proposed · Practice and experimentation
+
+[Five sequential sessions with copy-ready prompts](practice-tools.md) cover all four starts and self-play, private Activation inspection, diagnostics and replay queries, a single-callback playground and neutral starting examples. The first three form a useful stopping point before the next playtest. This work leaves the competition roadmap and scoring unchanged.
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
