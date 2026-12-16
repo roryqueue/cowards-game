@@ -65,6 +65,8 @@ Run **compare** again after day 6. The six-day standings cover 144 league starts
 
 ## Challenge season
 
+For the [second season](../.planning/v3.0-challenge.md#results) on the operator machine, open `.strategy-lab/model-league/challenge/public/index.html`. The original pilot remains in its own directory.
+
 Use `pnpm league spring prepare challenge` in place of the usual prepare command. Provision as usual. Give each fresh author its own seat and day and the new season's `brief/assignment.txt` for file transport. The [competitive brief](league-challenge.md) announces six days from the start. Use **compare → extend → open** after the third matchday, then **compare** after day 6. Keep comparison results outside the author sessions.
 
 The opening uses ordinary **finish**. For each revision the client checks that the team retrieved yesterday's standings, opened replay windows for two different Matches it played yesterday, and retrieved a completed practice result for changed source. This verifies activity only. The operator can read the private decision and assess whether the change was substantive. **finish** takes private strings `weakness`, `test`, `decision` and optional boolean `keepPrevious`. Setting it true restores the last matchday's exact entry and notebook. The review goes to that team's next session. At the deadline the last valid entry plays even if the review is incomplete. Report missed reviews separately.

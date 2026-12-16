@@ -112,6 +112,8 @@ Give each team the same rules, interface and minimal example. Allow ten minutes 
 
 After days 3 and 6, compare each team's current entry with every other team's frozen opening entry over 96 unscored starts per checkpoint. Report gains and regressions separately from the 288-Match title. Rehearse the workflow before inviting real authors.
 
+The [second season](v3.0-challenge.md#results) added a common competitive prompt and required evidence for revision decisions. It used the same schedules and budgets. The [series of three replays](v3.0-challenge.md#how-one-flank-changed-the-rivalry) illustrates a specific change and counter.
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.

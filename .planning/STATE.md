@@ -2,11 +2,13 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: Model League
-status: pilot_complete
-last_updated: "2026-12-15"
+status: challenge_complete
+last_updated: "2026-12-16"
 ---
 
 # Project state
+
+**[Model League · second season](v3.0-challenge.md#results) · December 16, 2026.** Astra won 380–315. Sol converted eight losses to eight draws against identical Astra. [Follow a flanking run across three matchdays](v3.0-challenge.md#how-one-flank-changed-the-rivalry). The [challenge format](../docs/model-league.md#challenge-season) produced 19 complete reviews in 20 revision windows. Luna missed one and needed reminders. All 480 Matches verified. Both seasons and their data remain separate and local. No further play scheduled.
 
 **[v3.0 · Model League](v3.0.md#six-day-result) · December 15, 2026.** The [six-day season](../docs/model-league.md#watch-the-pilot) is complete. Astra won 369–342 over Sol, including 180–174 across the three extra days. Against opening rivals Astra fell from 65 points to 54 and Sol stayed on 61. [Watch four replays of one Smoke start](v3.0.md#one-start-four-different-pairings) where the winner depended on the opposing revision. All 288 league and 192 unscored comparison Matches verified. One original day 3 comparison failure was retried. No counted play, promotion or release. Keep the private files and dedicated local database for the report and replays. No further play scheduled.
 
