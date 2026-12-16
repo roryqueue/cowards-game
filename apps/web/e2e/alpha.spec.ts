@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { test, expect, type Page } from "@playwright/test"
+import { memoryGuide } from "../app/workshop/local-draft.js"
 import { expectFullStart } from "./practice-replay.js"
 
 test.skip(process.env.RUN_SERVICE_E2E !== "1", "Run with pnpm e2e:service")
@@ -1331,8 +1332,11 @@ test("coach two private revisions from a public event and restore the lineup", a
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByText("Work with an outside agent").click()
   const preview = page.getByLabel("Coaching brief")
-  expect(await preview.inputValue()).not.toMatch(
-    /trainedStep|objectivePayload|strategyMemory|soldierMemory|awarenessGrid|password/i,
+  const publicBrief = await preview.inputValue()
+  // Only the static API guide should name the private memory fields.
+  expect(publicBrief).toContain(memoryGuide)
+  expect(publicBrief.replace(memoryGuide, "")).not.toMatch(
+    /trainedStep|objectivePayload|strategyMemory|soldierMemory|awarenessGrid|password|startingSide/i,
   )
   await page.getByLabel("Include my saved source").check()
   const code = (await preview.inputValue()).split("My saved source\n\n")[1]!

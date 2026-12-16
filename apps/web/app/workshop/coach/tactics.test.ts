@@ -30,7 +30,13 @@ it("formats the preview from explicit fields and opts in to source only", () => 
       opponent: "reckless",
       opponentRevision: "v",
     },
-    moment: { sequence: 15, fact: "Blue 3 fell" },
+    moment: {
+      sequence: 15,
+      fact: "Blue 3 fell",
+      soldierMemory: "secret",
+      objectivePayload: "secret",
+    },
+    strategyMemory: "secret",
     instruction: "Escape earlier",
     measure: "Blue falls",
     cells: "secret",
@@ -39,6 +45,8 @@ it("formats the preview from explicit fields and opts in to source only", () => 
   } as unknown as Note
   const preview = brief(note, "rust")
   expect(preview).toContain("Blue 3 fell")
+  expect(preview).toContain("input.startingSide")
+  expect(preview).toContain("null StrategyMemory per player")
   expect(preview).toContain("null SoldierMemory per Soldier")
   expect(preview).not.toContain("secret")
   expect(brief(note, "rust", "my own source")).toContain("my own source")
