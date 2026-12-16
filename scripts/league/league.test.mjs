@@ -400,3 +400,67 @@ test("extend only a completed season and retain the frozen lineup and all earlie
   assert.throws(() => open(dir))
   assert.deepEqual(read(path), checkpoint)
 })
+
+test("training allows free practice choices and restricts rival information to public play", async (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "training-"))
+  t.after(() => rmSync(parent, { recursive: true, force: true }))
+  const dir = parent + "/example"
+  prepare(dir, true, true, true)
+  const st = state(dir)
+  write(statePath(dir), { ...st, connected: seats })
+  open(dir)
+  let clock = 1000
+  const api = {
+    requestData: async (path) => {
+      if (path === "workshop/revisions") return saved
+      const params = new URL(path, "http://localhost").searchParams
+      return { matchId: params.get("match"), sequence: 0, result: "Draw" }
+    },
+  }
+  const call = author(dir, "a", 1, api, () => clock)
+  const packet = await call("start")
+  assert.equal(packet.secondsLeft, 900)
+  assert.match(packet.brief, /four optional private/)
+  await call("submit", sub)
+  await assert.rejects(call("practice", { arena: "smoke", opponent: "b" }))
+  const turn = read(turnPath(dir, 1, "a"))
+  assert.equal(turn.entry.statement, "")
+  assert.equal(turn.practice.length, 0)
+  write(turnPath(dir, 1, "a"), { ...turn, paused: 90000 })
+  clock += 91000
+  assert.equal((await call("status")).secondsLeft, 899)
+  await call("finish")
+  const games = [1, 2].map((i) => ({
+    blue: "a",
+    orange: "b",
+    id: "match:match-set:workshop:practice:league:" + i,
+  }))
+  write(releasePath(dir, 1), {
+    games,
+    table: [],
+    standings: [],
+    statements: ["hidden"],
+  })
+  write(statePath(dir), { ...state(dir), stage: "released" })
+  open(dir)
+  const next = author(dir, "a", 2, api, () => clock)
+  await next("start")
+  assert.deepEqual(await next("standings", { day: 1 }), {
+    table: [],
+    standings: [],
+  })
+  await assert.rejects(
+    next("replay", {
+      matchId: "match:match-set:workshop:practice:hidden:1",
+      sequence: 0,
+    }),
+  )
+  for (const g of games) await next("replay", { matchId: g.id, sequence: 0 })
+  const locked = await next("finish", {
+    weakness: "example",
+    test: "skip",
+    decision: "keep",
+    keepPrevious: true,
+  })
+  assert.equal(locked.locked, true)
+})

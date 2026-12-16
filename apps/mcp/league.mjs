@@ -50,7 +50,7 @@ const source = z
   .refine((s) => Buffer.byteLength(s) <= 65536, "Maximum 65,536 bytes")
 export const tools = {
   start: [
-    "Begin this team's ten-minute clock or resume it. Returns the common rules, example, interface, roster, previous entry and private notebook.",
+    "Begin this team's clock or resume it. Returns the common rules, example, interface, roster, previous entry and private notebook.",
     {},
   ],
   status: [
@@ -64,7 +64,18 @@ export const tools = {
   ],
   practice: [
     "Use one of four private solo starts with the latest saved entry. Wait for the result before launching another.",
-    { arena: c.arena, opponent: z.enum(["cautious", "reckless"]) },
+    {
+      arena: c.arena,
+      opponent: z.enum([
+        "cautious",
+        "reckless",
+        "relay",
+        "vice",
+        "pincer",
+        "haven",
+        "contest",
+      ]),
+    },
   ],
   result: [
     "Poll one of your own practice slots for the outcome and replay ID.",

@@ -59,7 +59,13 @@ export function account(dir, s) {
     COWARDS_MCP_PASSWORD: password,
   })
 }
-export function prepare(dir, fixtures = false, challenge = false) {
+export function prepare(
+  dir,
+  fixtures = false,
+  challenge = false,
+  training = false,
+) {
+  if (training) challenge = true
   mkdirSync(resolve(dir, ".."), { recursive: true })
   mkdirSync(dir)
   for (const folder of ["private", "public", "connect", "brief"])
@@ -119,7 +125,7 @@ export function prepare(dir, fixtures = false, challenge = false) {
       ) +
     details.slice(details.indexOf("## Input details"))
   assert(!brief.includes("Cautious, then"))
-  if (challenge) {
+  if (challenge && !training) {
     const assignment = readFileSync("scripts/league/author-turn.txt", "utf8")
       .replaceAll("pilot", dir.split("/").at(-1))
       .replace(
@@ -131,14 +137,47 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
       )
     write(dir + "/brief/assignment.txt", assignment)
   }
-  write(
-    dir + "/brief/brief.md",
-    challenge
-      ? brief.replace("over three matchdays.", "over six matchdays.") +
-          "\n" +
-          readFileSync("docs/league-challenge.md", "utf8")
-      : brief,
-  )
+  if (!training)
+    write(
+      dir + "/brief/brief.md",
+      challenge
+        ? brief.replace("over three matchdays.", "over six matchdays.") +
+            "\n" +
+            readFileSync("docs/league-challenge.md", "utf8")
+        : brief,
+    )
+  if (training) {
+    const id = dir.split("/").at(-1)
+    const instructions = readFileSync("scripts/league/author-turn.txt", "utf8")
+      .replaceAll("pilot", id)
+      .replace("600 seconds", "900 seconds")
+      .replace(
+        "standard-cross or reckless",
+        "standard-cross, and any of the seven practice names in start",
+      )
+      .replace(
+        "\nfinish\n",
+        `\nfinish (day 1)\nfinish '{"weakness":"...","test":"...","decision":"...","keepPrevious":false}' (days 2–6)\n`,
+      )
+    write(dir + "/brief/assignment.txt", instructions)
+    write(
+      dir + "/brief/brief.md",
+      brief
+        .replace("over three matchdays.", "over six matchdays.")
+        .replace("600 seconds", "900 seconds")
+        .replace(
+          "including reads, validation, practice and submission",
+          "excluding isolated practice time",
+        )
+        .replace("Cautious or Reckless", "the seven listed opponents")
+        .replace(
+          /With each submission,.*$/m,
+          "With each submission include an empty public statement and a private notebook (4,000 characters).",
+        ) +
+        "\n" +
+        readFileSync("docs/league-strategy.md", "utf8"),
+    )
+  }
   write(
     dir + "/brief/example.ts",
     readFileSync("scripts/league/example.txt", "utf8"),
@@ -147,6 +186,7 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
     tag,
     fixtures,
     challenge,
+    training,
     day: 0,
     stage: "prepared",
     connected: [],
@@ -249,6 +289,7 @@ export function open(dir) {
     const previous =
       st.day === 1 ? null : read(turnPath(dir, st.day - 1, s)).entry
     write(turnPath(dir, st.day, s), {
+      ...(st.training ? { allowance: 900000, paused: 0 } : {}),
       started: null,
       finished: null,
       calls: 0,
@@ -260,13 +301,15 @@ export function open(dir) {
   write(statePath(dir), st)
 }
 export const budget = 600000
+export const allowance = (turn) =>
+  (turn.allowance ?? budget) + (turn.paused ?? 0)
 export function closeTurn(turn, now) {
   if (turn.finished) return
-  if (turn.started === null || now < turn.started + budget)
+  if (turn.started === null || now < turn.started + allowance(turn))
     throw new Problem("An author window is still open or unstarted.")
   if (!turn.entry)
     throw new Problem("No valid opening entry at deadline. Stop this pilot.")
-  turn.finished = turn.started + budget
+  turn.finished = turn.started + allowance(turn)
 }
 export async function freeze(dir) {
   const st = state(dir)
@@ -294,10 +337,10 @@ export function summary(dir) {
           secondsLeft: t.finished
             ? 0
             : t.started === null
-              ? 600
+              ? allowance(t) / 1000
               : Math.max(
                   0,
-                  Math.ceil((t.started + budget - Date.now()) / 1000),
+                  Math.ceil((t.started + allowance(t) - Date.now()) / 1000),
                 ),
           saved: !!t.entry,
           carried: t.entry?.carried ?? false,

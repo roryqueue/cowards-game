@@ -6,7 +6,7 @@ import { day, parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
 import {
   seats,
   account,
-  budget,
+  allowance,
   read,
   write,
   state,
@@ -41,8 +41,8 @@ export function author(dir, s, n, api, now = Date.now) {
         turn.finished
           ? 0
           : turn.started === null
-            ? budget
-            : Math.max(0, turn.started + budget - now())
+            ? allowance(turn)
+            : Math.max(0, turn.started + allowance(turn) - now())
       const status = () => ({
         day: n,
         seat: s,
@@ -103,7 +103,9 @@ export function author(dir, s, n, api, now = Date.now) {
           turn.readStandings = true
           save()
         }
-        return { standings, table, statements }
+        return st.training
+          ? { standings, table }
+          : { standings, table, statements }
       }
       if (name === "scout") {
         const games = released(args.day).games.filter((g) =>
@@ -125,7 +127,7 @@ export function author(dir, s, n, api, now = Date.now) {
             "Replay two different Matches you played on the previous day.",
           )
           check(
-            turn.practice.some((p) => p.changed && p.outcome),
+            st.training || turn.practice.some((p) => p.changed && p.outcome),
             "Test changed source in practice and read the result.",
           )
           check(
@@ -152,6 +154,9 @@ export function author(dir, s, n, api, now = Date.now) {
         return { ...status(), validation: report.validation }
       }
       if (name === "submit") {
+        if (st.training) {
+          args.statement = ""
+        }
         const { revision, validation } = await api.requestData(
           "workshop/revisions",
           c.saved,
@@ -167,9 +172,11 @@ export function author(dir, s, n, api, now = Date.now) {
           left() > 0,
           "Deadline passed during compilation. Prior entry retained.",
         )
+        if (st.training) turn.proposal ??= args.notebook
         turn.entry = {
           ...args,
           id: revision.id,
+          sourceHash: revision.sourceHash,
           carried: false,
           accepted: now(),
         }
@@ -188,6 +195,10 @@ export function author(dir, s, n, api, now = Date.now) {
             (pending + 1) +
             " before launching another. No slot consumed.",
         )
+        check(
+          st.training || ["cautious", "reckless"].includes(args.opponent),
+          "Opponent unavailable in this season",
+        )
         const slot = { ...args }
         if (st.challenge) {
           slot.revision = turn.entry.id
@@ -196,6 +207,28 @@ export function author(dir, s, n, api, now = Date.now) {
         }
         turn.practice.push(slot)
         save() // Reserve before launch, including uncertain writes.
+        if (st.training) {
+          const start = now()
+          try {
+            const { runSolo } = await import("./solo.mjs")
+            const r = runSolo(dir, turn.entry, slot)
+            slot.id = slot.matchId = r.matchId
+            slot.outcome = { result: r.result, finalActive: r.finalActive }
+            slot.local = true
+            turn.paused += now() - start
+            return {
+              slot: turn.practice.length,
+              ...status(),
+              completed: practiceSummary(r),
+            }
+          } catch (e) {
+            slot.failed = true
+            turn.paused += now() - start
+            throw e
+          } finally {
+            save()
+          }
+        }
         const run = await api.requestData("workshop/tests", c.run, {
           revisionId: turn.entry.id,
           presetId: args.arena === "smoke" ? "smoke-v1" : "standard-v1",
@@ -208,6 +241,10 @@ export function author(dir, s, n, api, now = Date.now) {
       if (name === "result") {
         const slot = turn.practice[args.slot - 1]
         check(slot?.id, "No confirmed launch for that slot.")
+        if (slot.local)
+          return practiceSummary(
+            (await import("./solo.mjs")).soloWindow(dir, slot.matchId, 0),
+          )
         const run = await api.requestData(
           "workshop/tests/" + encodeURIComponent(slot.id),
           c.run,
@@ -240,17 +277,15 @@ export function author(dir, s, n, api, now = Date.now) {
           slot.outcome = { result: r.result, finalActive: r.finalActive }
           save()
         }
-        return {
-          status: "complete",
-          matchId: slot.matchId,
-          team: "Blue",
-          result: r.result,
-          finalActive: r.finalActive,
-          stats: r.stats,
-          ...r.scouting,
-        }
+        return practiceSummary(r)
       }
       if (name === "replay") {
+        if (turn.practice.some((x) => x.local && x.matchId === args.matchId))
+          return (await import("./solo.mjs")).soloWindow(
+            dir,
+            args.matchId,
+            args.sequence,
+          )
         let allowed = turn.practice.some((x) => x.matchId === args.matchId)
         for (let d = 1; d < n && !allowed; d++)
           allowed = released(d).games.some((g) => g.id === args.matchId)
@@ -287,8 +322,20 @@ export async function replay(api, id, sequence, summary = false) {
   check(r.matchId === id && r.sequence === sequence, "Unexpected replay")
   return r
 }
+function practiceSummary(r) {
+  return {
+    status: "complete",
+    matchId: r.matchId,
+    team: "Blue",
+    result: r.result,
+    finalActive: r.finalActive,
+    stats: r.stats,
+    ...r.scouting,
+  }
+}
 export async function practice(call, args) {
-  const { slot } = await call("practice", args)
+  const { slot, completed } = await call("practice", args)
+  if (completed) return completed
   for (let i = 0; i < 60; i++) {
     await wait(2000)
     const result = await call("result", { slot })

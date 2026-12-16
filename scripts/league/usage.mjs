@@ -9,7 +9,7 @@ export function usage(dir) {
         day: i + 1,
         team: st.teams[s].name,
         seconds: t.finished
-          ? Math.round((t.finished - t.started) / 1000)
+          ? Math.round((t.finished - t.started - (t.paused ?? 0)) / 1000)
           : null,
         saved: !!t.entry,
         carried: t.entry?.carried ?? false,

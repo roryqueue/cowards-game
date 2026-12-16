@@ -107,3 +107,9 @@ node --import tsx scripts/league/browser.mjs trial
 ```
 
 This uses four scripted teams, one practice Match, 48 league Matches and a second-day MCP session. The browser check uses Chromium, including a phone viewport. No actual model call is needed for verification.
+
+## Tactics season
+
+Use `pnpm league spring prepare training` to generate the [six-day brief](league-strategy.md) and file assignment. Provision, set the roster, open, freeze, play and compare as in the Challenge. Use fresh author sessions and the generated assignment each day. The 15-minute clock excludes synchronous isolated practice execution. The four slots are discretionary. The same review applies on revision days except that teams can explain a decision without a practice launch. Standings omit author statements. Only previous public league Matches and the seat's own practice runs can be replayed by that seat.
+
+The [pool](../scripts/league/pool.mjs) includes the two trained controls, Structured Pincer and Haven, adaptations of Relay and Vice, and the Contest probe. All seven use the same [local isolated practice runner](../scripts/league/solo.mjs) as Blue's opponent. It validates both sources, checks the saved source hash and retains the Workshop revision ID, verifies reconstruction and returns the public projection. Private recordings stay in the local season directory. Use the seat client for their event windows. The Workshop opponent menu is unchanged.

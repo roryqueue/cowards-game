@@ -17,7 +17,7 @@ const [id, command, flag] = process.argv.slice(2)
 const dir = directory(id)
 if (command === "usage") console.table(usage(dir))
 else if (command === "prepare")
-  prepare(dir, flag === "fixtures", flag === "challenge")
+  prepare(dir, flag === "fixtures", flag === "challenge", flag === "training")
 else if (command !== "status")
   await locked(dir + "/private/director", async () => {
     switch (command) {
