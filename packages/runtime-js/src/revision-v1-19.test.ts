@@ -62,6 +62,7 @@ export default {
       activationOrders: [],
       strategyMemory: {
         startingSide: input.startingSide,
+        empty: input.strategyMemory === null,
         initialInitiativePlayerId: input.initialInitiativePlayerId,
         hasInitialInitiative: input.hasInitialInitiative,
         roundInitiativePlayerId: input.roundInitiativePlayerId,
@@ -74,6 +75,7 @@ export default {
       action: { type: "TURN_TO_STONE" },
       soldierMemory: {
         startingSide: input.startingSide,
+        empty: input.soldierMemory === null,
         hasAdvancedThisActivation: input.hasAdvancedThisActivation,
       },
     }
@@ -82,7 +84,7 @@ export default {
 `
 
 describe("TypeScript v1.19 observation transport", () => {
-  it("delivers the exact four initiative facts and slot Advance fact to the real lane", () => {
+  it.each(["bottom", "top"] as const)("delivers %s, null memory, initiative and Advance through both callbacks", (startingSide) => {
     const runtime = createSubprocessStrategyExecutionAdapter()
     const transpiled = transpileStrategySource(source)
     if (!transpiled.ok) throw new Error(transpiled.message)
@@ -90,7 +92,7 @@ describe("TypeScript v1.19 observation transport", () => {
       method: "selectActivations",
       kernelRequestId: "effect:v1.19:typescript-selection",
       semanticTupleId: "tuple:v1.19:candidate",
-      input: strategyInput,
+      input: { ...strategyInput, startingSide },
       ...context,
     })
     const selection = executeCandidateObservationTransportV119(
@@ -111,7 +113,8 @@ describe("TypeScript v1.19 observation transport", () => {
       kind: "success",
       value: {
         strategyMemory: {
-          startingSide: "bottom",
+          startingSide,
+          empty: true,
           initialInitiativePlayerId: "player:bottom",
           hasInitialInitiative: true,
           roundInitiativePlayerId: "player:top",
@@ -124,7 +127,7 @@ describe("TypeScript v1.19 observation transport", () => {
       method: "soldierBrain",
       kernelRequestId: "effect:v1.19:typescript-brain",
       semanticTupleId: "tuple:v1.19:candidate",
-      input: soldierBrainInput,
+      input: { ...soldierBrainInput, startingSide },
       ...context,
     })
     const brain = executeCandidateObservationTransportV119(
@@ -144,7 +147,7 @@ describe("TypeScript v1.19 observation transport", () => {
     expect(brain).toMatchObject({
       kind: "success",
       value: {
-        soldierMemory: { startingSide: "bottom", hasAdvancedThisActivation: true },
+        soldierMemory: { startingSide, empty: true, hasAdvancedThisActivation: true },
       },
     })
   })

@@ -1,4 +1,5 @@
 import {
+  fixtures,
   SoldierBrainResultSchema,
   STRATEGY_RUNTIME_ADAPTER_REGISTRY,
   STRATEGY_RUNTIME_ABI_VERSION,
@@ -535,53 +536,6 @@ return { activationOrders: [], strategyMemory: {} }
     expected: { kind: "runtimeViolation", codes: ["THROWN_EXCEPTION"] },
   },
 ]
-
-const runtimeInput = {
-  phaseNumber: 1,
-  roundNumber: 1,
-  activationCount: 1,
-  board: {
-    bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 },
-    soldiers: [
-      {
-        id: "bottom-1",
-        ownerPlayerId: "bottom",
-        status: "ACTIVE",
-        position: { x: 5, y: 10 },
-        facing: "UP",
-        lastSuccessfulMoveDirection: null,
-      },
-    ],
-    terrainStones: [],
-  },
-  mySoldiers: [
-    {
-      id: "bottom-1",
-      ownerPlayerId: "bottom",
-      status: "ACTIVE",
-      position: { x: 5, y: 10 },
-      facing: "UP",
-      lastSuccessfulMoveDirection: null,
-    },
-  ],
-  enemySoldiers: [],
-  strategyMemory: null,
-}
-
-const soldierBrainInput = {
-  self: {
-    id: "bottom-1",
-    ownerPlayerId: "bottom",
-    status: "ACTIVE",
-    position: { x: 5, y: 10 },
-    facing: "UP",
-    lastSuccessfulMoveDirection: null,
-  },
-  awarenessGrid: { cells: [] },
-  cycleIndex: 0,
-  maxCycles: 12,
-  soldierMemory: null,
-}
 
 const specAdapter = (id: StrategyRuntimeAdapterId) =>
   STRATEGY_RUNTIME_ADAPTER_REGISTRY.find((candidate) => candidate.id === id)
@@ -1167,8 +1121,8 @@ const executeProbe = (
       methodName: probe.methodName,
       input:
         probe.methodName === "selectActivations"
-          ? runtimeInput
-          : soldierBrainInput,
+          ? fixtures.valid.standardStrategyInput
+          : fixtures.valid.standardSoldierBrainInput,
       timeoutMs:
         probe.timeoutMs ??
         options.defaultProbeTimeoutMs ??

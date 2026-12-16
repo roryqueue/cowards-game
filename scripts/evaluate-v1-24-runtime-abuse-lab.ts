@@ -25,6 +25,7 @@ import {
   STRATEGY_RUNTIME_ADAPTER_REGISTRY,
   STRATEGY_LANGUAGE_REGISTRY,
   assertPublicOutputLeakSafe,
+  fixtures,
   type StrategyRevision,
 } from "../packages/spec/src/index.ts"
 import { HISTORICAL_RUNTIME_ABI_V1_14 } from "./project-selected-runtime-abi-source.js"
@@ -180,7 +181,7 @@ const nonProofProbe = (
     "No promotion. This is fail-loud non-proof, not a sandbox pass.",
 })
 
-const strategyInput = {
+const historicalStrategyInput = {
   phaseNumber: 1,
   roundNumber: 1,
   activationCount: 1,
@@ -406,6 +407,7 @@ const buildJsPythonProbes = (): AbuseProbe[] => {
       stderrBytes: 4 * 1024,
     },
   )
+  const strategyInput = fixtures.valid.standardStrategyInput
   const jsResult = jsRuntime.selectActivations(strategyInput)
   const jsInvalid = createNestedMatchShapeRuntimeFromRevisionTestSupport(
     buildStrategyRevision({ source: jsInvalidSource }),
@@ -527,7 +529,7 @@ const buildWasmProbes = (): AbuseProbe[] => {
         runWasmWasiHistoricalV114MethodSyncTestSupport({
           revision: rustRevision.value,
           methodName: "selectActivations",
-          input: strategyInput,
+          input: historicalStrategyInput,
         }),
       )
     : undefined

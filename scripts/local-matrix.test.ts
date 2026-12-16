@@ -247,14 +247,28 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
           (e) => e.type === "AWARENESS_GRID_OBSERVED",
         )
         expect(observations.length).toBeGreaterThan(2)
+        // Each Scout Commander orders just one Soldier. The first two slots
+        // are the team leads. Mandatory selections fill later slots unadvised.
+        const observed = new Set<boolean>()
         for (const e of observations) {
           const value = chronicle.private!.byPlayerId[
             e.context.actingPlayerId!
-          ]![e.privateRef!] as { objectivePayload: unknown }
-          expect(JSON.stringify(value.objectivePayload)).toBe(
-            '{"targetX":5,"targetY":5,"signal":0}',
-          )
+          ]![e.privateRef!] as {
+            objectiveRef: { hasObjective: boolean }
+            objectivePayload?: unknown
+          }
+          const lead = e.context.activationIndex! < 2
+          observed.add(lead)
+          expect(value.objectiveRef.hasObjective).toBe(lead)
+          if (lead) {
+            expect(JSON.stringify(value.objectivePayload)).toBe(
+              '{"targetX":5,"targetY":5,"signal":0}',
+            )
+          } else {
+            expect(value).not.toHaveProperty("objectivePayload")
+          }
         }
+        expect(observed).toEqual(new Set([true, false]))
       }
       const trace = (c: typeof first) =>
         c.events

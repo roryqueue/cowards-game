@@ -59,6 +59,7 @@ def select_activations(input):
         "activationOrders": [],
         "strategyMemory": {
             "startingSide": input["startingSide"],
+            "empty": input["strategyMemory"] is None,
             "initialInitiativePlayerId": input["initialInitiativePlayerId"],
             "hasInitialInitiative": input["hasInitialInitiative"],
             "roundInitiativePlayerId": input["roundInitiativePlayerId"],
@@ -71,13 +72,14 @@ def soldier_brain(input):
         "action": {"type": "TURN_TO_STONE"},
         "soldierMemory": {
             "startingSide": input["startingSide"],
+            "empty": input["soldierMemory"] is None,
             "hasAdvancedThisActivation": input["hasAdvancedThisActivation"],
         },
     }
 `
 
 describe("Python v1.19 observation transport", () => {
-  it("consumes every candidate field through the real Python provider", () => {
+  it.each(["bottom", "top"] as const)("delivers %s and None memory through both Python callbacks", (startingSide) => {
     const revision = buildPythonStrategyRevisionV117({ source })
     const identity = buildPythonRequestSourceIdentityV117(revision.source)
     const artifact = revision.metadata.sourceArtifact!
@@ -127,10 +129,11 @@ describe("Python v1.19 observation transport", () => {
       return JSON.parse(new TextDecoder().decode(host.observation.payloadBytes)) as unknown
     }
     expect(
-      invoke("selectActivations", strategyInput as unknown as JsonValue),
+      invoke("selectActivations", { ...strategyInput, startingSide } as unknown as JsonValue),
     ).toMatchObject({
       strategyMemory: {
-        startingSide: "bottom",
+        startingSide,
+        empty: true,
         initialInitiativePlayerId: "player:bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "player:top",
@@ -139,9 +142,9 @@ describe("Python v1.19 observation transport", () => {
     })
 
     expect(
-      invoke("soldierBrain", brainInput as unknown as JsonValue),
+      invoke("soldierBrain", { ...brainInput, startingSide } as unknown as JsonValue),
     ).toMatchObject({
-      soldierMemory: { startingSide: "bottom", hasAdvancedThisActivation: true },
+      soldierMemory: { startingSide, empty: true, hasAdvancedThisActivation: true },
     })
   })
 })
