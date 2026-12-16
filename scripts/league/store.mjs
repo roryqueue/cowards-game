@@ -59,7 +59,7 @@ export function account(dir, s) {
     COWARDS_MCP_PASSWORD: password,
   })
 }
-export function prepare(dir, fixtures = false) {
+export function prepare(dir, fixtures = false, challenge = false) {
   mkdirSync(resolve(dir, ".."), { recursive: true })
   mkdirSync(dir)
   for (const folder of ["private", "public", "connect", "brief"])
@@ -119,7 +119,26 @@ export function prepare(dir, fixtures = false) {
       ) +
     details.slice(details.indexOf("## Input details"))
   assert(!brief.includes("Cautious, then"))
-  write(dir + "/brief/brief.md", brief)
+  if (challenge) {
+    const assignment = readFileSync("scripts/league/author-turn.txt", "utf8")
+      .replaceAll("pilot", dir.split("/").at(-1))
+      .replace(
+        "\nfinish\n",
+        `\nfinish (day 1 only)
+finish '{"weakness":"...","test":"...","decision":"...","keepPrevious":false}' (days 2–6 only, use true to restore yesterday's entry)
+
+Follow the Compete for the title section from start. Days 2–6 require prior standings, replay of two distinct own Matches from yesterday, a completed practice with changed source and the private finish review. Use yesterday's actual day number in scout and standings. If finish fails, address the missing requirement before your deadline.\n`,
+      )
+    write(dir + "/brief/assignment.txt", assignment)
+  }
+  write(
+    dir + "/brief/brief.md",
+    challenge
+      ? brief.replace("over three matchdays.", "over six matchdays.") +
+          "\n" +
+          readFileSync("docs/league-challenge.md", "utf8")
+      : brief,
+  )
   write(
     dir + "/brief/example.ts",
     readFileSync("scripts/league/example.txt", "utf8"),
@@ -127,6 +146,7 @@ export function prepare(dir, fixtures = false) {
   write(statePath(dir), {
     tag,
     fixtures,
+    challenge,
     day: 0,
     stage: "prepared",
     connected: [],
@@ -291,7 +311,7 @@ export function summary(dir) {
     stage: st.stage,
     fixtures: st.fixtures,
     day: st.day,
-    scheduledDays: lastDay(st),
+    scheduledDays: st.challenge ? 6 : lastDay(st),
     accounts: st.connected.length,
     turns,
     report: existsSync(dir + "/public/index.html")

@@ -34,6 +34,8 @@ export function author(dir, s, n, api, now = Date.now) {
       const st = state(dir)
       check(st.day === n && st.stage === "open", "This matchday is closed.")
       const turn = read(path)
+      const reviewing = st.challenge && n > 1
+      const previous = () => read(turnPath(dir, n - 1, s))
       const save = () => write(path, turn)
       const left = () =>
         turn.finished
@@ -92,10 +94,15 @@ export function author(dir, s, n, api, now = Date.now) {
           example: load("example.ts"),
           source: turn.entry?.source ?? null,
           notebook: turn.entry?.notebook ?? "",
+          ...(reviewing ? { priorReview: previous().review ?? null } : {}),
         }
       }
       if (name === "standings") {
         const { standings, table, statements } = released(args.day)
+        if (reviewing && args.day === n - 1) {
+          turn.readStandings = true
+          save()
+        }
         return { standings, table, statements }
       }
       if (name === "scout") {
@@ -111,6 +118,24 @@ export function author(dir, s, n, api, now = Date.now) {
       }
       if (name === "finish") {
         check(turn.entry, "Submit a valid Strategy first.")
+        if (reviewing) {
+          check(turn.readStandings, "Read the previous day's standings.")
+          check(
+            turn.reviewed?.length >= 2,
+            "Replay two different Matches you played on the previous day.",
+          )
+          check(
+            turn.practice.some((p) => p.changed && p.outcome),
+            "Test changed source in practice and read the result.",
+          )
+          check(
+            args.weakness && args.test && args.decision,
+            "Supply weakness, test and decision in finish.",
+          )
+          if (args.keepPrevious)
+            turn.entry = { ...previous().entry, carried: true, statement: "" }
+          turn.review = args
+        } else check(!Object.keys(args).length, "Finish without arguments.")
         turn.finished = now()
         save()
         return status()
@@ -164,6 +189,11 @@ export function author(dir, s, n, api, now = Date.now) {
             " before launching another. No slot consumed.",
         )
         const slot = { ...args }
+        if (st.challenge) {
+          slot.revision = turn.entry.id
+          slot.changed =
+            reviewing && turn.entry.source !== previous().entry.source
+        }
         turn.practice.push(slot)
         save() // Reserve before launch, including uncertain writes.
         const run = await api.requestData("workshop/tests", c.run, {
@@ -206,6 +236,10 @@ export function author(dir, s, n, api, now = Date.now) {
         slot.matchId = c.matchId.parse(match.matchId)
         save()
         const r = await replay(api, slot.matchId, 0, true)
+        if (st.challenge) {
+          slot.outcome = { result: r.result, finalActive: r.finalActive }
+          save()
+        }
         return {
           status: "complete",
           matchId: slot.matchId,
@@ -224,7 +258,20 @@ export function author(dir, s, n, api, now = Date.now) {
           allowed,
           "Only released Matches and your own completed practice are available.",
         )
-        return replay(api, args.matchId, args.sequence)
+        const window = await replay(api, args.matchId, args.sequence)
+        if (
+          reviewing &&
+          released(n - 1).games.some(
+            (g) => g.id === args.matchId && [g.blue, g.orange].includes(s),
+          )
+        ) {
+          turn.reviewed ??= []
+          if (!turn.reviewed.some((r) => r.matchId === args.matchId)) {
+            turn.reviewed.push(args)
+            save()
+          }
+        }
+        return window
       }
     })
 }

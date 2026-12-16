@@ -21,11 +21,11 @@ import { author, rules } from "./actions.mjs"
 import { matrix, table, schedule, compare } from "./director.mjs"
 import { report } from "./report.mjs"
 
-function fixture(t) {
+function fixture(t, challenge = false) {
   const parent = mkdtempSync(join(tmpdir(), "model-league-"))
   t.after(() => rmSync(parent, { recursive: true, force: true }))
   const dir = parent + "/rehearsal"
-  prepare(dir, true)
+  prepare(dir, true, challenge)
   const st = state(dir)
   st.connected = seats
   write(statePath(dir), st)
@@ -41,6 +41,75 @@ const saved = {
   revision: { id: "frozen", valid: true, ...rules },
   validation: { valid: true },
 }
+test("challenge revisions require two own prior Matches and a completed trial, then allow reverting", async (t) => {
+  const dir = fixture(t, true)
+  const solo = "match-set:workshop:practice:solo"
+  const api = {
+    requestData: async (path) => {
+      if (path === "workshop/revisions") return saved
+      if (path === "workshop/tests") return { matchSetId: solo }
+      if (path === "workshop/tests/" + encodeURIComponent(solo))
+        return {
+          matchSetId: solo,
+          matchCount: 1,
+          status: "complete",
+          scoring: { complete: true },
+          matches: [
+            {
+              status: "complete",
+              matchId: "match:" + solo + ":0",
+              outcome: { type: "WIN" },
+            },
+          ],
+        }
+      const p = new URL(path, "http://localhost").searchParams
+      return {
+        matchId: p.get("match"),
+        sequence: Number(p.get("sequence")),
+        result: "Draw",
+      }
+    },
+  }
+  const first = author(dir, "a", 1, api)
+  assert.match((await first("start")).brief, /Compete for the title/)
+  await first("submit", sub)
+  await first("finish")
+  const games = ["a", "a", "c"].map((blue, i) => ({
+    blue,
+    orange: "b",
+    id: "match:match-set:workshop:practice:league:" + i,
+  }))
+  write(releasePath(dir, 1), { games })
+  write(statePath(dir), { ...state(dir), stage: "released" })
+  open(dir)
+  const call = author(dir, "a", 2, api)
+  await call("start")
+  await assert.rejects(call("finish"), /standings/)
+  await call("standings", { day: 1 })
+  for (const i of [0, 0, 2]) await call("replay", { matchId: games[i].id })
+  await assert.rejects(call("finish"), /two different/)
+  await call("replay", { matchId: games[1].id })
+  const trial = { arena: "smoke", opponent: "reckless" }
+  await call("practice", trial)
+  await call("result", { slot: 1 })
+  await assert.rejects(call("finish"), /changed source/)
+  await call("submit", { ...sub, source: "test change" })
+  await call("practice", trial)
+  await assert.rejects(call("finish"), /changed source/)
+  await call("result", { slot: 2 })
+  await assert.rejects(call("finish"), /weakness/)
+  const review = {
+    weakness: "lost the center",
+    test: "drew against Reckless",
+    decision: "prefer earlier defense",
+    keepPrevious: true,
+  }
+  assert((await call("finish", review)).carried)
+  const turn = read(turnPath(dir, 2, "a"))
+  assert.equal(turn.entry.source, sub.source)
+  assert.deepEqual(turn.review, review)
+  assert.equal(turn.reviewed.length, 2)
+})
 test("bounded seat, clock survives reconnect, stale clients and cross-seat reads denied", async (t) => {
   const dir = fixture(t)
   let time = 2000

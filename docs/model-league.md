@@ -63,6 +63,12 @@ After **compare** completes for day 3, use `pnpm league spring extend` once. Thi
 
 Run **compare** again after day 6. The six-day standings cover 144 league starts per team. **D4+** shows only the extension. Compare **Frozen rivals · Day 3** and **Frozen rivals · Day 6** to see how each team performed against the same original opponents. Each snapshot has its own room journal and report (`comparison.json` and `comparison-6.json`). The day 6 comparisons link to day 1 and the corresponding day 3 comparison. Neither adds league points.
 
+## Challenge season
+
+Use `pnpm league spring prepare challenge` in place of the usual prepare command. Provision as usual. Give each fresh author its own seat and day and the new season's `brief/assignment.txt` for file transport. The [competitive brief](league-challenge.md) announces six days from the start. Use **compare → extend → open** after the third matchday, then **compare** after day 6. Keep comparison results outside the author sessions.
+
+The opening uses ordinary **finish**. For each revision the client checks that the team retrieved yesterday's standings, opened replay windows for two different Matches it played yesterday, and retrieved a completed practice result for changed source. This verifies activity only. The operator can read the private decision and assess whether the change was substantive. **finish** takes private strings `weakness`, `test`, `decision` and optional boolean `keepPrevious`. Setting it true restores the last matchday's exact entry and notebook. The review goes to that team's next session. At the deadline the last valid entry plays even if the review is incomplete. Report missed reviews separately.
+
 ## Recovery
 
 Use **status** first. The operator command **usage** reports seconds, confirmed launches, reviewed results, unresolved slots and tool requests including polls. It cannot count model tokens or provider charges. If a play or comparison command stops, relaunch that command with the same season. It reads saved room IDs and actual seats, reuses completed results and checks the schedule. An unresolved room creation stops for inspection. For failed system conditions fix the service first and append `retry` to **play** or **compare**. Only failed conditions are eligible. Do not remove a failed attempt or change a frozen file. If a process dies during a write, confirm the PID in its private lock file is gone before removing that stale lock alone. Polling is limited to 45 minutes per invocation. Owner files, raw evidence and credentials stay outside Git.

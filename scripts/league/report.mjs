@@ -22,7 +22,12 @@ export function report(dir) {
     if (n <= days.length && existsSync(path))
       comparisons.push({ ...read(path), checkpoint: n })
   }
-  const data = { days, comparisons, total: lastDay(st) }
+  const data = {
+    days,
+    comparisons,
+    challenge: !!st.challenge,
+    total: st.challenge ? 6 : lastDay(st),
+  }
   const template = readFileSync(
     new URL("./report.html", import.meta.url),
     "utf8",

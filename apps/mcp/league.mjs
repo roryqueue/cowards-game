@@ -88,8 +88,13 @@ export const tools = {
     { matchId: c.matchId, sequence: count.max(999999999).default(0) },
   ],
   finish: [
-    "Lock early and stop the clock. A locked entry cannot be changed.",
-    {},
+    "Lock early. In a challenge revision, provide the private review and optionally restore the previous day's entry.",
+    {
+      weakness: z.string().trim().min(1).max(1000).optional(),
+      test: z.string().trim().min(1).max(1000).optional(),
+      decision: z.string().trim().min(1).max(1000).optional(),
+      keepPrevious: z.boolean().optional(),
+    },
   ],
 }
 export async function serve(call) {
