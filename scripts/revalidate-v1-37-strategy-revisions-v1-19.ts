@@ -503,6 +503,7 @@ const strategyInput = (
   },
   mySoldiers: [soldier],
   enemySoldiers: [],
+  startingSide: "bottom" as const,
   strategyMemory: null,
   initialInitiativePlayerId: hasInitialInitiative
     ? "player:bottom"
@@ -527,6 +528,7 @@ const brainInput = (hasAdvancedThisActivation: boolean) => ({
   },
   cycleIndex: hasAdvancedThisActivation ? 1 : 0,
   maxCycles: 12,
+  startingSide: "bottom" as const,
   soldierMemory: null,
   hasAdvancedThisActivation,
 })

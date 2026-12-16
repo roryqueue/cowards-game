@@ -378,13 +378,20 @@ describe("Match memory", () => {
     } as const
   }
 
-  it("remembers Astra's starting side and each Soldier's last call independently, even after contraction", () => {
-    function play(matchId: string) {
+  it("keeps each side fixed and memory isolated through turns, initiative changes and Contraction", () => {
+    function play(matchId: string, initialInitiativePlayerId: string) {
+      const initiatives = new Set<string>()
+      const turned = new Set<string>()
+      const contracted = new Set<string>()
+      const ownerSide = (id: string) => (id === "alice" ? "bottom" : "top")
       const sides = new Map<string, unknown[]>()
       const calls = new Map<string, unknown[]>()
       const result = runUnrankedMatchV119({
         ...input,
         matchId,
+        bottomPlayerId: "alice",
+        topPlayerId: "bob",
+        initialInitiativePlayerId,
         arenaVariant: smoke,
         runtime: {
           selectActivations(i) {
@@ -392,9 +399,15 @@ describe("Match memory", () => {
             const history = sides.get(first.ownerPlayerId) ?? []
             history.push(i.strategyMemory)
             sides.set(first.ownerPlayerId, history)
-            // A truthy {} used to bypass the opening side calculation.
-            const side =
-              i.strategyMemory ?? (first.position!.y === 11 ? "bottom" : "top")
+            expect(i.startingSide).toBe(ownerSide(first.ownerPlayerId))
+            expect(i.hasInitialInitiative).toBe(
+              first.ownerPlayerId === initialInitiativePlayerId,
+            )
+            initiatives.add(i.roundInitiativePlayerId)
+            if (i.phaseNumber === 1 && i.roundNumber === 1)
+              expect(first.facing).toBe(
+                i.startingSide === "bottom" ? "UP" : "DOWN",
+              )
             const start = [0, 1, 3, 6][i.roundNumber - 1]!
             const roster = [
               ...i.mySoldiers.slice(start),
@@ -407,11 +420,16 @@ describe("Match memory", () => {
                   .filter((s) => s.status === "ACTIVE")
                   .slice(0, i.activationCount)
                   .map((s) => ({ soldierId: s.id, objective: i.phaseNumber })),
-                strategyMemory: side,
+                strategyMemory: i.strategyMemory ?? first.ownerPlayerId,
               },
             }
           },
           runSoldierBrain(i) {
+            expect(i.startingSide).toBe(ownerSide(i.self.ownerPlayerId))
+            if (i.self.facing === "RIGHT" && i.hasAdvancedThisActivation)
+              turned.add(i.startingSide)
+            if (i.objective !== 1) contracted.add(i.startingSide)
+            const forward = i.startingSide === "bottom" ? "UP" : "DOWN"
             const history = calls.get(i.self.id) ?? []
             history.push(i.soldierMemory)
             calls.set(i.self.id, history)
@@ -421,7 +439,17 @@ describe("Match memory", () => {
                 action:
                   i.objective !== 1
                     ? { type: "TURN_TO_STONE" }
-                    : advanceAndStop(i),
+                    : i.cycleIndex === 1
+                      ? { type: "TURN", direction: "RIGHT" }
+                      : {
+                          type: "MOVE",
+                          direction:
+                            i.cycleIndex === 0
+                              ? forward
+                              : forward === "UP"
+                                ? "DOWN"
+                                : "UP",
+                        },
                 soldierMemory: [i.self.id, history.length],
               },
             }
@@ -429,10 +457,17 @@ describe("Match memory", () => {
         },
       })
       expect(result.kind).toBe("completed")
-      for (const side of ["bottom", "top"]) {
-        const history = sides.get(side)!
+      expect(initiatives).toEqual(new Set(["alice", "bob"]))
+      expect(turned).toEqual(new Set(["bottom", "top"]))
+      expect(contracted).toEqual(new Set(["bottom", "top"]))
+      for (const owner of ["alice", "bob"]) {
+        const side = ownerSide(owner)
+        const history = sides.get(owner)!
         expect(history.length).toBeGreaterThan(4)
-        expect(history).toEqual([null, ...Array(history.length - 1).fill(side)])
+        expect(history).toEqual([
+          null,
+          ...Array(history.length - 1).fill(owner),
+        ])
         for (let n = 1; n <= 8; n++) {
           const id = side + "-soldier-" + n
           const seen = calls.get(id)!
@@ -442,8 +477,8 @@ describe("Match memory", () => {
         }
       }
     }
-    play("memory-a")
-    play("memory-b")
+    play("memory-a", "alice")
+    play("memory-b", "bob")
   })
 
   it("discards invalid memory updates without replacing the last accepted value", () => {

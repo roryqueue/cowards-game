@@ -408,7 +408,10 @@ export const StrategyInputV117Schema = z.object({
   ),
 })
 
+const PlayerSideSchema = z.enum(["bottom", "top"])
+
 export const StrategyInputV119Schema = StrategyInputV117Schema.extend({
+  startingSide: PlayerSideSchema,
   initialInitiativePlayerId: z.string().min(1),
   hasInitialInitiative: z.boolean(),
   roundInitiativePlayerId: z.string().min(1),
@@ -467,6 +470,7 @@ export const SoldierBrainInputV117Schema = z.object({
 })
 
 export const SoldierBrainInputV119Schema = SoldierBrainInputV117Schema.extend({
+  startingSide: PlayerSideSchema,
   hasAdvancedThisActivation: z.boolean(),
 }).strict()
 
@@ -3052,7 +3056,7 @@ export const RuntimeExecutionServiceRequestSchema = z
 
 export const RuntimeExecutionEnginePlayerSchema = z.object({
   id: z.string().min(1),
-  side: z.enum(["bottom", "top"]),
+  side: PlayerSideSchema,
   strategyRevisionId: z.string().min(1),
   strategyMemory: JsonValueSchema,
 })

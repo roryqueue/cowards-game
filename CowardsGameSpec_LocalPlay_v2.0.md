@@ -8,27 +8,28 @@ See the [official rules](CowardsGameSpec_CycleInterleaved_v1.4.md) for the Round
 
 Each Match starts with `null` StrategyMemory for each player and `null` SoldierMemory for each Soldier. A valid return replaces the entire private JSON value. Keep it by returning it unchanged. Return `null` to clear it or when unused (`None` in Python). Test for null explicitly so `false`, `0`, `""`, `[]` and `{}` survive. The [memory rules](CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) apply in every language and order format.
 
-In `selectActivations`, remember the starting row once. A later clear leaves the side unknown. Inferring it again from a Soldier who has moved could switch sides.
+Null means empty memory. You can clear it on any call, so it cannot tell you whether this is the first Round or Activation. Use `input.phaseNumber === 1 && input.roundNumber === 1` for the opening Round. For a Soldier, `cycleIndex === 0` marks the first Cycle of **each** Activation.
+
+## Starting side
+
+The Commander and SoldierBrain each get read-only `input.startingSide`. The `"bottom"` player starts at the bottom facing UP. The `"top"` player starts at the top facing DOWN. Your side stays fixed regardless of current position, facing or initiative. It takes no memory or order space. Use `input.self.facing` for a Soldier’s current facing.
+
+This complete TypeScript example counts Rounds per player and calls per Soldier. It uses the default selection order, tries to Advance toward the opposite starting row and holds its facing after an Advance.
 
 ```ts
-const { phaseNumber, roundNumber, strategyMemory } = input
-const opening = phaseNumber === 1 && roundNumber === 1
-const side = opening
-  ? input.mySoldiers[0].position.y === 11
-    ? "bottom"
-    : "top"
-  : strategyMemory
-return { activationOrders, strategyMemory: side }
+export default {
+  selectActivations(input) {
+    const rounds = input.strategyMemory ?? 0
+    return { activationOrders: [], strategyMemory: rounds + 1 }
+  },
+  soldierBrain(input) {
+    const calls = input.soldierMemory ?? 0
+    const direction = input.startingSide === "bottom" ? "UP" : "DOWN"
+    const type = input.hasAdvancedThisActivation ? "TURN" : "MOVE"
+    return { action: { type, direction }, soldierMemory: calls + 1 }
+  },
+}
 ```
-
-In `soldierBrain`, this counter starts on the Soldier’s first call and continues across Cycles, Activations, Rounds and Phases. A Soldier can first act long after the opening Round.
-
-```ts
-const calls = input.soldierMemory === null ? 0 : input.soldierMemory
-return { action, soldierMemory: calls + 1 }
-```
-
-To keep the counter unchanged, return `{ action, soldierMemory: input.soldierMemory }`. A stateless Commander can return `{ activationOrders, strategyMemory: null }`. No value survives into the next Match.
 
 ## Round selection and orders
 

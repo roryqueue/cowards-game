@@ -203,12 +203,17 @@ const parseVersionedV117RequestForSelectedSchema = (value: unknown) => {
     record.methodName === "selectActivations"
       ? {
           ...versionedInput,
+          startingSide: "bottom",
           initialInitiativePlayerId: "fixture-only:versioned-v1.17",
           hasInitialInitiative: false,
           roundInitiativePlayerId: "fixture-only:versioned-v1.17",
           hasRoundInitiative: false,
         }
-      : { ...versionedInput, hasAdvancedThisActivation: false }
+      : {
+          ...versionedInput,
+          startingSide: "bottom",
+          hasAdvancedThisActivation: false,
+        }
   const parsed = StrategyRuntimeRequestEnvelopeSchema.parse(normalized)
   return { ...parsed, input: versionedInput }
 }

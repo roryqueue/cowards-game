@@ -107,14 +107,16 @@ for (const scenario of [
           ? draft + "\n// " + marker
           : `export default {
               selectActivations(input) {
+                if (input.startingSide !== "bottom") throw new Error("Commander side")
                 const opening = input.phaseNumber === 1 && input.roundNumber === 1
                 if (input.strategyMemory !== (opening ? null : "${marker}")) throw new Error("Commander memory")
                 return { activationOrders: [], strategyMemory: "${marker}" }
               },
               soldierBrain(input) {
+                if (input.startingSide !== "bottom") throw new Error("Soldier side")
                 if (input.soldierMemory !== (input.cycleIndex === 0 ? null : false)) throw new Error("Soldier memory")
                 const action = input.cycleIndex === 0
-                  ? { type: "TURN", direction: input.self.facing }
+                  ? { type: "MOVE", direction: input.startingSide === "bottom" ? "UP" : "DOWN" }
                   : { type: "TURN_TO_STONE" }
                 return { action, soldierMemory: input.cycleIndex === 0 ? false : "${marker}" }
               }

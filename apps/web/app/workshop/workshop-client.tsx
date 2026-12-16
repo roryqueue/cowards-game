@@ -1884,7 +1884,7 @@ export function WorkshopClient({
             )}
             {localPractice && (
               <details className={styles.guide}>
-                <summary>Strategy and Soldier memory</summary>
+                <summary>Starting side and memory</summary>
                 <p>{memoryGuide}</p>
                 <p>
                   Return <code>input.soldierMemory</code> unchanged to keep it.

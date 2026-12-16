@@ -16,6 +16,15 @@ Advance, even in the center. Moving into a new square under its own power
 counts, including stepping into a square after a successful Push. Being
 pushed, turning or trying a blocked move does not count.
 
+## Starting side
+
+The Commander and SoldierBrain both receive read-only `startingSide`.
+The `"bottom"` player starts at the bottom facing UP. The `"top"` player
+starts at the top facing DOWN. Either side can have initial initiative.
+Movement, turning, Contraction and changes of initiative never change this
+field. It uses no memory or objective capacity. Blue and Orange are
+spectator labels for bottom and top respectively.
+
 ## Match memory
 
 Every Match starts each player’s **StrategyMemory** and each Soldier’s
@@ -30,7 +39,7 @@ within 32 KiB per player and 2 KiB per Soldier. Memory stays private and
 never carries into another Match.
 
 Use `phaseNumber === 1 && roundNumber === 1` to identify the opening Round.
-Memory can be null again later. See the [examples](CowardsGameSpec_LocalPlay_v2.0.md#using-memory).
+Null means empty memory and can recur in any Round or Activation. See the [examples](CowardsGameSpec_LocalPlay_v2.0.md#using-memory).
 
 ## Round Selection
 

@@ -7,7 +7,7 @@ import {
   RUNTIME_ABI_V1_17,
   RUNTIME_INVOCATION_V1_17_TEST_KEY_ID,
   STRATEGY_RUNTIME_ABI_VERSION,
-  StrategyInputSchema,
+  StrategyInputV119Schema,
   createSelectedRuntimeInvocationRequestV117,
   createRuntimeAbiV117ExecutionLedger,
   createRuntimeInvocationBudgetV117,
@@ -85,11 +85,12 @@ const transpileOrThrow = (source: string): string => {
 }
 
 const runtimeInput = {
-  ...StrategyInputSchema.parse({
+  ...StrategyInputV119Schema.parse({
     phaseNumber: 1,
     roundNumber: 1,
     activationCount: 1,
     initialInitiativePlayerId: "bottom",
+    startingSide: "bottom",
     hasInitialInitiative: true,
     roundInitiativePlayerId: "bottom",
     hasRoundInitiative: true,

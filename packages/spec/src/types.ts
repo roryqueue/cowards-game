@@ -8,6 +8,7 @@ export type JsonValue =
   | { [key: string]: JsonValue }
 
 export type PlayerId = string
+export type PlayerSide = "bottom" | "top"
 export type SoldierId = string
 export type StrategyId = string
 export type StrategyRevisionId = string
@@ -32,7 +33,9 @@ export type BoardBounds = {
 
 export type SoldierStatus = "ACTIVE" | "STONE" | "FALLEN"
 
-/** Private to one Soldier. Starts at null each Match and persists across Cycles, Activations, Rounds and Phases (2 KiB). */
+/** Private to one Soldier. Starts at null each Match and persists across Cycles, Activations, Rounds and Phases (2 KiB).
+ * Null means empty memory and can recur during any Activation.
+ */
 export type SoldierMemory = JsonValue
 /** Private to one player. Starts at null each Match and persists across Rounds and Phases (32 KiB).
  * Test phaseNumber === 1 && roundNumber === 1 for the opening Round. Memory can be cleared later.
@@ -126,6 +129,8 @@ export interface StrategyInputV117 {
 }
 
 export interface StrategyInputV119 extends StrategyInputV117 {
+  /** Fixed for this Match. Bottom starts facing UP, top facing DOWN. */
+  readonly startingSide: PlayerSide
   initialInitiativePlayerId: PlayerId
   hasInitialInitiative: boolean
   roundInitiativePlayerId: PlayerId
@@ -159,6 +164,8 @@ export interface SoldierBrainInputV117 {
 }
 
 export interface SoldierBrainInputV119 extends SoldierBrainInputV117 {
+  /** Fixed for this Match. Bottom starts facing UP, top facing DOWN. */
+  readonly startingSide: PlayerSide
   hasAdvancedThisActivation: boolean
 }
 

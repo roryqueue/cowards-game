@@ -24,6 +24,20 @@ Every v1.4 implementation must align these surfaces:
 | Starters/templates    | Starter Strategies account for board changes between own Cycles.           |
 | Demo ladder           | Public evidence uses `/ladder/v1-4-demo`, not `v13-demo` or `v14-demo`.    |
 
+## Strategy inputs
+
+In v3.0.2 the kernel supplies `readonly startingSide: PlayerSide` on every
+Commander and SoldierBrain call. Read the observing player’s `side` for
+selection and the Soldier owner’s `side` for Action requests. The only
+values are `"bottom"` (initially facing UP) and `"top"` (initially facing
+DOWN). Neither initiative nor a changing board snapshot determines side.
+Pass it directly through all languages, order formats and visibility modes,
+outside memory and objective quotas.
+
+The current v1.19 observation schemas require this field. Reject missing
+and invalid values. Rebuild clients that construct inputs or validate exact
+keys. Historical recordings and archived observation formats stay intact.
+
 ## Private memory
 
 Since v3.0.2, the kernel constructs every Match with independent JSON `null`
@@ -33,7 +47,8 @@ for that owner. Valid results replace it, including explicit null. Invalid
 results cannot write it. Round and Phase changes preserve both fields.
 SoldierMemory also survives Cycle and Activation boundaries.
 
-The JSON types, limits, runtime ABI and Chronicle format are unchanged.
+Null denotes empty memory at any point in play. Memory limits, the runtime
+ABI identifier and the Chronicle format are unchanged.
 Replay reconstructs public positions from recorded events without running
 Strategies. It cannot recover private memory from a public projection.
 Re-executing older source can change decisions and private state hashes.

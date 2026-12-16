@@ -162,6 +162,7 @@ const createStrategyInputValue = (state: GameState, playerId: string) => {
     enemySoldiers: state.soldiers
       .filter((soldier) => soldier.ownerPlayerId === opponent.id)
       .map(getSoldierSnapshot),
+    startingSide: player.side,
     strategyMemory: player.strategyMemory,
   }
 }
@@ -209,6 +210,7 @@ export const createSoldierBrainInput = (
     effectiveRuntimeAbiVersion === "strategy-runtime-abi-v1.19"
       ? schema.parse({
           ...value,
+          startingSide: getPlayer(state, soldier.ownerPlayerId)?.side,
           hasAdvancedThisActivation,
         })
       : schema.parse(value)

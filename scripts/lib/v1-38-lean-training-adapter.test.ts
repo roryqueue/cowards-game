@@ -18,7 +18,7 @@ const brain = (variant: number): SoldierBrainInputV119 => SoldierBrainInputV119S
     const enemyDx = variant % 3 - 1
     return { dx, dy, absoluteX: dx + 2, absoluteY: dy + 2, contents: dx === enemyDx && dy === 0 ? "ENEMY_ACTIVE" : "EMPTY" }
   }) },
-  cycleIndex: variant % 12, maxCycles: 12, objective: null, soldierMemory: {}, hasAdvancedThisActivation: variant % 2 === 0,
+  cycleIndex: variant % 12, maxCycles: 12, objective: null, soldierMemory: {}, startingSide: "bottom" as const, hasAdvancedThisActivation: variant % 2 === 0,
 }) as SoldierBrainInputV119
 const canonicalMatch = {
   matchId: "lean-adapter-match", seed: "lean-adapter-seed",

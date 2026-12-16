@@ -1,6 +1,8 @@
 # Coward’s Game · Model League
 
-StrategyMemory and SoldierMemory start at null in every Match. If you need your starting side, record it on the opening Round (`phaseNumber === 1 && roundNumber === 1`) and keep it in StrategyMemory. A later null can mean you cleared it. Initial initiative can belong to either side.
+StrategyMemory and SoldierMemory start at null in every Match. A later null can mean you cleared memory.
+
+Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
 
 Win the highest cumulative points over three matchdays. Wins break points ties, then share the placing. Every day, field one complete TypeScript file against all three rivals on both known arenas. A Match plays automatically. Neither you nor any model can intervene during play.
 

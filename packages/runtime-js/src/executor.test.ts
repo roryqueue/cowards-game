@@ -5,7 +5,10 @@ import type {
   SoldierSnapshot,
   StrategyRevision,
 } from "@cowards/spec"
-import { SoldierBrainInputSchema, StrategyInputSchema } from "@cowards/spec"
+import {
+  SoldierBrainInputV119Schema,
+  StrategyInputV119Schema,
+} from "@cowards/spec"
 import type { StrategyExecutionAdapter } from "./adapter.js"
 import {
   createNestedMatchShapeRuntimeFromRevisionTestSupport,
@@ -55,11 +58,12 @@ const awarenessCells = (): AwarenessCell[] => {
 }
 
 const strategyInput = {
-  ...StrategyInputSchema.parse({
+  ...StrategyInputV119Schema.parse({
     phaseNumber: 1,
     roundNumber: 1,
     activationCount: 1,
     initialInitiativePlayerId: "bottom",
+    startingSide: "bottom",
     hasInitialInitiative: true,
     roundInitiativePlayerId: "bottom",
     hasRoundInitiative: true,
@@ -79,11 +83,12 @@ const strategyInput = {
 }
 
 const soldierBrainInput = {
-  ...SoldierBrainInputSchema.parse({
+  ...SoldierBrainInputV119Schema.parse({
     self: bottomSoldier,
     awarenessGrid: { cells: awarenessCells() },
     cycleIndex: 0,
     maxCycles: 12,
+    startingSide: "bottom",
     hasAdvancedThisActivation: false,
     soldierMemory: {},
   }),

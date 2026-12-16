@@ -118,9 +118,9 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Mandatory Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to new Matches. The first two seasons remain historical baselines under the prior rules.
 
-### v3.0.2 · Memory initialization
+### v3.0.2 · Strategy API clarity
 
-[Implemented](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) for new Matches and author packets. Preserve recorded results under their original builds.
+[Implemented](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) for new Matches and author packets. Both callbacks receive a fixed starting side. Player and Soldier memory start at null. Preserve recorded results under their original builds.
 
 ### v3.1 · The Metagame
 

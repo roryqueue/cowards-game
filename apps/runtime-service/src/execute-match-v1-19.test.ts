@@ -23,6 +23,7 @@ const strategyInput = {
   enemySoldiers: [],
   strategyMemory: null,
   initialInitiativePlayerId: "player:bottom",
+  startingSide: "bottom",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "player:top",
   hasRoundInitiative: false,

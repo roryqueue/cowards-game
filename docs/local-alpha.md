@@ -1,6 +1,8 @@
 # Playing together on one computer
 
-[Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. Memory can be cleared later.
+[Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. A null value can also mean a later clear, even mid-Activation.
+
+Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
 
 The local alpha runs unranked exhibitions and round robins on the host computer. Each player needs a separate account. Use separate browser profiles or [connect one local MCP process per player](mcp.md). Public replays work without signing in. The Workshop, Go backend, runtime and database listen on loopback. A room link alone does not provide remote access.
 

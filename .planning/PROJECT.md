@@ -1,6 +1,6 @@
 # Coward’s Game
 
-[v3.0.2](../CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) starts each Match with independent null memory for each player and Soldier.
+[v3.0.2](../CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) gives both callbacks a fixed `startingSide` and starts each Match with independent null memory for each player and Soldier.
 
 Two players field immutable Strategy Revisions and watch their Soldiers compete on a shrinking board. [Coaches](../docs/local-alpha.md#coach-your-team) can tune a trained example, review a pasted proposal or program directly. The core loop is to edit, submit, run a MatchSet, inspect the Chronicle and improve the next revision. A Match accepts no human commands or live model inference.
 

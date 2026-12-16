@@ -50,6 +50,13 @@ test("every generated author packet explains memory and opening detection", () =
       files["brief.md"],
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
     )
+    assert.match(files["brief.md"], /startingSide/)
+    assert.match(files["interface.d.ts"], /type PlayerSide = "bottom" \| "top"/)
+    assert.equal(
+      files["interface.d.ts"].match(/readonly startingSide: PlayerSide/g)
+        ?.length,
+      2,
+    )
     assert.match(files["brief.md"], /phaseNumber === 1 && roundNumber === 1/)
     assert.match(
       files["interface.d.ts"],

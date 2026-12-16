@@ -27,6 +27,9 @@ import {
   revisionVisibility,
   CoveredRuntimeRequestV1Schema,
   SoldierBrainResultSchema,
+  StrategyInputV119Schema,
+  SoldierBrainInputV119Schema,
+  CoveredSoldierBrainInputV1Schema,
   parseRetainedSelection,
   matchOrders,
   revisionOrders,
@@ -214,12 +217,16 @@ function practiceRuntime(
           "base64",
         ).toString("utf8")
       : revision.source
+  const clear = revisionVisibility(revision.id) === "clear-v1"
+  const brainSchema = clear
+    ? SoldierBrainInputV119Schema
+    : CoveredSoldierBrainInputV1Schema
   const call = (
     methodName: "selectActivations" | "soldierBrain",
     input: unknown,
   ) => {
     if (revision.runtime.language.id === "typescript") {
-      ;(revisionVisibility(revision.id) === "clear-v1"
+      ;(clear
         ? StrategyRuntimeRequestEnvelopeSchema
         : CoveredRuntimeRequestV1Schema
       ).parse({
@@ -234,6 +241,13 @@ function practiceRuntime(
           text: revision.source,
         },
       })
+    } else {
+      // Python and WASI use their own wrappers around the same observations.
+      const schema =
+        methodName === "selectActivations"
+          ? StrategyInputV119Schema
+          : brainSchema
+      schema.parse(input)
     }
     return adapter.execute({
       source,

@@ -36,7 +36,7 @@ const legalInput = () => ({
   enemySoldiers: [soldier("enemy:a", "enemy", 4, 1)],
   strategyMemory: {},
   initialInitiativePlayerId: "self",
-  hasInitialInitiative: true,
+  startingSide: "bottom" as const, hasInitialInitiative: true,
   roundInitiativePlayerId: "self",
   hasRoundInitiative: true,
 })
@@ -61,7 +61,7 @@ describe("tactical oracle", () => {
     const brain = SoldierBrainInputV119Schema.parse({
       self: soldier("self:a", "self", 1, 1),
       awarenessGrid: { cells: Array.from({ length: 25 }, (_, index) => ({ dx: index % 5 - 2, dy: Math.floor(index / 5) - 2, absoluteX: index % 5 - 1, absoluteY: Math.floor(index / 5) - 1, contents: "EMPTY" as const })) },
-      cycleIndex: 1, maxCycles: 12 as const, objective: null, soldierMemory: {}, hasAdvancedThisActivation: false,
+      cycleIndex: 1, maxCycles: 12 as const, objective: null, soldierMemory: {}, startingSide: "bottom" as const, hasAdvancedThisActivation: false,
     }) as unknown as SoldierBrainInputV119
     const observation = (suffix: string, index: number) => ({
       cellResultRoot: root(`cell:${suffix}`), matchRoot: root(`match:${suffix}`), executionRoot: root(`execution:${suffix}`), roundRoot: root("round"), targetCandidateRoot: root(`target:${suffix}`),
@@ -164,7 +164,7 @@ describe("tactical oracle", () => {
       maxCycles: 12 as const,
       objective,
       soldierMemory: {},
-      hasAdvancedThisActivation: false,
+      startingSide: "bottom" as const, hasAdvancedThisActivation: false,
     })
     const typedBrainInput = brainInput as unknown as SoldierBrainInputV119
     expect(runTacticalSoldierBrain(typedBrainInput)).toEqual(runTacticalSoldierBrain(typedBrainInput))

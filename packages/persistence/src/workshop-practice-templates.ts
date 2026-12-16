@@ -22,7 +22,7 @@ fn main() {
     let value = if input.contains(r#""methodName":"soldierBrain""#) {
         // Try one Advance, then choose STONE.
         let action = if input.contains(r#""cycleIndex":0"#) {
-            if input.contains(r#""facing":"DOWN""#) {
+            if input.contains(r#""startingSide":"top""#) {
                 r#"{"type":"MOVE","direction":"DOWN"}"#
             } else {
                 r#"{"type":"MOVE","direction":"UP"}"#
@@ -98,7 +98,7 @@ export fn _start() void {
         // Try one Advance, then choose STONE.
         write("\"action\":");
         if (find(input, "\"cycleIndex\":0") != null) {
-            if (find(input, "\"facing\":\"DOWN\"") != null) {
+            if (find(input, "\"startingSide\":\"top\"") != null) {
                 write("{\"type\":\"MOVE\",\"direction\":\"DOWN\"}");
             } else {
                 write("{\"type\":\"MOVE\",\"direction\":\"UP\"}");

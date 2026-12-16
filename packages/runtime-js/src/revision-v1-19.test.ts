@@ -19,6 +19,7 @@ const strategyInput = {
   enemySoldiers: [],
   strategyMemory: null,
   initialInitiativePlayerId: "player:bottom",
+  startingSide: "bottom",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "player:top",
   hasRoundInitiative: false,
@@ -45,6 +46,7 @@ const soldierBrainInput = {
   cycleIndex: 2,
   maxCycles: 12,
   soldierMemory: null,
+  startingSide: "bottom",
   hasAdvancedThisActivation: true,
 } as const
 
@@ -59,6 +61,7 @@ export default {
     return {
       activationOrders: [],
       strategyMemory: {
+        startingSide: input.startingSide,
         initialInitiativePlayerId: input.initialInitiativePlayerId,
         hasInitialInitiative: input.hasInitialInitiative,
         roundInitiativePlayerId: input.roundInitiativePlayerId,
@@ -70,6 +73,7 @@ export default {
     return {
       action: { type: "TURN_TO_STONE" },
       soldierMemory: {
+        startingSide: input.startingSide,
         hasAdvancedThisActivation: input.hasAdvancedThisActivation,
       },
     }
@@ -107,6 +111,7 @@ describe("TypeScript v1.19 observation transport", () => {
       kind: "success",
       value: {
         strategyMemory: {
+          startingSide: "bottom",
           initialInitiativePlayerId: "player:bottom",
           hasInitialInitiative: true,
           roundInitiativePlayerId: "player:top",
@@ -139,12 +144,13 @@ describe("TypeScript v1.19 observation transport", () => {
     expect(brain).toMatchObject({
       kind: "success",
       value: {
-        soldierMemory: { hasAdvancedThisActivation: true },
+        soldierMemory: { startingSide: "bottom", hasAdvancedThisActivation: true },
       },
     })
   })
 
   it.each([
+    ["invalid side", (input: typeof strategyInput) => ({ ...input, startingSide: "Blue" })],
     ["missing", ({ hasInitialInitiative: _removed, ...rest }: typeof strategyInput) => rest],
     ["extra", (value: typeof strategyInput) => ({ ...value, initiativeFromParity: true })],
     ["contradictory", (value: typeof strategyInput) => ({ ...value, hasRoundInitiative: true })],

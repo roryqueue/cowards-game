@@ -45,20 +45,16 @@ import { orbitSource } from "./orbit.js"
 import { viceSource } from "./vice.js"
 import { havenSource } from "./haven.js"
 
-// Both policies are stateless. Each sets a distinct objective shape.
-// Remember the opening side after the Soldiers leave their starting row.
+// Both callbacks can choose the same policy without a memory or order flag.
 const sideSwitchSource = `
 const pincer = (() => {${pincerSource.replace("export default", "return")}})()
 const harrier = (() => {${harrierSource.replace("export default", "return")}})()
 export default {
   selectActivations(input) {
-    const bottom = input.strategyMemory?.bottom ??
-      (input.mySoldiers[0].position.y === input.board.bounds.maxY)
-    const {activationOrders} = (bottom ? pincer : harrier).selectActivations(input)
-    return {activationOrders,strategyMemory:{bottom}}
+    return (input.startingSide === "bottom" ? pincer : harrier).selectActivations(input)
   },
   soldierBrain(input) {
-    return (input.objective.post ? pincer : harrier).soldierBrain(input)
+    return (input.startingSide === "bottom" ? pincer : harrier).soldierBrain(input)
   }
 }`
 

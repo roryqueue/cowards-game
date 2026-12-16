@@ -76,7 +76,7 @@ describe("fresh factory calibration preparation", () => {
     slots.S01 = tactical.artifactRoot
     // Static legal-input training fixture only; no search, guest or Match runs.
     const soldier = { id: "s", ownerPlayerId: "bottom", status: "ACTIVE", position: { x: 2, y: 11 }, facing: "UP", lastSuccessfulMoveDirection: null }
-    const student = distillLegalStudent([{ kind: "activation", target: "press", input: { phaseNumber: 1, roundNumber: 1, activationCount: 2, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers: [soldier], terrainStones: [] }, mySoldiers: [soldier], enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true } }])
+    const student = distillLegalStudent([{ kind: "activation", target: "press", input: { phaseNumber: 1, roundNumber: 1, activationCount: 2, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers: [soldier], terrainStones: [] }, mySoldiers: [soldier], enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", startingSide: "bottom" as const, hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true } }])
     const teacher = await ingestNamedFactoryPacket({ producerIdentity: "emitTeacherFactoryPacket", origin: "teacher-oracle", evidenceClass: "real_producer", producerInput: { student, request: request("teacher") } }, repository)
     if (teacher.disposition !== "accepted") throw new Error("teacher")
     slots.S03 = teacher.artifactRoot

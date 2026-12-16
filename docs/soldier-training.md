@@ -37,6 +37,8 @@ Use `"cautious"` for the defensive example. The module also exports `soldierTrai
 
 ## How Soldiers choose
 
+Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+
 The Commander uses the full board to choose Soldiers. Cautious favors exposed troops far from contact and sends them toward the middle. Reckless selects nearby pursuers and targets an enemy’s last known square. Both prioritize the rim in Round 4. Each Soldier uses its refreshed 5×5 view, self, objective, Activation state and SoldierMemory.
 
 1. Exclude WALL, STONE, an immediate reversal, head-on and same-facing collisions, and visibly blocked Pushes. Side contact can be useful even with an ally. The Soldier looks at the landing, too.

@@ -27,6 +27,7 @@ const validStrategyInput = (): StrategyInputV119 => {
     roundNumber: 2,
     activationCount: 1,
     initialInitiativePlayerId: playerA,
+    startingSide: "bottom",
     hasInitialInitiative: true,
     roundInitiativePlayerId: playerB,
     hasRoundInitiative: false,
@@ -165,6 +166,7 @@ describe("strategy observation ABI v1.19", () => {
       cycleIndex: 1,
       maxCycles: 12 as const,
       soldierMemory: null,
+      startingSide: "bottom",
       hasAdvancedThisActivation: true,
     }
 

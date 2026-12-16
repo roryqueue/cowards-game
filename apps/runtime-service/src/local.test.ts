@@ -265,6 +265,67 @@ def soldier_brain(data):
     },
     90000,
   )
+  it.runIf(docker)(
+    "replays the same side-aware Strategy from null memory on both sides",
+    () => {
+      const program = `export default {
+        selectActivations(input) {
+          const opening = input.phaseNumber === 1 && input.roundNumber === 1
+          if (input.strategyMemory !== (opening ? null : false)) throw new Error("memory")
+          const first = input.mySoldiers.find(s => s.status === "ACTIVE")
+          return {
+            activationOrders: [{ soldierId: first.id, objective: input.startingSide }],
+            strategyMemory: false
+          }
+        },
+        soldierBrain(input) {
+          if (input.objective !== undefined && input.objective !== input.startingSide) throw new Error("side")
+          if (input.soldierMemory !== (input.cycleIndex === 0 ? null : 0)) throw new Error("memory")
+          const direction = input.startingSide === "bottom" ? "UP" : "DOWN"
+          const action = input.soldierMemory === null ? { type: "MOVE", direction } : { type: "TURN_TO_STONE" }
+          return { action, soldierMemory: 0 }
+        }
+      }`
+      const strategies = {
+        bottom: buildStrategyRevision({ source: program, strategyId: "local" }),
+        top: buildStrategyRevision({ source: program, strategyId: "cautious" }),
+      }
+      const checked = verifyPractice(
+        admitPractice({
+          ...request,
+          strategies,
+          match: {
+            ...match,
+            bottomStrategyRevisionId: strategies.bottom.id,
+            topStrategyRevisionId: strategies.top.id,
+          },
+        }),
+      )
+      const run = () =>
+        projectPublicChronicle(executePractice(checked).chronicle)
+      const visible = run()
+      expect(visible.events.some((e) => e.type === "RUNTIME_VIOLATION")).toBe(
+        false,
+      )
+      for (const [owner, direction] of [
+        [match.bottomPlayerId, "UP"],
+        [match.topPlayerId, "DOWN"],
+      ]) {
+        expect(
+          visible.events.find(
+            (e) =>
+              e.type === "ACTION_EMITTED" && e.context.actingPlayerId === owner,
+          )?.payload,
+        ).toMatchObject({ action: { type: "MOVE", direction } })
+      }
+      expect(JSON.stringify(visible)).not.toMatch(
+        /startingSide|strategyMemory|soldierMemory|objectivePayload|selectActivations/,
+      )
+      expect(run()).toEqual(visible)
+    },
+    90000,
+  )
+
   it("rejects unsupported local capacity", () => {
     vi.stubEnv("COWARDS_LOCAL_MATCH_SLOTS", "3")
     expect(createPracticeServer).toThrow("COWARDS_LOCAL_MATCH_SLOTS")

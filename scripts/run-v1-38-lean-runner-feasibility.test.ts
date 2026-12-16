@@ -218,7 +218,7 @@ describe("bounded lean runner", () => {
     expect(relativeOnlyCells).toHaveLength(25)
     expect(() => SoldierBrainInputSchema.parse({
       self: bottom, awarenessGrid: { cells: relativeOnlyCells }, cycleIndex: 0, maxCycles: 12,
-      hasAdvancedThisActivation: false, soldierMemory: {},
+      startingSide: "bottom" as const, hasAdvancedThisActivation: false, soldierMemory: null,
       objective: { preferred: "UP", safeDirs: ["UP", "LEFT", "RIGHT"], contractionSoon: false },
     })).toThrow()
 

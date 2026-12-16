@@ -22,6 +22,7 @@ const strategyInput = {
   enemySoldiers: [],
   strategyMemory: null,
   initialInitiativePlayerId: "player:bottom",
+  startingSide: "bottom",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "player:top",
   hasRoundInitiative: false,
@@ -48,6 +49,7 @@ const brainInput = {
   cycleIndex: 2,
   maxCycles: 12,
   soldierMemory: null,
+  startingSide: "bottom",
   hasAdvancedThisActivation: true,
 } as const
 
@@ -56,6 +58,7 @@ def select_activations(input):
     return {
         "activationOrders": [],
         "strategyMemory": {
+            "startingSide": input["startingSide"],
             "initialInitiativePlayerId": input["initialInitiativePlayerId"],
             "hasInitialInitiative": input["hasInitialInitiative"],
             "roundInitiativePlayerId": input["roundInitiativePlayerId"],
@@ -67,6 +70,7 @@ def soldier_brain(input):
     return {
         "action": {"type": "TURN_TO_STONE"},
         "soldierMemory": {
+            "startingSide": input["startingSide"],
             "hasAdvancedThisActivation": input["hasAdvancedThisActivation"],
         },
     }
@@ -126,6 +130,7 @@ describe("Python v1.19 observation transport", () => {
       invoke("selectActivations", strategyInput as unknown as JsonValue),
     ).toMatchObject({
       strategyMemory: {
+        startingSide: "bottom",
         initialInitiativePlayerId: "player:bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "player:top",
@@ -136,7 +141,7 @@ describe("Python v1.19 observation transport", () => {
     expect(
       invoke("soldierBrain", brainInput as unknown as JsonValue),
     ).toMatchObject({
-      soldierMemory: { hasAdvancedThisActivation: true },
+      soldierMemory: { startingSide: "bottom", hasAdvancedThisActivation: true },
     })
   })
 })

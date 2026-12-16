@@ -40,6 +40,12 @@ test("start delivers the memory contract in every author format", async (t) => {
       packet.brief,
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
     )
+    assert.match(packet.brief, /startingSide/)
+    assert.match(packet.interface, /type PlayerSide = "bottom" \| "top"/)
+    assert.equal(
+      packet.interface.match(/readonly startingSide: PlayerSide/g)?.length,
+      2,
+    )
     assert.match(packet.brief, /phaseNumber === 1 && roundNumber === 1/)
     assert.match(
       packet.interface,

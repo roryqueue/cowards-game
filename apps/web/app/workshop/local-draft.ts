@@ -8,7 +8,7 @@ import {
 import type { WorkshopTemplateSummary } from "./types.js"
 
 export const memoryGuide =
-  "Each Match starts with null StrategyMemory per player (32 KiB) and null SoldierMemory per Soldier (2 KiB). Each valid return replaces that private JSON value. Both persist across Rounds and Phases, and each Soldier remembers across Cycles and Activations. Return null to clear or when unused. To detect the opening Round, use phaseNumber === 1 && roundNumber === 1."
+  "Both callbacks receive read-only input.startingSide. The bottom side starts facing UP and the top side faces DOWN. Your side stays fixed regardless of position, facing or initiative and uses no memory or order space. Each Match starts with null StrategyMemory per player (32 KiB) and null SoldierMemory per Soldier (2 KiB). Each valid return replaces that private JSON value. Both persist across Rounds and Phases, and each Soldier remembers across Cycles and Activations. Return null to clear or when unused. Null means empty memory and can recur in any Round or Activation. To detect the opening Round, use phaseNumber === 1 && roundNumber === 1."
 
 export type DraftSettings = {
   orderContract: LocalOrderContract

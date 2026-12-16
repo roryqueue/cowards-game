@@ -9,7 +9,7 @@ import { recordCurrentChronicleTestSupport as recordChronicleFromExecution } fro
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
   STRATEGY_RUNTIME_ABI_VERSION,
-  StrategyInputSchema,
+  StrategyInputV119Schema,
 } from "@cowards/spec"
 import { buildStrategyRevision } from "./revision.js"
 import { createNestedMatchShapeRuntimeFromRevisionTestSupport } from "./executor.js"
@@ -19,7 +19,7 @@ const integrationArena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
 )!
 
 const selectedStrategyInput = (input: unknown) => ({
-  ...StrategyInputSchema.parse(input),
+  ...StrategyInputV119Schema.parse(input),
   initialInitiativePlayerId: "bottom",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "bottom",
@@ -122,6 +122,7 @@ describe("runtime-js engine and Chronicle integration", () => {
         roundNumber: 1,
         activationCount: 1,
         initialInitiativePlayerId: "bottom",
+        startingSide: "bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "bottom",
         hasRoundInitiative: true,

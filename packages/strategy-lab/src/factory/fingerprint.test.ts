@@ -67,7 +67,7 @@ const supervision = async (admission: FactoryAdmission, bindings?: { attemptRoot
       phaseNumber: 1, roundNumber: 1, activationCount: 1,
       board: { bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1 }, soldiers: [], terrainStones: [] },
       mySoldiers: [], enemySoldiers: [], strategyMemory: { private: "strip-me" },
-      initialInitiativePlayerId: "candidate", hasInitialInitiative: true, roundInitiativePlayerId: "candidate", hasRoundInitiative: true,
+      initialInitiativePlayerId: "candidate", startingSide: "bottom" as const, hasInitialInitiative: true, roundInitiativePlayerId: "candidate", hasRoundInitiative: true,
     },
   }
   const evidence = await providers.candidate!.invoke(request as never, providers.candidate!.identity)
@@ -93,7 +93,7 @@ const verifiedSupervision = async (admission: FactoryAdmission, seed: string) =>
     match: { matchId: `match-${seed}`, seed, arenaVariant: CANONICAL_ARENA_CATALOG_V1_37.arenas[0]!, bottomPlayerId: "candidate", topPlayerId: "opponent", bottomStrategyRevisionId: "candidate", topStrategyRevisionId: "opponent", initialInitiativePlayerId: "candidate", maxPhases: 1 },
     providers: { candidate: providerFor(admission), opponent },
   }, async ({ providers }) => {
-    const request = { kind: "selectActivations", requestId: `factory:${seed}`, semanticTupleId: "tuple", input: { phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1 }, soldiers: [], terrainStones: [] }, mySoldiers: [], enemySoldiers: [], strategyMemory: null, initialInitiativePlayerId: "candidate", hasInitialInitiative: true, roundInitiativePlayerId: "candidate", hasRoundInitiative: true } }
+    const request = { kind: "selectActivations", requestId: `factory:${seed}`, semanticTupleId: "tuple", input: { phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1 }, soldiers: [], terrainStones: [] }, mySoldiers: [], enemySoldiers: [], strategyMemory: null, initialInitiativePlayerId: "candidate", startingSide: "bottom" as const, hasInitialInitiative: true, roundInitiativePlayerId: "candidate", hasRoundInitiative: true } }
     const evidence = await providers.candidate!.invoke(request as never, providers.candidate!.identity)
     return { kind: "completed", privacy: "private_offline", result: { state: {}, events: [] }, transitions: [], accounting: [evidence] } as never
   })

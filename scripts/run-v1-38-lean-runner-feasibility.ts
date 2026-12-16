@@ -469,10 +469,10 @@ export const buildLeanContainerPreflightProbeInput = (method: LeanContainerPrefl
   if (method === "selectActivations") {
     return StrategyInputSchema.parse({
       phaseNumber: 1, roundNumber: 1, activationCount: 1,
-      initialInitiativePlayerId: "player:bottom", hasInitialInitiative: true,
+      initialInitiativePlayerId: "player:bottom", startingSide: "bottom" as const, hasInitialInitiative: true,
       roundInitiativePlayerId: "player:bottom", hasRoundInitiative: true,
       board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers: [bottom, top], terrainStones: [] },
-      mySoldiers: [bottom], enemySoldiers: [top], strategyMemory: {},
+      mySoldiers: [bottom], enemySoldiers: [top], strategyMemory: null,
     })
   }
   const cells = []
@@ -485,7 +485,7 @@ export const buildLeanContainerPreflightProbeInput = (method: LeanContainerPrefl
   })
   return SoldierBrainInputSchema.parse({
     self: bottom, awarenessGrid: { cells }, cycleIndex: 0, maxCycles: 12,
-    hasAdvancedThisActivation: false, soldierMemory: {},
+    startingSide: "bottom" as const, hasAdvancedThisActivation: false, soldierMemory: null,
     objective: { preferred: "UP", safeDirs: ["UP", "LEFT", "RIGHT"], contractionSoon: false },
   })
 }

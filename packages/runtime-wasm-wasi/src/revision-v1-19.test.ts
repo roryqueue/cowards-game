@@ -26,6 +26,7 @@ const strategyInput = {
   enemySoldiers: [],
   strategyMemory: null,
   initialInitiativePlayerId: "player:bottom",
+  startingSide: "bottom",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "player:top",
   hasRoundInitiative: false,
@@ -52,6 +53,7 @@ const brainInput = {
   cycleIndex: 2,
   maxCycles: 12,
   soldierMemory: null,
+  startingSide: "bottom",
   hasAdvancedThisActivation: true,
 } as const
 
@@ -61,10 +63,10 @@ fn main() {
     let mut input = String::new();
     let _ = io::stdin().read_to_string(&mut input);
     if input.contains("\\\"methodName\\\":\\\"soldierBrain\\\"") {
-        let observed = input.contains("\\\"hasAdvancedThisActivation\\\":true");
+        let observed = input.contains("\\\"startingSide\\\":\\\"bottom\\\"") && input.contains("\\\"hasAdvancedThisActivation\\\":true");
         println!(r#"{{"ok":true,"abiVersion":"${STRATEGY_RUNTIME_ABI_VERSION}","value":{{"action":{{"type":"TURN_TO_STONE"}},"soldierMemory":{{"lane":"rust","observed":{}}}}}}}"#, observed);
     } else {
-        let observed = input.contains("\\\"initialInitiativePlayerId\\\":\\\"player:bottom\\\"")
+        let observed = input.contains("\\\"startingSide\\\":\\\"bottom\\\"") && input.contains("\\\"initialInitiativePlayerId\\\":\\\"player:bottom\\\"")
             && input.contains("\\\"hasInitialInitiative\\\":true")
             && input.contains("\\\"roundInitiativePlayerId\\\":\\\"player:top\\\"")
             && input.contains("\\\"hasRoundInitiative\\\":false");
@@ -101,10 +103,10 @@ export fn _start() void {
     _ = fd_read(0, &iov, 1, &nread);
     const input = input_buf[0..nread];
     if (contains(input, "\\\"methodName\\\":\\\"soldierBrain\\\"")) {
-        const observed = contains(input, "\\\"hasAdvancedThisActivation\\\":true");
+        const observed = contains(input, "\\\"startingSide\\\":\\\"bottom\\\"") and contains(input, "\\\"hasAdvancedThisActivation\\\":true");
         if (observed) writeAll("{\\"ok\\":true,\\"abiVersion\\":\\"${STRATEGY_RUNTIME_ABI_VERSION}\\",\\"value\\":{\\"action\\":{\\"type\\":\\"TURN_TO_STONE\\"},\\"soldierMemory\\":{\\"lane\\":\\"zig\\",\\"observed\\":true}}}\\n") else writeAll("{\\"ok\\":true,\\"abiVersion\\":\\"${STRATEGY_RUNTIME_ABI_VERSION}\\",\\"value\\":{\\"action\\":{\\"type\\":\\"TURN_TO_STONE\\"},\\"soldierMemory\\":{\\"lane\\":\\"zig\\",\\"observed\\":false}}}\\n");
     } else {
-        const observed = contains(input, "\\\"initialInitiativePlayerId\\\":\\\"player:bottom\\\"") and contains(input, "\\\"hasInitialInitiative\\\":true") and contains(input, "\\\"roundInitiativePlayerId\\\":\\\"player:top\\\"") and contains(input, "\\\"hasRoundInitiative\\\":false");
+        const observed = contains(input, "\\\"startingSide\\\":\\\"bottom\\\"") and contains(input, "\\\"initialInitiativePlayerId\\\":\\\"player:bottom\\\"") and contains(input, "\\\"hasInitialInitiative\\\":true") and contains(input, "\\\"roundInitiativePlayerId\\\":\\\"player:top\\\"") and contains(input, "\\\"hasRoundInitiative\\\":false");
         if (observed) writeAll("{\\"ok\\":true,\\"abiVersion\\":\\"${STRATEGY_RUNTIME_ABI_VERSION}\\",\\"value\\":{\\"activationOrders\\":[],\\"strategyMemory\\":{\\"lane\\":\\"zig\\",\\"observed\\":true}}}\\n") else writeAll("{\\"ok\\":true,\\"abiVersion\\":\\"${STRATEGY_RUNTIME_ABI_VERSION}\\",\\"value\\":{\\"activationOrders\\":[],\\"strategyMemory\\":{\\"lane\\":\\"zig\\",\\"observed\\":false}}}\\n");
     }
 }

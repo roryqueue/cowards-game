@@ -856,6 +856,7 @@ describe("Workshop service contracts", () => {
         String(STRATEGY_RUNTIME_ABI_VERSION) === "strategy-runtime-abi-v1.19"
           ? ({
               ...activationInputV117,
+              startingSide: "bottom",
               initialInitiativePlayerId: "player:workshop-local",
               hasInitialInitiative: true,
               roundInitiativePlayerId: "player:workshop-local",

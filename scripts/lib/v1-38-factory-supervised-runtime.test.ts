@@ -102,7 +102,7 @@ describe("private IPC diagnostics injected factory", () => {
   // This unit checks private failure plumbing, not the mission corpus. Keep
   // its valid snapshot local so the strict script gate has no new planner seam.
   const diagnosticSoldiers = [{ id: "diagnostic-soldier", ownerPlayerId: "bottom", status: "ACTIVE", position: { x: 2, y: 11 }, facing: "UP", lastSuccessfulMoveDirection: null }]
-  const diagnosticInput = StrategyInputV119Schema.parse({ phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers: diagnosticSoldiers, terrainStones: [] }, mySoldiers: diagnosticSoldiers, enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true })
+  const diagnosticInput = StrategyInputV119Schema.parse({ phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers: diagnosticSoldiers, terrainStones: [] }, mySoldiers: diagnosticSoldiers, enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", startingSide: "bottom" as const, hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true })
   const injected = async (fault = true) => {
     const actual = await vi.importActual<typeof import("./v1-38-planner-supervised-runtime.js")>("./v1-38-planner-supervised-runtime.js")
     const { admission } = admitted(); let exists = false, calls = 0
@@ -228,7 +228,7 @@ describe("prospective lifetime issued factory authority", () => {
     const wrapper = wrapLeagueProbeProvider(runtime, undefined, { minX: 0, maxX: 11 }, async () => { now = 600000 })
     now = 599999
     const soldiers = [{ id: "lifetime-soldier", ownerPlayerId: "bottom", status: "ACTIVE", position: { x: 2, y: 11 }, facing: "UP", lastSuccessfulMoveDirection: null }]
-    const input = StrategyInputV119Schema.parse({ phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers, terrainStones: [] }, mySoldiers: soldiers, enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true })
+    const input = StrategyInputV119Schema.parse({ phaseNumber: 1, roundNumber: 1, activationCount: 1, board: { bounds: { minX: 0, maxX: 11, minY: 0, maxY: 11 }, soldiers, terrainStones: [] }, mySoldiers: soldiers, enemySoldiers: [], strategyMemory: {}, initialInitiativePlayerId: "bottom", startingSide: "bottom" as const, hasInitialInitiative: true, roundInitiativePlayerId: "bottom", hasRoundInitiative: true })
     await wrapper.invoke({ kind: "selectActivations", requestId: "unit", input } as never, runtime.identity)
     await expect(wrapper.invoke({ kind: "selectActivations", requestId: "next", input } as never, runtime.identity)).rejects.toThrow("LIFETIME_EXHAUSTED")
     expect(calls).toBe(1); expect(close).toHaveBeenCalledOnce()

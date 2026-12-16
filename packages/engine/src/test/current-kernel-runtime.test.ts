@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  SoldierBrainInputSchema,
+  SoldierBrainInputV119Schema,
   type StrategyInput,
 } from "@cowards/spec"
 import type { StrategyRuntime } from "../types.js"
@@ -31,7 +31,7 @@ const fixtureAwarenessCells = (x: number, y: number) =>
   })
 
 const soldierBrainInput = {
-  ...SoldierBrainInputSchema.parse({
+  ...SoldierBrainInputV119Schema.parse({
     self: {
       id: "soldier:historical-timeout",
       ownerPlayerId: "bottom",
@@ -43,6 +43,7 @@ const soldierBrainInput = {
     awarenessGrid: { cells: fixtureAwarenessCells(1, 1) },
     cycleIndex: 0,
     maxCycles: 12,
+    startingSide: "bottom",
     hasAdvancedThisActivation: false,
     soldierMemory: {},
   }),

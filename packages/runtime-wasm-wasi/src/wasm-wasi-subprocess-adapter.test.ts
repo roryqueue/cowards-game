@@ -12,9 +12,9 @@ import {
   createRuntimeAbiV117ExecutionLedger,
   createRuntimeInvocationBudgetV117,
   serializeRuntimeInvocationResponseV117,
-  SoldierBrainInputSchema,
+  SoldierBrainInputV119Schema,
   STRATEGY_RUNTIME_ABI_VERSION,
-  StrategyInputSchema,
+  StrategyInputV119Schema,
   STRATEGY_WASM_ARTIFACT_BYTES,
   verifyRuntimeInvocationResponseV117,
   type AuthenticatedRuntimeInvocationRequestV117,
@@ -58,7 +58,7 @@ const fixtureAwarenessCells = (x: number, y: number) =>
   })
 
 const selectedStrategyInput = (input: unknown) => ({
-  ...StrategyInputSchema.parse(input),
+  ...StrategyInputV119Schema.parse(input),
   initialInitiativePlayerId: "player:1",
   hasInitialInitiative: true,
   roundInitiativePlayerId: "player:1",
@@ -66,7 +66,7 @@ const selectedStrategyInput = (input: unknown) => ({
 })
 
 const selectedSoldierBrainInput = (input: unknown) => ({
-  ...SoldierBrainInputSchema.parse(input),
+  ...SoldierBrainInputV119Schema.parse(input),
   objective: null,
   hasAdvancedThisActivation: false,
 })
@@ -209,6 +209,7 @@ const candidateRequest = (
         value: {
           awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
           cycleIndex: 0,
+          startingSide: "bottom",
           hasAdvancedThisActivation: false,
           maxCycles: 12,
           self: {
@@ -1635,6 +1636,7 @@ describe("WASM/WASI runtime alpha", () => {
           roundNumber: 1,
           activationCount: 1,
           initialInitiativePlayerId: "player:1",
+          startingSide: "bottom",
           hasInitialInitiative: true,
           roundInitiativePlayerId: "player:1",
           hasRoundInitiative: true,
@@ -1676,6 +1678,7 @@ describe("WASM/WASI runtime alpha", () => {
           awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
           cycleIndex: 0,
           maxCycles: 12,
+          startingSide: "bottom",
           hasAdvancedThisActivation: false,
           soldierMemory: null,
         }),
@@ -1714,6 +1717,7 @@ describe("WASM/WASI runtime alpha", () => {
             roundNumber: 1,
             activationCount: 1,
             initialInitiativePlayerId: "player:1",
+            startingSide: "bottom",
             hasInitialInitiative: true,
             roundInitiativePlayerId: "player:1",
             hasRoundInitiative: true,
@@ -1767,6 +1771,7 @@ describe("WASM/WASI runtime alpha", () => {
           awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
           cycleIndex: 0,
           maxCycles: 12,
+          startingSide: "bottom",
           hasAdvancedThisActivation: false,
           soldierMemory: null,
         }),
@@ -1804,6 +1809,7 @@ describe("WASM/WASI runtime alpha", () => {
           awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
           cycleIndex: 0,
           maxCycles: 12,
+          startingSide: "bottom",
           hasAdvancedThisActivation: false,
           soldierMemory: null,
         }),

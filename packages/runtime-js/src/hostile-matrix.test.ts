@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest"
 import {
   RUNTIME_INVOCATION_V1_17_TEST_KEY_ID,
   STRATEGY_RUNTIME_ABI_VERSION,
-  SoldierBrainInputSchema,
-  StrategyInputSchema,
+  SoldierBrainInputV119Schema,
+  StrategyInputV119Schema,
   createSelectedRuntimeInvocationRequestV117,
   createRuntimeAbiV117ExecutionLedger,
   createRuntimeInvocationBudgetV117,
@@ -69,11 +69,12 @@ const awarenessCells = (): AwarenessCell[] => {
 }
 
 const strategyInput = {
-  ...StrategyInputSchema.parse({
+  ...StrategyInputV119Schema.parse({
     phaseNumber: 1,
     roundNumber: 1,
     activationCount: 1,
     initialInitiativePlayerId: "bottom",
+    startingSide: "bottom",
     hasInitialInitiative: true,
     roundInitiativePlayerId: "bottom",
     hasRoundInitiative: true,
@@ -93,11 +94,12 @@ const strategyInput = {
 }
 
 const soldierBrainInput = {
-  ...SoldierBrainInputSchema.parse({
+  ...SoldierBrainInputV119Schema.parse({
     self: bottomSoldier,
     awarenessGrid: { cells: awarenessCells() },
     cycleIndex: 0,
     maxCycles: 12,
+    startingSide: "bottom",
     hasAdvancedThisActivation: false,
     soldierMemory: {},
   }),

@@ -18,7 +18,7 @@ const deepFreeze = <T>(value: T): Readonly<T> => {
 }
 
 export const STRATEGY_OBSERVATION_ABI_V1_19 = deepFreeze({
-  schemaVersion: "strategy-observation-abi-v1.19-contract-v1",
+  schemaVersion: "strategy-observation-abi-v1.19-contract-v2",
   runtimeAbiVersion: "strategy-runtime-abi-v1.19",
   lifecycle: {
     status: "candidate",
@@ -26,6 +26,7 @@ export const STRATEGY_OBSERVATION_ABI_V1_19 = deepFreeze({
     activationOwner: "Phase-260-Plan-14",
   },
   ownership: {
+    startingSide: "player.side",
     initiative: "canonical-match-kernel",
     hasAdvancedThisActivation: "activation-slot-scheduler-state",
     transport: "runtime-service-and-language-adapters-only",

@@ -10,6 +10,7 @@ import type {
   MatchId,
   MatchOutcome,
   PlayerId,
+  PlayerSide,
   Position,
   RuntimeViolation,
   Soldier,
@@ -27,7 +28,7 @@ import type {
   KernelSoldierBrainRequest,
 } from "./kernel/types.js"
 
-export type PlayerSide = "bottom" | "top"
+export type { PlayerSide }
 export type MatchPhase = "ROUND" | "CONTRACTION" | "COMPLETE"
 export type RoundNumber = 1 | 2 | 3 | 4
 export type ActivationCount = 1 | 2 | 3 | 4

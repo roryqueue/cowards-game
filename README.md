@@ -1,6 +1,6 @@
 # Coward’s Game
 
-**v3.0.2 · [Match memory](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
+**v3.0.2 · [Strategy API clarity](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Both callbacks receive `startingSide` for the entire Match. Bottom starts facing UP and top faces DOWN. Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
 
 **[Official rules](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)** — Each team activates 1, 2, 3 then 4 distinct Soldiers over a Phase’s four Rounds, or all its ACTIVE Soldiers if fewer remain. The game fills missing orders by Soldier number with no objective.
 

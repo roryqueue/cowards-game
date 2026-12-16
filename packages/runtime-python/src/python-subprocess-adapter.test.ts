@@ -17,7 +17,7 @@ import {
 } from "./python-subprocess-adapter.js"
 import {
   RUNTIME_INVOCATION_V1_17_TEST_KEY_ID,
-  SoldierBrainInputSchema,
+  SoldierBrainInputV119Schema,
   STRATEGY_RUNTIME_ABI_VERSION,
   createAuthenticatedRuntimeInvocationRequestV117,
   createSelectedRuntimeInvocationRequestV117,
@@ -53,7 +53,7 @@ const fixtureAwarenessCells = (x: number, y: number) =>
   })
 
 const selectedSoldierBrainInput = (input: unknown) => ({
-  ...SoldierBrainInputSchema.parse(input),
+  ...SoldierBrainInputV119Schema.parse(input),
   objective: null,
   hasAdvancedThisActivation: false,
 })
@@ -1224,6 +1224,7 @@ describe("Python subprocess Strategy provider ABI", () => {
         roundNumber: 1,
         activationCount: 1,
         initialInitiativePlayerId: "player:bottom",
+        startingSide: "bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "player:bottom",
         hasRoundInitiative: true,
@@ -1332,6 +1333,7 @@ describe("Python subprocess Strategy provider ABI", () => {
         awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
         cycleIndex: 0,
         maxCycles: 12,
+        startingSide: "bottom",
         hasAdvancedThisActivation: false,
         soldierMemory: {},
       }),
@@ -1483,6 +1485,7 @@ describe("Python subprocess Strategy provider ABI", () => {
         awarenessGrid: { cells: fixtureAwarenessCells(0, 0) },
         cycleIndex: 0,
         maxCycles: 12,
+        startingSide: "bottom",
         hasAdvancedThisActivation: false,
         soldierMemory: {},
       }),

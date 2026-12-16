@@ -182,12 +182,14 @@ describe("Coward's Game spec contracts", () => {
       const historicalInput = {
         ...currentInput,
       } as Record<string, unknown>
+      delete historicalInput.startingSide
       delete historicalInput.initialInitiativePlayerId
       delete historicalInput.hasInitialInitiative
       delete historicalInput.roundInitiativePlayerId
       delete historicalInput.hasRoundInitiative
       const candidateInput = {
         ...historicalInput,
+        startingSide: "bottom",
         initialInitiativePlayerId: "player:bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "player:top",
@@ -218,10 +220,34 @@ describe("Coward's Game spec contracts", () => {
       )
     })
 
+    it.each([undefined, null, "Blue", "Orange", "left", "BOTTOM", 0, false])(
+      "rejects startingSide %j on both callbacks, including covered vision",
+      (startingSide) => {
+        expect(
+          publicSpec.StrategyInputSchema.safeParse({
+            ...fixtures.valid.standardStrategyInput,
+            startingSide,
+          }).success,
+        ).toBe(false)
+        for (const schema of [
+          publicSpec.SoldierBrainInputSchema,
+          publicSpec.CoveredSoldierBrainInputV1Schema,
+        ]) {
+          expect(
+            schema.safeParse({
+              ...fixtures.valid.standardSoldierBrainInput,
+              startingSide,
+            }).success,
+          ).toBe(false)
+        }
+      },
+    )
+
     it("projects the shared truthful fixtures through exact v1.17 and v1.19 schemas", () => {
       const historicalStrategyInput = {
         ...fixtures.valid.standardStrategyInput,
       } as Record<string, unknown>
+      delete historicalStrategyInput.startingSide
       delete historicalStrategyInput.initialInitiativePlayerId
       delete historicalStrategyInput.hasInitialInitiative
       delete historicalStrategyInput.roundInitiativePlayerId
@@ -229,6 +255,7 @@ describe("Coward's Game spec contracts", () => {
       const historicalSoldierBrainInput = {
         ...fixtures.valid.standardSoldierBrainInput,
       } as Record<string, unknown>
+      delete historicalSoldierBrainInput.startingSide
       delete historicalSoldierBrainInput.hasAdvancedThisActivation
 
       const historicalStrategy = publicSpec.StrategyInputV117Schema.parse(
@@ -249,6 +276,7 @@ describe("Coward's Game spec contracts", () => {
 
       const candidateStrategy = publicSpec.StrategyInputV119Schema.parse({
         ...historicalStrategy,
+        startingSide: "bottom",
         initialInitiativePlayerId: "bottom",
         hasInitialInitiative: true,
         roundInitiativePlayerId: "bottom",
@@ -257,6 +285,7 @@ describe("Coward's Game spec contracts", () => {
       const candidateSoldierBrain =
         publicSpec.SoldierBrainInputV119Schema.parse({
           ...historicalSoldierBrain,
+          startingSide: "bottom",
           hasAdvancedThisActivation: false,
         })
 
