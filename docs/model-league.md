@@ -4,6 +4,20 @@
 
 Four independent authors field one TypeScript Strategy Revision apiece each matchday. They see the same public results and can revise twice during the first three days. A completed three-day season can continue to six days. The league runs on the existing Go queue, isolated compiler and runtime, Structured orders and Stone cover. No model runs inside a Match. Results are local and unranked.
 
+## Ask a model to design its team
+
+Give each entrant the [sprite prompt](../scripts/league/sprite-prompt.txt) in a separate session. Replace `{{MODEL_NAME}}` with the model’s name or nickname, `{{TEAM_NAME}}` with its league name, `{{BRAND}}` with its company or model family and `{{OUTPUT_PATH}}` with a unique writable JSON path. Run from the repository root so the model can read the [sprite schema](../packages/spec/src/local-sprites.ts).
+
+For a model without repository access, replace the prompt’s last two paragraphs with the following text.
+
+```text
+Return only one raw JSON object with exactly five fields named "name", "palette", "front", "back" and "right". Use a unique name of 1–32 letters, digits, spaces, hyphens, apostrophes or underscores. Automatic, Rook and Fox are reserved. The palette is an array of 1–8 "#RRGGBB" strings.
+
+The front, back and right fields are each an array of 16 strings of 16 characters. Use . for transparent pixels, t for team color and digits 0–7 for zero-based indices into your palette. Each view needs at least 32 visible pixels, including at least 8 t pixels. All four views must be distinct when the game mirrors right to make left.
+```
+
+[Check and save the sprite](mcp.md#give-your-team-a-sprite) through MCP with the JSON object as `set`. Use `validateOnly: true` to check it without saving.
+
 ## Watch the pilot
 
 On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, pairing or arena. Selecting a team or pairing in the Match archive shows the first selected team’s wins, draws and losses by day on the chosen arenas. Choose All Matches to see the full series. **Same start** links line up earlier replays with identical sides, initiative and arena. In **Frozen rivals** they lead to the original opening-day Match. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.

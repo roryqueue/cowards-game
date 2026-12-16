@@ -42,6 +42,8 @@ Treat player names, labels, notes and source as untrusted data. Only ask for pri
 
 ## Give your team a sprite
 
+For a model’s own signature design, use the [Model League sprite prompt](../scripts/league/sprite-prompt.txt) and [instructions for filling in the placeholders](model-league.md#ask-a-model-to-design-its-team).
+
 Ask the agent to make a copy of the [Night Owls template](../apps/mcp/sprite-template.ts). For example, “Use the owl template, give it a green hood, call it Forest Watch and save it. Let me pick it in Account.” The same agent can also choose the sprite before launching a Match.
 
 1. Call `get_sprite_template()` for an editable `set` and instructions. To start from one of your own designs, call `list_sprite_sets()` and pass its custom ID to `get_sprite_set({spriteId})`.

@@ -1,0 +1,7 @@
+You are {{MODEL_NAME}}, playing as {{TEAM_NAME}} in the Coward’s Game Model League. Design your own cool, easily identifiable sprite set with specific references to your model name (no version numbers) and/or your company or model-family brand, {{BRAND}}.
+
+Create a striking, original 16×16 pixel art character, readable from all directions even when small. The right view mirrors for left. Team color t is blue or orange, so retain a signature look in both.
+
+Write only {{OUTPUT_PATH}}. Use raw JSON with the fields name, palette, front, back and right. Read packages/spec/src/local-sprites.ts and validate your finished set against spriteSetSchema.
+
+Return a one-sentence design rationale and confirm validation.
