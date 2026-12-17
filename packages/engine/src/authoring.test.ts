@@ -1,5 +1,6 @@
 import { expect, it } from "vitest"
 import {
+  parseAuthorResult,
   AuthorCommanderSchema,
   CoveredAuthorBrainSchema,
   CANONICAL_ARENA_CATALOG_V1_37,
@@ -146,4 +147,97 @@ it("keeps unmarked callbacks strict in a mixed Match", () => {
       .slice(0, 2)
       .map((i) => SoldierBrainInputV119Schema.safeParse(i).success),
   ).toEqual([false, true])
+})
+it("charges retained temporary memory against exactly 2048 UTF-8 bytes", () => {
+  const check = (s: unknown, prior: string | null, ...temp: unknown[]) =>
+    parseAuthorResult(
+      {
+        action: { type: "TURN", direction: "LEFT" },
+        soldierMemory: s,
+        ...(temp.length ? { activationMemory: temp[0] } : {}),
+      },
+      prior,
+    )
+  const full = "é".repeat(1023)
+  expect(check(full, null).success).toBe(true)
+  expect(check(full, "", null).success).toBe(true)
+  expect(check(full, "").success).toBe(false)
+  expect(check(full.slice(1), "").success).toBe(true)
+  expect(check(full.slice(1) + "a", null, "").success).toBe(false)
+  expect(check(0, null, Infinity).success).toBe(false)
+  for (const v of [false, 0, "", null])
+    expect(check(0, "old", v).data?.activationMemory).toEqual(v)
+})
+it("remembers a blocked MOVE despite displacement and isolates the successful pusher's memory", () => {
+  const calls: ReturnType<typeof CoveredAuthorBrainSchema.parse>[] = []
+  const run = runUnrankedMatchV119({
+    ...setup,
+    runtime: {
+      selectActivations(i) {
+        return {
+          ok: true,
+          value: {
+            activationOrders:
+              i.roundNumber === 1 ? [{ soldierId: i.mySoldiers[7]!.id }] : [],
+            strategyMemory: null,
+          },
+        }
+      },
+      runSoldierBrain(raw) {
+        const i = CoveredAuthorBrainSchema.parse(raw)
+        calls.push(i)
+        const test = i.roundNumber === 2 && i.self.ownerPlayerId === "a"
+        const first = i.self.id.endsWith("-1")
+        return {
+          ok: true,
+          value: {
+            action: !test
+              ? { type: "TURN_TO_STONE" }
+              : i.cycleIndex === 0
+                ? { type: "MOVE", direction: first ? "RIGHT" : "LEFT" }
+                : { type: "TURN", direction: "UP" },
+            soldierMemory: i.cycleIndex,
+            ...(i.cycleIndex === 0
+              ? { activationMemory: first ? false : 0 }
+              : i.cycleIndex === 2
+                ? { activationMemory: null }
+                : {}),
+          },
+        }
+      },
+    },
+  })
+  expect(run.kind).toBe("completed")
+  const round = calls.filter(
+    (i) => i.roundNumber === 2 && i.self.ownerPlayerId === "a",
+  )
+  expect(round[2]).toMatchObject({
+    lastAction: {
+      action: { type: "MOVE", direction: "RIGHT" },
+      result: "BLOCKED",
+    },
+    activationMemory: false,
+    self: { position: { x: 1 }, lastSuccessfulMoveDirection: null },
+    hasAdvancedThisActivation: false,
+  })
+  expect(round[3]).toMatchObject({
+    lastAction: {
+      action: { type: "MOVE", direction: "LEFT" },
+      result: "PUSHED",
+    },
+    activationMemory: 0,
+    self: { position: { x: 2 }, lastSuccessfulMoveDirection: "LEFT" },
+    hasAdvancedThisActivation: true,
+  })
+  expect(round.slice(4, 8).map((i) => i.activationMemory)).toEqual([
+    false,
+    0,
+    null,
+    null,
+  ])
+  expect(calls.some((i) => i.roundNumber === 3 && i.soldierMemory === 11)).toBe(
+    true,
+  )
+  for (const c of calls.filter((i) => i.cycleIndex === 0))
+    expect(c).toMatchObject({ activationMemory: null, lastAction: null })
 })

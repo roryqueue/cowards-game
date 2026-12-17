@@ -43,6 +43,12 @@ With `author-v1`, the Commander receives ACTIVE counts `activeSoldiers` and `act
 
 Every Soldier receives `phaseNumber`, `roundNumber`, inclusive `boardBounds` in program coordinates, `cyclesRemaining` including this Cycle (12 through 1) and `contractsAfterRound` (Round 4). Elimination or Match end can cut this short. Automatic fills get the same clock without an objective. You can use the signal for tactics.
 
+### Own result and temporary memory
+
+`lastAction` starts at null in each Activation. On later calls it gives your own attempted `action` and its immediate `result` in your frame. A MOVE reports `BLOCKED`, `ADVANCED` or `PUSHED` (you Advanced with a successful Push). TURN reports `TURNED`. No identities, blocker details or later events are included. Another Soldier can displace you without changing this result, your successful move history or your Advance credit.
+
+`activationMemory` also starts at null. Omit it on return to keep it, return any JSON value to replace it, or return null to clear it. It belongs to this Soldier until the slot closes. The UTF-8 JSON sizes of SoldierMemory and non-null activationMemory together may use 2,048 bytes. SoldierMemory remains required and has all 2,048 bytes when temporary memory is empty. Invalid returns write neither value. StrategyMemory keeps its separate 32 KiB.
+
 ## Round selection and orders
 
 The [selection rule](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to both order formats. At Round start each Commander sees the full board. Each team must activate exactly as many distinct Soldiers as the Round requires, or all of its ACTIVE Soldiers if fewer remain. Quotas are 1, 2, 3 and 4 in successive Rounds of each Phase. Count ACTIVE Soldiers before any Actions, including Soldiers with no legal Advance. STONE and FALLEN Soldiers never count.

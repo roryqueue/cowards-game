@@ -392,6 +392,17 @@ export function ActivationPanel({
               {view.clock.contractsAfterRound && " · contraction due"}
             </div>
           )}
+          {view?.lastAction && (
+            <div>
+              Previous Action · {view.lastAction.action.type}{" "}
+              {"direction" in view.lastAction.action &&
+                view.lastAction.action.direction}{" "}
+              · {view.lastAction.result}
+            </div>
+          )}
+          {view?.activationMemory && (
+            <Memory label="Activation memory" values={view.activationMemory} />
+          )}
           {view?.soldierMemory && (
             <Memory label="SoldierMemory" values={view.soldierMemory} />
           )}

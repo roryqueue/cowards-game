@@ -29,6 +29,8 @@ import {
   revisionCallbacks,
   revisionVisibility,
   CoveredRuntimeRequestV1Schema,
+  parseAuthorResult,
+  type JsonValue,
   SoldierBrainResultSchema,
   type CallbackVersion,
   AuthorCommanderSchema,
@@ -330,7 +332,13 @@ function practiceRuntime(
     runSoldierBrain(input) {
       const result = call("soldierBrain", input)
       if (!result.ok) return result
-      const parsed = SoldierBrainResultSchema.safeParse(result.value)
+      const parsed = author
+        ? parseAuthorResult(
+            result.value,
+            (input as unknown as { activationMemory: JsonValue })
+              .activationMemory,
+          )
+        : SoldierBrainResultSchema.safeParse(result.value)
       return parsed.success
         ? { ok: true, value: parsed.data }
         : invalid(parsed.error.issues)

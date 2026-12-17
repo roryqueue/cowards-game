@@ -59,6 +59,7 @@ function fixture(
   const matchId =
     "match:match-set:workshop:practice:" +
     (training ? "duel-v1:" + uuid + ":" + ordinal : uuid + ":0")
+  const modern = relative.replace("relative-v1:", "author-v1:relative-v1:")
   const execution = runUnrankedMatchV119({
     matchId,
     seed,
@@ -68,13 +69,20 @@ function fixture(
     ),
     bottomPlayerId: player(bottomPlayerId),
     topPlayerId: player(topPlayerId),
-    bottomStrategyRevisionId: variant === "relative" ? relative : revision,
-    topStrategyRevisionId:
-      variant === "relative"
-        ? relative
-        : variant === "opponent"
-          ? revision.replace(/a{64}/, "b".repeat(64))
+    bottomStrategyRevisionId:
+      variant === "author"
+        ? modern
+        : variant === "relative"
+          ? relative
           : revision,
+    topStrategyRevisionId:
+      variant === "author"
+        ? modern
+        : variant === "relative"
+          ? relative
+          : variant === "opponent"
+            ? revision.replace(/a{64}/, "b".repeat(64))
+            : revision,
     initialInitiativePlayerId: player(initialInitiativePlayerId),
     runtime: {
       selectActivations({ mySoldiers, roundNumber, startingSide }) {
@@ -142,6 +150,8 @@ function fixture(
                         : "UP",
                   }
                 : { type: "TURN_TO_STONE" },
+            ...(variant === "author" &&
+              cycleIndex === 0 && { activationMemory: "private-scratch" }),
             soldierMemory: [
               "private-" + startingSide,
               0,
@@ -541,4 +551,31 @@ test("aligned comparisons distinguish private delivery, selection and Action fro
   assert.equal(change.board.before, 9)
   assert.equal(change.board.after, 9)
   assert.throws(() => practiceReport(run("opponent"), local, a), /Unmatched/)
+})
+test("only recorded author observations expose feedback, in program axes, with opt-in memory", () => {
+  const { stored, trace } = fixture(true, false, true, false, "author")
+  assert.doesNotMatch(
+    JSON.stringify(projectPublicChronicle(stored.artifact)),
+    /lastAction|activationMemory|private-scratch|selectionFacts/,
+  )
+  assert.doesNotMatch(
+    JSON.stringify(trace()),
+    /activationMemory|private-scratch/,
+  )
+  assert.equal(trace().selection.facts.requiredActivations, 1)
+  const cycles = trace(privateOptions).cycles
+  assert.equal(cycles[0].observation.lastAction, null)
+  assert.equal(cycles[0].observation.clock.cyclesRemaining, 12)
+  assert.deepEqual(cycles[1].observation.lastAction, {
+    action: { type: "TURN", direction: "UP" },
+    result: "TURNED",
+  })
+  assert.deepEqual(cycles[1].observation.activationMemory, {
+    before: "private-scratch",
+    after: "private-scratch",
+  })
+  assert.doesNotMatch(
+    JSON.stringify(fixture(true).trace(privateOptions)),
+    /lastAction|activationMemory|clock/,
+  )
 })

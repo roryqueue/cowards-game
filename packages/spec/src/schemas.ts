@@ -694,12 +694,40 @@ export const SoldierClockSchema = z.strictObject({
 export const AuthorCommanderSchema = StrategyInputV119Schema.extend(
   SelectionFactsSchema.shape,
 )
-export const AuthorBrainSchema = SoldierBrainInputV119Schema.extend(
-  SoldierClockSchema.shape,
-)
-export const CoveredAuthorBrainSchema = CoveredSoldierBrainInputV1Schema.extend(
-  SoldierClockSchema.shape,
-)
+export const LastActionSchema = z
+  .strictObject({
+    action: ActionSchema,
+    result: z.enum(["BLOCKED", "ADVANCED", "PUSHED", "TURNED"]),
+  })
+  .nullable()
+export type LastAction = z.infer<typeof LastActionSchema>
+const authorObservation = {
+  ...SoldierClockSchema.shape,
+  lastAction: LastActionSchema,
+  activationMemory: SoldierBrainResultSchema.shape.soldierMemory,
+}
+export const AuthorResultSchema = SoldierBrainResultSchema.extend({
+  activationMemory: JsonValueSchema.optional(),
+}).strict()
+export function parseAuthorResult(value: unknown, prior: JsonValue) {
+  return AuthorResultSchema.transform((r) => ({
+    ...r,
+    activationMemory:
+      r.activationMemory === undefined ? prior : r.activationMemory,
+  }))
+    .refine(
+      (r) =>
+        r.activationMemory === null ||
+        jsonByteLength(r.soldierMemory) + jsonByteLength(r.activationMemory) <=
+          SOLDIER_MEMORY_BYTES,
+      "Combined Soldier memory exceeds 2KB",
+    )
+    .safeParse(value)
+}
+export const AuthorBrainSchema =
+  SoldierBrainInputV119Schema.extend(authorObservation)
+export const CoveredAuthorBrainSchema =
+  CoveredSoldierBrainInputV1Schema.extend(authorObservation)
 const requestEnvelope = <T extends z.ZodType, C extends z.ZodType>(
   brain: T,
   commander: C,

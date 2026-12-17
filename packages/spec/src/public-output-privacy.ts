@@ -12,6 +12,7 @@ export const PUBLIC_OUTPUT_FORBIDDEN_FIELDS = [
   "strategySource",
   "strategyMemory",
   "soldierMemory",
+  "activationMemory",
   "objective",
   "objectivePayload",
   "ownerDebug",

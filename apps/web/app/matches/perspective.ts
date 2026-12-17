@@ -4,6 +4,7 @@ import {
   revisionOrders,
 } from "@cowards/spec/local-settings"
 import {
+  LastActionSchema,
   SoldierClockSchema,
   CoveredSoldierBrainInputV1Schema,
   StructuredObjectiveV1Schema,
@@ -111,9 +112,11 @@ export function replayView(
       const target =
         structured &&
         StructuredObjectiveV1Schema.safeParse(row.objectivePayload)
+      const last = LastActionSchema.safeParse(row.lastAction)
       const clock = SoldierClockSchema.safeParse(row.clock)
       rows[ref] = {
         ...row,
+        ...(last.success && { lastAction: turn.feedback(last.data) }),
         ...(clock.success && {
           clock: {
             ...clock.data,

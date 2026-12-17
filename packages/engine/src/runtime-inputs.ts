@@ -30,7 +30,7 @@ import {
   isWithinBounds,
 } from "./selectors.js"
 import { getRoundPlayerOrder } from "./activation.js"
-import type { GameState } from "./types.js"
+import type { ActivationSlotState, GameState } from "./types.js"
 
 const awarenessContents = (
   state: GameState,
@@ -218,6 +218,7 @@ export const createSoldierBrainInput = (
   runtimeAbiVersion?: string,
   visibility: LocalVisibility = "clear-v1",
   local = false,
+  author?: ActivationSlotState["author"],
 ): SoldierBrainInput => {
   const soldier = getSoldier(state, soldierId)
   if (!soldier) {
@@ -259,7 +260,13 @@ export const createSoldierBrainInput = (
       : schema.parse(value)
   ) as SoldierBrainInput
   return local && usesAuthorInputs(state, soldier.ownerPlayerId)
-    ? Object.assign(input, soldierClock(state, cycleIndex))
+    ? Object.assign(
+        input,
+        soldierClock(state, cycleIndex),
+        globalThis.structuredClone(
+          author ?? { lastAction: null, activationMemory: null },
+        ),
+      )
     : input
 }
 

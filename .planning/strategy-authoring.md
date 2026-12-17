@@ -29,7 +29,7 @@ The other thread owns the change that lets both players write from the bottom of
 ## Progress
 
 - [x] 1. Clock and schedule in the local author contract. Default switch waits for step 3.
-- [ ] 2. Own result and Activation memory.
+- [x] 2. Own result and Activation memory.
 - [ ] 3. WAIT, geometry and default callbacks.
 - [ ] 4. Named candidates and fielding.
 

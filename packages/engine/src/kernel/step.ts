@@ -4,6 +4,7 @@ import {
   MAX_ACTIVATION_CYCLES,
   REQUIRED_ACTIVATION_RULE,
   ROUND_ACTIVATION_COUNTS,
+  parseAuthorResult,
   SoldierBrainResultSchema,
   parseRetainedSelection,
   type ActivationOrder,
@@ -109,6 +110,22 @@ const finishTransition = (
   const events = history.events
   const after: MatchMachine = {
     ...afterWithoutEvents,
+    // A different slot can eliminate this Soldier or end the Match.
+    ...(afterWithoutEvents.slots.some((s) => s.author) && {
+      slots: afterWithoutEvents.slots.map((s) => {
+        if (
+          !s.author ||
+          (!s.ended &&
+            !afterWithoutEvents.state.outcome &&
+            getSoldier(afterWithoutEvents.state, s.soldierId)?.status ===
+              "ACTIVE")
+        )
+          return s
+        const copy = { ...s }
+        delete copy.author
+        return copy
+      }),
+    }),
     fullEvents: history.fullEvents,
   }
   const machineFailure = validateMachine(after)
@@ -646,6 +663,7 @@ const advanceObservation = (machine: MatchMachine): KernelStepResult => {
     machine.semanticTuple.tuple.runtimeAbi,
     machine.localVisibility,
     !!machine.localOrders,
+    slot.author,
   )
   return finishTransition(
     machine,
@@ -670,6 +688,8 @@ const advanceObservation = (machine: MatchMachine): KernelStepResult => {
             ...(machine.localOrders &&
             usesAuthorInputs(machine.state, soldier.ownerPlayerId)
               ? {
+                  lastAction: slot.author?.lastAction ?? null,
+                  activationMemory: slot.author?.activationMemory ?? null,
                   clock: soldierClock(machine.state, machine.cursor.cycleLayer),
                 }
               : {}),
@@ -722,6 +742,7 @@ const yieldSoldierEffect = (machine: MatchMachine): KernelStepResult => {
       machine.semanticTuple.tuple.runtimeAbi,
       machine.localVisibility,
       !!machine.localOrders,
+      slot.author,
     ),
   }
   return {
@@ -754,14 +775,31 @@ const resolveSoldierEffect = (
   let events: TransitionEventSummary[] = []
   let classification = input.classification
   let violation: KernelRuntimeViolation | undefined
+  const author =
+    machine.localOrders && usesAuthorInputs(state, soldier.ownerPlayerId)
+  let activationMemory: JsonValue = null
   let parsed: ReturnType<typeof SoldierBrainResultSchema.safeParse> | undefined
   if (input.classification === "player_violation") {
     violation = input.violation
   } else {
-    parsed = SoldierBrainResultSchema.safeParse(input.value)
+    if (author) {
+      const result = parseAuthorResult(
+        input.value,
+        slot.author?.activationMemory ?? null,
+      )
+      if (result.success) activationMemory = result.data.activationMemory
+      parsed = result
+    } else parsed = SoldierBrainResultSchema.safeParse(input.value)
     if (!parsed.success) {
       classification = "player_violation"
-      violation = { type: "INVALID_OUTPUT", message: parsed.error.message }
+      violation = {
+        type:
+          author &&
+          parsed.error.issues.some((i) => i.message.includes("exceeds"))
+            ? "OVERSIZED_OUTPUT"
+            : "INVALID_OUTPUT",
+        message: author ? "Invalid SoldierBrain output" : parsed.error.message,
+      }
     }
   }
 
@@ -805,6 +843,7 @@ const resolveSoldierEffect = (
           privatePayload: {
             soldierId: slot.soldierId,
             ownerPlayerId: soldier.ownerPlayerId,
+            ...(author && { activationMemory }),
             soldierMemory: parsed.data.soldierMemory,
           },
         },
@@ -841,6 +880,23 @@ const resolveSoldierEffect = (
       getSoldier(state, slot.soldierId)?.status !== "ACTIVE"
     resolvedSlot = {
       ...slot,
+      ...(author &&
+        !action.terminalReason && {
+          author: {
+            activationMemory,
+            lastAction: {
+              action: parsed.data.action,
+              result:
+                parsed.data.action.type === "TURN"
+                  ? "TURNED"
+                  : !action.advanced
+                    ? "BLOCKED"
+                    : action.events.some((e) => e.type === "PUSH_RESOLVED")
+                      ? "PUSHED"
+                      : "ADVANCED",
+            },
+          },
+        }),
       advanced,
       cycleIndex: machine.cursor.cycleLayer + 1,
     }

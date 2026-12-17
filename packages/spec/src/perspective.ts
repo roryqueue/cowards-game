@@ -1,3 +1,4 @@
+import type { LastAction } from "./schemas.js"
 import type {
   Action,
   AwarenessCell,
@@ -70,11 +71,16 @@ export function halfTurn(opening: BoardBounds) {
   })
   // Objectives and memories stay opaque here. Only a validated structured
   // order can enter target(), never a JSON object with similar fields.
+  const feedback = (last: LastAction) =>
+    last && { ...last, action: action(last.action) }
   const brain = (input: SoldierBrainInputV119): SoldierBrainInputV119 => ({
     ...input,
     startingSide: "bottom",
     ...("boardBounds" in input && {
       boardBounds: bounds(input.boardBounds as BoardBounds),
+    }),
+    ...("lastAction" in input && {
+      lastAction: feedback(input.lastAction as LastAction),
     }),
     self: soldier(input.self),
     awarenessGrid: { cells: cells(input.awarenessGrid.cells) },
@@ -88,6 +94,7 @@ export function halfTurn(opening: BoardBounds) {
     cells,
     action,
     target,
+    feedback,
     commander,
     brain,
   }

@@ -5,6 +5,8 @@ import {
   revisionOrders,
   parseRetainedSelection,
   StructuredObjectiveV1Schema,
+  AuthorResultSchema,
+  revisionCallbacks,
   SoldierBrainResultSchema,
 } from "@cowards/spec"
 import { driveMatchV119 } from "./kernel/driver.js"
@@ -65,7 +67,11 @@ function programRuntime(
         view.objective = target(raw.objective)
       const result = runtime.runSoldierBrain(view)
       if (!result.ok) return result
-      const parsed = SoldierBrainResultSchema.safeParse(result.value)
+      const parsed = (
+        revisionCallbacks(id) === "author-v1"
+          ? AuthorResultSchema
+          : SoldierBrainResultSchema
+      ).safeParse(result.value)
       if (!parsed.success) return result // Unmodified for kernel violation handling.
       return {
         ok: true,

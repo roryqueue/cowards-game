@@ -8,7 +8,7 @@ last_updated: "2026-12-16"
 
 # Project state
 
-[Strategy authoring](strategy-authoring.md) · Step 1 implemented behind the local revision marker. Existing submissions are unchanged.
+[Strategy authoring](strategy-authoring.md) · Steps 1 and 2 implemented behind the local revision marker. Existing submissions are unchanged.
 
 [Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
 

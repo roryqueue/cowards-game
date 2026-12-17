@@ -194,7 +194,17 @@ export function inspectActivation(
         resolution,
         observation: view
           ? {
+              lastAction: evidence(view).lastAction,
               clock: evidence(view).clock,
+              ...(request.includeMemory &&
+                Object.hasOwn(evidence(view), "activationMemory") && {
+                  activationMemory: {
+                    before: evidence(view).activationMemory,
+                    after: violation
+                      ? evidence(view).activationMemory
+                      : evidence(action).activationMemory,
+                  },
+                }),
               board: data.states[view.sequence]!.board,
               cells: grid.success ? grid.data.cells : null,
               ...(request.includeMemory && {

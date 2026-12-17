@@ -1,4 +1,5 @@
 import type {
+  LastAction,
   ActivationOrder,
   ArenaVariant,
   BoardBounds,
@@ -143,8 +144,7 @@ export interface CreateInitialGameStateInput {
   topStrategyRevisionId: StrategyRevisionId
 }
 
-export interface CreateInitialGameStateInputV119
-  extends CreateInitialGameStateInput {
+export interface CreateInitialGameStateInputV119 extends CreateInitialGameStateInput {
   readonly initialInitiativePlayerId: PlayerId
 }
 
@@ -159,6 +159,7 @@ export interface ActivationSelectionResult {
 }
 
 export interface ActivationSlotState {
+  author?: { lastAction: LastAction; activationMemory: JsonValue }
   activationId: string
   activationIndex: number
   actingPlayerId: PlayerId
