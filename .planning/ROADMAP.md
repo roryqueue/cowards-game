@@ -70,7 +70,7 @@ The separate new-author trial and Latch revision remain paused.
 
 ## v2.8 · Local MCP play
 
-[Implemented locally](v2.8.md). A signed-in agent can use the [19 stdio tools](../docs/mcp.md) for the practice and competition loop without opening the Workshop in a browser. The same local hosting and unranked limits apply.
+[Implemented locally](v2.8.md). A signed-in agent can use the [MCP tools over stdio](../docs/mcp.md) for the practice and competition loop without opening the Workshop in a browser. The same local hosting and unranked limits apply.
 
 ## v2.9 · Team sprites
 

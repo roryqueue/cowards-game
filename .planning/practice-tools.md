@@ -1,12 +1,14 @@
 # Practice and experimentation
 
-**Proposed · December 16, 2026** · [Product roadmap](ROADMAP.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md) · [Model League](../docs/model-league.md)
+**Sessions 1–3 implemented · December 16, 2026** · [Current handoff](STATE.md) · [Product roadmap](ROADMAP.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md) · [Model League](../docs/model-league.md)
 
 Players should be able to ask their own questions, run a fair experiment and see what happened. A Strategy that never sends an objective or writes memory can be an excellent Strategy. Keep those choices with the author.
 
 ## How to run the work
 
-Open a fresh Codex session in the same Coward’s Game checkout for each row, in order. Copy the prompt under that session’s heading. Each prompt points back to its full scope, checks and shared instructions. No earlier conversation is required. Keep using the checkout with the preceding changes until they are committed.
+The next session is [4 · Strategy playground](#session-4). Sessions 1–3 are available in v3.0.5. Try the optional playtest below before continuing.
+
+For each remaining row, open a fresh Codex session in the same Coward’s Game checkout and copy the prompt under that session’s heading. Each prompt points back to its full scope, checks and shared instructions. No earlier conversation is required.
 
 | Session                                             | Size   | What a player can do                                               | Builds on                                            |
 | --------------------------------------------------- | ------ | ------------------------------------------------------------------ | ---------------------------------------------------- |
