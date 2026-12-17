@@ -25,6 +25,8 @@ import {
   replayWindow,
   scouting,
 } from "../../apps/web/app/workshop/replay-window.ts"
+import { queryReplay } from "../../apps/web/app/workshop/replay-query.ts"
+import { practiceReport } from "../../apps/web/app/workshop/practice-report.ts"
 import { inspectActivation } from "../../apps/web/app/workshop/activation-inspection.ts"
 import { scout } from "../../apps/mcp/league.mjs"
 import { pool } from "./pool.mjs"
@@ -139,7 +141,7 @@ export function soloWindow(dir, matchId, sequence) {
 
 // Only the seat's stored slot determines the file, role and player identity.
 // Training presets use duel A. Personal Matches use the Workshop author.
-export function soloInspection(dir, slot, args) {
+function seatRecording(dir, slot) {
   const id = slot.matchId
   const stored = parsePracticeChronicle(
     id,
@@ -148,5 +150,33 @@ export function soloInspection(dir, slot, args) {
   const author = Object.hasOwn(pool, slot.opponent)
     ? "player:duel:a"
     : "player:workshop-local"
-  return inspectActivation(stored, author, args)
+  const top = slot.startingSide === "top"
+  const { strategyRevisionIds: ids, seed } = stored.artifact.reproducibility
+  if (
+    stored.metadata[top ? "topPlayerId" : "bottomPlayerId"] !== author ||
+    ids[top ? 1 : 0] !== slot.revision ||
+    ids[top ? 0 : 1] !== slot.opponentRevisionId ||
+    stored.metadata.arenaVariantId !== "arena:" + slot.arena + ":v1" ||
+    seed !== slot.seed
+  )
+    return null
+  return { stored, author }
+}
+export function soloInspection(dir, slot, args) {
+  const row = seatRecording(dir, slot)
+  return row && inspectActivation(row.stored, row.author, args)
+}
+export function soloDiagnostics(dir, slot, prior) {
+  const row = seatRecording(dir, slot)
+  const other = prior && seatRecording(dir, prior)
+  if (!row || (prior && (!other || other.author !== row.author))) return null
+  return practiceReport(row.stored, row.author, other?.stored)
+}
+export function soloQuery(dir, slot, args) {
+  const row = seatRecording(dir, slot)
+  if (!row) return null
+  const data = buildReadyReplayFromStoredChronicle(row.stored, {
+    mode: "public",
+  })
+  return data.status === "ready" ? queryReplay(data, args) : null
 }

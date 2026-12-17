@@ -1170,6 +1170,18 @@ test("Scout takes a new route after an owner inspects the shadow and edits the s
   expect(
     await page.evaluate(() => window.document.body.scrollWidth),
   ).toBeLessThanOrEqual(390)
+  await button("Compare private diagnostics").click()
+  const diagnostics = page.getByRole("region", { name: "Private diagnostics" })
+  await expect(diagnostics).toContainText("My decision · objective", {
+    timeout: 30000,
+  })
+  await expect(diagnostics).toContainText("Public board ·")
+  await expect(
+    diagnostics.getByRole("link", { name: /Earlier #/ }),
+  ).toHaveCount(2)
+  expect(
+    await page.evaluate(() => window.document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
   // A stale or inconsistent earlier record must leave the new run inspectable.
   await page.route("**/api/workshop/inspect?*", async (route) => {
     if (
@@ -1420,6 +1432,11 @@ test("coach two private revisions from a public event and restore the lineup", a
   await save.click()
   await play.click()
   await expect(changed).toContainText("Blue choice 49", { timeout: 140000 })
+  await button("Compare private diagnostics").click()
+  const comparison = page.getByRole("region", { name: "Private diagnostics" })
+  await expect(comparison).toContainText("Matched opening", { timeout: 30000 })
+  await expect(comparison).toContainText("Public board · position changed")
+  await button("Hide diagnostics").click()
   await expect(
     page.getByRole("article").filter({ hasText: "Watch current" }),
   ).toContainText("#581")
@@ -1739,6 +1756,13 @@ test("the private Activation separates explicit and filled orders in an Orange m
   try {
     for (const signedIn of [false, true]) {
       if (signedIn) await register(other)
+      expect(
+        (
+          await other.request.post(endpoint, {
+            data: { matchId, report: "diagnostics" },
+          })
+        ).status(),
+      ).toBe(404)
       const denied = await other.request.post(endpoint, { data })
       expect(denied.status()).toBe(404)
       expect(await denied.text()).not.toMatch(privateFields)
@@ -1772,6 +1796,13 @@ test("the private Activation separates explicit and filled orders in an Orange m
   })
   await page.goto("/workshop")
   await page.getByRole("button", { name: "Inspect my decisions" }).click()
+  await page.getByRole("button", { name: "Show private diagnostics" }).click()
+  const counts = page.getByRole("region", { name: "Private diagnostics" })
+  await expect(counts).toContainText("Explicit orders4 / 8", { timeout: 30000 })
+  await expect(counts).toContainText("Automatic fills4 / 8")
+  await expect(counts).toContainText("Objectives delivered1 / 8")
+  await expect(counts).toContainText("StrategyMemory changes1 / 4")
+  await expect(counts).not.toContainText("private-top")
   await page.getByRole("button", { name: "Inspect Activation" }).click()
   const view = page.getByRole("region", { name: "Private Activation" })
   await expect(view).toContainText("Orange 8")
@@ -1842,6 +1873,12 @@ test("private Activation separates the account from the fixed series opponent", 
   await inspect.last().click()
   const view = panel.getByRole("region", { name: "Private Activation" })
   await expect(view).toContainText("Orange 1", { timeout: 30000 })
+  await panel.getByRole("button", { name: "Show private diagnostics" }).click()
+  const counts = panel.getByRole("region", { name: "Private diagnostics" })
+  await expect(counts).toContainText("Distinct Structured signalsUnavailable", {
+    timeout: 30000,
+  })
+  await expect(counts).not.toContainText("series-private-")
   await view.getByRole("button", { name: "Show objective" }).click()
   await expect(view).toContainText("series-private-top", { timeout: 30000 })
   await view.getByRole("button", { name: "Show memory" }).click()
@@ -1861,4 +1898,45 @@ test("private Activation separates the account from the fixed series opponent", 
   } finally {
     await other.close()
   }
+})
+
+test("public event search finds resolved moves and the board before contraction", async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await page.goto("/matches/vanguard/replay")
+  await expectFullStart(page)
+  const search = page.getByRole("region", { name: "Public event search" })
+  await page.getByText("Search replay events").click()
+  await search
+    .getByRole("combobox", { name: "Action", exact: true })
+    .selectOption("MOVE")
+  await search
+    .getByRole("combobox", { name: "Action outcome", exact: true })
+    .selectOption("failed")
+  await expect(search.getByRole("status")).toContainText("19 events")
+  await search
+    .getByRole("combobox", { name: "Soldier", exact: true })
+    .selectOption("top-soldier-5")
+  await expect(search.getByRole("status")).toContainText("9 events")
+  await search.getByRole("button", { name: "Next events" }).click()
+  await expect(search.getByRole("link", { name: /^#564/ })).toBeVisible()
+  await search.getByRole("button", { name: "Previous events" }).click()
+  await search.getByRole("link", { name: /^#366/ }).click()
+  await expect(page.getByRole("slider")).toHaveValue("366")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/matches/vanguard-trained/replay")
+  await expectFullStart(page)
+  await page.getByText("Search replay events").click()
+  await search
+    .getByRole("combobox", { name: "Event type", exact: true })
+    .selectOption("CONTRACTION_RESOLVED")
+  await expect(
+    search.getByRole("link", { name: "Before #1076" }),
+  ).toHaveAttribute("href", "?sequence=1075")
+  await search.getByRole("link", { name: "Before #1076" }).click()
+  await expect(page.getByRole("slider")).toHaveValue("1075")
+  expect(
+    await page.evaluate(() => window.document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
 })

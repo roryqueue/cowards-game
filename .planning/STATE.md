@@ -1,14 +1,20 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.4
-milestone_name: Private Activation inspector
+milestone: v3.0.5
+milestone_name: Diagnostics and replay queries
 status: implemented
 last_updated: "2026-12-16"
 ---
 
 # Project state
 
-**[v3.0.4 · Private Activation inspector](practice-tools.md#session-2) · December 16, 2026.** Open [Inspect Activation](../docs/local-alpha.md#inspect-an-activation) from owner review or a completed series position. [MCP and league seats](../docs/mcp.md#inspect-an-activation) use `inspect_activation`. Raw objectives and memory require separate opt-ins. Rebuild the local services and generate fresh packets. Only new practice recordings store the accepted order count privately. Preserve older Chronicles. Missing selection and initial memory evidence stays unavailable. Next is [Session 3 · Diagnostics and replay queries](practice-tools.md#session-3).
+**[v3.0.5 · Diagnostics and replay queries](practice-tools.md#session-3) · December 16, 2026.** [Search replay events](../docs/local-alpha.md#search-a-replay) uses only public resolutions. Open private diagnostics from owner review, matched Coach trials or series positions. [MCP and league tools](../docs/mcp.md#query-events-and-compare-evidence) use `query_replay` and `practice_diagnostics`. Rebuild local services and generate fresh author packets. Existing recordings and rules stay unchanged.
+
+The [hand count](../scripts/league/inspection.test.mjs) found three explicit selections, five fills, one delivered objective and 49 SoldierMemory changes in 50 calls. Changing only the delivered signal left all public positions and query results unchanged. Two disposable Scout revisions against Cautious on Standard Cross had 44 and 47 failed MOVEs across both teams. Browser and MCP agreed on both totals and one contraction each. The first different Action was Blue choice 8. These counts do not establish cause or quality.
+
+Passed `pnpm check:product` (19 existing report-only imports), `pnpm league:test` (20), focused Vitest including reconstruction and Docker’s 16 solo starts, and `go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .` with disposable Postgres. One replay fixture exceeded five seconds under concurrent load and passed unchanged on retry. Two stdio clients passed `apps/mcp/journey.mjs --practice-only`. Training CLI and restricted MCP agreed. Compiled Chromium covered both opening boards, search pagination, Scout, Coach, the Orange mirror, JSON / Clear series and account denials on desktop or a 390px viewport. Skipped optional Redis. No physical phone, independent playtest, tournament, push or release. The optional [playtest checkpoint](practice-tools.md#how-to-run-the-work) precedes [Session 4 · Strategy playground](practice-tools.md#session-4).
+
+**[v3.0.4 · Private Activation inspector](practice-tools.md#session-2) · December 16, 2026.** Open [Inspect Activation](../docs/local-alpha.md#inspect-an-activation) from owner review or a completed series position. [MCP and league seats](../docs/mcp.md#inspect-an-activation) use `inspect_activation`. Raw objectives and memory require separate opt-ins. Rebuild the local services and generate fresh packets. Only new practice recordings store the accepted order count privately. Preserve older Chronicles. Missing selection and initial memory evidence stays unavailable.
 
 In the top, second-initiative mirror, Orange 8 received signal zero. In Round 2 Orange 7 was explicitly ordered without an objective and Orange 1 filled automatically. Both lacked objectives. The [trace fixtures](../scripts/league/inspection.test.mjs) check both sides, interleaving, memory replacement and retention, violations, a slot without a call and an older-format recording with identical public projection. Public replay, Coach, wrong accounts, rival Soldiers, another seat and altered IDs did not disclose the private markers.
 

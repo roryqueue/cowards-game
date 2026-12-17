@@ -67,6 +67,21 @@ Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels co
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
 
+## Search a replay
+
+Did Orange 5 keep trying a blocked MOVE? Open the [original Vanguard replay](http://127.0.0.1:3000/matches/vanguard/replay) and expand **Search replay events** below the playback controls. Choose **Orange 5**, **MOVE** and **failed**. Nine results span two pages. Choose **Before #366**, then **#366** to see the first block. The final one is #564. All nine name a STONE Soldier as the obstruction. The recording establishes what happened. It cannot explain the author’s intent.
+
+Filters combine. Activation and Cycle numbers start at one. Activation counts both teams’ slots within the Round. **Failed** includes MOVE and Push blocks and walking off the board. A successful Push counts as one MOVE at its Advance. Use event type **PUSH RESOLVED** for the Push itself. A loss belongs to the affected Soldier. For a Backstab victim, look for **SOLDIER STONED** with reason **BACKSTAB**. In the [trained replay](http://127.0.0.1:3000/matches/vanguard-trained/replay), filter only **CONTRACTION RESOLVED** and open **Before #1076** to inspect the last board before the edge disappears. Copy an event link to share its public position.
+
+## Private diagnostics
+
+Choose **Show private diagnostics** in Workshop owner review or in a completed series position’s Activation panel. For a matched pair use **Compare private diagnostics** in owner review, Coach or the series position. The account must own both practice runs. The practicing side alone supplies the counts, even in mirrors. Follow the first occurrence links to the public board and use **Inspect Activation** separately for the private evidence.
+
+- Explicit orders and automatic fills use the recorded prefix of accepted selections. Count a selected slot once even if the Soldier never gets a call. The Cycle distribution includes zero and ignores repeated skips. **Closed without Advance** uses called slots with an Activation end event. It includes voluntary STONE and other endings. A Match can finish before a slot closes.
+- Count a delivered objective once per called Activation, even over many Cycles. Distinct signals count unique values including zero across readable Structured deliveries. JSON has no signal measure.
+- Count changes to the whole JSON value per Commander or Soldier call, separately for each Soldier. Key order is irrelevant. Violations retain memory. Missing initial values or returns reduce coverage. Counts use only known cases. Unavailable evidence stays unavailable.
+- Matching requires the same arena, opponent and exact opponent revision, settings, side and initiative seed. Cross-setting reviews stay separate. Compare selections at the same Round slot, objectives at first delivery, Actions at resolution and boards at corresponding public events. The links on each side use that Match’s own sequence numbers. Later outcomes can differ for many reasons. Sharing a link reveals no private counts or values.
+
 ## Inspect an Activation
 
 In the Workshop, open **Inspect my decisions** on a completed Match from your latest 12 solo runs. Pick a choice and select **Inspect Activation**. In a comparison, choose the earlier or selected revision. **Back to choices** restores the original view. For a fixed JSON / Clear series or rematch, expand the opponent in **Practice series** and choose **Inspect Activation** beside a completed Match.

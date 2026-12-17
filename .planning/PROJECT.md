@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v3.0.5](practice-tools.md#session-3) adds public replay search, private practice counts and matched decision and board comparisons.
+
 [v3.0.4](practice-tools.md#session-2) adds an owner-only Activation inspector to local solo and league practice.
 
 [v3.0.3](practice-tools.md#session-1) adds independent side and initiative choices, personal opponents and mirrors to solo practice.

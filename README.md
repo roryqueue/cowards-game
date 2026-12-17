@@ -1,5 +1,7 @@
 # Coward’s Game
 
+**v3.0.5 · [Diagnostics and replay queries](docs/local-alpha.md#search-a-replay)** — Find resolved Actions in a public replay. In private practice, count orders and memory changes or compare the first different decision with the first different board.
+
 **v3.0.4 · [Private Activation inspector](docs/local-alpha.md#inspect-an-activation)** — Follow one Commander order through each Cycle of a recent solo Match. The Workshop, MCP and league seat tools can show the practicing side’s recorded observations, objectives and memory.
 
 **v3.0.3 · [Practice conditions and self-play](docs/local-alpha.md#choose-your-starting-side)** — Choose either side, act first or second and test against a preset or a saved revision of your own. Workshop, Coach, MCP and restricted league practice share the four starts.
@@ -148,4 +150,4 @@ Open the [Strategy balance and counterplay report](docs/balance-report.html) in 
 
 Read the [v3.0.2 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-The current development version is **v3.0.4**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
+The current development version is **v3.0.5**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.

@@ -649,3 +649,15 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.measure {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding-block: 7px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.measure:last-child {
+  border: 0;
+}

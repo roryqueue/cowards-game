@@ -11,6 +11,8 @@ result '{"slot":1}'
 standings '{"day":1}' (only previously released days)
 scout '{"day":1,"team":"SEAT","offset":0}' (optional team, rival, offset, 8 per page)
 replay '{"matchId":"...","sequence":0}'
+query_replay '{"matchId":"...","action":"MOVE","outcome":"failed","limit":8}' (released Matches or this turn’s completed practice. Optional team, soldier, phase, round, activation, cycle, eventType and offset. Use nextOffset for another page and before for the prior public position.)
+practice_diagnostics '{"matchId":"...","before":"..."}' (both IDs must be your completed practice this turn. Omit before for one report. Keep private.)
 inspect_activation '{"matchId":"...","phase":1,"round":2,"cycle":1}' (only your completed practice this turn. Omit selectors for the slot index. Optional activation and soldier choose a slot. Numbers start at one. Optional includeMemory and includeObjective default to false. Keep raw values private.)
 finish
 

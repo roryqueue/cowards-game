@@ -1,5 +1,7 @@
 import { z } from "zod"
 import {
+  ReplayQuery,
+  DiagnosticRequest,
   FullBoardSnapshotSchema,
   PositionSchema,
   WorkshopTestSummarySchema,
@@ -237,3 +239,14 @@ export const room = z.object({
 export { PracticeInspectionRequest, PracticeInspection } from "@cowards/spec"
 export const inspectionHelp =
   "Private inspection of your completed practice only. Omit selectors for your first Activation and an index of your slots. Narrow by phase, round, activation (Round slot across both teams), soldier ID or cycle. Numbers are one-based. Use cycle sequence with public replay. Raw values require includeMemory or includeObjective. Keep private data out of summaries."
+
+export const queryFilters = {
+  ...ReplayQuery.shape,
+  offset: ReplayQuery.shape.offset.default(0),
+  limit: ReplayQuery.shape.limit.default(12),
+}
+export const diagnosticFilters = DiagnosticRequest.shape
+export const queryHelp =
+  "Search public events in sequence order. Combine team (Blue or Orange), soldier (bottom-soldier-1 etc.), one-based phase, round, activation across both teams, cycle, eventType, action and outcome. MOVE failed includes blocked and walked_off. Use eventType CONTRACTION_RESOLVED and each before sequence for the preceding board. Follow nextOffset."
+export const diagnosticsHelp =
+  "Private counts for your completed practice. Optional before Match ID compares the same opponent revision, settings, arena, side and seed. Returns first evidenced decision and board differences at aligned game events. Later results do not establish cause. Counts cover known of total cases, null means unavailable. Public sequences open in replay. Keep private data out of summaries."

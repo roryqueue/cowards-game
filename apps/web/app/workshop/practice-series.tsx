@@ -1,5 +1,7 @@
 "use client"
 
+import { DiagnosticsPanel } from "./diagnostics.js"
+
 import { ActivationPanel } from "./activation-panel.js"
 import styles from "./practice.module.css"
 import { Challenges } from "./challenges.js"
@@ -325,6 +327,10 @@ function Results({
                     )}
                     {signedIn && inspection === match.matchId && (
                       <section className={styles.inspect}>
+                        <DiagnosticsPanel
+                          matchId={match.matchId}
+                          before={old?.matchId}
+                        />
                         <ActivationPanel
                           review={{
                             id: match.matchId,

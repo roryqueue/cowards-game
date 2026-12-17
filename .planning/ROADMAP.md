@@ -128,7 +128,11 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.0.4 · Private Activation inspector
 
-[Session 2](practice-tools.md#session-2) is implemented. [Trace one Activation](../docs/local-alpha.md#inspect-an-activation) from selection to its final Cycle. [Session 3](practice-tools.md#session-3) is next.
+[Session 2](practice-tools.md#session-2) is implemented. [Trace one Activation](../docs/local-alpha.md#inspect-an-activation) from selection to its final Cycle.
+
+### v3.0.5 · Diagnostics and replay queries
+
+[Session 3](practice-tools.md#session-3) is implemented. [Search public events](../docs/local-alpha.md#search-a-replay) or compare the first recorded decision and board differences in private practice. This is the suggested playtest checkpoint. [Session 4](practice-tools.md#session-4) is next.
 
 [Five sequential sessions with copy-ready prompts](practice-tools.md) cover all four starts and self-play, private Activation inspection, diagnostics and replay queries, a single-callback playground and neutral starting examples. The first three form a useful stopping point before the next playtest. This work leaves the competition roadmap and scoring unchanged.
 

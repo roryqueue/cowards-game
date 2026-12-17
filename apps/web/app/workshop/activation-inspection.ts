@@ -11,21 +11,21 @@ import {
 } from "../matches/replay-ready.js"
 import type { ReplayTimelineEntryDto as Event } from "../matches/types.js"
 
-const object = (value: JsonValue | undefined): Record<string, JsonValue> =>
+export const object = (
+  value: JsonValue | undefined,
+): Record<string, JsonValue> =>
   value && typeof value === "object" && !Array.isArray(value) ? value : {}
-const commander = (e: Event) =>
+export const commander = (e: Event) =>
   e.type === "STRATEGY_EVALUATED" ||
   (e.type === "RUNTIME_VIOLATION" && !e.context.soldierId)
 
 // Call only after authorizing the run. The account service and the league
 // seat supply the author independently of the caller's requested coordinates.
-export function inspectActivation(
+export function practiceEvidence(
   stored: ReturnType<typeof parsePracticeChronicle>,
   author: string,
-  request: InspectionRequest,
 ) {
-  const { metadata, artifact } = stored
-  if (metadata.matchId !== request.matchId) return null
+  const { artifact } = stored
   const data = buildReadyReplayFromStoredChronicle(
     stored,
     { mode: "owner", allowOwnerDebug: true, ownerPlayerId: author },
@@ -64,40 +64,33 @@ export function inspectActivation(
       activation: c.activationIndex! + 1,
       soldier: c.soldierId!,
     }))
-  const selected = slots.find(
-    (s) =>
-      (request.phase === undefined || request.phase === s.phase) &&
-      (request.round === undefined || request.round === s.round) &&
-      (request.activation === undefined ||
-        request.activation === s.activation) &&
-      (request.soldier === undefined || request.soldier === s.soldier),
-  )
-  if (!selected) return null
-  const { phase, round, soldier, sequence } = selected
-  const peers = slots
-    .filter((s) => s.phase === phase && s.round === round)
-    .map((s) => s.soldier)
-  const selection = own.find(
-    (e) =>
-      commander(e) &&
-      e.context.phaseNumber === phase &&
-      e.context.roundNumber === round,
-  )
   const required =
     object(data.timeline[0]?.payload).activationRule ===
     REQUIRED_ACTIVATION_RULE
-  const count = evidence(selection).acceptedOrderCount
-  const accepted =
-    required && selection?.type === "RUNTIME_VIOLATION"
-      ? 0
-      : required &&
-          typeof count === "number" &&
-          Number.isInteger(count) &&
-          count >= 0 &&
-          count <= peers.length
-        ? count
-        : null
+  function orders(phase: number, round: number) {
+    const peers = slots
+      .filter((s) => s.phase === phase && s.round === round)
+      .map((s) => s.soldier)
+    const selection = own.find(
+      (e) =>
+        commander(e) &&
+        e.context.phaseNumber === phase &&
+        e.context.roundNumber === round,
+    )
+    const count = evidence(selection).acceptedOrderCount
+    const accepted =
+      required && selection?.type === "RUNTIME_VIOLATION"
+        ? 0
+        : required &&
+            typeof count === "number" &&
+            Number.isInteger(count) &&
+            count >= 0 &&
+            count <= peers.length
+          ? count
+          : null
 
+    return { peers, selection, accepted }
+  }
   // The prefix field first shipped after null initialization. Older builds
   // used different initial values under the same ABI. Each later successful
   // return replaces the whole value, even when the recording lacks that row.
@@ -117,13 +110,38 @@ export function inspectActivation(
         e.sequence < call.sequence &&
         (key === "strategyMemory"
           ? e.type === "STRATEGY_EVALUATED"
-          : e.type === "ACTION_EMITTED" && e.context.soldierId === soldier),
+          : e.type === "ACTION_EMITTED" &&
+            e.context.soldierId === call.context.soldierId),
     )
     const before = prior ? evidence(prior)[key] : initial
     const after =
       returned?.type === "RUNTIME_VIOLATION" ? before : evidence(returned)[key]
     return { before, after }
   }
+  return { own, slots, evidence, data, orders, memory }
+}
+
+export function inspectActivation(
+  stored: ReturnType<typeof parsePracticeChronicle>,
+  author: string,
+  request: InspectionRequest,
+) {
+  const { metadata, artifact } = stored
+  if (metadata.matchId !== request.matchId) return null
+  const facts = practiceEvidence(stored, author)
+  if (!facts) return null
+  const { own, slots, evidence, data, memory } = facts
+  const selected = slots.find(
+    (s) =>
+      (request.phase === undefined || request.phase === s.phase) &&
+      (request.round === undefined || request.round === s.round) &&
+      (request.activation === undefined ||
+        request.activation === s.activation) &&
+      (request.soldier === undefined || request.soldier === s.soldier),
+  )
+  if (!selected) return null
+  const { phase, round, soldier, sequence } = selected
+  const { peers, selection, accepted } = facts.orders(phase, round)
   const activationId = data.timeline[sequence]!.context.activationId
   const events = own.filter(
     (e) =>

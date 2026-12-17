@@ -1,3 +1,4 @@
+import { DiagnosticsPanel } from "../diagnostics.js"
 import { useState } from "react"
 import { soloColor } from "../../../lib/solo-seats.js"
 import { differentChoice } from "../solo-review.js"
@@ -125,6 +126,7 @@ export function Comparison({
                 (i + 1) +
                 ". After this, the original position may never recur."}
           </p>
+          <DiagnosticsPanel matchId={b.opening.id} before={a.opening.id} />
           <div className={s.pair}>
             <Result label="Current" data={a} index={i} measure={note.measure} />
             <Result

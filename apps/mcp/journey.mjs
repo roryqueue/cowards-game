@@ -159,11 +159,57 @@ try {
       JSON.stringify(replay),
       /soldierMemory|strategyMemory|objectivePayload|acceptedOrderCount/,
     )
-    console.log("Choice 8", decision.action)
+    await b("practice_diagnostics", { matchId }, true)
+    const report = await a("practice_diagnostics", { matchId })
+    assert.equal(report.current.revisionId, revisionId)
+    assert(report.current.delivered.count > 0)
+    assert.equal(report.current.distinctSignals.count, 1)
+    assert.doesNotMatch(
+      JSON.stringify(report),
+      /strategyMemory|soldierMemory|objectivePayload|awarenessGrid/,
+    )
+    const filters = { matchId, action: "MOVE", outcome: "failed", limit: 2 }
+    const page = await b("query_replay", filters)
+    assert.deepEqual(await a("query_replay", filters), page)
+    assert.doesNotMatch(
+      JSON.stringify(page),
+      /signal|objective|memory|awareness|source/i,
+    )
+    const contractions = await a("query_replay", {
+      matchId,
+      eventType: "CONTRACTION_RESOLVED",
+    })
+    for (const e of contractions.events) {
+      const at = await a("inspect_replay", { matchId, sequence: e.sequence })
+      const prior = await a("inspect_replay", { matchId, sequence: e.before })
+      assert.deepEqual(at.before, prior.after)
+    }
+    console.log(
+      "Choice 8",
+      decision.action,
+      "failed MOVEs",
+      page.total,
+      "contractions",
+      contractions.total,
+    )
     return matchId
   }
   const before = await practice(one)
   const after = await practice(two)
+  await b("practice_diagnostics", { before, matchId: after }, true)
+  const pair = await a("practice_diagnostics", { before, matchId: after })
+  assert.equal(pair.comparison.decision.kind, "objective")
+  assert.equal(pair.comparison.board.kind, "board")
+  for (const key of ["before", "after"]) {
+    const matchId = key === "before" ? before : after
+    for (const d of [pair.comparison.decision, pair.comparison.board]) {
+      const sequence = d[key]
+      assert.equal(
+        (await b("inspect_replay", { matchId, sequence })).sequence,
+        sequence,
+      )
+    }
+  }
   if (process.argv.includes("--practice-only")) {
     assert.equal(
       (await a("compare_solo", { before, after })).firstDifference.choice,

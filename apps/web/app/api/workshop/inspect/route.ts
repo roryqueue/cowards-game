@@ -1,8 +1,10 @@
 import {
   PracticeInspectionRequest,
+  DiagnosticPost,
   parsePracticeSeriesMatchId,
   practiceSeriesSlot,
 } from "@cowards/spec"
+import { practiceReport } from "../../../workshop/practice-report.js"
 import { inspectActivation } from "../../../workshop/activation-inspection.js"
 import {
   allowLocalWorkshopWrite,
@@ -42,31 +44,22 @@ async function inspect(request: Request, trace: boolean) {
         Number(request.headers.get("content-length")) > 2048)
     )
       return missing()
-    const query = trace
-      ? PracticeInspectionRequest.parse(await request.json())
-      : null
+    const body = trace ? await request.json() : null
+    if (trace && body?.report === "diagnostics") {
+      const { matchId, before } = DiagnosticPost.parse(body)
+      const [current, earlier] = await Promise.all([
+        recording(matchId, true, !!before),
+        before ? recording(before, true, true) : undefined,
+      ])
+      return Response.json(
+        practiceReport(current, LOCAL_WORKSHOP_PLAYER_ID, earlier),
+        { headers },
+      )
+    }
+    const query = trace ? PracticeInspectionRequest.parse(body) : null
     const id = query?.matchId ?? url.searchParams.get("match")
     if (!id) return missing()
-    const run = await ownedMatch(id, trace)
-    if (!run) return missing()
-    const stored = parsePracticeChronicle(
-      id,
-      await readPracticeChronicle(id, process.env),
-    )
-    const { artifact, metadata } = stored
-    const localIndex =
-      run.match.topPlayerId === LOCAL_WORKSHOP_PLAYER_ID ? 1 : 0
-    const { strategyRevisionIds, seed } = artifact.reproducibility
-    if (
-      (run.seed && seed !== run.seed) ||
-      metadata.bottomPlayerId !== run.match.bottomPlayerId ||
-      metadata.topPlayerId !== run.match.topPlayerId ||
-      strategyRevisionIds[localIndex] !== run.revisionId ||
-      (run.opponentRevisionId &&
-        strategyRevisionIds[1 - localIndex] !== run.opponentRevisionId) ||
-      metadata.arenaVariantId !== run.arena
-    )
-      return missing()
+    const stored = await recording(id, trace, false)
     if (query) {
       const result = inspectActivation(stored, LOCAL_WORKSHOP_PLAYER_ID, query)
       return result ? Response.json(result, { headers }) : missing()
@@ -122,4 +115,27 @@ async function ownedMatch(id: string, trace: boolean) {
     arena: run.arena === "Smoke" ? "arena:smoke:v1" : "arena:standard-cross:v1",
     seed: run.summary.seed,
   }
+}
+
+async function recording(id: string, trace: boolean, matched: boolean) {
+  const run = await ownedMatch(id, trace)
+  if (!run || (matched && (!run.seed || !run.opponentRevisionId))) throw Error()
+  const stored = parsePracticeChronicle(
+    id,
+    await readPracticeChronicle(id, process.env),
+  )
+  const { artifact, metadata } = stored
+  const localIndex = run.match.topPlayerId === LOCAL_WORKSHOP_PLAYER_ID ? 1 : 0
+  const { strategyRevisionIds, seed } = artifact.reproducibility
+  if (
+    (run.seed && seed !== run.seed) ||
+    metadata.bottomPlayerId !== run.match.bottomPlayerId ||
+    metadata.topPlayerId !== run.match.topPlayerId ||
+    strategyRevisionIds[localIndex] !== run.revisionId ||
+    (run.opponentRevisionId &&
+      strategyRevisionIds[1 - localIndex] !== run.opponentRevisionId) ||
+    metadata.arenaVariantId !== run.arena
+  )
+    throw Error()
+  return stored
 }

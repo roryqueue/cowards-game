@@ -1,3 +1,4 @@
+import { DiagnosticsPanel } from "./diagnostics.js"
 import { revisionLabel, settingsForRevision } from "./local-draft.js"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -231,6 +232,19 @@ export function Inspect({
         <>
           <a href="#draft-editor">Back to editor</a>
           <h3>Owner review</h3>
+          {pair.length === 2 && crossSetting ? (
+            pair.map((r) => (
+              <div key={r.id}>
+                {r.revision.slice(-8)}
+                <DiagnosticsPanel matchId={r.id} />
+              </div>
+            ))
+          ) : (
+            <DiagnosticsPanel
+              matchId={id}
+              before={pair.length === 2 ? pair[0]?.id : undefined}
+            />
+          )}
           <div className={styles.traceButtons}>
             {trace && (
               <button type="button" onClick={() => setTrace(null)}>

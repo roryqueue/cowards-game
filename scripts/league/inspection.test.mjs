@@ -14,7 +14,12 @@ import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import { recordCurrentChronicleTestSupport } from "@cowards/replay/test/current-recording"
 import { projectPublicChronicle } from "@cowards/replay"
 import { inspectActivation } from "../../apps/web/app/workshop/activation-inspection.ts"
-import { parsePracticeChronicle } from "../../apps/web/app/matches/replay-ready.ts"
+import { practiceReport } from "../../apps/web/app/workshop/practice-report.ts"
+import { queryReplay } from "../../apps/web/app/workshop/replay-query.ts"
+import {
+  buildReadyReplayFromStoredChronicle,
+  parsePracticeChronicle,
+} from "../../apps/web/app/matches/replay-ready.ts"
 import { author } from "./actions.mjs"
 import {
   prepare,
@@ -39,6 +44,7 @@ function fixture(
   training = false,
   recordPracticeSelection = true,
   earlyEnd = false,
+  variant = "",
 ) {
   const ordinal = top ? 3 : 0
   const { seed, bottomPlayerId, topPlayerId, initialInitiativePlayerId } =
@@ -62,7 +68,10 @@ function fixture(
     bottomPlayerId: player(bottomPlayerId),
     topPlayerId: player(topPlayerId),
     bottomStrategyRevisionId: revision,
-    topStrategyRevisionId: revision,
+    topStrategyRevisionId:
+      variant === "opponent"
+        ? revision.replace(/a{64}/, "b".repeat(64))
+        : revision,
     initialInitiativePlayerId: player(initialInitiativePlayerId),
     runtime: {
       selectActivations({ mySoldiers, roundNumber, startingSide }) {
@@ -70,6 +79,10 @@ function fixture(
         const order = { soldierId: active.at(-1).id }
         if (roundNumber === 1)
           order.objective = { targetX: 5, targetY: 5, signal: 0 }
+        if (startingSide === "bottom" && roundNumber === 1) {
+          if (variant === "objective") order.objective.signal = 1
+          if (variant === "selection") order.soldierId = active[0].id
+        }
         if (roundNumber === 3) order.soldierId = "wrong"
         return {
           ok: true,
@@ -114,7 +127,13 @@ function fixture(
           value: {
             action:
               cycleIndex < 6
-                ? { type: "TURN", direction: "UP" }
+                ? {
+                    type: "TURN",
+                    direction:
+                      variant === "action" && startingSide === "bottom"
+                        ? "RIGHT"
+                        : "UP",
+                  }
                 : { type: "TURN_TO_STONE" },
             soldierMemory: [
               "private-" + startingSide,
@@ -283,6 +302,42 @@ test("training practice stays with this turn even for matching team revisions", 
     rival = author(dir, "b", 1)
   for (const call of [owner, rival]) await call("start")
   const args = { matchId, ...privateOptions }
+  const report = await owner("practice_diagnostics", { matchId })
+  assert.equal(report.current.startingSide, "top")
+  assert.equal(report.current.soldierChanges.count, 48)
+  assert.doesNotMatch(JSON.stringify(report), secret)
+  const request = {
+    matchId,
+    phase: 1,
+    round: 1,
+    activation: 2,
+    soldier: "top-soldier-8",
+    team: "Orange",
+    action: "TURN",
+    outcome: "turned",
+    eventType: "TURN_RESOLVED",
+    limit: 2,
+  }
+  const page = await owner("query_replay", request)
+  assert.equal(page.total, 6)
+  assert.equal(page.nextOffset, 2)
+  assert.doesNotMatch(JSON.stringify(page), secret)
+  await assert.rejects(rival("query_replay", request), /released Matches/)
+  await assert.rejects(
+    rival("practice_diagnostics", { matchId }),
+    /completed practice/,
+  )
+  await assert.rejects(
+    owner("practice_diagnostics", {
+      matchId,
+      before: matchId.slice(0, -1) + "0",
+    }),
+    /completed practice/,
+  )
+  await assert.rejects(owner("query_replay", { ...request, limit: 25 }))
+  await assert.rejects(
+    owner("query_replay", { ...request, includeMemory: true }),
+  )
   const result = await owner("inspect_activation", args)
   assert.equal(result.selection.strategyMemory.after, "private-top")
   assert.doesNotMatch(JSON.stringify(result), /private-bottom/)
@@ -303,6 +358,11 @@ test("training practice stays with this turn even for matching team revisions", 
   assert.equal((await owner("status")).practiceUsed, 1)
   write(path, { ...read(path), practice: [{ ...slot, revision: "wrong" }] })
   await assert.rejects(owner("inspect_activation", args), /unavailable/)
+  await assert.rejects(
+    owner("practice_diagnostics", { matchId }),
+    /unavailable/,
+  )
+  await assert.rejects(owner("query_replay", request), /unavailable/)
 })
 
 test("an Advance and a selected Soldier with no call both survive inspection", () => {
@@ -323,4 +383,101 @@ test("an Advance and a selected Soldier with no call both survive inspection", (
   assert.deepEqual(skipped.cycles, [])
   assert.equal(skipped.objective, "no call")
   assert.equal(skipped.objectivePayload, undefined)
+})
+
+const local = "player:workshop-local"
+test("hand count of recorded calls, slots and endings including partial historical coverage", () => {
+  const { stored } = fixture(false)
+  const { current: c } = practiceReport(stored, local)
+  // Blue orders by Round: 8, 7+fill 1, violation fills 2/3/4, 6+fill 5.
+  // Soldier 4 violates on call one. Seven others make seven calls each.
+  // The last Soldier turns to STONE at Match end with no Activation close.
+  assert.deepEqual(c.explicit, { count: 3, known: 8, total: 8, first: 4 })
+  assert.deepEqual(c.filled, { count: 5, known: 8, total: 8, first: 93 })
+  assert.deepEqual(c.delivered, { count: 1, known: 8, total: 8, first: 6 })
+  assert.deepEqual(c.distinctSignals, {
+    count: 1,
+    known: 1,
+    total: 1,
+    first: 6,
+  })
+  assert.deepEqual(c.commanderChanges, {
+    count: 3,
+    known: 4,
+    total: 4,
+    first: 1,
+  })
+  assert.deepEqual(c.soldierChanges, {
+    count: 49,
+    known: 50,
+    total: 50,
+    first: 6,
+  })
+  assert.deepEqual(c.withoutAdvance, {
+    count: 7,
+    known: 7,
+    total: 7,
+    first: 71,
+  })
+  assert.deepEqual(c.cycles, [
+    { cycles: 1, slots: 1, first: 266 },
+    { cycles: 7, slots: 7, first: 4 },
+  ])
+  assert.doesNotMatch(JSON.stringify(c), secret)
+  const old = fixture(false, false, false).stored
+  const historical = practiceReport(old, local, stored)
+  assert.equal(historical.current.commanderChanges.known, 3)
+  assert.equal(historical.current.soldierChanges.known, 42)
+  assert.equal(historical.current.filled.known, 3)
+  assert.equal(historical.comparison.partial, true)
+  assert.equal(historical.comparison.decision, null)
+  const skipped = practiceReport(
+    fixture(true, false, true, true).stored,
+    local,
+  ).current
+  assert.deepEqual(skipped.noCall, { count: 2, known: 9, total: 9, first: 321 })
+  assert.equal(skipped.cycles[0].cycles, 0)
+  assert.equal(skipped.delivered.total, skipped.noCall.total - 2)
+})
+test("aligned comparisons distinguish private delivery, selection and Action from public board changes", () => {
+  const run = (variant) => fixture(false, false, true, false, variant).stored
+  const a = run(""),
+    b = run("objective")
+  const report = practiceReport(b, local, a)
+  assert.deepEqual(report.comparison.decision, {
+    kind: "objective",
+    phase: 1,
+    round: 1,
+    activation: 1,
+    cycle: 1,
+    before: 6,
+    after: 6,
+  })
+  assert.equal(report.comparison.board, null)
+  assert.doesNotMatch(JSON.stringify(report), secret)
+  const page = (stored, offset) =>
+    queryReplay(buildReadyReplayFromStoredChronicle(stored, {}), {
+      matchId: stored.metadata.matchId,
+      offset,
+      limit: 7,
+    })
+  const first = buildReadyReplayFromStoredChronicle(a, {})
+  const second = buildReadyReplayFromStoredChronicle(b, {})
+  assert.deepEqual(first.projection, second.projection)
+  assert.deepEqual(first.states, second.states)
+  assert.deepEqual(page(a, 7), page(b, 7))
+  assert.deepEqual(practiceReport(a, local, a).comparison, {
+    decision: null,
+    board: null,
+    partial: false,
+  })
+  assert.equal(
+    practiceReport(run("selection"), local, a).comparison.decision.kind,
+    "selection",
+  )
+  const change = practiceReport(run("action"), local, a).comparison
+  assert.equal(change.decision.kind, "Action")
+  assert.equal(change.board.before, 9)
+  assert.equal(change.board.after, 9)
+  assert.throws(() => practiceReport(run("opponent"), local, a), /Unmatched/)
 })

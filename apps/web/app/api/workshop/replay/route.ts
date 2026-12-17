@@ -1,3 +1,5 @@
+import { ReplayQuery } from "@cowards/spec"
+import { queryReplay } from "../../../workshop/replay-query.js"
 import {
   isPracticeMatch,
   readPracticeChronicle,
@@ -22,6 +24,13 @@ export async function GET(request: Request) {
   if (!id || !isPracticeMatch(id, process.env) || !/^\d{1,9}$/.test(sequence))
     return missing()
   try {
+    const query = params.get("query")
+    const filters =
+      query && query.length <= 1024
+        ? ReplayQuery.safeParse(JSON.parse(query))
+        : null
+    if (query !== null && (!filters?.success || filters.data.matchId !== id))
+      return missing()
     const raw = await readPracticeChronicle(id, process.env)
     if (!raw) return missing()
     const data = buildReadyReplayFromStoredChronicle(
@@ -29,6 +38,10 @@ export async function GET(request: Request) {
       { mode: "public" },
     )
     if (data.status !== "ready") return missing()
+    if (filters?.success)
+      return Response.json(queryReplay(data, filters.data), {
+        headers: { "cache-control": "no-store" },
+      })
     const result = replayWindow(data, Number(sequence))
     if (!result) return missing()
     const choices = await readMatchSprites(id).catch(() => null)

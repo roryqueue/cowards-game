@@ -43,12 +43,17 @@ test("start delivers the memory contract in every author format", async (t) => {
     assert.match(packet.brief, /startingSide/)
     assert.match(packet.brief, /initialInitiative/)
     assert.match(packet.brief, /revisionIds/)
-    assert.match(packet.brief, /inspect_activation/)
-    if (mode !== "pilot")
-      assert.match(
-        readFileSync(dir + "/brief/assignment.txt", "utf8"),
-        /inspect_activation/,
-      )
+    for (const name of [
+      "inspect_activation",
+      "query_replay",
+      "practice_diagnostics",
+    ]) {
+      assert(packet.brief.includes(name))
+      if (mode !== "pilot")
+        assert(
+          readFileSync(dir + "/brief/assignment.txt", "utf8").includes(name),
+        )
+    }
     assert.match(packet.interface, /type PlayerSide = "bottom" \| "top"/)
     assert.equal(
       packet.interface.match(/readonly startingSide: PlayerSide/g)?.length,
@@ -107,6 +112,14 @@ test("challenge revisions require two own prior Matches and a completed trial, t
           ],
         }
       const p = new URL(path, "http://localhost").searchParams
+      if (p.has("query"))
+        return {
+          matchId: p.get("match"),
+          total: 0,
+          events: [],
+          offset: 0,
+          nextOffset: null,
+        }
       return {
         matchId: p.get("match"),
         sequence: Number(p.get("sequence")),
@@ -130,6 +143,17 @@ test("challenge revisions require two own prior Matches and a completed trial, t
   await call("start")
   await assert.rejects(call("finish"), /standings/)
   await call("standings", { day: 1 })
+  await assert.rejects(
+    call("query_replay", {
+      matchId: "match:match-set:workshop:practice:missing:0",
+    }),
+    /released Matches/,
+  )
+  await assert.rejects(
+    call("practice_diagnostics", { matchId: games[0].id }),
+    /completed practice/,
+  )
+  assert.equal((await call("query_replay", { matchId: games[1].id })).total, 0)
   for (const i of [0, 0, 2]) await call("replay", { matchId: games[i].id })
   await assert.rejects(call("finish"), /two different/)
   await call("replay", { matchId: games[1].id })

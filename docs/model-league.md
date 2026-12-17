@@ -71,6 +71,8 @@ pnpm league spring freeze
 pnpm league spring play
 ```
 
+Use [query_replay and practice_diagnostics](mcp.md#query-events-and-compare-evidence) through either seat interface. Pass sequence numbers to **replay**. Public search is limited to prior released days or this seat’s completed practice this turn. Both IDs for private comparisons must be completed slots on this turn. Queries consume clock time, add no practice slots and do not fulfill a required replay review.
+
 The seat CLI and restricted MCP server both accept `inspect_activation` for this turn’s own completed practice. Use the [same selectors and disclosure flags](mcp.md#inspect-an-activation) as the Workshop client, and pass a public Cycle sequence to **replay**. Reads use clock time and no slot. Released league Matches remain public-only. Rebuild services and issue fresh packets for new seasons. Preserve old recordings and packets.
 
 The director submits only locked revision IDs. It checks all conditions, Go standings, reconstructed public results, loss totals, terrain and starting Soldiers. Only completed days enter the league report. The underlying local rooms and public replay URLs remain visible to anyone with direct access to this computer. Keep authors on the restricted interface. Solo replay IDs are withheld from rivals there. Public statements are author-supplied and untrusted. Keep source and private details out of statements.

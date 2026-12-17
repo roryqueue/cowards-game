@@ -1,7 +1,12 @@
 import { soloPracticeCondition } from "@cowards/spec"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
-import { Problem, readActivation } from "../../apps/mcp/workshop.ts"
+import {
+  Problem,
+  readActivation,
+  readDiagnostics,
+  readQuery,
+} from "../../apps/mcp/workshop.ts"
 import * as c from "../../apps/mcp/contracts.ts"
 import { day, parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
 import {
@@ -341,21 +346,24 @@ export function author(dir, s, n, api, now = Date.now) {
         }
         return practiceSummary(r, slot)
       }
-      if (name === "inspect_activation") {
-        const slot = turn.practice.find((x) => x.matchId === args.matchId)
+      function completed(id) {
+        const slot = turn.practice.find((x) => x.matchId === id)
         check(
           slot?.id &&
             !slot.failed &&
             slot.seed &&
             slot.opponentRevisionId &&
+            slot.seed ===
+              soloPracticeCondition(slot.startingSide, slot.initialInitiative)
+                .seed &&
             (slot.local
               ? st.training && slot.id === slot.matchId
               : slot.matchId === "match:" + slot.id + ":0"),
           "Choose a completed practice from this turn.",
         )
-        const trace = slot.local
-          ? (await import("./solo.mjs")).soloInspection(dir, slot, args)
-          : await readActivation(api, args)
+        return slot
+      }
+      function verify(trace, slot) {
         check(
           trace &&
             trace.matchId === slot.matchId &&
@@ -363,15 +371,46 @@ export function author(dir, s, n, api, now = Date.now) {
             trace.revisionId === slot.revision &&
             trace.opponentRevisionId === slot.opponentRevisionId &&
             trace.arena === "arena:" + slot.arena + ":v1" &&
-            trace.seed === slot.seed &&
-            slot.seed ===
-              soloPracticeCondition(slot.startingSide, slot.initialInitiative)
-                .seed,
+            trace.seed === slot.seed,
           "Practice inspection unavailable.",
         )
+      }
+      if (name === "practice_diagnostics") {
+        const slot = completed(args.matchId)
+        const prior = args.before && completed(args.before)
+        if (prior)
+          check(
+            prior.local === slot.local &&
+              prior.opponent === slot.opponent &&
+              prior.opponentRevisionId === slot.opponentRevisionId &&
+              prior.arena === slot.arena &&
+              prior.startingSide === slot.startingSide &&
+              prior.seed === slot.seed,
+            "Choose matched practice.",
+          )
+        const report = slot.local
+          ? (await import("./solo.mjs")).soloDiagnostics(dir, slot, prior)
+          : await readDiagnostics(api, args)
+        verify(report?.current, slot)
+        if (prior) verify(report.earlier, prior)
+        return report
+      }
+      if (name === "inspect_activation") {
+        const slot = completed(args.matchId)
+        const trace = slot.local
+          ? (await import("./solo.mjs")).soloInspection(dir, slot, args)
+          : await readActivation(api, args)
+        verify(trace, slot)
         return trace
       }
-      if (name === "replay") {
+      if (name === "replay" || name === "query_replay") {
+        const own = turn.practice.find((x) => x.matchId === args.matchId)
+        if (name === "query_replay" && own) completed(args.matchId)
+        if (own?.local && name === "query_replay") {
+          const page = (await import("./solo.mjs")).soloQuery(dir, own, args)
+          check(page, "Replay unavailable.")
+          return page
+        }
         if (turn.practice.some((x) => x.local && x.matchId === args.matchId))
           return (await import("./solo.mjs")).soloWindow(
             dir,
@@ -385,6 +424,7 @@ export function author(dir, s, n, api, now = Date.now) {
           allowed,
           "Only released Matches and your own completed practice are available.",
         )
+        if (name === "query_replay") return readQuery(api, args)
         const window = await replay(api, args.matchId, args.sequence)
         if (
           reviewing &&

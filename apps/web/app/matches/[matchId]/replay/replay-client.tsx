@@ -38,6 +38,7 @@ import { Scenery } from "./scenery.js"
 import { presentation } from "./presentation.js"
 import { usePresentation, Scoreboard } from "./presentation-controls.js"
 import { activeCounts, caption, type Exchange } from "./exchanges.js"
+import { EventSearch } from "./event-search.js"
 import { StoryPanel, coachHref } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
 import type { PracticeReview } from "./practice-review.js"
@@ -81,6 +82,7 @@ export function ReplayClient({
     [data.metadata, sample, seats, sprites],
   )
   const { preset, motion, controls } = usePresentation(localMatch, look)
+  const [search, setSearch] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
   const changeAt = (index: number) =>
     practiceReview?.changes.find(
@@ -645,6 +647,23 @@ export function ReplayClient({
             </div>
           </div>
 
+          {localMatch && data.mode === "public" && (
+            <details
+              className={practiceStyles.panel}
+              onToggle={(e) => setSearch(e.currentTarget.open)}
+            >
+              <summary>Search replay events</summary>
+              {search && (
+                <EventSearch
+                  data={data}
+                  onJump={(sequence) => {
+                    selectSequence(sequence)
+                    boardRef.current?.scrollIntoView({ block: "start" })
+                  }}
+                />
+              )}
+            </details>
+          )}
           {story && (
             <StoryPanel story={story} sample={sample} data={data} jump={jump} />
           )}
