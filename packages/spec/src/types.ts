@@ -129,7 +129,7 @@ export interface StrategyInputV117 {
 }
 
 export interface StrategyInputV119 extends StrategyInputV117 {
-  /** Fixed for this Match. Bottom starts facing UP, top facing DOWN. */
+  /** Fixed in program coordinates. Always bottom (facing UP at the start) in relative-v1. */
   readonly startingSide: PlayerSide
   initialInitiativePlayerId: PlayerId
   hasInitialInitiative: boolean
@@ -164,7 +164,7 @@ export interface SoldierBrainInputV117 {
 }
 
 export interface SoldierBrainInputV119 extends SoldierBrainInputV117 {
-  /** Fixed for this Match. Bottom starts facing UP, top facing DOWN. */
+  /** Fixed in program coordinates. Always bottom (facing UP at the start) in relative-v1. */
   readonly startingSide: PlayerSide
   hasAdvancedThisActivation: boolean
 }

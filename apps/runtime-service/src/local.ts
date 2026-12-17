@@ -34,6 +34,8 @@ import {
   matchOrders,
   revisionOrders,
   isLocalVisibility,
+  isCoordinateMode,
+  type CoordinateMode,
   localRevisionModifiers,
   type LocalOrderContract,
   type LocalVisibility,
@@ -327,8 +329,10 @@ export function checkOpening(
   checked: StrategyRevision,
   orders: LocalOrderContract,
   visibility: LocalVisibility,
+  coordinateMode: CoordinateMode = "global-v1",
 ) {
-  const prefix = "practice:" + localRevisionModifiers(orders, visibility)
+  const prefix =
+    "practice:" + localRevisionModifiers(orders, visibility, coordinateMode)
   const revision = { ...checked, id: prefix + "blue" }
   const arenaVariant = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === "arena:smoke:v1",
@@ -370,7 +374,7 @@ export function checkOpening(
       )
     )
       return "Smoke opening rejected at soldierId. Choose one of your ACTIVE Soldiers."
-    if (visibility !== "clear-v1") {
+    if (visibility !== "clear-v1" || coordinateMode === "relative-v1") {
       const brain = runtime.runSoldierBrain(
         createSoldierBrainInput(
           state,
@@ -605,11 +609,14 @@ export function createPracticeServer() {
         ),
       )
       if (req.url === "/validate-strategy") {
+        const mode =
+          data.coordinateMode === undefined ? "global-v1" : data.coordinateMode
         const visibility =
           data.visibility === undefined ? "clear-v1" : data.visibility
         const orders =
           data.orderContract === undefined ? "json-v1" : data.orderContract
         if (
+          !isCoordinateMode(mode) ||
           !isLocalVisibility(visibility) ||
           (orders !== "json-v1" && orders !== "structured-v1")
         )
@@ -618,8 +625,10 @@ export function createPracticeServer() {
           const result = timePractice("validate", () =>
             validatePracticeSource(
               data,
-              visibility !== "clear-v1" || orders === "structured-v1"
-                ? (checked) => checkOpening(checked, orders, visibility)
+              mode === "relative-v1" ||
+                visibility !== "clear-v1" ||
+                orders === "structured-v1"
+                ? (checked) => checkOpening(checked, orders, visibility, mode)
                 : undefined,
             ),
           )

@@ -509,7 +509,8 @@ def soldier_brain(data):
       const author = {
         ...checked,
         source,
-        id: "strategy-revision:workshop:typescript:" + "a".repeat(64),
+        id:
+          "strategy-revision:workshop:typescript:relative-v1:" + "a".repeat(64),
       }
       for (const {
         id,

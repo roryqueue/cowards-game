@@ -20,13 +20,26 @@ export type LocalOrderContract = (typeof localOrderContracts)[number]
 export const revisionOrders = (id: string): LocalOrderContract =>
   id.includes(":structured-v1:") ? "structured-v1" : "json-v1"
 
+export const coordinateModes = ["global-v1", "relative-v1"] as const
+export type CoordinateMode = (typeof coordinateModes)[number]
+export const isCoordinateMode = (v: unknown): v is CoordinateMode =>
+  v === "global-v1" || v === "relative-v1"
+export const revisionCoordinates = (id: string): CoordinateMode =>
+  id.includes(":relative-v1:") ? "relative-v1" : "global-v1"
+
 export function localRevisionModifiers(
   orders: LocalOrderContract = "json-v1",
   visibility: LocalVisibility = "clear-v1",
+  coordinateMode: CoordinateMode = "global-v1",
 ) {
-  if (!isLocalVisibility(visibility) || !localOrderContracts.includes(orders))
+  if (
+    !isCoordinateMode(coordinateMode) ||
+    !isLocalVisibility(visibility) ||
+    !localOrderContracts.includes(orders)
+  )
     throw new Error("Unknown local settings.")
   return (
+    (coordinateMode === "relative-v1" ? "relative-v1:" : "") +
     (orders === "structured-v1" ? orders + ":" : "") +
     (visibility === "clear-v1" ? "" : visibility + ":")
   )
@@ -44,6 +57,6 @@ export function matchOrders(bottom: string, top: string) {
 export const PERSONAL_OPPONENT = "player:opponent:personal"
 export const isLocalRevision = (id: unknown): id is string =>
   typeof id === "string" &&
-  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
     id,
   )

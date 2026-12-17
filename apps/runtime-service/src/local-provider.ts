@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util"
 import {
   STRATEGY_PROVIDER_VALIDATION_CONTRACT_V1_17,
   STRATEGY_SOURCE_BYTES,
+  isLocalRevision,
   StrategyRevisionSchema,
   StrategyRevisionValidationReportSchema,
   defaultRuntimeMetadata,
@@ -91,6 +92,9 @@ export function parsePracticeRevision(raw: unknown, expectedId: string) {
       language !== "python" &&
       language !== "rust" &&
       language !== "zig") ||
+    (expectedId.startsWith("strategy-revision:workshop:") &&
+      (!isLocalRevision(expectedId) ||
+        expectedId.split(":")[2] !== language)) ||
     revision.id !== expectedId ||
     !revision.validation.valid ||
     !artifact?.bytesBase64 ||

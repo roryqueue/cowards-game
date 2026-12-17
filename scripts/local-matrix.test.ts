@@ -302,6 +302,78 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
         }
       }
     }, 600000)
+    it("executes relative revisions across languages, seats, initiatives and all six settings", async () => {
+      const scouts = new Map<Language, StrategyRevision>()
+      for (const sourceFormat of languages) {
+        const source = listPracticeTemplates().find(
+          (t) => t.sourceFormat === sourceFormat,
+        )!.structuredSource!
+        const result = await validatePracticeSource({
+          sourceFormat,
+          source,
+          coordinateMode: "relative-v1",
+          orderContract: "structured-v1",
+          visibility: "stone-cover-v1",
+          includePrivateArtifact: true,
+        })
+        scouts.set(
+          sourceFormat,
+          StrategyRevisionSchema.parse({
+            ...result,
+            source,
+            id: "revision:" + sourceFormat,
+          }),
+        )
+      }
+      for (const arena of arenas)
+        for (const index of [0, 1, 2, 3]) {
+          for (const [a, b] of [
+            ["typescript", "python"],
+            ["rust", "zig"],
+          ] as const) {
+            const test = request(a, b, arena, index, scouts, "stone-cover-v1:")
+            const relative = (id: string) =>
+              id.replace("revision:", "revision:relative-v1:")
+            test.match.bottomStrategyRevisionId = test.strategies.bottom.id =
+              relative(test.strategies.bottom.id)
+            test.match.topStrategyRevisionId = test.strategies.top.id =
+              relative(test.strategies.top.id)
+            const run = await executePractice(test)
+            expect(createReplay(run).ok).toBe(true)
+            expect(
+              run.events.filter((e) => e.type === "RUNTIME_VIOLATION"),
+            ).toEqual([])
+            const visible = projectPublicChronicle(run)
+            checkBoards(test, arena, visible)
+            expect(JSON.stringify(visible)).not.toMatch(
+              /UNKNOWN|awarenessGrid|objectivePayload|soldierMemory|strategyMemory|sourceArtifact/i,
+            )
+            expect(
+              JSON.stringify(run.private!.byPlayerId[test.match.topPlayerId]),
+            ).toContain('"targetX":6,"targetY":6,"signal":1')
+            if (index === 0 && arena === arenas[0] && a === "typescript")
+              expect(await executePractice(test)).toEqual(run)
+          }
+        }
+      for (const roster of [revisions, scouts])
+        for (const cover of ["", "stone-cover-v1:", "full-cover-v1:"]) {
+          const test = request(
+            "typescript",
+            "python",
+            arenas[1]!,
+            1,
+            roster,
+            cover,
+          )
+          test.match.topStrategyRevisionId = test.strategies.top.id =
+            test.strategies.top.id.replace("revision:", "revision:relative-v1:")
+          const run = await executePractice(test)
+          expect(createReplay(run).ok).toBe(true)
+          expect(
+            run.events.filter((e) => e.type === "RUNTIME_VIOLATION"),
+          ).toEqual([])
+        }
+    }, 900000)
     it("plays the editable Stone cover Scouts on both sides of both arenas", async () => {
       const scouts = new Map<Language, StrategyRevision>()
       for (const sourceFormat of languages) {

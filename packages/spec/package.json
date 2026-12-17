@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./local-sprites": "./src/local-sprites.ts",
+    "./perspective": "./src/perspective.ts",
     "./local-settings": "./src/local-settings.ts"
   },
   "scripts": {
