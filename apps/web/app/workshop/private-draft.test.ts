@@ -12,6 +12,7 @@ it("keeps source and metadata opaque and refuses a switched account", async () =
   expect(encrypted).not.toContain("private")
   expect(await openDraft(key, encrypted)).toEqual({
     ...draft,
+    callbacks: "classic",
     coordinateMode: "global-v1",
     orderContract: "json-v1",
     visibility: "clear-v1",
@@ -39,6 +40,7 @@ it("recovers each setting independently across draft generations", async () => {
     const sealed = await seal(key, { ...draft, ...settings })
     expect(await openDraft(key, sealed)).toEqual({
       ...draft,
+      callbacks: "classic",
       coordinateMode: "global-v1",
       orderContract: "json-v1",
       visibility: "clear-v1",

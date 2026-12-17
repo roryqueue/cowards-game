@@ -1,8 +1,10 @@
+import { geometry } from "@cowards/spec/local-settings"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { practiceOpponents } from "@cowards/spec"
 import {
   revisionOrders,
+  revisionCallbacks,
   revisionCoordinates,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
@@ -25,6 +27,7 @@ import {
 
 const draft = {
   ...c.settings,
+  callbacks: c.callbacks.default("classic"),
   // Raw source from clients predating the field is global. New starters carry their choice.
   coordinateMode: c.coordinateMode.default("global-v1"),
   source: z.string().min(1).max(65536),
@@ -115,6 +118,7 @@ export function createServer(api = new Workshop()) {
         "TURN changes facing or holds in place. TURN_TO_STONE closes the slot. A selected Soldier still ACTIVE without an Advance at slot close becomes STONE. At Cycle start and end, an ACTIVE enemy immediately behind you causes a Backstab regardless of its facing. Victims become STONE simultaneously.",
       ],
       authoring: {
+        geometry,
         commander:
           "selectActivations receives startingSide, phaseNumber, roundNumber, activationCount, board (bounds, terrainStones, soldiers), mySoldiers, enemySoldiers, strategyMemory, initialInitiativePlayerId, hasInitialInitiative, roundInitiativePlayerId and hasRoundInitiative. Return {activationOrders: [{soldierId, objective?}], strategyMemory}. Each team activates min(activationCount, ACTIVE count) distinct Soldiers. Valid orders go first. Missing slots are filled in Soldier number order without objectives. Handle a missing objective in soldierBrain.",
         soldier:
@@ -144,12 +148,16 @@ export function createServer(api = new Workshop()) {
           "Checker unavailable. The Strategy has not been judged invalid.",
           { checker: report.checker },
         )
-      return { ...report, coordinateMode: args.coordinateMode }
+      return {
+        ...report,
+        callbacks: args.callbacks,
+        coordinateMode: args.coordinateMode,
+      }
     },
   )
   tool(
     "submit_strategy",
-    "Validate and save an immutable Strategy Revision. Pass the full source and intended settings. Use coordinateMode relative-v1 for new work. Omission on raw source preserves global-v1.",
+    "Validate and save an immutable Strategy Revision. Pass the full source and intended settings. Use callbacks author-v1 and coordinateMode relative-v1 for new work. Omitted callbacks use classic. Omission on raw source preserves global-v1.",
     draft,
     (args) => api.requestData("workshop/revisions", c.saved, args),
     true,
@@ -180,6 +188,7 @@ export function createServer(api = new Workshop()) {
         z.string(),
       ),
       sourceFormat: id.split(":")[2],
+      callbacks: revisionCallbacks(id),
       coordinateMode: revisionCoordinates(id),
       orderContract: revisionOrders(id),
       visibility: revisionVisibility(id),
@@ -433,6 +442,7 @@ export function createServer(api = new Workshop()) {
         y.id !== after ||
         x.initialInitiative !== y.initialInitiative ||
         x.revision === y.revision ||
+        revisionCallbacks(x.revision) !== revisionCallbacks(y.revision) ||
         revisionCoordinates(x.revision) !== revisionCoordinates(y.revision) ||
         revisionOrders(x.revision) !== revisionOrders(y.revision) ||
         revisionVisibility(x.revision) !== revisionVisibility(y.revision) ||

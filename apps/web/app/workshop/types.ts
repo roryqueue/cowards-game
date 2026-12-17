@@ -1,3 +1,4 @@
+import type { CallbackVersion } from "@cowards/spec"
 import type {
   LocalOrderContract,
   CoordinateMode,
@@ -130,6 +131,7 @@ export type WorkshopInitialData = WorkshopSnapshot & {
 
 export interface WorkshopSubmitRequest {
   visibility?: LocalVisibility | undefined
+  callbacks?: CallbackVersion | undefined
   coordinateMode?: CoordinateMode | undefined
   orderContract?: LocalOrderContract | undefined
   source: string

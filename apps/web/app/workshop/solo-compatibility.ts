@@ -3,6 +3,7 @@ import {
   PERSONAL_OPPONENT,
   isLocalRevision,
   revisionOrders,
+  revisionCallbacks,
   revisionCoordinates,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
@@ -64,6 +65,7 @@ export function previousSolo(run: SoloRun, earlier: SoloRun[]) {
       summary.seed !== other.summary.seed ||
       summary.initialInitiative !== other.summary.initialInitiative ||
       other.revisionId === revisionId ||
+      revisionCallbacks(other.revisionId) !== revisionCallbacks(revisionId) ||
       revisionCoordinates(other.revisionId) !==
         revisionCoordinates(revisionId) ||
       prior.bottomPlayerId !== match.bottomPlayerId ||

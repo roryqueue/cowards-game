@@ -74,6 +74,7 @@ it("shares one login, forwards the account cookie only to loopback, and keeps th
     Response.json({
       source: "example",
       label: "Scout",
+      callbacks: "author-v1",
       coordinateMode: "relative-v1",
       sourceFormat: "typescript",
       orderContract: "structured-v1",
@@ -84,7 +85,7 @@ it("shares one login, forwards the account cookie only to loopback, and keeps th
   const results = await Promise.all([call("get_starter"), call("get_starter")])
   expect(fetch).toHaveBeenCalledTimes(3)
   expect(fetch.mock.calls[1]?.[0]).toBe(
-    "http://127.0.0.1:3000/api/workshop/guide?coordinateMode=relative-v1&sourceFormat=typescript&orderContract=structured-v1&visibility=stone-cover-v1",
+    "http://127.0.0.1:3000/api/workshop/guide?callbacks=author-v1&coordinateMode=relative-v1&sourceFormat=typescript&orderContract=structured-v1&visibility=stone-cover-v1",
   )
   expect(fetch.mock.calls[1]?.[1]).toMatchObject({
     redirect: "manual",

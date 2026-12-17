@@ -1,6 +1,8 @@
 import { localWorkshopEnabled } from "../../../../lib/workshop-read-service-adapter.js"
 import {
   isLocalVisibility,
+  isCallbackVersion,
+  type CallbackVersion,
   isCoordinateMode,
   type CoordinateMode,
   type LocalVisibility,
@@ -43,6 +45,7 @@ const runtimeServiceValidateStrategy = async (
   visibility?: LocalVisibility,
   structured = false,
   coordinateMode?: CoordinateMode,
+  callbacks?: CallbackVersion,
 ): Promise<Partial<WorkshopSubmitRequest> | { error: string }> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -68,6 +71,7 @@ const runtimeServiceValidateStrategy = async (
         "x-cowards-private-artifact-token": privateArtifactToken,
       },
       body: JSON.stringify({
+        callbacks,
         coordinateMode,
         sourceFormat,
         source,
@@ -175,6 +179,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (
+    body.callbacks !== undefined &&
+    (!isCallbackVersion(body.callbacks) ||
+      process.env.COWARDS_LOCAL_WORKSHOP !== "1")
+  )
+    return Response.json(
+      { error: "Unknown callback version." },
+      { status: 400 },
+    )
+  if (
     body.coordinateMode !== undefined &&
     (!isCoordinateMode(body.coordinateMode) ||
       process.env.COWARDS_LOCAL_WORKSHOP !== "1")
@@ -209,6 +222,7 @@ export async function POST(request: Request): Promise<Response> {
     body.visibility,
     body.orderContract === "structured-v1",
     body.coordinateMode,
+    body.callbacks,
   )
   if ("error" in runtimeValidation) {
     return Response.json(
@@ -225,6 +239,7 @@ export async function POST(request: Request): Promise<Response> {
         sourceFormat,
         ...runtimeValidation,
         visibility: body.visibility,
+        callbacks: body.callbacks,
         coordinateMode: body.coordinateMode,
         ...(body.orderContract === "structured-v1"
           ? { orderContract: body.orderContract }

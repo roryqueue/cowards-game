@@ -13,15 +13,15 @@ import { driveMatchV119 } from "./kernel/driver.js"
 import type { CandidateExecution } from "./kernel/types.js"
 import type {
   CreateInitialGameStateInputV119,
-  StrategyRuntime,
+  LocalStrategyRuntime,
 } from "./types.js"
 
 // Only unranked local revisions opt in. Keep the kernel, its evidence and
 // its private observation records canonical. Dispatch by authenticated owner,
 // including in a mirror. IDs, initiative and memory are never translated.
 function programRuntime(
-  input: CreateInitialGameStateInputV119 & { runtime: StrategyRuntime },
-): StrategyRuntime {
+  input: CreateInitialGameStateInputV119 & { runtime: LocalStrategyRuntime },
+): LocalStrategyRuntime {
   const { runtime, topPlayerId, topStrategyRevisionId: id } = input
   if (revisionCoordinates(id) !== "relative-v1") return runtime
   const turn = halfTurn(input.arenaVariant.initialBounds)
@@ -75,7 +75,13 @@ function programRuntime(
       if (!parsed.success) return result // Unmodified for kernel violation handling.
       return {
         ok: true,
-        value: { ...parsed.data, action: turn.action(parsed.data.action) },
+        value: {
+          ...parsed.data,
+          action:
+            parsed.data.action.type === "WAIT"
+              ? parsed.data.action
+              : turn.action(parsed.data.action),
+        },
       }
     },
   }
@@ -87,7 +93,7 @@ function programRuntime(
  */
 export const runUnrankedMatchV119 = (
   input: CreateInitialGameStateInputV119 & {
-    readonly runtime: StrategyRuntime
+    readonly runtime: LocalStrategyRuntime
     readonly recordPracticeSelection?: boolean
   },
 ): CandidateExecution =>

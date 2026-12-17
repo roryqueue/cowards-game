@@ -1,5 +1,7 @@
 # Soldier training
 
+New local starters use [Author v1](../CowardsGameSpec_LocalPlay_v2.0.md#local-author-callbacks). Keep `callbacks: "author-v1"` with the source. An unmarked submission uses classic callbacks. Use the clock and `lastAction.result` to check your own previous MOVE, even after displacement. Temporary `activationMemory` shares the Soldier's 2 KiB. WAIT spends a Cycle holding your facing. Choose when to Advance yourself. Editable TypeScript geometry helpers are available in Workshop and the MCP game guide.
+
 **Try it first.** In the [Workshop](http://127.0.0.1:3000/workshop), expand **Soldier training · TypeScript**, choose **Load Reckless** and play Cautious on Standard Cross. Change `"pressure": 6` to `"pressure": -5` and play again with the same settings. Inspect the first different choice. Did the Soldier leave a gap, or decline a useful fight?
 
 ## Comparing solo Matches

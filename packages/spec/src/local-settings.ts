@@ -1,3 +1,4 @@
+export { geometry } from "./geometry.js"
 // Local-only modifiers on immutable revision IDs. Absence retains the exact
 // historical JSON / Clear IDs, including unmodified opponent hashes.
 export const visibilityLabels = {
@@ -29,6 +30,8 @@ export const revisionCoordinates = (id: string): CoordinateMode =>
 
 export const callbackVersions = ["classic", "author-v1"] as const
 export type CallbackVersion = (typeof callbackVersions)[number]
+export const isCallbackVersion = (v: unknown): v is CallbackVersion =>
+  v === "author-v1" || v === "classic"
 export const revisionCallbacks = (id: string): CallbackVersion =>
   id.includes(":author-v1:") ? "author-v1" : "classic"
 

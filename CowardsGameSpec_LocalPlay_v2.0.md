@@ -39,7 +39,7 @@ export default {
 
 ## Local author callbacks
 
-With `author-v1`, the Commander receives ACTIVE counts `activeSoldiers` and `activeEnemies`, including pinned Soldiers. `requiredActivations` is the smaller of `activationCount` and `activeSoldiers`. Each `activationSchedule` entry is a team and a one-based slot in that team's list, for example `{team: "you", slot: 1}`. With initiative and three against two in Round 3, expect you 1 → enemy 1 → enemy 2 → you 2 → you 3. You still choose priority. Enemy selections remain private and later Cycles skip closed slots.
+New local Strategies use `author-v1`. Keep the `callbacks` setting with your source. With `author-v1`, the Commander receives ACTIVE counts `activeSoldiers` and `activeEnemies`, including pinned Soldiers. `requiredActivations` is the smaller of `activationCount` and `activeSoldiers`. Each `activationSchedule` entry is a team and a one-based slot in that team's list, for example `{team: "you", slot: 1}`. With initiative and three against two in Round 3, expect you 1 → enemy 1 → enemy 2 → you 2 → you 3. You still choose priority. Enemy selections remain private and later Cycles skip closed slots.
 
 Every Soldier receives `phaseNumber`, `roundNumber`, inclusive `boardBounds` in program coordinates, `cyclesRemaining` including this Cycle (12 through 1) and `contractsAfterRound` (Round 4). Elimination or Match end can cut this short. Automatic fills get the same clock without an objective. You can use the signal for tactics.
 
@@ -48,6 +48,14 @@ Every Soldier receives `phaseNumber`, `roundNumber`, inclusive `boardBounds` in 
 `lastAction` starts at null in each Activation. On later calls it gives your own attempted `action` and its immediate `result` in your frame. A MOVE reports `BLOCKED`, `ADVANCED` or `PUSHED` (you Advanced with a successful Push). TURN reports `TURNED`. No identities, blocker details or later events are included. Another Soldier can displace you without changing this result, your successful move history or your Advance credit.
 
 `activationMemory` also starts at null. Omit it on return to keep it, return any JSON value to replace it, or return null to clear it. It belongs to this Soldier until the slot closes. The UTF-8 JSON sizes of SoldierMemory and non-null activationMemory together may use 2,048 bytes. SoldierMemory remains required and has all 2,048 bytes when temporary memory is empty. Invalid returns write neither value. StrategyMemory keeps its separate 32 KiB.
+
+### Waiting and geometry
+
+Return `{action: {type: "WAIT"}, soldierMemory: input.soldierMemory}` to spend one Cycle facing the same way. This becomes TURN to the current facing. It preserves successful move history, earns no Advance and leaves both Backstab checks and end-of-slot cleanup intact. The next private result is `WAITED`. A same-facing TURN still reports `TURNED`.
+
+The [editable TypeScript helpers](packages/spec/src/geometry.ts) are optional. Use **Append geometry helpers** in Strategy setup. Points use absolute program coordinates. `distance(a,b)` counts Manhattan steps. `opposite(d)` reverses a direction. `step(p,d)` and `behind(s)` return a neighboring point or an ACTIVE Soldier’s rear point without clipping. `distanceToEdge(p,bounds)` gives the smallest signed gap to the four inclusive edges, zero on the edge and negative outside.
+
+Inside SoldierBrain use `const cellAt = cellsFor(input)`. Relative offsets start at self (0,0), positive right and down. `cellAt(0,-1)` is above you, independent of facing. Out-of-window or fractional offsets give null. Inside the 5×5 window you get exactly the observed cell, including WALL, UNKNOWN or TERRAIN_STONE. The helpers do no pathfinding.
 
 ## Round selection and orders
 

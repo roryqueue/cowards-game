@@ -1,4 +1,7 @@
-import { revisionCoordinates } from "@cowards/spec/local-settings"
+import {
+  revisionCallbacks,
+  revisionCoordinates,
+} from "@cowards/spec/local-settings"
 import { programFrame, replayView } from "../matches/perspective.js"
 import { soloSeat, LOCAL_WORKSHOP_PLAYER_ID } from "../../lib/solo-seats.js"
 import { opponentCode } from "./solo-compatibility.js"
@@ -94,6 +97,7 @@ function sameOpponent(a: SoloReview, b: SoloReview) {
 export function samePosition(a: SoloReview, b: SoloReview) {
   return (
     a.revision !== b.revision &&
+    revisionCallbacks(a.revision) === revisionCallbacks(b.revision) &&
     revisionCoordinates(a.revision) === revisionCoordinates(b.revision) &&
     a.arena === b.arena &&
     sameOpponent(a, b) &&
@@ -148,6 +152,20 @@ export function soloChoices(
         : null
     if (!action || typeof action !== "object" || Array.isArray(action))
       return []
+    const section = owner?.projection.ownerPrivate
+    const rows =
+      section?.playerId === LOCAL_WORKSHOP_PLAYER_ID ? section.data : null
+    const row =
+      rows && typeof rows === "object" && !Array.isArray(rows)
+        ? rows["private:event:" + entry.sequence]
+        : null
+    const waited =
+      row &&
+      typeof row === "object" &&
+      !Array.isArray(row) &&
+      row.ownerPlayerId === LOCAL_WORKSHOP_PLAYER_ID &&
+      row.soldierId === soldier.id &&
+      row.waited === true
     const grid =
       owner &&
       observation?.type === "AWARENESS_GRID_OBSERVED" &&
@@ -168,7 +186,9 @@ export function soloChoices(
         soldier: soldier.id,
         position: soldier.position,
         facing: soldier.facing,
-        action: [action.type, action.direction].filter(Boolean).join(" "),
+        action: waited
+          ? "WAIT"
+          : [action.type, action.direction].filter(Boolean).join(" "),
         cells: grid?.cells ?? null,
       },
     ]

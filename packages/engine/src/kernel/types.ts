@@ -282,7 +282,7 @@ export interface CandidateActivationExecution {
   readonly unchangedState?: GameState | null | undefined
 }
 
-export interface CandidateStrategyRuntime {
+export interface CandidateStrategyRuntime<T = SoldierBrainResult> {
   selectActivations(
     input: StrategyInput,
     request?: KernelSelectActivationsRequest,
@@ -290,5 +290,5 @@ export interface CandidateStrategyRuntime {
   runSoldierBrain(
     input: SoldierBrainInput,
     request?: KernelSoldierBrainRequest,
-  ): CandidateRuntimeInvocationResult<SoldierBrainResult>
+  ): CandidateRuntimeInvocationResult<T>
 }

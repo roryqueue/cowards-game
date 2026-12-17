@@ -694,10 +694,14 @@ export const SoldierClockSchema = z.strictObject({
 export const AuthorCommanderSchema = StrategyInputV119Schema.extend(
   SelectionFactsSchema.shape,
 )
+export const AuthorActionSchema = z.union([
+  ActionSchema,
+  z.strictObject({ type: z.literal("WAIT") }),
+])
 export const LastActionSchema = z
   .strictObject({
-    action: ActionSchema,
-    result: z.enum(["BLOCKED", "ADVANCED", "PUSHED", "TURNED"]),
+    action: AuthorActionSchema,
+    result: z.enum(["BLOCKED", "ADVANCED", "PUSHED", "TURNED", "WAITED"]),
   })
   .nullable()
 export type LastAction = z.infer<typeof LastActionSchema>
@@ -707,8 +711,10 @@ const authorObservation = {
   activationMemory: SoldierBrainResultSchema.shape.soldierMemory,
 }
 export const AuthorResultSchema = SoldierBrainResultSchema.extend({
+  action: AuthorActionSchema,
   activationMemory: JsonValueSchema.optional(),
 }).strict()
+export type AuthorResult = z.infer<typeof AuthorResultSchema>
 export function parseAuthorResult(value: unknown, prior: JsonValue) {
   return AuthorResultSchema.transform((r) => ({
     ...r,

@@ -1,4 +1,7 @@
-import { revisionCoordinates } from "@cowards/spec/local-settings"
+import {
+  revisionCallbacks,
+  revisionCoordinates,
+} from "@cowards/spec/local-settings"
 import type { PracticeSeries, SeriesRef } from "./types.js"
 import { LOCAL_WORKSHOP_PLAYER_ID } from "./workshop-client-state.js"
 
@@ -35,6 +38,8 @@ export function seriesStats(series: Pick<PracticeSeries, "matches">) {
 
 export function canCompareRuns(current: SeriesRef, previous: SeriesRef) {
   return (
+    revisionCallbacks(current.revisionId) ===
+      revisionCallbacks(previous.revisionId) &&
     revisionCoordinates(current.revisionId) ===
       revisionCoordinates(previous.revisionId) &&
     current.matchSetId !== previous.matchSetId &&
@@ -68,6 +73,8 @@ export function comparePracticeSeries(
   previous: PracticeSeries,
 ) {
   if (
+    revisionCallbacks(current.revisionId) !==
+      revisionCallbacks(previous.revisionId) ||
     revisionCoordinates(current.revisionId) !==
       revisionCoordinates(previous.revisionId) ||
     current.arenaVariantId !== previous.arenaVariantId ||

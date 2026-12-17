@@ -34,6 +34,7 @@ const PRIVATE_PAYLOAD_KEYS = new Set([
   "soldierInactivityExplanations",
   "activationMemory",
   "lastAction",
+  "waited",
   "soldierMemory",
   "source",
   "storageMetadata",

@@ -1,3 +1,5 @@
+import process from "node:process"
+import { geometry } from "@cowards/spec/local-settings"
 import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
 import {
@@ -107,10 +109,35 @@ export function prepare(
     )
   write(
     dir + "/brief/interface.d.ts",
-    declarations.replaceAll(
-      "objective?: JsonValue",
-      "objective?: {targetX:number;targetY:number;signal:number}",
-    ),
+    declarations
+      .replace(
+        "interface StrategyInputV119 extends StrategyInputV117 {",
+        `interface StrategyInputV119 extends StrategyInputV117 {
+  activeSoldiers:number
+  activeEnemies:number
+  requiredActivations:number
+  activationSchedule:{team:"you"|"enemy";slot:number}[]`,
+      )
+      .replace(
+        "interface SoldierBrainInputV119 extends SoldierBrainInputV117 {",
+        `interface SoldierBrainInputV119 extends SoldierBrainInputV117 {
+  phaseNumber:number
+  roundNumber:1|2|3|4
+  boardBounds:BoardBounds
+  cyclesRemaining:number
+  contractsAfterRound:boolean
+  activationMemory:JsonValue
+  lastAction:null|{action:Action;result:"BLOCKED"|"ADVANCED"|"PUSHED"|"TURNED"|"WAITED"}`,
+      )
+      .replace("export type Action =", 'export type Action = {type:"WAIT"} |')
+      .replace(
+        "interface SoldierBrainResult {",
+        "interface SoldierBrainResult {\n  activationMemory?:JsonValue",
+      )
+      .replaceAll(
+        "objective?: JsonValue",
+        "objective?: {targetX:number;targetY:number;signal:number}",
+      ),
   )
   const rules = readFileSync("docs/exhibition-brief.md", "utf8")
   const details = readFileSync("docs/exhibition-author.md", "utf8")
@@ -128,7 +155,9 @@ export function prepare(
         /A win earns 1,.*$/m,
         "A win earns 3 points, a draw 1 and a loss 0.",
       ) +
-    details.slice(details.indexOf("## Input details"))
+    details.slice(details.indexOf("## Input details")) +
+    "\n\n## Optional editable geometry\n\n" +
+    geometry
   assert(!brief.includes("Cautious, then"))
   if (challenge && !training) {
     const assignment = readFileSync("scripts/league/author-turn.txt", "utf8")
@@ -189,6 +218,7 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
   )
   write(statePath(dir), {
     tag,
+    callbacks: "author-v1",
     coordinateMode: "relative-v1",
     fixtures,
     challenge,

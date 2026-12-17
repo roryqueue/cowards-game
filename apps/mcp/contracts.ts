@@ -2,6 +2,8 @@ import { z } from "zod"
 import {
   ReplayQuery,
   replayPerspective,
+  callbackVersions,
+  revisionCallbacks,
   coordinateModes,
   revisionCoordinates,
   DiagnosticRequest,
@@ -23,14 +25,16 @@ export const language = z.enum(["typescript", "python", "rust", "zig"])
 export const orders = z.enum(localOrderContracts)
 export const visibility = z.enum(Object.keys(visibilityLabels))
 export const coordinateMode = z.enum(coordinateModes)
+export const callbacks = z.enum(callbackVersions)
 export const settings = {
+  callbacks: callbacks.default("author-v1"),
   coordinateMode: coordinateMode.default("relative-v1"),
   sourceFormat: language.default("typescript"),
   orderContract: orders.default("structured-v1"),
   visibility: visibility.default("stone-cover-v1"),
 }
 export const revisionId = text.regex(
-  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[a-f0-9]{64}$/,
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:author-v1:)?(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[a-f0-9]{64}$/,
 )
 export const matchSetId = text
   .max(160)
@@ -45,7 +49,12 @@ export const arena = z.enum(["smoke", "standard-cross"])
 export const guide = z.object({
   handle: text,
   ranked: z.literal(false),
-  defaults: z.object({ orderContract: orders, visibility, coordinateMode }),
+  defaults: z.object({
+    callbacks,
+    orderContract: orders,
+    visibility,
+    coordinateMode,
+  }),
   coordinateModes: z.array(coordinateMode),
   languages: z.array(language),
   orderContracts: z.array(orders),
@@ -57,6 +66,7 @@ export const guide = z.object({
   rules: text,
 })
 export const starter = z.object({
+  callbacks,
   coordinateMode,
   source: text,
   sourceFormat: language,
@@ -77,6 +87,7 @@ export const revision = z
   })
   .transform((r) => ({
     ...r,
+    callbacks: revisionCallbacks(r.id),
     coordinateMode: revisionCoordinates(r.id),
     orderContract: revisionOrders(r.id),
     visibility: revisionVisibility(r.id),

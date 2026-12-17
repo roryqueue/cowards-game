@@ -1,3 +1,4 @@
+import type { CallbackVersion } from "@cowards/spec"
 import {
   createHash,
   createHmac,
@@ -1632,6 +1633,7 @@ const buildCurrentRuntimeServiceWorkshopRevision = (
 }
 
 interface WorkshopRevisionInput {
+  callbacks?: CallbackVersion | undefined
   coordinateMode?: CoordinateMode | undefined
   visibility?: LocalVisibility | undefined
   orderContract?: LocalOrderContract | undefined
@@ -1669,7 +1671,7 @@ function buildPracticeRevision(
   // via a replay ID. Content checks use the separately persisted hashes.
   const nonce = createHash("sha256").update(randomUUID()).digest("hex")
   const parsed = StrategyRevisionSchema.safeParse({
-    id: `strategy-revision:workshop:${sourceFormat}:${localRevisionModifiers(input.orderContract, input.visibility, input.coordinateMode)}${nonce}`,
+    id: `strategy-revision:workshop:${sourceFormat}:${localRevisionModifiers(input.orderContract, input.visibility, input.coordinateMode, input.callbacks)}${nonce}`,
     strategyId: workshopStrategyId(owner),
     source,
     sourceHash,
@@ -1746,7 +1748,7 @@ export const buildWorkshopRevision = (
   owner: string = WORKSHOP_USER_ID,
 ): StrategyRevision => {
   if (localWorkshopEnabled()) return buildPracticeRevision(input, owner)
-  if (input.coordinateMode)
+  if (input.coordinateMode || input.callbacks)
     throw new WorkshopInputError("Coordinate settings require local practice.")
   if (input.visibility && input.visibility !== "clear-v1")
     throw new WorkshopInputError("Cover requires local practice.")

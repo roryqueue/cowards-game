@@ -141,15 +141,17 @@ function fixture(
           ok: true,
           value: {
             action:
-              cycleIndex < 6
-                ? {
-                    type: "TURN",
-                    direction:
-                      variant === "action" && startingSide === "bottom"
-                        ? "RIGHT"
-                        : "UP",
-                  }
-                : { type: "TURN_TO_STONE" },
+              variant === "author" && cycleIndex === 1
+                ? { type: "WAIT" }
+                : cycleIndex < 6
+                  ? {
+                      type: "TURN",
+                      direction:
+                        variant === "action" && startingSide === "bottom"
+                          ? "RIGHT"
+                          : "UP",
+                    }
+                  : { type: "TURN_TO_STONE" },
             ...(variant === "author" &&
               cycleIndex === 0 && { activationMemory: "private-scratch" }),
             soldierMemory: [
@@ -564,6 +566,11 @@ test("only recorded author observations expose feedback, in program axes, with o
   )
   assert.equal(trace().selection.facts.requiredActivations, 1)
   const cycles = trace(privateOptions).cycles
+  assert.deepEqual(cycles[1].action, { type: "WAIT" })
+  assert.deepEqual(cycles[2].observation.lastAction, {
+    action: { type: "WAIT" },
+    result: "WAITED",
+  })
   assert.equal(cycles[0].observation.lastAction, null)
   assert.equal(cycles[0].observation.clock.cyclesRemaining, 12)
   assert.deepEqual(cycles[1].observation.lastAction, {

@@ -268,7 +268,7 @@ const plainRuntimeResume = (
 }
 
 const runtimeResume = (
-  runtime: CandidateStrategyRuntime,
+  runtime: CandidateStrategyRuntime<unknown>,
   request: KernelEffectRequest,
 ): KernelResume => {
   try {
@@ -599,7 +599,7 @@ export const inspectOfflineMatch = (
 
 const drive = (
   initialMachine: MatchMachine,
-  runtime: CandidateStrategyRuntime,
+  runtime: CandidateStrategyRuntime<unknown>,
   stopAfter: "match" | "activation" | "round",
 ): CandidateExecution => {
   const attemptPrestate = globalThis.structuredClone(
@@ -686,7 +686,9 @@ export const runCandidateMatchV119 = (input: CandidateMatchInputV119) =>
   driveMatchV119(input)
 
 export const driveMatchV119 = (
-  input: CandidateMatchInputV119,
+  input: Omit<CandidateMatchInputV119, "runtime"> & {
+    runtime: CandidateStrategyRuntime<unknown>
+  },
   localOrders?: MatchMachine["localOrders"],
   recordPracticeSelection = false,
 ): CandidateExecution => {

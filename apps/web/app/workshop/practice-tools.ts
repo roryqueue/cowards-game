@@ -17,6 +17,29 @@ export const fields = [
     "board.bounds",
     "Current edges at selection. Check minX, maxX, minY and maxY.",
   ],
+  [
+    "activeSoldiers",
+    "Author v1 · ACTIVE friendly count, including pinned Soldiers.",
+  ],
+  ["activeEnemies", "Author v1 · ACTIVE enemy count at Round start."],
+  ["requiredActivations", "Author v1 · Friendly slots this Round."],
+  [
+    "activationSchedule",
+    "Author v1 · Opening team and slot order. Later Cycles skip closed slots.",
+  ],
+  ["boardBounds", "Author v1 · Inclusive board edges for this Soldier."],
+  ["phaseNumber", "Phase from 1. Available to Soldiers with Author v1."],
+  ["roundNumber", "Round 1–4. Available to Soldiers with Author v1."],
+  ["cyclesRemaining", "Author v1 · Includes this Cycle."],
+  ["contractsAfterRound", "Author v1 · True in Round 4."],
+  [
+    "lastAction",
+    "Author v1 · Previous action and immediate result, initially null.",
+  ],
+  [
+    "activationMemory",
+    "Author v1 · Private until slot closure. Omit on return to retain.",
+  ],
   ["self.facing", "Current Soldier’s direction in the brain."],
   [
     "awarenessGrid.cells",

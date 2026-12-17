@@ -311,6 +311,7 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
         const result = await validatePracticeSource({
           sourceFormat,
           source,
+          callbacks: "author-v1",
           coordinateMode: "relative-v1",
           orderContract: "structured-v1",
           visibility: "stone-cover-v1",
@@ -333,7 +334,7 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
           ] as const) {
             const test = request(a, b, arena, index, scouts, "stone-cover-v1:")
             const relative = (id: string) =>
-              id.replace("revision:", "revision:relative-v1:")
+              id.replace("revision:", "revision:author-v1:relative-v1:")
             test.match.bottomStrategyRevisionId = test.strategies.bottom.id =
               relative(test.strategies.bottom.id)
             test.match.topStrategyRevisionId = test.strategies.top.id =
@@ -345,6 +346,18 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
             ).toEqual([])
             const visible = projectPublicChronicle(run)
             checkBoards(test, arena, visible)
+            expect(JSON.stringify(visible)).not.toMatch(
+              /activationMemory|lastAction|waited|selectionFacts/,
+            )
+            for (const side of [
+              test.match.topPlayerId,
+              test.match.bottomPlayerId,
+            ]) {
+              const rows = JSON.stringify(run.private!.byPlayerId[side])
+              expect(rows).toContain('"cyclesRemaining":12')
+              expect(rows).toContain('"activationMemory":null')
+              expect(rows).toContain('"lastAction":null')
+            }
             expect(JSON.stringify(visible)).not.toMatch(
               /UNKNOWN|awarenessGrid|objectivePayload|soldierMemory|strategyMemory|sourceArtifact/i,
             )
@@ -366,7 +379,10 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
             cover,
           )
           test.match.topStrategyRevisionId = test.strategies.top.id =
-            test.strategies.top.id.replace("revision:", "revision:relative-v1:")
+            test.strategies.top.id.replace(
+              "revision:",
+              "revision:author-v1:relative-v1:",
+            )
           const run = await executePractice(test)
           expect(createReplay(run).ok).toBe(true)
           expect(

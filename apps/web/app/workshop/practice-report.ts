@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as equal } from "node:util"
 import {
   PracticeReport,
+  revisionCallbacks,
   revisionCoordinates,
   revisionOrders,
   revisionVisibility,
@@ -177,7 +178,10 @@ function summarize(stored: Stored, author: string) {
         decisions.push({
           kind: "Action",
           event: resolved ?? cycle,
-          value: object(returned.payload).action,
+          value:
+            evidence(returned).waited === true
+              ? { type: "WAIT" }
+              : object(returned.payload).action,
         })
       }
     }
@@ -254,6 +258,7 @@ function compare(a: Analysis, b: Analysis): Comparison {
     x.startingSide !== y.startingSide ||
     x.arena !== y.arena ||
     x.seed !== y.seed ||
+    revisionCallbacks(x.revisionId) !== revisionCallbacks(y.revisionId) ||
     revisionCoordinates(x.revisionId) !== revisionCoordinates(y.revisionId) ||
     revisionOrders(x.revisionId) !== revisionOrders(y.revisionId) ||
     revisionVisibility(x.revisionId) !== revisionVisibility(y.revisionId)

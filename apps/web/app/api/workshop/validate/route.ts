@@ -1,5 +1,7 @@
 import {
   isLocalVisibility,
+  isCallbackVersion,
+  type CallbackVersion,
   isCoordinateMode,
   type CoordinateMode,
   type LocalVisibility,
@@ -176,6 +178,7 @@ const runtimeServiceValidateStrategy = async (
   structured = false,
   visibility?: LocalVisibility,
   coordinateMode?: CoordinateMode,
+  callbacks?: CallbackVersion,
 ): Promise<WorkshopValidateResponse> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -202,6 +205,7 @@ const runtimeServiceValidateStrategy = async (
           : {}),
       },
       body: JSON.stringify({
+        callbacks,
         coordinateMode,
         sourceFormat,
         source,
@@ -300,6 +304,15 @@ export async function POST(request: Request): Promise<Response> {
       { status: 413 },
     )
   if (
+    body.callbacks !== undefined &&
+    (!isCallbackVersion(body.callbacks) ||
+      process.env.COWARDS_LOCAL_WORKSHOP !== "1")
+  )
+    return Response.json(
+      { error: "Unknown callback version." },
+      { status: 400 },
+    )
+  if (
     body.coordinateMode !== undefined &&
     (!isCoordinateMode(body.coordinateMode) ||
       process.env.COWARDS_LOCAL_WORKSHOP !== "1")
@@ -327,6 +340,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     )
   const response =
+    body.callbacks === "author-v1" ||
     body.coordinateMode === "relative-v1" ||
     body.orderContract === "structured-v1" ||
     (body.visibility && body.visibility !== "clear-v1")
@@ -336,6 +350,7 @@ export async function POST(request: Request): Promise<Response> {
           body.orderContract === "structured-v1",
           body.visibility,
           body.coordinateMode,
+          body.callbacks,
         )
       : await validateWithCache(sourceFormat, body.source)
   return Response.json(response)

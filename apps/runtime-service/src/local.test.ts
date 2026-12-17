@@ -1,3 +1,4 @@
+import { geometry } from "@cowards/spec/local-settings"
 import { once } from "node:events"
 import { createHash } from "node:crypto"
 import { Buffer } from "node:buffer"
@@ -135,6 +136,35 @@ describe("loopback practice runtime", () => {
     ).toThrow("same order")
   })
 
+  it.runIf(docker)(
+    "accepts the optional geometry snippet, new callbacks and WAIT only on marked revisions",
+    () => {
+      const code =
+        `export default {
+    selectActivations(i){return {activationOrders:[],strategyMemory:i.activationSchedule[0].slot}},
+    soldierBrain(i){
+      const cellAt=cellsFor(i)
+      const ok=i.activationMemory===null && i.lastAction===null && i.cyclesRemaining===12 && cellAt(0,0).contents==="FRIENDLY_ACTIVE" && distanceToEdge(i.self.position,i.boardBounds)===0 && distance(i.self.position,behind(i.self))===1
+      return {action:{type:ok?"WAIT":"INVALID"},activationMemory:false,soldierMemory:null}
+    }
+  }\n` + geometry
+      for (const callbacks of ["author-v1", "classic"] as const) {
+        const result = validatePracticeSource(
+          { sourceFormat: "typescript", source: code },
+          (checked) =>
+            checkOpening(
+              checked,
+              "structured-v1",
+              "stone-cover-v1",
+              "relative-v1",
+              callbacks,
+            ),
+        )
+        expect(result.ok).toBe(callbacks === "author-v1")
+      }
+    },
+    30000,
+  )
   it.runIf(docker)(
     "checks the first Soldier without an objective when the Commander omits the opening order",
     () => {

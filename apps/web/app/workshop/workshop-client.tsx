@@ -13,6 +13,7 @@ import {
   type LocalVisibility,
 } from "@cowards/spec/local-settings"
 import {
+  authorGuide,
   memoryGuide,
   newStrategy,
   classic,
@@ -22,6 +23,7 @@ import {
   settingsLabel,
   type DraftSettings,
 } from "./local-draft.js"
+import { geometry } from "@cowards/spec/local-settings"
 import { peekSource } from "./peek.js"
 import {
   soloSeat,
@@ -182,7 +184,11 @@ export function WorkshopClient({
       ? localExample(
           firstTemplate,
           classicDraft
-            ? { ...classic, coordinateMode: newStrategy.coordinateMode }
+            ? {
+                ...classic,
+                callbacks: newStrategy.callbacks,
+                coordinateMode: newStrategy.coordinateMode,
+              }
             : newStrategy,
         )
       : undefined
@@ -191,8 +197,15 @@ export function WorkshopClient({
     initial?.source ??
     firstTemplate?.source ??
     initialData.templateSource
-  const freshJSON = { ...classic, coordinateMode: newStrategy.coordinateMode }
+  const freshJSON = {
+    ...classic,
+    callbacks: newStrategy.callbacks,
+    coordinateMode: newStrategy.coordinateMode,
+  }
   const initialSettings = initial ?? (localPractice ? freshJSON : classic)
+  const [callbacks, setCallbacks] = useState<DraftSettings["callbacks"]>(
+    initialSettings.callbacks,
+  )
   const [coordinateMode, setCoordinateMode] = useState<
     DraftSettings["coordinateMode"]
   >(initialSettings.coordinateMode)
@@ -264,6 +277,7 @@ export function WorkshopClient({
     source,
     sourceFormat,
     orderContract,
+    callbacks,
     coordinateMode,
     visibility,
     label,
@@ -494,7 +508,7 @@ export function WorkshopClient({
   )
   const practiceSettings = selectedRevision
     ? settingsForRevision(selectedRevision.id)
-    : { orderContract, visibility, coordinateMode }
+    : { orderContract, visibility, callbacks, coordinateMode }
   const isScout =
     structured &&
     source ===
@@ -590,7 +604,7 @@ export function WorkshopClient({
         body: JSON.stringify({
           source: nextSource,
           sourceFormat: format,
-          ...(localPractice ? { coordinateMode } : {}),
+          ...(localPractice ? { callbacks, coordinateMode } : {}),
           ...(structured ? { orderContract } : {}),
           ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
@@ -692,6 +706,7 @@ export function WorkshopClient({
   }
 
   const applySettings = (settings: DraftSettings) => {
+    setCallbacks(settings.callbacks)
     setCoordinateMode(settings.coordinateMode)
     setOrderContract(settings.orderContract)
     setVisibility(settings.visibility)
@@ -859,7 +874,7 @@ export function WorkshopClient({
         headers: accountHeaders,
         body: JSON.stringify({
           ...(checked ?? { source, sourceFormat, label, notes }),
-          ...(localPractice ? { coordinateMode } : {}),
+          ...(localPractice ? { callbacks, coordinateMode } : {}),
           ...(structured ? { orderContract } : {}),
           ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
@@ -1401,6 +1416,7 @@ export function WorkshopClient({
                     {settingsLabel({
                       orderContract,
                       visibility,
+                      callbacks,
                       coordinateMode,
                     })}{" "}
                     · Unranked
@@ -1442,6 +1458,7 @@ export function WorkshopClient({
                     const item = draft.saved!
                     setReference("")
                     onSourceChange(item.source)
+                    setCallbacks(item.callbacks ?? "classic")
                     setCoordinateMode(item.coordinateMode ?? "global-v1")
                     setVisibility(item.visibility ?? "clear-v1")
                     setOrderContract(item.orderContract ?? "json-v1")
@@ -1767,6 +1784,52 @@ export function WorkshopClient({
                   tabIndex={-1}
                 >
                   <h3>Strategy setup</h3>
+                  {callbacks === "classic" ? (
+                    <button
+                      type="button"
+                      disabled={!editorReady || quick || submitting || checking}
+                      onClick={() =>
+                        portDraft({
+                          orderContract,
+                          visibility,
+                          coordinateMode,
+                          callbacks: "author-v1",
+                        })
+                      }
+                    >
+                      Port a copy to Author v1
+                    </button>
+                  ) : (
+                    <p>Author v1 · {authorGuide}</p>
+                  )}
+                  {sourceFormat === "typescript" && (
+                    <details>
+                      <summary>Optional geometry helpers</summary>
+                      <p>
+                        Use distanceToEdge(input.self.position,
+                        input.boardBounds) for the nearest edge. Zero means on
+                        the edge. step and behind can give points outside the
+                        board. cellAt returns null outside the grid and
+                        preserves UNKNOWN and WALL.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={
+                          !editorReady ||
+                          quick ||
+                          submitting ||
+                          checking ||
+                          source.includes("function cellsFor(")
+                        }
+                        onClick={() => {
+                          onSourceChange(source + "\n\n" + geometry)
+                          focusSource(source.split("\n").length + 2)
+                        }}
+                      >
+                        Append geometry helpers
+                      </button>
+                    </details>
+                  )}
                   <p className="workshop-muted">
                     {coordinateMode === "relative-v1"
                       ? "Player coordinates · You start at the bottom facing UP in either position. RIGHT increases x. UP decreases y."
@@ -1779,6 +1842,7 @@ export function WorkshopClient({
                       portDraft({
                         orderContract,
                         visibility,
+                        callbacks,
                         coordinateMode:
                           coordinateMode === "global-v1"
                             ? "relative-v1"
@@ -1808,6 +1872,7 @@ export function WorkshopClient({
                           applyTemplate(starter, {
                             orderContract,
                             visibility,
+                            callbacks,
                             coordinateMode,
                           })
                       }}
@@ -1831,6 +1896,7 @@ export function WorkshopClient({
                         )
                         if (example)
                           applyTemplate(example, {
+                            callbacks,
                             coordinateMode,
                             orderContract:
                               e.target.value === "structured-v1"
@@ -1855,6 +1921,7 @@ export function WorkshopClient({
                         if (!isLocalVisibility(next)) return
                         portDraft({
                           orderContract,
+                          callbacks,
                           coordinateMode,
                           visibility: next,
                         })
@@ -1931,7 +1998,12 @@ export function WorkshopClient({
                                 structuredSource: peekSource,
                                 label: "Peek · TypeScript",
                               },
-                              { orderContract, visibility, coordinateMode },
+                              {
+                                orderContract,
+                                visibility,
+                                callbacks,
+                                coordinateMode,
+                              },
                             )
                         }}
                       >
@@ -1982,6 +2054,7 @@ export function WorkshopClient({
                     disabled={!editorReady || quick || submitting || checking}
                     onClick={() => {
                       portDraft({
+                        callbacks,
                         coordinateMode,
                         orderContract: structured ? "json-v1" : "structured-v1",
                         visibility,
@@ -2037,7 +2110,12 @@ export function WorkshopClient({
                           onClick={() =>
                             applyTemplate(
                               t,
-                              { orderContract, visibility, coordinateMode },
+                              {
+                                orderContract,
+                                visibility,
+                                callbacks,
+                                coordinateMode,
+                              },
                               true,
                             )
                           }

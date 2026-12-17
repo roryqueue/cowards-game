@@ -1,5 +1,7 @@
 # Playing together on one computer
 
+New local starters use [Author v1](../CowardsGameSpec_LocalPlay_v2.0.md#local-author-callbacks). Keep `callbacks: "author-v1"` with the source. An unmarked submission uses classic callbacks. Use the clock and `lastAction.result` to check your own previous MOVE, even after displacement. Temporary `activationMemory` shares the Soldier's 2 KiB. WAIT spends a Cycle holding your facing. Choose when to Advance yourself. Editable TypeScript geometry helpers are available in Workshop and the MCP game guide.
+
 [Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. A null value can also mean a later clear, even mid-Activation.
 
 Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.

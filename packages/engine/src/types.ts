@@ -1,3 +1,4 @@
+import type { AuthorResult } from "@cowards/spec"
 import type {
   LastAction,
   ActivationOrder,
@@ -90,9 +91,10 @@ export type RuntimeResult<T> =
       systemFailure: { readonly code: string; readonly retryable: boolean }
     }
 
-export interface StrategyRuntime {
+export type LocalStrategyRuntime = StrategyRuntime<AuthorResult>
+export interface StrategyRuntime<T = SoldierBrainResult> {
   selectActivations(input: StrategyInput): RuntimeResult<StrategyResult>
-  runSoldierBrain(input: SoldierBrainInput): RuntimeResult<SoldierBrainResult>
+  runSoldierBrain(input: SoldierBrainInput): RuntimeResult<T>
 }
 
 /**

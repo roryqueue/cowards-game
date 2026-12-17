@@ -9,7 +9,7 @@ import {
   createStrategyInput,
   createSoldierBrainInput,
 } from "@cowards/engine"
-import type { StrategyRuntime } from "@cowards/engine"
+import type { LocalStrategyRuntime } from "@cowards/engine"
 import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import {
   recordChronicleFromExecution,
@@ -43,6 +43,7 @@ import {
   matchOrders,
   revisionOrders,
   isLocalVisibility,
+  isCallbackVersion,
   isCoordinateMode,
   type CoordinateMode,
   localRevisionModifiers,
@@ -241,7 +242,7 @@ function practiceRuntime(
   revision: StrategyRevision,
   container: ReturnType<typeof openPracticeContainer>,
   openingIssue?: (path: string) => void,
-): StrategyRuntime {
+): LocalStrategyRuntime {
   const { adapter } = container
   const { timeoutMs, stdoutBytes: outputByteLimit } = revision.runtime.limits
   const source =
@@ -465,7 +466,9 @@ function runPractice(request: VerifiedPractice) {
       openPracticeContainer(request.checked.top),
     )
     try {
-      const runtimeFor = (playerId: string | undefined): StrategyRuntime => {
+      const runtimeFor = (
+        playerId: string | undefined,
+      ): LocalStrategyRuntime => {
         if (playerId === request.match.bottomPlayerId) return bottomRuntime
         if (playerId === request.match.topPlayerId) return topRuntime
         throw new Error("Unknown entrant")
@@ -647,6 +650,8 @@ export function createPracticeServer() {
         ),
       )
       if (req.url === "/validate-strategy") {
+        const callbacks =
+          data.callbacks === undefined ? "classic" : data.callbacks
         const mode =
           data.coordinateMode === undefined ? "global-v1" : data.coordinateMode
         const visibility =
@@ -654,6 +659,7 @@ export function createPracticeServer() {
         const orders =
           data.orderContract === undefined ? "json-v1" : data.orderContract
         if (
+          !isCallbackVersion(callbacks) ||
           !isCoordinateMode(mode) ||
           !isLocalVisibility(visibility) ||
           (orders !== "json-v1" && orders !== "structured-v1")
@@ -663,10 +669,12 @@ export function createPracticeServer() {
           const result = timePractice("validate", () =>
             validatePracticeSource(
               data,
-              mode === "relative-v1" ||
+              callbacks === "author-v1" ||
+                mode === "relative-v1" ||
                 visibility !== "clear-v1" ||
                 orders === "structured-v1"
-                ? (checked) => checkOpening(checked, orders, visibility, mode)
+                ? (checked) =>
+                    checkOpening(checked, orders, visibility, mode, callbacks)
                 : undefined,
             ),
           )

@@ -1,6 +1,8 @@
+import type { CallbackVersion } from "@cowards/spec"
 import { classic } from "./local-draft.js"
 import {
   isLocalVisibility,
+  isCallbackVersion,
   isCoordinateMode,
   type CoordinateMode,
   type LocalVisibility,
@@ -9,6 +11,7 @@ import {
 import { useEffect, useState } from "react"
 
 type Draft = {
+  callbacks?: CallbackVersion | undefined
   coordinateMode?: CoordinateMode | undefined
   visibility?: LocalVisibility | undefined
   orderContract?: LocalOrderContract | undefined
@@ -51,6 +54,7 @@ export async function openDraft(secret: string, value: string): Promise<Draft> {
   )
   const draft = JSON.parse(new TextDecoder().decode(decrypted))
   if (
+    (draft?.callbacks !== undefined && !isCallbackVersion(draft.callbacks)) ||
     (draft?.coordinateMode !== undefined &&
       !isCoordinateMode(draft.coordinateMode)) ||
     (draft?.visibility !== undefined && !isLocalVisibility(draft.visibility)) ||
@@ -75,6 +79,7 @@ export function usePrivateDraft(
     sourceFormat,
     label,
     notes,
+    callbacks,
     coordinateMode,
     orderContract,
     visibility,
@@ -118,6 +123,7 @@ export function usePrivateDraft(
       sourceFormat,
       label,
       notes,
+      callbacks,
       coordinateMode,
       orderContract,
       visibility,
@@ -142,6 +148,7 @@ export function usePrivateDraft(
     sourceFormat,
     label,
     notes,
+    callbacks,
     coordinateMode,
     orderContract,
     visibility,

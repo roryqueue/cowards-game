@@ -162,6 +162,7 @@ export const createWorkshopServer = (deps: WorkshopServerDeps = {}) => {
         {
           source: request.source,
           orderContract: request.orderContract,
+          callbacks: request.callbacks,
           coordinateMode: request.coordinateMode,
           visibility: request.visibility,
           sourceFormat,

@@ -241,3 +241,56 @@ it("remembers a blocked MOVE despite displacement and isolates the successful pu
   for (const c of calls.filter((i) => i.cycleIndex === 0))
     expect(c).toMatchObject({ activationMemory: null, lastAction: null })
 })
+it("lowers WAIT to same-facing TURN through exhaustion, reversal and Backstab", () => {
+  function play(wait: boolean) {
+    const run = runUnrankedMatchV119({
+      ...setup,
+      runtime: {
+        selectActivations() {
+          return {
+            ok: true,
+            value: { activationOrders: [], strategyMemory: null },
+          }
+        },
+        runSoldierBrain(i) {
+          const hold = wait
+            ? { type: "WAIT" as const }
+            : { type: "TURN" as const, direction: i.self.facing! }
+          const n = i.cycleIndex
+          const action = i.self.id.endsWith("-1")
+            ? n < 5
+              ? { type: "MOVE" as const, direction: "UP" as const }
+              : n === 6
+                ? { type: "TURN" as const, direction: "DOWN" as const }
+                : hold
+            : i.self.id.endsWith("-2") && n !== 1
+              ? {
+                  type: "MOVE" as const,
+                  direction: n === 0 ? ("UP" as const) : ("DOWN" as const),
+                }
+              : hold
+          return { ok: true, value: { action, soldierMemory: null } }
+        },
+      },
+    })
+    if (run.kind !== "completed") throw Error("failed")
+    return {
+      state: run.result.state,
+      events: run.result.events.map(({ type, payload, context }) => ({
+        type,
+        payload,
+        context,
+      })),
+    }
+  }
+  const actual = play(true)
+  expect(actual).toEqual(play(false))
+  for (const reason of ["NO_ADVANCE", "IMMEDIATE_REVERSAL", "BACKSTAB"])
+    expect(JSON.stringify(actual.events)).toContain(reason)
+  expect(
+    parseAuthorResult(
+      { action: { type: "WAIT", direction: "UP" }, soldierMemory: null },
+      null,
+    ).success,
+  ).toBe(false)
+}, 15000)

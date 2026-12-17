@@ -778,7 +778,11 @@ const resolveSoldierEffect = (
   const author =
     machine.localOrders && usesAuthorInputs(state, soldier.ownerPlayerId)
   let activationMemory: JsonValue = null
-  let parsed: ReturnType<typeof SoldierBrainResultSchema.safeParse> | undefined
+  let waited = false
+  let parsed:
+    | ReturnType<typeof SoldierBrainResultSchema.safeParse>
+    | Extract<ReturnType<typeof parseAuthorResult>, { success: false }>
+    | undefined
   if (input.classification === "player_violation") {
     violation = input.violation
   } else {
@@ -787,8 +791,21 @@ const resolveSoldierEffect = (
         input.value,
         slot.author?.activationMemory ?? null,
       )
-      if (result.success) activationMemory = result.data.activationMemory
-      parsed = result
+      if (result.success) {
+        activationMemory = result.data.activationMemory
+        const intent = result.data.action
+        waited = intent.type === "WAIT"
+        parsed = {
+          success: true,
+          data: {
+            soldierMemory: result.data.soldierMemory,
+            action:
+              intent.type === "WAIT"
+                ? { type: "TURN", direction: soldier.facing! }
+                : intent,
+          },
+        }
+      } else parsed = result
     } else parsed = SoldierBrainResultSchema.safeParse(input.value)
     if (!parsed.success) {
       classification = "player_violation"
@@ -843,7 +860,10 @@ const resolveSoldierEffect = (
           privatePayload: {
             soldierId: slot.soldierId,
             ownerPlayerId: soldier.ownerPlayerId,
-            ...(author && { activationMemory }),
+            ...(author && {
+              activationMemory,
+              ...(waited && { waited: true }),
+            }),
             soldierMemory: parsed.data.soldierMemory,
           },
         },
@@ -885,9 +905,10 @@ const resolveSoldierEffect = (
           author: {
             activationMemory,
             lastAction: {
-              action: parsed.data.action,
-              result:
-                parsed.data.action.type === "TURN"
+              action: waited ? { type: "WAIT" } : parsed.data.action,
+              result: waited
+                ? "WAITED"
+                : parsed.data.action.type === "TURN"
                   ? "TURNED"
                   : !action.advanced
                     ? "BLOCKED"

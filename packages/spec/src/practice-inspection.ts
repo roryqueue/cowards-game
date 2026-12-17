@@ -4,7 +4,7 @@ import {
   LastActionSchema,
   SelectionFactsSchema,
   SoldierClockSchema,
-  ActionSchema,
+  AuthorActionSchema,
   ActivationOrderSchema,
   CoveredAwarenessCellV1Schema,
   FullBoardSnapshotSchema,
@@ -77,7 +77,7 @@ export const PracticeInspection = z.object({
         cycle,
         sequence,
         advanced: z.boolean(),
-        action: ActionSchema.optional(),
+        action: AuthorActionSchema.optional(),
         violation: z.string().optional(),
         resolution: z.array(result),
         observation: z

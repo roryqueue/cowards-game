@@ -1,3 +1,4 @@
+import { URL } from "node:url"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs"
@@ -41,6 +42,10 @@ test("start delivers the memory contract in every author format", async (t) => {
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
     )
     assert.match(packet.brief, /startingSide/)
+    assert.match(packet.interface, /activationSchedule/)
+    assert.match(packet.interface, /activationMemory/)
+    assert.match(packet.interface, /WAIT/)
+    assert.match(packet.brief, /function cellsFor/)
     assert.equal(packet.coordinateMode, "relative-v1")
     assert.match(packet.example, /const direction = "UP"/)
     assert.match(packet.brief, /initialInitiative/)

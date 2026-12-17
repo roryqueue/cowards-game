@@ -1,4 +1,8 @@
-import { soloPracticeCondition, revisionCoordinates } from "@cowards/spec"
+import {
+  soloPracticeCondition,
+  revisionCallbacks,
+  revisionCoordinates,
+} from "@cowards/spec"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
 import {
@@ -53,6 +57,8 @@ function inspectable(slot, training) {
 
 function matched(slot, prior) {
   return (
+    revisionCallbacks(prior.revision ?? "") ===
+      revisionCallbacks(slot.revision ?? "") &&
     revisionCoordinates(prior.revision ?? "") ===
       revisionCoordinates(slot.revision ?? "") &&
     prior.local === slot.local &&
@@ -65,6 +71,7 @@ function matched(slot, prior) {
   )
 }
 export const rules = {
+  callbacks: "author-v1",
   coordinateMode: "relative-v1",
   sourceFormat: "typescript",
   orderContract: "structured-v1",
@@ -81,6 +88,7 @@ export function author(dir, s, n, api, now = Date.now) {
       const st = state(dir)
       const settings = {
         ...rules,
+        callbacks: st.callbacks ?? "classic",
         coordinateMode: st.coordinateMode ?? "global-v1",
       }
       check(st.day === n && st.stage === "open", "This matchday is closed.")
@@ -105,6 +113,7 @@ export function author(dir, s, n, api, now = Date.now) {
       }
       const status = () => ({
         day: n,
+        callbacks: settings.callbacks,
         coordinateMode: settings.coordinateMode,
         seat: s,
         started: turn.started !== null,

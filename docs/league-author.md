@@ -1,5 +1,7 @@
 # Coward’s Game · Model League
 
+New packets use author-v1. The Commander sees activeSoldiers and activeEnemies (including pinned), requiredActivations and activationSchedule (team you or enemy, slot from 1). Later Cycles skip closed slots. Each Soldier gets phaseNumber, roundNumber, inclusive boardBounds, cyclesRemaining including this Cycle, and contractsAfterRound (Round 4). Its lastAction begins null, then gives its action and immediate result BLOCKED, ADVANCED, PUSHED (Advance with Push), TURNED or WAITED. WAIT takes no direction and spends one Cycle as a same-facing TURN. It earns no Advance and leaves move history and Backstab checks intact. Private activationMemory starts null each Activation. Omit to keep it or return JSON to replace it, including null to clear it. It shares 2 KiB with required SoldierMemory. The geometry snippet is optional. cellAt offsets start at self, outside the grid gives null and UNKNOWN stays hidden. distanceToEdge is zero on the edge.
+
 StrategyMemory and SoldierMemory start at null in every Match. A later null can mean you cleared memory.
 
 Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.

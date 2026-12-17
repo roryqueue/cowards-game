@@ -72,7 +72,10 @@ export function halfTurn(opening: BoardBounds) {
   // Objectives and memories stay opaque here. Only a validated structured
   // order can enter target(), never a JSON object with similar fields.
   const feedback = (last: LastAction) =>
-    last && { ...last, action: action(last.action) }
+    last && {
+      ...last,
+      action: last.action.type === "WAIT" ? last.action : action(last.action),
+    }
   const brain = (input: SoldierBrainInputV119): SoldierBrainInputV119 => ({
     ...input,
     startingSide: "bottom",

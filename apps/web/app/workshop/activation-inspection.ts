@@ -189,7 +189,10 @@ export function inspectActivation(
         cycle: start.context.cycleIndex! + 1,
         sequence: start.sequence,
         advanced: resolution.some((e) => e.type === "MOVE_ADVANCED"),
-        action: object(action?.payload).action,
+        action:
+          evidence(action).waited === true
+            ? { type: "WAIT" }
+            : object(action?.payload).action,
         violation: object(violation?.payload).type,
         resolution,
         observation: view
