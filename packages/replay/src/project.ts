@@ -16,6 +16,8 @@ import {
 
 const PRIVATE_PAYLOAD_KEYS = new Set([
   ...PUBLIC_OUTPUT_FORBIDDEN_FIELDS,
+  "selectionFacts",
+  "clock",
   "acceptedOrderCount",
   "awarenessGrid",
   "byPlayerId",

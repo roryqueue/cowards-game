@@ -1,6 +1,8 @@
 import { z } from "zod"
 import type { JsonValue } from "./types.js"
 import {
+  SelectionFactsSchema,
+  SoldierClockSchema,
   ActionSchema,
   ActivationOrderSchema,
   CoveredAwarenessCellV1Schema,
@@ -58,6 +60,7 @@ export const PracticeInspection = z.object({
   selected: slot,
   selection: z.object({
     sequence: sequence.optional(),
+    facts: SelectionFactsSchema.optional(),
     accepted: names,
     automatic: names,
     violation: z.string().optional(),
@@ -78,6 +81,7 @@ export const PracticeInspection = z.object({
         resolution: z.array(result),
         observation: z
           .object({
+            clock: SoldierClockSchema.optional(),
             board: FullBoardSnapshotSchema,
             cells: z.array(CoveredAwarenessCellV1Schema).length(25).nullable(),
             soldierMemory: memory(

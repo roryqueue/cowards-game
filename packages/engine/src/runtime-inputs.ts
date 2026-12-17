@@ -1,4 +1,5 @@
 import {
+  revisionCallbacks,
   CURRENT_SEMANTIC_RUNTIME_ABI_VERSION,
   MAX_ACTIVATION_CYCLES,
   SoldierBrainInputSchema,
@@ -28,6 +29,7 @@ import {
   getTerrainStoneAt,
   isWithinBounds,
 } from "./selectors.js"
+import { getRoundPlayerOrder } from "./activation.js"
 import type { GameState } from "./types.js"
 
 const awarenessContents = (
@@ -100,10 +102,47 @@ export const createAwarenessGrid = (
   }
 }
 
+export function selectionFacts(input: StrategyInputV119) {
+  const active = (team: StrategyInputV119["mySoldiers"]) =>
+    team.filter((s) => s.status === "ACTIVE").length
+  const activeSoldiers = active(input.mySoldiers),
+    activeEnemies = active(input.enemySoldiers)
+  const requiredActivations = Math.min(activeSoldiers, input.activationCount)
+  const order = getRoundPlayerOrder(
+    input.hasRoundInitiative ? "you" : "enemy",
+    input.hasRoundInitiative ? "enemy" : "you",
+    input.activationCount,
+  )
+  const activationSchedule = order.flatMap((team, i) => {
+    const slot = Math.floor(i / 2) + 1
+    return slot <= (team === "you" ? activeSoldiers : activeEnemies)
+      ? [{ team, slot }]
+      : []
+  })
+  return {
+    activeSoldiers,
+    activeEnemies,
+    requiredActivations,
+    activationSchedule,
+  }
+}
+export function soldierClock(state: GameState, index: number) {
+  return {
+    phaseNumber: state.phaseNumber,
+    roundNumber: state.roundNumber,
+    boardBounds: { ...state.bounds },
+    cyclesRemaining: MAX_ACTIVATION_CYCLES - index,
+    contractsAfterRound: state.roundNumber === 4,
+  }
+}
+export const usesAuthorInputs = (state: GameState, id: string) =>
+  revisionCallbacks(getPlayer(state, id)!.strategyRevisionId) === "author-v1"
+
 export const createStrategyInput = (
   state: GameState,
   playerId: string,
   runtimeAbiVersion?: string,
+  local = false,
 ): StrategyInput => {
   const effectiveRuntimeAbiVersion =
     runtimeAbiVersion ?? CURRENT_SEMANTIC_RUNTIME_ABI_VERSION
@@ -126,13 +165,16 @@ export const createStrategyInput = (
   if (initialInitiativePlayerId === undefined) {
     throw new Error("Successor GameState has no initial initiative owner.")
   }
-  return schema.parse({
+  const input = schema.parse({
     ...base,
     initialInitiativePlayerId,
     hasInitialInitiative: initialInitiativePlayerId === playerId,
     roundInitiativePlayerId: state.initiativePlayerId,
     hasRoundInitiative: state.initiativePlayerId === playerId,
   }) as StrategyInput
+  return local && usesAuthorInputs(state, playerId)
+    ? Object.assign(input, selectionFacts(input))
+    : input
 }
 
 export const createStrategyInputV119 = (
@@ -175,6 +217,7 @@ export const createSoldierBrainInput = (
   hasAdvancedThisActivation = false,
   runtimeAbiVersion?: string,
   visibility: LocalVisibility = "clear-v1",
+  local = false,
 ): SoldierBrainInput => {
   const soldier = getSoldier(state, soldierId)
   if (!soldier) {
@@ -206,7 +249,7 @@ export const createSoldierBrainInput = (
       "Unsupported explicit SoldierBrainInput runtime ABI selection.",
     )
   }
-  return (
+  const input = (
     effectiveRuntimeAbiVersion === "strategy-runtime-abi-v1.19"
       ? schema.parse({
           ...value,
@@ -215,6 +258,9 @@ export const createSoldierBrainInput = (
         })
       : schema.parse(value)
   ) as SoldierBrainInput
+  return local && usesAuthorInputs(state, soldier.ownerPlayerId)
+    ? Object.assign(input, soldierClock(state, cycleIndex))
+    : input
 }
 
 export const createSoldierBrainInputV119 = (

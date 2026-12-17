@@ -8,6 +8,8 @@ last_updated: "2026-12-16"
 
 # Project state
 
+[Strategy authoring](strategy-authoring.md) · Step 1 implemented behind the local revision marker. Existing submissions are unchanged.
+
 [Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
 
 **[Astra vs Sol · Practice tools](v3.0.5-lens.md) · December 16, 2026.** The three-round local tournament finished 36–36. Both spent ten of twelve starts on self-play. Neither requested diagnostics, search or Activation inspection. The [seat client](../docs/model-league.md#after-a-practice-match) now shows completed start counts and optional follow-up calls, including matched comparisons. Issue fresh author packets. The tournament predates these prompts. No repeat is scheduled.

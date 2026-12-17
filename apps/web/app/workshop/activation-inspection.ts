@@ -194,6 +194,7 @@ export function inspectActivation(
         resolution,
         observation: view
           ? {
+              clock: evidence(view).clock,
               board: data.states[view.sequence]!.board,
               cells: grid.success ? grid.data.cells : null,
               ...(request.includeMemory && {
@@ -230,6 +231,7 @@ export function inspectActivation(
     slots,
     selected,
     selection: {
+      facts: evidence(selection).selectionFacts,
       sequence: selection?.sequence,
       accepted: accepted === null ? null : peers.slice(0, accepted),
       automatic: accepted === null ? null : peers.slice(accepted),

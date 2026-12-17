@@ -37,6 +37,12 @@ export default {
 }
 ```
 
+## Local author callbacks
+
+With `author-v1`, the Commander receives ACTIVE counts `activeSoldiers` and `activeEnemies`, including pinned Soldiers. `requiredActivations` is the smaller of `activationCount` and `activeSoldiers`. Each `activationSchedule` entry is a team and a one-based slot in that team's list, for example `{team: "you", slot: 1}`. With initiative and three against two in Round 3, expect you 1 → enemy 1 → enemy 2 → you 2 → you 3. You still choose priority. Enemy selections remain private and later Cycles skip closed slots.
+
+Every Soldier receives `phaseNumber`, `roundNumber`, inclusive `boardBounds` in program coordinates, `cyclesRemaining` including this Cycle (12 through 1) and `contractsAfterRound` (Round 4). Elimination or Match end can cut this short. Automatic fills get the same clock without an objective. You can use the signal for tactics.
+
 ## Round selection and orders
 
 The [selection rule](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) applies to both order formats. At Round start each Commander sees the full board. Each team must activate exactly as many distinct Soldiers as the Round requires, or all of its ACTIVE Soldiers if fewer remain. Quotas are 1, 2, 3 and 4 in successive Rounds of each Phase. Count ACTIVE Soldiers before any Actions, including Soldiers with no legal Advance. STONE and FALLEN Soldiers never count.

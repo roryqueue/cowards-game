@@ -27,18 +27,26 @@ export const isCoordinateMode = (v: unknown): v is CoordinateMode =>
 export const revisionCoordinates = (id: string): CoordinateMode =>
   id.includes(":relative-v1:") ? "relative-v1" : "global-v1"
 
+export const callbackVersions = ["classic", "author-v1"] as const
+export type CallbackVersion = (typeof callbackVersions)[number]
+export const revisionCallbacks = (id: string): CallbackVersion =>
+  id.includes(":author-v1:") ? "author-v1" : "classic"
+
 export function localRevisionModifiers(
   orders: LocalOrderContract = "json-v1",
   visibility: LocalVisibility = "clear-v1",
   coordinateMode: CoordinateMode = "global-v1",
+  callbacks: CallbackVersion = "classic",
 ) {
   if (
+    !callbackVersions.includes(callbacks) ||
     !isCoordinateMode(coordinateMode) ||
     !isLocalVisibility(visibility) ||
     !localOrderContracts.includes(orders)
   )
     throw new Error("Unknown local settings.")
   return (
+    (callbacks === "author-v1" ? "author-v1:" : "") +
     (coordinateMode === "relative-v1" ? "relative-v1:" : "") +
     (orders === "structured-v1" ? orders + ":" : "") +
     (visibility === "clear-v1" ? "" : visibility + ":")
@@ -57,6 +65,6 @@ export function matchOrders(bottom: string, top: string) {
 export const PERSONAL_OPPONENT = "player:opponent:personal"
 export const isLocalRevision = (id: unknown): id is string =>
   typeof id === "string" &&
-  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:author-v1:)?(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[0-9a-f]{64}$/.test(
     id,
   )

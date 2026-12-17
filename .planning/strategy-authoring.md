@@ -1,6 +1,6 @@
 # Less bookkeeping when writing a Strategy
 
-**Proposed local work · December 16, 2026** · [Project state](STATE.md) · [Practice tools](practice-tools.md) · [Astra vs Sol](v3.0.5-lens.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md)
+**Local work · December 16, 2026** · [Project state](STATE.md) · [Practice tools](practice-tools.md) · [Astra vs Sol](v3.0.5-lens.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md)
 
 An author should be deciding who goes first, what to communicate, when to risk an Advance and which revision to field. The game can supply the clock, the result of a Soldier’s own Action and the identity of the revision that actually played.
 
@@ -25,6 +25,13 @@ The other thread owns the change that lets both players write from the bottom of
 - Use the existing per-revision coordinate conversion once. Present bounds, directions and grid offsets in the program’s frame. Preserve physical seats, Soldier IDs, opaque JSON, canonical Chronicles and the global frame for unmarked records. Changing a replay camera grants no private access.
 - If that work is still open, start with independent fixtures for geometry or candidate identity in untouched files. Leave shared schemas, runtime paths, planning files and staging alone. Recheck the baseline before integrating. If all remaining work overlaps, record the exact dependency and resume here once it lands.
 - This roadmap follows the first three [practice tools sessions](practice-tools.md). Reuse their matched trials, private inspection and diagnostics. The playground and neutral examples remain separate projects. If present, have them use the same callback inputs as a Match.
+
+## Progress
+
+- [x] 1. Clock and schedule in the local author contract. Default switch waits for step 3.
+- [ ] 2. Own result and Activation memory.
+- [ ] 3. WAIT, geometry and default callbacks.
+- [ ] 4. Named candidates and fielding.
 
 ## Core sequence
 

@@ -270,6 +270,17 @@ export function ActivationPanel({
           {list(selection.automatic)}
         </div>
       </div>
+      {selection.facts && (
+        <div>
+          ACTIVE · {selection.facts.activeSoldiers} friendly,{" "}
+          {selection.facts.activeEnemies} enemy ·{" "}
+          {selection.facts.requiredActivations} required
+          <br />
+          {selection.facts.activationSchedule
+            .map((s) => s.team + " " + s.slot)
+            .join(" → ")}
+        </div>
+      )}
       {selection.violation && (
         <strong>Commander violation · {selection.violation}</strong>
       )}
@@ -371,6 +382,14 @@ export function ActivationPanel({
                     })) ?? null,
                 }}
               />
+            </div>
+          )}
+          {view?.clock && (
+            <div>
+              {view.clock.cyclesRemaining} Cycles left · bounds x{" "}
+              {view.clock.boardBounds.minX}–{view.clock.boardBounds.maxX}, y{" "}
+              {view.clock.boardBounds.minY}–{view.clock.boardBounds.maxY}
+              {view.clock.contractsAfterRound && " · contraction due"}
             </div>
           )}
           {view?.soldierMemory && (

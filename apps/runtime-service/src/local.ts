@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import {
   MATCH_KERNEL,
-  createStrategyInputV119,
+  createStrategyInput,
   createSoldierBrainInput,
 } from "@cowards/engine"
 import type { StrategyRuntime } from "@cowards/engine"
@@ -24,9 +24,16 @@ import {
   CANDIDATE_RUNTIME_V119_SEMANTIC_TUPLE_RECORD,
   RuntimeExecutionMatchInputSchema,
   StrategyRuntimeRequestEnvelopeSchema,
+  AuthorRuntimeRequestSchema,
+  CoveredAuthorRuntimeRequestSchema,
+  revisionCallbacks,
   revisionVisibility,
   CoveredRuntimeRequestV1Schema,
   SoldierBrainResultSchema,
+  type CallbackVersion,
+  AuthorCommanderSchema,
+  AuthorBrainSchema,
+  CoveredAuthorBrainSchema,
   StrategyInputV119Schema,
   SoldierBrainInputV119Schema,
   CoveredSoldierBrainInputV1Schema,
@@ -243,17 +250,26 @@ function practiceRuntime(
         ).toString("utf8")
       : revision.source
   const clear = revisionVisibility(revision.id) === "clear-v1"
-  const brainSchema = clear
-    ? SoldierBrainInputV119Schema
-    : CoveredSoldierBrainInputV1Schema
+  const author = revisionCallbacks(revision.id) === "author-v1"
+  const brainSchema = author
+    ? clear
+      ? AuthorBrainSchema
+      : CoveredAuthorBrainSchema
+    : clear
+      ? SoldierBrainInputV119Schema
+      : CoveredSoldierBrainInputV1Schema
   const call = (
     methodName: "selectActivations" | "soldierBrain",
     input: unknown,
   ) => {
     if (revision.runtime.language.id === "typescript") {
-      ;(clear
-        ? StrategyRuntimeRequestEnvelopeSchema
-        : CoveredRuntimeRequestV1Schema
+      ;(author
+        ? clear
+          ? AuthorRuntimeRequestSchema
+          : CoveredAuthorRuntimeRequestSchema
+        : clear
+          ? StrategyRuntimeRequestEnvelopeSchema
+          : CoveredRuntimeRequestV1Schema
       ).parse({
         abiVersion: revision.runtime.abiVersion,
         runtime: revision.runtime,
@@ -270,7 +286,9 @@ function practiceRuntime(
       // Python and WASI use their own wrappers around the same observations.
       const schema =
         methodName === "selectActivations"
-          ? StrategyInputV119Schema
+          ? author
+            ? AuthorCommanderSchema
+            : StrategyInputV119Schema
           : brainSchema
       schema.parse(input)
     }
@@ -330,9 +348,11 @@ export function checkOpening(
   orders: LocalOrderContract,
   visibility: LocalVisibility,
   coordinateMode: CoordinateMode = "global-v1",
+  callbacks: CallbackVersion = "classic",
 ) {
   const prefix =
-    "practice:" + localRevisionModifiers(orders, visibility, coordinateMode)
+    "practice:" +
+    localRevisionModifiers(orders, visibility, coordinateMode, callbacks)
   const revision = { ...checked, id: prefix + "blue" }
   const arenaVariant = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === "arena:smoke:v1",
@@ -347,7 +367,12 @@ export function checkOpening(
     topStrategyRevisionId: prefix + "orange",
     initialInitiativePlayerId: "player:workshop-local",
   })
-  const input = createStrategyInputV119(state, state.players[0].id)
+  const input = createStrategyInput(
+    state,
+    state.players[0].id,
+    "strategy-runtime-abi-v1.19",
+    true,
+  )
   const container = openPracticeContainer(revision)
   try {
     let path = ""
@@ -374,7 +399,11 @@ export function checkOpening(
       )
     )
       return "Smoke opening rejected at soldierId. Choose one of your ACTIVE Soldiers."
-    if (visibility !== "clear-v1" || coordinateMode === "relative-v1") {
+    if (
+      callbacks === "author-v1" ||
+      visibility !== "clear-v1" ||
+      coordinateMode === "relative-v1"
+    ) {
       const brain = runtime.runSoldierBrain(
         createSoldierBrainInput(
           state,
@@ -384,6 +413,7 @@ export function checkOpening(
           false,
           "strategy-runtime-abi-v1.19",
           visibility,
+          true,
         ),
       )
       if (!brain.ok) {

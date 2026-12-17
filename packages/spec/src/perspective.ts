@@ -73,6 +73,9 @@ export function halfTurn(opening: BoardBounds) {
   const brain = (input: SoldierBrainInputV119): SoldierBrainInputV119 => ({
     ...input,
     startingSide: "bottom",
+    ...("boardBounds" in input && {
+      boardBounds: bounds(input.boardBounds as BoardBounds),
+    }),
     self: soldier(input.self),
     awarenessGrid: { cells: cells(input.awarenessGrid.cells) },
   })

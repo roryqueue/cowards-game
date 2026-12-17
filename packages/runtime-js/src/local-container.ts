@@ -4,6 +4,9 @@ import { Worker } from "node:worker_threads"
 import {
   DEFAULT_RUNTIME_LIMITS,
   StrategyRuntimeRequestEnvelopeSchema,
+  AuthorRuntimeRequestSchema,
+  CoveredAuthorRuntimeRequestSchema,
+  revisionCallbacks,
   revisionVisibility,
   CoveredRuntimeRequestV1Schema,
   StrategyRuntimeResponseEnvelopeSchema,
@@ -261,9 +264,13 @@ export const openPracticeContainer = (
         const input =
           revision && language !== "typescript"
             ? JSON.stringify(
-                (revisionVisibility(revision.id) === "clear-v1"
-                  ? StrategyRuntimeRequestEnvelopeSchema
-                  : CoveredRuntimeRequestV1Schema
+                (revisionCallbacks(revision.id) === "author-v1"
+                  ? revisionVisibility(revision.id) === "clear-v1"
+                    ? AuthorRuntimeRequestSchema
+                    : CoveredAuthorRuntimeRequestSchema
+                  : revisionVisibility(revision.id) === "clear-v1"
+                    ? StrategyRuntimeRequestEnvelopeSchema
+                    : CoveredRuntimeRequestV1Schema
                 ).parse({
                   abiVersion: revision.runtime.abiVersion,
                   runtime: revision.runtime,

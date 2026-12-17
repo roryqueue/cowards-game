@@ -671,7 +671,39 @@ const StrategyRuntimeRequestSourceSchema = z.object({
   entrypoint: z.string().min(1),
 })
 
-const requestEnvelope = <T extends z.ZodType>(brain: T) =>
+export const SelectionFactsSchema = z.strictObject({
+  activeSoldiers: z.number().int().min(0).max(8),
+  activeEnemies: z.number().int().min(0).max(8),
+  requiredActivations: z.number().int().min(0).max(4),
+  activationSchedule: z
+    .array(
+      z.strictObject({
+        team: z.enum(["you", "enemy"]),
+        slot: z.number().int().min(1).max(4),
+      }),
+    )
+    .max(8),
+})
+export const SoldierClockSchema = z.strictObject({
+  phaseNumber: StrategyInputV119Schema.shape.phaseNumber,
+  roundNumber: StrategyInputV119Schema.shape.roundNumber,
+  boardBounds: BoardBoundsSchema,
+  cyclesRemaining: z.number().int().min(1).max(12),
+  contractsAfterRound: z.boolean(),
+})
+export const AuthorCommanderSchema = StrategyInputV119Schema.extend(
+  SelectionFactsSchema.shape,
+)
+export const AuthorBrainSchema = SoldierBrainInputV119Schema.extend(
+  SoldierClockSchema.shape,
+)
+export const CoveredAuthorBrainSchema = CoveredSoldierBrainInputV1Schema.extend(
+  SoldierClockSchema.shape,
+)
+const requestEnvelope = <T extends z.ZodType, C extends z.ZodType>(
+  brain: T,
+  commander: C,
+) =>
   z
     .discriminatedUnion("methodName", [
       z.object({
@@ -679,7 +711,7 @@ const requestEnvelope = <T extends z.ZodType>(brain: T) =>
         methodName: z.literal("selectActivations"),
         runtime: StrategyRuntimeMetadataSchema,
         source: StrategyRuntimeRequestSourceSchema,
-        input: StrategyInputSchema,
+        input: commander,
       }),
       z.object({
         abiVersion: z.literal(STRATEGY_RUNTIME_ABI_VERSION),
@@ -723,9 +755,20 @@ const requestEnvelope = <T extends z.ZodType>(brain: T) =>
 
 export const StrategyRuntimeRequestEnvelopeSchema = requestEnvelope(
   SoldierBrainInputSchema,
+  StrategyInputSchema,
 )
 export const CoveredRuntimeRequestV1Schema = requestEnvelope(
   CoveredSoldierBrainInputV1Schema,
+  StrategyInputSchema,
+)
+
+export const AuthorRuntimeRequestSchema = requestEnvelope(
+  AuthorBrainSchema,
+  AuthorCommanderSchema,
+)
+export const CoveredAuthorRuntimeRequestSchema = requestEnvelope(
+  CoveredAuthorBrainSchema,
+  AuthorCommanderSchema,
 )
 
 const addStrategySourceIdentityChecks = <T extends z.ZodType>(schema: T) =>

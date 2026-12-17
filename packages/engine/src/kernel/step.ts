@@ -18,6 +18,9 @@ import { resolveAction } from "../movement.js"
 import { applyMatchOutcome, checkAndApplyMatchEnd } from "../outcome.js"
 import { getOpponentPlayer, getSoldier, replaceSoldier } from "../selectors.js"
 import {
+  selectionFacts,
+  soldierClock,
+  usesAuthorInputs,
   createSoldierBrainInput,
   createStrategyInput,
 } from "../runtime-inputs.js"
@@ -363,6 +366,7 @@ const selectionRequest = (
     machine.state,
     playerId,
     machine.semanticTuple.tuple.runtimeAbi,
+    !!machine.localOrders,
   ),
 })
 
@@ -454,6 +458,11 @@ const resolveSelection = (
       privatePayload: {
         ...(entry.privatePayload as Record<string, JsonValue>),
         acceptedOrderCount: orders.length,
+        ...(machine.localOrders &&
+        usesAuthorInputs(machine.state, player.id) &&
+        machine.pendingEffect?.kind === "selectActivations"
+          ? { selectionFacts: selectionFacts(machine.pendingEffect.input) }
+          : {}),
       },
     }))
   }
@@ -636,6 +645,7 @@ const advanceObservation = (machine: MatchMachine): KernelStepResult => {
     slot.advanced,
     machine.semanticTuple.tuple.runtimeAbi,
     machine.localVisibility,
+    !!machine.localOrders,
   )
   return finishTransition(
     machine,
@@ -657,6 +667,12 @@ const advanceObservation = (machine: MatchMachine): KernelStepResult => {
             ownerPlayerId: soldier.ownerPlayerId,
             cycleIndex: machine.cursor.cycleLayer,
             awarenessGrid: input.awarenessGrid,
+            ...(machine.localOrders &&
+            usesAuthorInputs(machine.state, soldier.ownerPlayerId)
+              ? {
+                  clock: soldierClock(machine.state, machine.cursor.cycleLayer),
+                }
+              : {}),
             ...(Object.hasOwn(input, "hasAdvancedThisActivation")
               ? {
                   hasAdvancedThisActivation: (
@@ -705,6 +721,7 @@ const yieldSoldierEffect = (machine: MatchMachine): KernelStepResult => {
       slot.advanced,
       machine.semanticTuple.tuple.runtimeAbi,
       machine.localVisibility,
+      !!machine.localOrders,
     ),
   }
   return {

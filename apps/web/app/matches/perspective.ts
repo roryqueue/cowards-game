@@ -4,6 +4,7 @@ import {
   revisionOrders,
 } from "@cowards/spec/local-settings"
 import {
+  SoldierClockSchema,
   CoveredSoldierBrainInputV1Schema,
   StructuredObjectiveV1Schema,
   type JsonValue,
@@ -110,8 +111,15 @@ export function replayView(
       const target =
         structured &&
         StructuredObjectiveV1Schema.safeParse(row.objectivePayload)
+      const clock = SoldierClockSchema.safeParse(row.clock)
       rows[ref] = {
         ...row,
+        ...(clock.success && {
+          clock: {
+            ...clock.data,
+            boardBounds: turn.bounds(clock.data.boardBounds),
+          },
+        }),
         ...(grid.success
           ? {
               awarenessGrid: {
