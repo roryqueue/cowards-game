@@ -7,6 +7,7 @@ import {
   CANONICAL_ARENA_CATALOG_V1_37,
   INITIAL_BOUNDS,
 } from "@cowards/spec"
+import { entrantSprite } from "./sprites.mjs"
 import { rooms, entry } from "../../apps/mcp/league.mjs"
 import {
   seats,
@@ -183,6 +184,14 @@ async function enter(dir, st, plan, clients, rec, save) {
     rec.entries = entries
     save()
   }
+  if (!rec.id && !rec.creating && !rec.sprites && st.modelSprites) {
+    rec.sprites = await Promise.all(
+      players.map((s) =>
+        entrantSprite(clients[s], st.teams[s]).then((id) => id ?? null),
+      ),
+    )
+    save()
+  }
   if (!rec.id) {
     const found = (await api.requestData(path, rooms)).filter(
       (r) => r.name === rec.name,
@@ -201,6 +210,7 @@ async function enter(dir, st, plan, clients, rec, save) {
             name: rec.name,
             capacity: players.length,
             revision: entries[0],
+            spriteId: rec.sprites?.[0] ?? undefined,
           })
         ).id
       } catch (e) {
@@ -239,6 +249,7 @@ async function enter(dir, st, plan, clients, rec, save) {
       action: "join",
       id: rec.id,
       revision: entries[i],
+      spriteId: rec.sprites?.[i] ?? undefined,
     })
     assert.equal(joined.id, rec.id)
     room = await fetchRoom()

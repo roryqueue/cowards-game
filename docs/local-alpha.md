@@ -115,6 +115,8 @@ Filters combine. Activation and Cycle numbers start at one. Activation counts bo
 
 ## Private diagnostics
 
+For matched solo starts, **Matched start** shows the first recorded decision that differs. If only the boards differ, it shows that change. Open **Earlier** and **Selected** to see the corresponding replay positions. Missing evidence can hide a difference. The first change alone cannot explain the outcome.
+
 Choose **Show private diagnostics** in Workshop owner review or in a completed series position’s Activation panel. For a matched pair use **Compare private diagnostics** in owner review, Coach or the series position. The account must own both practice runs. The practicing side alone supplies the counts, even in mirrors. Follow the first occurrence links to the public board and use **Inspect Activation** separately for the private evidence.
 
 - Explicit orders and automatic fills use the recorded prefix of accepted selections. Count a selected slot once even if the Soldier never gets a call. The Cycle distribution includes zero and ignores repeated skips. **Closed without Advance** uses called slots with an Activation end event. It includes voluntary STONE and other endings. A Match can finish before a slot closes.
@@ -130,6 +132,8 @@ In the Workshop, open **Inspect my decisions** on a completed Match from your la
 - Read **Commander selected** and **Automatic fills** together. In the [automated mirror example](../apps/web/e2e/alpha.spec.ts), Orange 8 receives signal `0` in Round 1. In Round 2 the Commander orders Orange 7 without an objective. The engine adds Orange 1. Both show **Objective · absent**. The recorded order count distinguishes the two.
 - Step through the Cycles to compare the actual area with the recorded Awareness Grid. Check the resolution and Advance for each Action, then the Activation end. **Replay Cycle** opens the public event. A selection can end before the first call. A violation can leave a call without an Action.
 - **Show objective** and **Show memory** reveal private JSON separately for this Activation. Memory shows the values before and after selection or a SoldierBrain call. A violation retains the previous value. A valid return can clear it to `null`. Switching Activations hides these values again.
+
+**Open Cycle in playground** copies the pre-Action position, the recorded revision and the Soldier’s private inputs, including memory and the objective. It replaces the current playground setup. Choose **Preview input** to see what the Soldier saw, edit the position or **Run one callback**. **Clear private setup** resets the playground. The draft and fielded revision stay unchanged. This requires a complete recording of your own call.
 
 Only the practicing side is available, including in a mirror. Earlier recordings can lack the selection count, initial memory evidence or observations. **Unavailable** means the recording cannot establish that fact. The inspector never runs a Strategy. Ordinary playback, shared links and coaching briefs omit these details.
 

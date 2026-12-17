@@ -82,6 +82,7 @@ export const PracticeInspection = z.object({
         resolution: z.array(result),
         observation: z
           .object({
+            hasAdvancedThisActivation: z.boolean().optional(),
             lastAction: LastActionSchema.optional(),
             activationMemory: memory(
               SoldierBrainResultSchema.shape.soldierMemory,
@@ -107,3 +108,13 @@ export const PracticeInspection = z.object({
     .nullable(),
 })
 export type ActivationInspection = z.infer<typeof PracticeInspection>
+
+// The handoff is a deliberate disclosure of both private values. A public
+// replay or a normal inspection never returns a runnable setup.
+export const PracticeSetupRequest = z.strictObject({
+  matchId,
+  sequence,
+  includeObjective: z.literal(true),
+  includeMemory: z.literal(true),
+})
+export type PracticeSetupQuery = z.infer<typeof PracticeSetupRequest>

@@ -1,5 +1,6 @@
 import { exampleMenu, exampleSource } from "@cowards/spec/examples"
 import process from "node:process"
+import { setTimeout as wait } from "node:timers/promises"
 import { geometry } from "@cowards/spec/local-settings"
 import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -36,13 +37,19 @@ export function directory(id) {
   )
   return resolve(".strategy-lab/model-league", id)
 }
-export async function locked(path, action) {
-  try {
-    writeFileSync(path + ".lock", String(process.pid), { flag: "wx" })
-  } catch (e) {
-    if (e.code === "EEXIST")
-      throw new Problem("Busy. Check status before retrying.")
-    throw e
+export async function locked(path, action, waitForRead = false) {
+  // Simultaneous replay reads still serialize review bookkeeping. Only
+  // contend for the lock, never re-run a dispatched operation or steal a lock.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      writeFileSync(path + ".lock", String(process.pid), { flag: "wx" })
+      break
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e
+      if (!waitForRead || attempt >= 60)
+        throw new Problem("Busy. Check status before retrying.")
+      await wait(50)
+    }
   }
   try {
     return await action()
@@ -226,6 +233,7 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
     write(dir + "/brief/" + id + ".ts", exampleSource(id, "typescript"))
   write(statePath(dir), {
     tag,
+    modelSprites: !fixtures,
     examples: exampleMenu,
     playgroundLimit,
     callbacks: "author-v1",

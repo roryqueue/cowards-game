@@ -1,4 +1,4 @@
-import { DiagnosticsPanel } from "./diagnostics.js"
+import { DiagnosticsPanel, MatchedSummary } from "./diagnostics.js"
 import { revisionLabel, settingsForRevision } from "./local-draft.js"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -195,6 +195,9 @@ export function Inspect({
   const firstHidden = choices.findIndex((c) => c.hidden)
   return (
     <div className={styles.inspect} hidden={pending}>
+      {!pair.length && prior && !crossSetting && !pending && (
+        <MatchedSummary matchId={id} before={prior} />
+      )}
       {!pair.length && notice && <p role="status">{notice}</p>}
       {!prior && hasEarlier && (
         <p>

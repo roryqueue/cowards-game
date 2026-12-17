@@ -2,6 +2,8 @@ import {
   soloPracticeCondition,
   revisionCallbacks,
   revisionCoordinates,
+  revisionOrders,
+  revisionVisibility,
 } from "@cowards/spec"
 import { playgroundInput } from "@cowards/engine"
 import { readFileSync } from "node:fs"
@@ -10,6 +12,8 @@ import {
   Problem,
   readActivation,
   readDiagnostics,
+  readSetup,
+  compactComparison,
   readQuery,
 } from "../../apps/mcp/workshop.ts"
 import * as c from "../../apps/mcp/contracts.ts"
@@ -65,6 +69,10 @@ function matched(slot, prior) {
       revisionCallbacks(slot.revision ?? "") &&
     revisionCoordinates(prior.revision ?? "") ===
       revisionCoordinates(slot.revision ?? "") &&
+    revisionOrders(prior.revision ?? "") ===
+      revisionOrders(slot.revision ?? "") &&
+    revisionVisibility(prior.revision ?? "") ===
+      revisionVisibility(slot.revision ?? "") &&
     prior.local === slot.local &&
     prior.opponent === slot.opponent &&
     prior.opponentRevisionId === slot.opponentRevisionId &&
@@ -85,8 +93,26 @@ export function author(dir, s, n, api, now = Date.now) {
   check(seats.includes(s) && day.safeParse(n).success, "Invalid seat or day")
   api ??= account(dir, s)
   const path = turnPath(dir, n, s)
+  const withSeatLock = (name, action) =>
+    locked(
+      path,
+      action,
+      [
+        "start",
+        "read_packet",
+        "status",
+        "scout",
+        "standings",
+        "get_example",
+        "replay",
+        "query_replay",
+        "practice_diagnostics",
+        "inspect_activation",
+        "practice_setup",
+      ].includes(name),
+    )
   return async (name, input = {}) =>
-    locked(path, async () => {
+    withSeatLock(name, async () => {
       check(Object.hasOwn(tools, name), "Unknown league action")
       const args = parseArgs(name, input)
       const st = state(dir)
@@ -227,11 +253,9 @@ export function author(dir, s, n, api, now = Date.now) {
           source: readFileSync(dir + "/brief/" + args.id + ".ts", "utf8"),
         }
       }
-      if (name === "start") {
+      if (name === "start" || name === "read_packet") {
         const load = (file) => readFileSync(dir + "/brief/" + file, "utf8")
-        return {
-          ...status(),
-          roster: st.teams,
+        const packet = {
           brief: st.extended
             ? load("brief.md").replace(
                 "over three matchdays.",
@@ -245,6 +269,26 @@ export function author(dir, s, n, api, now = Date.now) {
           source: turn.entry?.source ?? null,
           notebook: turn.entry?.notebook ?? "",
           ...(reviewing ? { priorReview: previous().review ?? null } : {}),
+        }
+        if (name === "read_packet") {
+          const { section, offset } = args
+          const raw = packet[section] ?? ""
+          const text = typeof raw === "string" ? raw : JSON.stringify(raw)
+          const page = text.slice(offset, offset + 4000)
+          return {
+            section,
+            offset,
+            text: page,
+            nextOffset:
+              offset + page.length < text.length ? offset + page.length : null,
+          }
+        }
+        return {
+          recovery:
+            "If cut off, use read_packet with section brief, interface, source, notebook or priorReview and follow nextOffset.",
+          ...status(),
+          roster: st.teams,
+          ...packet,
         }
       }
       if (name === "standings") {
@@ -301,6 +345,12 @@ export function author(dir, s, n, api, now = Date.now) {
           st.playgroundLimit !== undefined,
           "Playground requires a fresh packet.",
         )
+        if ("matchId" in args.setup) {
+          const recorded = await setupFor(args.setup)
+          args.setup = recorded.setup
+          if (!args.source && !args.revisionId)
+            args.revisionId = recorded.revisionId
+        }
         check(
           !!args.source !== !!args.revisionId,
           "Choose source or one owned revision.",
@@ -456,24 +506,24 @@ export function author(dir, s, n, api, now = Date.now) {
         save() // Reserve before launch, including uncertain writes.
         if (st.training) {
           const start = now()
+          let r
           try {
             const { runSolo } = await import("./solo.mjs")
-            const r = runSolo(dir, candidate, slot, opponent)
+            r = runSolo(dir, candidate, slot, opponent)
             slot.id = slot.matchId = r.matchId
             slot.outcome = { result: r.result, finalActive: r.finalActive }
             slot.local = true
-            turn.paused += now() - start
-            return {
-              slot: turn.practice.length,
-              ...status(),
-              completed: practiceSummary(r, slot, turn.practice, st.training),
-            }
           } catch (e) {
             slot.failed = true
-            turn.paused += now() - start
             throw e
           } finally {
+            turn.paused += now() - start
             save()
+          }
+          return {
+            slot: turn.practice.length,
+            completed: await summaryFor(r, slot),
+            ...status(),
           }
         }
         const run = await api.requestData("workshop/tests", c.run, {
@@ -492,11 +542,9 @@ export function author(dir, s, n, api, now = Date.now) {
         const slot = turn.practice[args.slot - 1]
         check(slot?.id, "No confirmed launch for that slot.")
         if (slot.local)
-          return practiceSummary(
+          return summaryFor(
             (await import("./solo.mjs")).soloWindow(dir, slot.matchId, 0),
             slot,
-            turn.practice,
-            st.training,
           )
         const run = await api.requestData(
           "workshop/tests/" + encodeURIComponent(slot.id),
@@ -547,7 +595,7 @@ export function author(dir, s, n, api, now = Date.now) {
           slot.outcome = { result: r.result, finalActive: r.finalActive }
           save()
         }
-        return practiceSummary(r, slot, turn.practice, st.training)
+        return summaryFor(r, slot)
       }
       function completed(id) {
         const slot = turn.practice.find((x) => x.matchId === id)
@@ -569,7 +617,39 @@ export function author(dir, s, n, api, now = Date.now) {
           "Practice inspection unavailable.",
         )
       }
-      if (name === "practice_diagnostics") {
+      async function summaryFor(r, slot) {
+        const summary = practiceSummary(r, slot, turn.practice, st.training)
+        const before = summary.followUps.find(
+          (f) => f.tool === "practice_diagnostics" && f.args.before,
+        )?.args.before
+        if (!before) return summary
+        try {
+          const comparison = compactComparison(
+            await diagnostics({ matchId: slot.matchId, before }),
+          )
+          return { comparison, ...summary }
+        } catch {
+          // A missing older recording must never invalidate the completed start.
+          return { comparisonUnavailable: true, ...summary }
+        }
+      }
+      if (name === "practice_setup") return setupFor(args)
+      async function setupFor(args) {
+        const slot = completed(args.matchId)
+        const setup = slot.local
+          ? (await import("./solo.mjs")).soloSetup(dir, slot, args)
+          : await readSetup(api, args)
+        check(
+          setup &&
+            setup.revisionId === slot.revision &&
+            setup.setup.side === slot.startingSide &&
+            setup.setup.initialInitiative === slot.initialInitiative,
+          "Choose an own recorded Cycle with complete evidence.",
+        )
+        return setup
+      }
+      if (name === "practice_diagnostics") return diagnostics(args)
+      async function diagnostics(args) {
         const slot = completed(args.matchId)
         const prior = args.before && completed(args.before)
         if (prior) check(matched(slot, prior), "Choose matched practice.")
@@ -596,14 +676,17 @@ export function author(dir, s, n, api, now = Date.now) {
           check(page, "Replay unavailable.")
           return page
         }
-        if (turn.practice.some((x) => x.local && x.matchId === args.matchId))
-          return (await import("./solo.mjs")).soloWindow(
-            dir,
-            args.matchId,
-            args.sequence,
-            args.perspective,
+        if (own?.local)
+          return withPreview(
+            own,
+            (await import("./solo.mjs")).soloWindow(
+              dir,
+              args.matchId,
+              args.sequence,
+              args.perspective,
+            ),
           )
-        let allowed = turn.practice.some((x) => x.matchId === args.matchId)
+        let allowed = !!own
         for (let d = 1; d < n && !allowed; d++)
           allowed = released(d).games.some((g) => g.id === args.matchId)
         check(
@@ -630,9 +713,38 @@ export function author(dir, s, n, api, now = Date.now) {
             save()
           }
         }
-        return window
+        return own ? withPreview(own, window) : window
       }
     })
+}
+// A suggestion contains only a public event reference and the explicit
+// disclosure flags. Private evidence is fetched only on a separate request.
+function withPreview(slot, window) {
+  const event = window.events?.[0]
+  if (
+    !event?.soldier?.startsWith(slot.startingSide + "-soldier-") ||
+    ![
+      "CYCLE_STARTED",
+      "ACTION_EMITTED",
+      "MOVE_ADVANCED",
+      "MOVE_BLOCKED",
+      "PUSH_BLOCKED",
+      "TURN_RESOLVED",
+    ].includes(event.type)
+  )
+    return window
+  return {
+    playgroundPreview: {
+      setup: {
+        matchId: window.matchId,
+        sequence: event.sequence,
+        includeMemory: true,
+        includeObjective: true,
+      },
+      preview: true,
+    },
+    ...window,
+  }
 }
 export async function replay(
   api,

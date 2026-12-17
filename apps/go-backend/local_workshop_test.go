@@ -684,3 +684,30 @@ func TestLocalWorkshopSeriesReads(t *testing.T) {
 		t.Fatalf("expected latest twelve rematches, got %+v", history)
 	}
 }
+
+func TestLocalWorkshopDispatchUsesFreshConnectionsAndDoesNotReplayDisconnect(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !r.Close {
+			t.Error("Match dispatch allowed connection reuse")
+		}
+		switch calls.Add(1) {
+		case 1:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprint(w, `{"ok":false,"error":"practice_busy"}`)
+		default:
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			conn.Close()
+		}
+	}))
+	defer srv.Close()
+	w := localWorkshop{client: srv.Client(), endpoint: srv.URL}
+	_, err := w.callRuntime(context.Background(), &practiceRequest{})
+	if err == nil || calls.Load() != 2 || !strings.Contains(err.Error(), "runtime") {
+		t.Fatalf("calls=%d error=%v", calls.Load(), err)
+	}
+}

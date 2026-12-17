@@ -1,12 +1,20 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.8
-milestone_name: Neutral starting examples
+milestone: v3.0.9
+milestone_name: Practice review and Model League reliability
 status: implemented
 last_updated: "2026-12-17"
 ---
 
 # Project state
+
+**[v3.0.9 · Practice review](../docs/local-alpha.md#private-diagnostics) · December 17, 2026.** Matched practice results surface a first decision difference and both replay positions. The owner can load a recorded Cycle into the playground. Rebuild services together, restart stdio clients and prepare fresh [league packets](../docs/model-league.md#after-a-practice-match). Existing seasons and submitted revisions stay intact.
+
+The three-round Astra, Sol and Terra league ran on v3.0.8. Its 72 scored and 48 frozen-opponent Matches are unchanged. We re-rendered the public replays with model-designed sprites. On copies of the 27 completed practices, all 11 eligible comparisons agreed with full diagnostics. A sampled Cycle from each practice matched its recorded observation in an engine preview. These retrospective checks say nothing about how authors will use the new tools.
+
+Two failed dispatches had only a generic runtime error. Idle connection expiry is plausible and unconfirmed. Local dispatch now closes each connection and classifies failures. Explicit busy responses remain retryable. An ambiguous disconnect never triggers a second launch. Seat reads briefly wait on contention, long packets can be read in pages, and unavailable replay sequences point to public anchors.
+
+Passed product checks (19 existing report-only imports), 32 league tests, 25 focused Vitest checks, Go dispatch checks, two compiled Workshop journeys, two-account MCP practice and restricted seat reads. A fresh four-Match competition preserved model sprites in both seat orders. Chromium opened all 120 archived starts at desktop width and sampled the archive and all three featured replays at 390px. No new author sessions, physical phone check or release.
 
 **[v3.0.8 · Neutral starting examples](practice-tools.md#session-5) · December 17, 2026.** All five sessions implemented. Choose a skeleton or one of four examples in [Workshop](../docs/local-alpha.md#starting-examples), [MCP](../docs/mcp.md#choose-an-example) or a fresh [league packet](../docs/model-league.md#optional-typescript-examples). Rebuild local services together. Keep existing packets and recordings. Loading an editable copy leaves submissions and fielding alone.
 

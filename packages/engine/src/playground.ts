@@ -48,7 +48,8 @@ export function playgroundInput(
   const prefix =
     "practice:" +
     localRevisionModifiers(orderContract, visibility, coordinateMode, callbacks)
-  const player = "player:workshop-local",
+  const player =
+      (p.method === "soldierBrain" && p.selfOwner) || "player:workshop-local",
     opponent = "player:opponent:reckless"
   const first = p.initialInitiative === "first" ? player : opponent
   const { state } = MATCH_KERNEL.createMachineV119({

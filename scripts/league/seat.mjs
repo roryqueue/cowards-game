@@ -31,11 +31,32 @@ try {
       ? await practice(call, input)
       : await call(action, input)
   // Only format the read-only calls built by the seat, never player text.
+  const command = (tool, args) => {
+    const json = JSON.stringify(args).replaceAll("'", "'\\''")
+    return `node --import tsx scripts/league/seat.mjs ${id} ${s} ${Number(n)} ${tool} '${json}'`
+  }
   if (action === "practice" || action === "result") {
-    for (const next of result.followUps ?? []) {
-      const json = JSON.stringify(next.args).replaceAll("'", "'\\''")
-      next.command = `node --import tsx scripts/league/seat.mjs ${id} ${s} ${Number(n)} ${next.tool} '${json}'`
-    }
+    for (const next of result.followUps ?? [])
+      next.command = command(next.tool, next.args)
+    if (result.comparison?.replays)
+      result.comparison.replayCommands = result.comparison.replays.map((args) =>
+        command("replay", args),
+      )
+  }
+  if (action === "replay" && result.playgroundPreview)
+    result.previewCommand = command("playground", result.playgroundPreview)
+  if (action === "inspect_activation") {
+    const cycle = result.cycles.find((c) => c.observation)
+    if (cycle)
+      result.previewCommand = command("playground", {
+        setup: {
+          matchId: result.matchId,
+          sequence: cycle.sequence,
+          includeMemory: true,
+          includeObjective: true,
+        },
+        preview: true,
+      })
   }
   console.log(JSON.stringify(result, null, 2))
 } catch (e) {

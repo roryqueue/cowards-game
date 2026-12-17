@@ -37,6 +37,7 @@ import type { PlayerSide, SoloInitiative } from "@cowards/spec"
 import { previousSolo, rematchNotice } from "./solo-compatibility.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
+import { LoadCycle, type PracticeCycle } from "./practice-cycle.js"
 import { Playground } from "./playground.js"
 import { usePrivateDraft } from "./private-draft.js"
 import { roomHref } from "../room-invitation.js"
@@ -374,6 +375,10 @@ export function WorkshopClient({
   )
   const [initialInitiative, setInitialInitiative] =
     useState<SoloInitiative>("first")
+  const [cycleEditor, setCycleEditor] = useState<{
+    version: number
+    data?: PracticeCycle
+  }>({ version: 0 })
   const [startingSide, setStartingSide] = useState<PlayerSide>("bottom")
   const [selectedPresetId, setSelectedPresetId] = useState(
     initial?.orderContract === "structured-v1"
@@ -1360,7 +1365,7 @@ export function WorkshopClient({
     )
   }
 
-  return (
+  const workshop = (
     <main
       id={localPractice ? "private-workshop" : undefined}
       className={
@@ -1790,6 +1795,11 @@ export function WorkshopClient({
             {localPractice && (
               <>
                 <Playground
+                  key={cycleEditor.version}
+                  recorded={cycleEditor.data}
+                  clearCycle={() =>
+                    setCycleEditor((prev) => ({ version: prev.version + 1 }))
+                  }
                   handle={accountHandle ?? ""}
                   draft={{
                     source,
@@ -3191,5 +3201,17 @@ export function WorkshopClient({
         </aside>
       </div>
     </main>
+  )
+  return (
+    <LoadCycle.Provider
+      value={
+        localPractice
+          ? (data) =>
+              setCycleEditor((prev) => ({ version: prev.version + 1, data }))
+          : null
+      }
+    >
+      {workshop}
+    </LoadCycle.Provider>
   )
 }

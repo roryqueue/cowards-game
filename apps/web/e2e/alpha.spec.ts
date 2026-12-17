@@ -1987,6 +1987,33 @@ test("the private Activation separates explicit and filled orders in an Orange m
   await expect(view).toContainText("selection-private-top-soldier-1-bottom")
   await view.getByRole("button", { name: "Next Cycle" }).click()
   await expect(view).toContainText("After false")
+  const draftBefore = await page
+    .getByLabel("Strategy source", { exact: true })
+    .inputValue()
+  await view.getByRole("button", { name: "Open Cycle in playground" }).click()
+  const lab = page
+    .locator("details")
+    .filter({ has: page.getByRole("group", { name: "Position editor" }) })
+    .last()
+  await expect(lab.getByLabel("Cycle index")).toHaveValue("1")
+  await expect(lab.getByLabel("My side")).toHaveValue("top")
+  await expect(
+    lab.getByRole("combobox", { name: "Program", exact: true }),
+  ).toHaveValue(revision.id)
+  await lab.getByRole("button", { name: "Preview input" }).click()
+  await expect(lab.getByRole("status")).toContainText("preview")
+  const input = JSON.parse(await lab.locator("pre").last().innerText())
+  expect(input.awarenessGrid.cells).toEqual(trace.cycles[1].observation.cells)
+  expect(input.objective.signal).toBe(0)
+  expect(input.soldierMemory).toBe("call-private-bottom")
+  expect(input.self.id).toBe("top-soldier-8")
+  await lab.getByRole("button", { name: "Run one callback" }).click()
+  await expect(lab.getByRole("status")).toHaveText("valid", { timeout: 50000 })
+  await lab.getByRole("button", { name: "Clear private setup" }).click()
+  await expect(page.getByLabel("Strategy source", { exact: true })).toHaveValue(
+    draftBefore,
+  )
+
   await view
     .getByRole("combobox", { name: "Round", exact: true })
     .selectOption("2")
@@ -2307,6 +2334,9 @@ test("neutral example to a matched Orange comparison without leaking private evi
     )
   }
   await page.goto("/workshop")
+  const compact = page.getByRole("group", { name: "Matched practice" })
+  await expect(compact).toContainText("objective", { timeout: 30000 })
+  await expect(compact.getByRole("link")).toHaveCount(2)
   await page
     .getByRole("button", { name: "Compare revisions", exact: true })
     .click()

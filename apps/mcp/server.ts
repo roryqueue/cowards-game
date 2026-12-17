@@ -30,6 +30,8 @@ import {
   Workshop,
   readActivation,
   readDiagnostics,
+  readSetup,
+  compactComparison,
   readQuery,
 } from "./workshop.js"
 
@@ -470,6 +472,55 @@ export function createServer(api = new Workshop()) {
           record.wins++
         else record.losses++
       }
+      const current = run.matches[0]
+      if (
+        run.matchCount === 1 &&
+        current &&
+        run.seed &&
+        run.revisionId &&
+        run.opponentRevisionId &&
+        run.initialInitiative &&
+        !run.conditions
+      ) {
+        try {
+          const { runs } = await api.requestData("workshop/tests", c.recent)
+          const i = runs.findIndex((x) => x.summary.matchSetId === matchSetId)
+          const prior =
+            i < 0
+              ? undefined
+              : runs
+                  .slice(i + 1)
+                  .find(
+                    ({ revisionId, summary: s, arena }) =>
+                      s.status === "complete" &&
+                      s.scoring.complete &&
+                      !s.scoring.degraded &&
+                      s.matches[0]?.hasReplay &&
+                      s.seed === run.seed &&
+                      s.initialInitiative === run.initialInitiative &&
+                      s.startingSide === run.startingSide &&
+                      s.opponentRevisionId === run.opponentRevisionId &&
+                      arena === runs[i]?.arena &&
+                      revisionCallbacks(revisionId) ===
+                        revisionCallbacks(run.revisionId!) &&
+                      revisionCoordinates(revisionId) ===
+                        revisionCoordinates(run.revisionId!) &&
+                      revisionOrders(revisionId) ===
+                        revisionOrders(run.revisionId!) &&
+                      revisionVisibility(revisionId) ===
+                        revisionVisibility(run.revisionId!),
+                  )
+          const before = prior?.summary.matches[0]?.matchId
+          if (before) {
+            const comparison = compactComparison(
+              await readDiagnostics(api, { matchId: current.matchId, before }),
+            )
+            return { ...run, record, comparison }
+          }
+        } catch {
+          return { ...run, record, comparisonUnavailable: true }
+        }
+      }
       return { ...run, record }
     },
   )
@@ -491,6 +542,9 @@ export function createServer(api = new Workshop()) {
           perspective,
         c.replay,
       ),
+  )
+  tool("practice_setup", c.setupHelp, c.PracticeSetupRequest.shape, (args) =>
+    readSetup(api, args),
   )
   tool("query_replay", c.queryHelp, c.queryFilters, (args) =>
     readQuery(api, args),

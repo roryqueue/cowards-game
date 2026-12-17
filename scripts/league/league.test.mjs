@@ -698,6 +698,7 @@ test("practice follow-ups use the latest earlier matched slot and count complete
   const set = (practice) => write(path, { ...read(path), practice })
   set([slot(1), slot(2), { ...slot(3), failed: true }, current])
   const summary = await call("result", { slot: 4 })
+  assert.equal(summary.comparisonUnavailable, true)
   assert.deepEqual(summary.practiceCoverage, {
     bottom: { first: 0, second: 0 },
     top: { first: 3, second: 0 },
@@ -969,4 +970,87 @@ test("an interrupted dispatch stays charged and cannot change a saved entry or t
   assert.deepEqual(after.entry, initial.entry)
   assert.deepEqual(after.submissions, initial.submissions)
   assert.equal(after.paused, 0)
+})
+
+test("packet recovery is paged, seat-local and preserves the clock", async (t) => {
+  const dir = fixture(t)
+  const a = author(dir, "a", 1)
+  await assert.rejects(a("read_packet", { section: "brief" }), /start/)
+  const packet = await a("start")
+  const opened = read(turnPath(dir, 1, "a")).started
+  let text = "",
+    offset = 0
+  do {
+    const part = await a("read_packet", { section: "brief", offset })
+    assert(part.text.length <= 4000)
+    text += part.text
+    offset = part.nextOffset
+  } while (offset !== null)
+  assert.equal(text, packet.brief)
+  assert.equal(read(turnPath(dir, 1, "a")).started, opened)
+  await assert.rejects(a("read_packet", { section: "../private/a" }))
+})
+test("parallel replay reads serialize without dropping review evidence", async (t) => {
+  const dir = fixture(t, true)
+  const ids = [
+    "match:match-set:workshop:practice:one:0",
+    "match:match-set:workshop:practice:two:0",
+  ]
+  write(releasePath(dir, 1), {
+    games: ids.map((id) => ({ id, blue: "a", orange: "b" })),
+  })
+  write(statePath(dir), { ...state(dir), stage: "released" })
+  open(dir)
+  const a = author(dir, "a", 2, {
+    async requestData(url) {
+      await new Promise((resolve) => setTimeout(resolve, 75))
+      return {
+        matchId: new URL(url, "http://localhost").searchParams.get("match"),
+        sequence: 0,
+      }
+    },
+  })
+  await a("start")
+  await Promise.all(ids.map((matchId) => a("replay", { matchId })))
+  assert.deepEqual(
+    read(turnPath(dir, 2, "a"))
+      .reviewed.map((r) => r.matchId)
+      .sort(),
+    ids,
+  )
+})
+test("model sprites follow the model across seats, respect explicit defaults and recover existing art", async () => {
+  const { modelSprite, entrantSprite } = await import("./sprites.mjs")
+  const team = { name: "Team A", model: "gpt-6.3-astra", family: "OpenAI" }
+  const sets = []
+  const api = {
+    async requestData(path, schema, body) {
+      assert.equal(path, "workshop/sprites")
+      if (body) {
+        const sprite = { id: "aabbccdd-aaaa-4000-8000-123456789012", set: body }
+        sets.push(sprite)
+        return sprite
+      }
+      return { defaultId: "auto", sets }
+    },
+  }
+  const id = await entrantSprite(api, team)
+  assert.equal(await entrantSprite(api, team), id)
+  assert.equal(sets.length, 1)
+  assert.equal(
+    await entrantSprite(
+      { requestData: async () => ({ defaultId: "fox" }) },
+      team,
+    ),
+    "fox",
+  )
+  assert.equal(await entrantSprite(api, { ...team, model: "other" }), undefined)
+  assert.equal(
+    new Set(
+      ["Astra", "Sol", "Luna", "Terra"].map(
+        (model) => modelSprite({ ...team, model }).name,
+      ),
+    ).size,
+    4,
+  )
 })

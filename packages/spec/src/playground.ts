@@ -59,6 +59,8 @@ export const PlaygroundSetup = z.discriminatedUnion("method", [
   common.extend({
     method: z.literal("soldierBrain"),
     soldier: number.default(1),
+    // Preset opponents in the isolated league runner use the duel seat ID.
+    selfOwner: z.enum(["player:duel:a", "player:workshop-local"]).optional(),
     cycleIndex: z.number().int().min(0).max(11).default(0),
     hasAdvancedThisActivation: z.boolean().default(false),
     objective: z.unknown().optional(),

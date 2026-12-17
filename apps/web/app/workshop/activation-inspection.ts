@@ -2,6 +2,12 @@ import { programFrame, replayView } from "../matches/perspective.js"
 import {
   CoveredSoldierBrainInputV1Schema,
   PracticeInspection,
+  type PracticeSetupQuery,
+  PlaygroundSetup,
+  halfTurn,
+  INITIAL_BOUNDS,
+  soloInitiative,
+  revisionCallbacks,
   REQUIRED_ACTIVATION_RULE,
   type InspectionRequest,
   type JsonValue,
@@ -197,6 +203,8 @@ export function inspectActivation(
         resolution,
         observation: view
           ? {
+              hasAdvancedThisActivation:
+                evidence(view).hasAdvancedThisActivation,
               lastAction: evidence(view).lastAction,
               clock: evidence(view).clock,
               ...(request.includeMemory &&
@@ -284,4 +292,104 @@ export function inspectActivation(
         ? { sequence: terminal.sequence, reason: "MATCH_ENDED" }
         : null,
   })
+}
+
+// Only accept a public Cycle start or resolution belonging to the practicing
+// Soldier. Resolve the pre-Action observation, never the post-resolution board.
+export function practiceSetup(
+  stored: ReturnType<typeof parsePracticeChronicle>,
+  author: string,
+  query: PracticeSetupQuery,
+) {
+  const { matchId, sequence } = query
+  const event = stored.artifact.events[sequence]
+  if (
+    !query.includeMemory ||
+    !query.includeObjective ||
+    event?.privacy !== "public" ||
+    event.sequence !== sequence
+  )
+    return null
+  const c = event.context
+  if (
+    c.actingPlayerId !== author ||
+    !c.soldierId ||
+    c.cycleIndex === undefined ||
+    c.activationIndex === undefined
+  )
+    return null
+  const trace = inspectActivation(stored, author, {
+    matchId,
+    phase: c.phaseNumber,
+    round: c.roundNumber,
+    soldier: c.soldierId,
+    activation: c.activationIndex + 1,
+    cycle: c.cycleIndex + 1,
+    includeMemory: true,
+    includeObjective: true,
+  })
+  const call = trace?.cycles[0]
+  const obs = call?.observation
+  if (
+    !trace ||
+    !call ||
+    !obs?.cells ||
+    !(
+      call.sequence === sequence ||
+      call.resolution.some((r) => r.sequence === sequence)
+    )
+  )
+    return null
+  const modern = revisionCallbacks(trace.revisionId) === "author-v1"
+  if (
+    obs.soldierMemory?.before === undefined ||
+    obs.hasAdvancedThisActivation === undefined ||
+    (modern &&
+      (!obs.clock ||
+        obs.activationMemory?.before === undefined ||
+        obs.lastAction === undefined)) ||
+    !(
+      trace.objective === "absent" ||
+      (trace.objective === "delivered" && trace.objectivePayload !== undefined)
+    )
+  )
+    return null
+  // The inspector uses callback coordinates. The editor accepts a physical
+  // board but keeps feedback, opaque memory and delivered orders as observed.
+  const board =
+    trace.perspective === "top"
+      ? halfTurn(INITIAL_BOUNDS).board(obs.board)
+      : obs.board
+  const setup = PlaygroundSetup.parse({
+    method: "soldierBrain",
+    side: trace.startingSide,
+    selfOwner: author,
+    initialInitiative: soloInitiative(trace.startingSide, trace.seed),
+    phaseNumber: trace.selected.phase,
+    roundNumber: trace.selected.round,
+    soldier: Number(trace.selected.soldier.at(-1)),
+    cycleIndex: call.cycle - 1,
+    bounds: board.bounds,
+    terrainStones: board.terrainStones,
+    soldiers: board.soldiers.map(
+      ({ id, status, position, facing, lastSuccessfulMoveDirection }) => ({
+        side: id.split("-")[0],
+        number: Number(id.at(-1)),
+        status,
+        position,
+        facing,
+        lastSuccessfulMoveDirection,
+      }),
+    ),
+    hasAdvancedThisActivation: obs.hasAdvancedThisActivation,
+    soldierMemory: obs.soldierMemory.before,
+    ...(modern && {
+      activationMemory: obs.activationMemory!.before,
+      lastAction: obs.lastAction,
+    }),
+    ...(trace.objective === "delivered" && {
+      objective: trace.objectivePayload,
+    }),
+  })
+  return { revisionId: trace.revisionId, setup, preview: true }
 }

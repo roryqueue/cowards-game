@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
 import type { ActivationInspection, InspectionRequest } from "@cowards/spec"
+import { OpenCycle } from "./practice-cycle.js"
 import { boardCell, type SoloReview } from "./solo-review.js"
 import { getReplayHref } from "./workshop-client-state.js"
 import styles from "./practice.module.css"
@@ -362,6 +363,14 @@ export function ActivationPanel({
               Replay Cycle #{current.sequence}
             </a>
           </div>
+          {view && (
+            <OpenCycle
+              key={current.sequence}
+              matchId={review.id}
+              sequence={current.sequence}
+              revisionId={trace.revisionId}
+            />
+          )}
           <strong>
             {current.action
               ? [

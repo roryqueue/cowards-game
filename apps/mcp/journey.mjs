@@ -178,6 +178,11 @@ try {
       1,
     )
     const matchId = result.matches[0].matchId
+    if (revisionId === two) {
+      assert.equal(result.comparison.matchId, matchId)
+      assert.equal(result.comparison.before, before)
+      assert.equal(result.comparison.replays.length, 2)
+    } else assert.equal(result.comparison, undefined)
     console.log("Solo complete", matchId)
     const choice = fromExample ? 1 : 8
     await b("inspect_choice", { matchId, choice }, true)
@@ -202,6 +207,27 @@ try {
     assert.equal(trace.cycles.length, 1)
     const cycle = trace.cycles[0]
     assert.equal(cycle.observation.cells.length, 25)
+    const pick = {
+      matchId,
+      sequence: cycle.sequence,
+      includeObjective: true,
+      includeMemory: true,
+    }
+    await b("practice_setup", pick, true)
+    const prepared = await a("practice_setup", pick)
+    assert.equal(prepared.revisionId, revisionId)
+    assert.equal(prepared.preview, true)
+    const replayed = await a("playground", prepared)
+    assert.equal(replayed.status, "preview")
+    assert.deepEqual(
+      replayed.input.awarenessGrid.cells,
+      cycle.observation.cells,
+    )
+    assert.deepEqual(replayed.input.objective, trace.objectivePayload)
+    assert.deepEqual(
+      replayed.input.soldierMemory,
+      cycle.observation.soldierMemory.before,
+    )
     assert.deepEqual(cycle.observation.board, decision.board)
     assert.equal(
       trace.objectivePayload.signal,

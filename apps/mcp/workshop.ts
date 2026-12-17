@@ -2,6 +2,9 @@ import manifest from "./package.json" with { type: "json" }
 import { z } from "zod"
 import {
   PracticeReport,
+  PlaygroundRequest,
+  type PracticeSetupQuery,
+  type Diagnostics,
   ReplayPage,
   type ReplayFilters,
   PracticeInspection,
@@ -64,6 +67,15 @@ export class Workshop {
     }
     if (!response.ok) {
       const { status } = response
+      if (
+        status === 404 &&
+        path.startsWith("workshop/replay?") &&
+        path.includes("&sequence=")
+      )
+        throw new Problem(
+          "Match or public sequence unavailable. Use sequence 0, nextSequence or a query_replay hit. Sequence numbers may skip private events.",
+          { status },
+        )
       if (status === 401) this.session = undefined
       if (status === 422 && path === "workshop/revisions") {
         const { validation } = z
@@ -210,4 +222,46 @@ export async function readDiagnostics(
   )
     throw new Problem("Unexpected practice report.")
   return report
+}
+
+export async function readSetup(api: Workshop, args: PracticeSetupQuery) {
+  const result = await api.requestData("workshop/inspect", PlaygroundRequest, {
+    ...args,
+    report: "playground",
+  })
+  if (
+    !result.preview ||
+    !result.revisionId ||
+    result.draft ||
+    result.setup.method !== "soldierBrain"
+  )
+    throw new Problem("Unexpected practice setup.")
+  return { setup: result.setup, revisionId: result.revisionId, preview: true }
+}
+
+// Only decision kinds, coverage and public event anchors leave the full
+// diagnostic report. Keep both sequences even when the numbers differ.
+export function compactComparison(report: Diagnostics) {
+  const { current, earlier, comparison } = report
+  if (!earlier || !comparison) throw new Problem("Missing matched report.")
+  const point = comparison.decision ?? comparison.board
+  return {
+    before: earlier.matchId,
+    matchId: current.matchId,
+    ...comparison,
+    ...(point && {
+      replays: [
+        {
+          matchId: earlier.matchId,
+          sequence: point.before,
+          perspective: earlier.perspective,
+        },
+        {
+          matchId: current.matchId,
+          sequence: point.after,
+          perspective: current.perspective,
+        },
+      ],
+    }),
+  }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { Diagnostics } from "@cowards/spec"
 import { getReplayHref } from "./workshop-client-state.js"
 import styles from "./practice.module.css"
@@ -204,6 +204,68 @@ export function DiagnosticsPanel({
           </details>
         </section>
       )}
+    </div>
+  )
+}
+
+// Keep the result readable even when an older recording is no longer available.
+export function MatchedSummary({
+  matchId,
+  before,
+}: {
+  matchId: string
+  before: string
+}) {
+  const [report, setReport] = useState<Diagnostics>()
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      const r = await fetch("/api/workshop/inspect", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "content-type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ matchId, before, report: "diagnostics" }),
+      })
+      if (!r.ok) return
+      const data: Diagnostics = await r.json()
+      if (
+        !controller.signal.aborted &&
+        data.current.matchId === matchId &&
+        data.earlier?.matchId === before
+      )
+        setReport(data)
+    }
+    void load().catch(() => {})
+    return () => controller.abort()
+  }, [before, matchId])
+  const diff = report?.comparison
+  if (
+    !diff ||
+    report?.current.matchId !== matchId ||
+    report.earlier?.matchId !== before
+  )
+    return null
+  const first = diff.decision ?? diff.board
+  return (
+    <div role="group" aria-label="Matched practice" className={styles.position}>
+      <strong>
+        Matched start · {report.earlier.revisionId.slice(-8)} →{" "}
+        {report.current.revisionId.slice(-8)}
+      </strong>
+      {first ? (
+        <div>
+          First recorded{" "}
+          {diff.decision ? "decision difference" : "board difference"} ·{" "}
+          {first.kind} · Phase {first.phase}, Round {first.round}
+          <br />
+          {replay(before, first.before, "Earlier ")} ·{" "}
+          {replay(matchId, first.after, "Selected ")}
+        </div>
+      ) : (
+        <div>No difference found at aligned events.</div>
+      )}
+      {diff.partial && <small>Some earlier evidence is unavailable.</small>}
     </div>
   )
 }

@@ -150,6 +150,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Session 5](practice-tools.md#session-5) completes the practice tools roadmap. [Try an example](../docs/local-alpha.md#starting-examples) or write a Strategy directly. Fresh league packets offer an optional menu.
 
+### v3.0.9 · Practice review and Model League reliability
+
+[Review matched starts](../docs/local-alpha.md#private-diagnostics) and try a recorded Cycle in Workshop, MCP and league practice. New league seats can recover long briefs and use branded sprites. See [verification](STATE.md).
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.

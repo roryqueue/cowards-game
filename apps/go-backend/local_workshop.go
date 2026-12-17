@@ -473,10 +473,25 @@ func (w *localWorkshop) postPractice(ctx context.Context, input *practiceRequest
 	if err != nil {
 		return nil, errors.New("invalid practice service")
 	}
+	// A burst can arrive just as Node expires an idle keep-alive socket.
+	// A Match POST cannot be safely replayed after an ambiguous disconnect.
+	// Use a fresh loopback connection per dispatch, including busy retries.
+	req.Close = true
 	req.Header.Set(runtimeServicePrivateArtifactTokenHeader, w.token)
 	req.Header.Set("Content-Type", "application/json")
 	response, err := w.client.Do(req)
 	if err != nil {
+		// Classify without logging credentials, request bodies or URLs.
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			return nil, errors.New("runtime dispatch deadline exceeded")
+		case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+			return nil, errors.New("runtime disconnected before response")
+		}
+		var op *net.OpError
+		if errors.As(err, &op) {
+			return nil, fmt.Errorf("runtime transport failure during %s", op.Op)
+		}
 		return nil, errors.New("runtime unavailable")
 	}
 	defer response.Body.Close()

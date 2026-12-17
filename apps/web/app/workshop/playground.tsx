@@ -1,4 +1,5 @@
-import { useState } from "react"
+import type { PracticeCycle } from "./practice-cycle.js"
+import { useEffect, useRef, useState } from "react"
 import {
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
@@ -43,19 +44,32 @@ const label = (s: Piece) => (s.side === "top" ? "Orange " : "Blue ") + s.number
 const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 
 export function Playground({
+  recorded,
+  clearCycle,
   draft,
   handle,
   revisions,
   loadExample,
   locked,
 }: {
+  recorded?: PracticeCycle | undefined
+  clearCycle: () => void
   loadExample: (program: PlaygroundProgram, label: string) => boolean
   locked: boolean
   draft: PlaygroundProgram
   handle: string
   revisions: { id: string; label?: string | null | undefined }[]
 }) {
-  const [selection, choose] = useState("")
+  const initial = recorded?.setup
+  const panel = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (recorded && panel.current) {
+      panel.current.open = true
+      panel.current.querySelector("summary")?.focus()
+      panel.current.scrollIntoView({ block: "start" })
+    }
+  }, [recorded])
+  const [selection, choose] = useState(recorded?.revisionId ?? "")
   const [languageChoice, setLanguage] = useState<ExampleLanguage>()
   const language = languageChoice ?? draft.sourceFormat
   const sample = exampleMenu.find((e) => e.id === selection)
@@ -67,19 +81,46 @@ export function Playground({
       }
     : undefined
   const revisionId = sample ? "" : selection
-  const [pieces, place] = useState(opening)
-  const [terrain, paint] = useState<Position[]>([])
-  const [bounds, resize] = useState<BoardBounds>(INITIAL_BOUNDS)
-  const [index, select] = useState(0)
-  const [side, setSide] = useState("bottom")
-  const [initialInitiative, initiative] = useState("first")
-  const [phaseNumber, phase] = useState(1)
-  const [roundNumber, round] = useState(1)
+  const [pieces, place] = useState(() => initial?.soldiers ?? opening())
+  const [terrain, paint] = useState<Position[]>(initial?.terrainStones ?? [])
+  const [bounds, resize] = useState<BoardBounds>(
+    initial?.bounds ?? INITIAL_BOUNDS,
+  )
+  const [index, select] = useState(
+    initial
+      ? pieces.findIndex(
+          (s) => s.side === initial.side && s.number === initial.soldier,
+        )
+      : 0,
+  )
+  const [side, setSide] = useState<string>(initial?.side ?? "bottom")
+  const [initialInitiative, initiative] = useState<string>(
+    initial?.initialInitiative ?? "first",
+  )
+  const [phaseNumber, phase] = useState(initial?.phaseNumber ?? 1)
+  const [roundNumber, round] = useState<number>(initial?.roundNumber ?? 1)
   const [method, callback] = useState("soldierBrain")
-  const [soldier, observe] = useState(1)
-  const [cycleIndex, cycle] = useState(0)
-  const [advanced, advance] = useState(false)
-  const [json, setJson] = useState<Record<string, string>>({})
+  const [soldier, observe] = useState(initial?.soldier ?? 1)
+  const [cycleIndex, cycle] = useState(initial?.cycleIndex ?? 0)
+  const [advanced, advance] = useState(
+    initial?.hasAdvancedThisActivation ?? false,
+  )
+  const [json, setJson] = useState<Record<string, string>>(() =>
+    initial
+      ? Object.fromEntries(
+          (
+            [
+              "soldierMemory",
+              "activationMemory",
+              "lastAction",
+              "objective",
+            ] as const
+          )
+            .filter((k) => initial[k] !== undefined)
+            .map((k) => [k, JSON.stringify(initial[k])]),
+        )
+      : {},
+  )
   const [synthetic, toggle] = useState(false)
   const [busy, wait] = useState(false)
   const [last, show] = useState<{ key: string; result: PlaygroundReply }>()
@@ -192,10 +233,19 @@ export function Playground({
     )
   }
   return (
-    <details className={styles.lab}>
+    <details ref={panel} className={styles.lab}>
       <summary>
         <span>Strategy playground</span> · Starting examples
       </summary>
+      {recorded && (
+        <p>
+          Private Cycle loaded from revision {recorded.revisionId.slice(-8)}.
+          Edit a copy below.{" "}
+          <button type="button" onClick={clearCycle}>
+            Clear private setup
+          </button>
+        </p>
+      )}
       <p>
         Try one callback with your draft, a revision or an optional starting
         example. Runs never save or field code. Hypothetical positions may be
@@ -219,6 +269,12 @@ export function Playground({
                 </option>
               ))}
             </optgroup>
+            {recorded &&
+              !revisions.some((r) => r.id === recorded.revisionId) && (
+                <option value={recorded.revisionId}>
+                  Recorded revision · {recorded.revisionId.slice(-8)}
+                </option>
+              )}
             {revisions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.label} · {r.id.slice(-8)}

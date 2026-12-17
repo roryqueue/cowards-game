@@ -1,11 +1,15 @@
 import {
   PracticeInspectionRequest,
+  PracticeSetupRequest,
   DiagnosticPost,
   parsePracticeSeriesMatchId,
   practiceSeriesSlot,
 } from "@cowards/spec"
 import { practiceReport } from "../../../workshop/practice-report.js"
-import { inspectActivation } from "../../../workshop/activation-inspection.js"
+import {
+  inspectActivation,
+  practiceSetup,
+} from "../../../workshop/activation-inspection.js"
 import {
   allowLocalWorkshopWrite,
   workshopOwner,
@@ -45,6 +49,14 @@ async function inspect(request: Request, trace: boolean) {
     )
       return missing()
     const body = trace ? await request.json() : null
+    if (trace && body?.report === "playground") {
+      const args = { ...body }
+      delete args.report
+      const query = PracticeSetupRequest.parse(args)
+      const stored = await recording(query.matchId, true, false)
+      const result = practiceSetup(stored, LOCAL_WORKSHOP_PLAYER_ID, query)
+      return result ? Response.json(result, { headers }) : missing()
+    }
     if (trace && body?.report === "diagnostics") {
       const { matchId, before } = DiagnosticPost.parse(body)
       const [current, earlier] = await Promise.all([

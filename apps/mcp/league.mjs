@@ -60,6 +60,19 @@ export const tools = {
     "Begin this team's clock or resume it. Returns the common rules, optional example menu, interface, roster, previous entry and private notebook.",
     {},
   ],
+  read_packet: [
+    "Recover a truncated start response. Read one private section in pages of 4000 characters. Pass nextOffset until null.",
+    {
+      section: z.enum([
+        "brief",
+        "interface",
+        "source",
+        "notebook",
+        "priorReview",
+      ]),
+      offset: count.default(0),
+    },
+  ],
   status: [
     "Check clock, selection, exact candidate tests and private starts. After start, pass optional draft source for comparison without compiling.",
     { draft: source.optional() },
@@ -68,11 +81,15 @@ export const tools = {
     "Read one optional TypeScript starting example from start.examples. Skeleton is incomplete. No submission, practice or evaluation cost. Clock continues.",
     { id: z.enum(exampleIds) },
   ],
+  practice_setup: [
+    c.setupHelp + " This turn only.",
+    c.PracticeSetupRequest.shape,
+  ],
   playground: [
     c.playgroundHelp +
-      " Pass TypeScript source or your own revisionId. Preview is free. Check status for remaining evaluations. Clock runs throughout.",
+      " Pass TypeScript source or your own revisionId. To load a recorded Cycle use setup with matchId, sequence, includeMemory:true and includeObjective:true. Defaults to the recorded revision for this form. Preview is free. Check status for remaining evaluations. Clock runs throughout.",
     {
-      setup: c.PlaygroundSetup,
+      setup: z.union([c.PlaygroundSetup, c.PracticeSetupRequest]),
       source: source.optional(),
       revisionId: c.revisionId.optional(),
       preview: z.boolean().default(false),
@@ -121,7 +138,7 @@ export const tools = {
     },
   ],
   result: [
-    "Poll one of your own practice slots for the outcome, replay ID, practiceCoverage and optional followUps. Each follow-up supplies a tool and args for inspection, search or diagnostics, including a matched comparison when available.",
+    "Poll one of your own practice slots for the outcome, replay ID, practiceCoverage, automatic matched comparison and optional followUps. Each follow-up supplies a tool and args for inspection, search or diagnostics, including a matched comparison when available.",
     { slot: z.number().int().min(1).max(4) },
   ],
   standings: [
@@ -152,7 +169,7 @@ export const tools = {
     c.PracticeInspectionRequest.shape,
   ],
   replay: [
-    "Read a public event window for a released league Match or your own completed practice. Choose perspective spectator (default), bottom or top.",
+    "Read a public event window for a released league Match or your own completed practice. Choose perspective spectator (default), bottom or top. To try an own practice Cycle with private inputs, pass playgroundPreview to playground if offered.",
     {
       matchId: c.matchId,
       perspective: z.enum(["spectator", "bottom", "top"]).default("spectator"),

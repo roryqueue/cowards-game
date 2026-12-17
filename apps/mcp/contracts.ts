@@ -20,10 +20,13 @@ import {
 } from "@cowards/spec/local-settings"
 
 export {
+  PracticeSetupRequest,
   PlaygroundSetup,
   PlaygroundDraft,
   PlaygroundResult,
 } from "@cowards/spec"
+export const setupHelp =
+  "Build private playground arguments from your completed practice. Pass an own Cycle start or Action resolution sequence and explicitly allow both memory and objective. Returns setup, revisionId and preview:true. Pass directly to playground or edit first. No evaluation."
 export const playgroundHelp =
   "Preview the exact input with preview:true or privately evaluate one selectActivations or soldierBrain callback. setup needs method only for Smoke. Positions use spectator coordinates, objective, lastAction and syntheticCells use program coordinates. No Match, save or fielding."
 const text = z.string()
@@ -311,7 +314,7 @@ export const room = z.object({
 
 export { PracticeInspectionRequest, PracticeInspection } from "@cowards/spec"
 export const inspectionHelp =
-  "Private inspection of your completed practice only. Omit selectors for your first Activation and an index of your slots. Narrow by phase, round, activation (Round slot across both teams), soldier ID or cycle. Numbers are one-based. Use cycle sequence with public replay. Raw values require includeMemory or includeObjective. Keep private data out of summaries."
+  "Private inspection of your completed practice only. Omit selectors for your first Activation and an index of your slots. Narrow by phase, round, activation (Round slot across both teams), soldier ID or cycle. Numbers are one-based. Use cycle sequence with public replay or practice_setup. Raw values require includeMemory or includeObjective. Keep private data out of summaries."
 
 export const queryFilters = {
   ...ReplayQuery.shape,

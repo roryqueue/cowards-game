@@ -46,6 +46,7 @@ function fixture(
   recordPracticeSelection = true,
   earlyEnd = false,
   variant = "",
+  recordingId = uuid,
 ) {
   const ordinal = top ? 3 : 0
   const { seed, bottomPlayerId, topPlayerId, initialInitiativePlayerId } =
@@ -58,7 +59,7 @@ function fixture(
         : PERSONAL_OPPONENT
   const matchId =
     "match:match-set:workshop:practice:" +
-    (training ? "duel-v1:" + uuid + ":" + ordinal : uuid + ":0")
+    (training ? "duel-v1:" + recordingId + ":" + ordinal : recordingId + ":0")
   const modern = relative.replace("relative-v1:", "author-v1:relative-v1:")
   const execution = runUnrankedMatchV119({
     matchId,
@@ -438,6 +439,73 @@ for (const mode of ["global", "relative"])
     },
   )
 
+test("a seat gets paired public anchors automatically and private setups only by request", async (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "seat-comparison-"))
+  t.after(() => rmSync(parent, { recursive: true, force: true }))
+  const dir = parent + "/rehearsal"
+  prepare(dir, true, true, true)
+  write(statePath(dir), { ...state(dir), connected: seats })
+  open(dir)
+  const path = turnPath(dir, 1, "a")
+  const practice = ["", "objective"].map((variant, index) => {
+    const id = String(index) + uuid.slice(1)
+    const { matchId, seed, stored } = fixture(
+      false,
+      true,
+      true,
+      false,
+      variant,
+      id,
+    )
+    writeFileSync(
+      dir + "/private/" + id + ".json.gz",
+      gzipSync(JSON.stringify(stored.artifact)),
+    )
+    return {
+      local: true,
+      id: matchId,
+      matchId,
+      seed,
+      revision,
+      opponent: "cautious",
+      opponentRevisionId: revision,
+      arena: "smoke",
+      startingSide: "bottom",
+      initialInitiative: "first",
+    }
+  })
+  write(path, { ...read(path), practice })
+  const owner = author(dir, "a", 1)
+  const rival = author(dir, "b", 1)
+  for (const call of [owner, rival]) await call("start")
+  const result = await owner("result", { slot: 2 })
+  assert.doesNotMatch(JSON.stringify(result), secret)
+  assert.equal(result.comparison.decision.kind, "objective")
+  assert.deepEqual(
+    result.comparison.replays,
+    practice.map(({ matchId }) => ({
+      matchId,
+      sequence: 6,
+      perspective: result.perspective,
+    })),
+  )
+  const { matchId, sequence } = result.comparison.replays[1]
+  const request = { matchId, sequence, ...privateOptions }
+  const window = await owner("replay", result.comparison.replays[1])
+  assert.deepEqual(window.playgroundPreview, { setup: request, preview: true })
+  assert.doesNotMatch(JSON.stringify(window), secret)
+  assert.equal(
+    (await owner("replay", { matchId })).playgroundPreview,
+    undefined,
+  )
+  const setup = await owner("practice_setup", request)
+  assert.equal(setup.setup.objective.signal, 1)
+  assert.equal(setup.revisionId, revision)
+  await assert.rejects(rival("practice_setup", request))
+  await assert.rejects(owner("practice_setup", { ...request, sequence: 0 }))
+  await assert.rejects(owner("practice_setup", { matchId, sequence }))
+})
+
 test("an Advance and a selected Soldier with no call both survive inspection", () => {
   const { trace } = fixture(true, false, true, true)
   const first = trace(privateOptions)
@@ -584,5 +652,75 @@ test("only recorded author observations expose feedback, in program axes, with o
   assert.doesNotMatch(
     JSON.stringify(fixture(true).trace(privateOptions)),
     /lastAction|activationMemory|clock/,
+  )
+})
+
+test("an opted-in Cycle rebuilds its Soldier input including zero, WAIT and private memory", async () => {
+  const { practiceSetup } =
+    await import("../../apps/web/app/workshop/activation-inspection.ts")
+  const { playgroundInput } = await import("@cowards/engine")
+  for (const top of [true, false])
+    for (const training of [true, false]) {
+      const { matchId, trace, stored } = fixture(
+        top,
+        training,
+        true,
+        false,
+        "author",
+      )
+      const owner = training ? "player:duel:a" : "player:workshop-local"
+      const data = trace(privateOptions)
+      const call = data.cycles[2]
+      const args = { matchId, sequence: call.sequence, ...privateOptions }
+      const result = practiceSetup(stored, owner, args)
+      assert.equal(result.preview, true)
+      const { input } = playgroundInput(result.setup, {
+        callbacks: "author-v1",
+        coordinateMode: "relative-v1",
+        orderContract: "structured-v1",
+        visibility: "stone-cover-v1",
+      })
+      assert.deepEqual(input.awarenessGrid.cells, call.observation.cells)
+      assert.equal(input.self.ownerPlayerId, owner)
+      assert.equal(input.self.id, data.selected.soldier)
+      assert.equal(input.soldierMemory, 0)
+      assert.equal(input.activationMemory, "private-scratch")
+      assert.equal(input.lastAction.result, "WAITED")
+      assert.equal(input.cycleIndex, 2)
+      assert.equal(input.objective.signal, 0)
+      assert.deepEqual(input.objective, data.objectivePayload)
+      assert.deepEqual(
+        practiceSetup(stored, owner, {
+          ...args,
+          sequence: call.resolution[0].sequence,
+        }),
+        result,
+      )
+      assert.equal(
+        practiceSetup(stored, owner, { ...args, includeMemory: false }),
+        null,
+      )
+      assert.equal(
+        practiceSetup(stored, owner, { ...args, includeObjective: false }),
+        null,
+      )
+      assert.equal(practiceSetup(stored, owner, { ...args, sequence: 0 }), null)
+      assert.equal(
+        practiceSetup(stored, owner, { ...args, sequence: call.sequence + 1 }),
+        null,
+      )
+      assert.equal(
+        practiceSetup(stored, "player:opponent:personal", args),
+        null,
+      )
+    }
+  const old = fixture(false, false, false)
+  assert.equal(
+    practiceSetup(old.stored, "player:workshop-local", {
+      matchId: old.matchId,
+      sequence: old.trace().cycles[0].sequence,
+      ...privateOptions,
+    }),
+    null,
   )
 })

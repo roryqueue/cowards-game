@@ -27,7 +27,10 @@ import {
 } from "../../apps/web/app/workshop/replay-window.ts"
 import { queryReplay } from "../../apps/web/app/workshop/replay-query.ts"
 import { practiceReport } from "../../apps/web/app/workshop/practice-report.ts"
-import { inspectActivation } from "../../apps/web/app/workshop/activation-inspection.ts"
+import {
+  inspectActivation,
+  practiceSetup,
+} from "../../apps/web/app/workshop/activation-inspection.ts"
 import { scout } from "../../apps/mcp/league.mjs"
 import { pool } from "./pool.mjs"
 
@@ -110,7 +113,10 @@ function windowFor(matchId, chronicle, sequence, perspective) {
   )
   assert.equal(data.status, "ready")
   const page = replayWindow(data, sequence, perspective)
-  assert(page, "Choose a public sequence")
+  assert(
+    page,
+    "Choose a public sequence from query_replay, nextSequence or the opening at 0.",
+  )
   return scout.parse({ ...page, scouting: scouting(data) })
 }
 const path = (dir, id) => dir + "/private/" + id.split(":").at(-2) + ".json.gz"
@@ -180,4 +186,9 @@ export function soloQuery(dir, slot, args) {
     mode: "public",
   })
   return data.status === "ready" ? queryReplay(data, args) : null
+}
+
+export function soloSetup(dir, slot, args) {
+  const row = seatRecording(dir, slot)
+  return row && practiceSetup(row.stored, row.author, args)
 }

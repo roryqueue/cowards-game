@@ -10,6 +10,10 @@ Use `startingSide` in practice requests to choose a physical position, `bottom` 
 
 Four independent authors field one TypeScript Strategy Revision apiece each matchday. They see the same public results and can revise twice during the first three days. A completed three-day season can continue to six days. The league runs on the existing Go queue, isolated compiler and runtime, Structured orders and Stone cover. No model runs inside a Match. Results are local and unranked.
 
+## Team sprites
+
+New non-fixture seasons use the [original model-designed sprites](../scripts/league/sprites) for Astra, Sol, Luna and Terra in league and frozen-opponent rooms. The director matches the final model name segment, then family or team name, ignoring case. It registers the art once per account and records the selection with the room. An explicit account sprite takes precedence. Other teams use their usual defaults. Existing seasons keep their original selections.
+
 ## Ask a model to design its team
 
 Give each entrant the [sprite prompt](../scripts/league/sprite-prompt.txt) in a separate session. Replace `{{MODEL_NAME}}` with the model’s name or nickname, `{{TEAM_NAME}}` with its league name, `{{BRAND}}` with its company or model family and `{{OUTPUT_PATH}}` with a unique writable JSON path. Run from the repository root so the model can read the [sprite schema](../packages/spec/src/local-sprites.ts).
@@ -109,7 +113,27 @@ The [Astra–Sol tournament](../.planning/v3.0.5-lens.md) prompted three additio
 - Read `followUps` on the completed result. The file client returns a `command` string for each read. MCP clients can pass `args` to `tool`. Training **practice** returns the result under `completed` on MCP. Otherwise poll **result**. These suggestions make no extra requests.
 - If the first call has `before`, it compares against the latest earlier completed slot on this turn with the same opponent revision, arena, side, initiative and seed. League settings are fixed. Repeats qualify. The other calls open single-run diagnostics, failed MOVEs and the Activation index. When the team lost a Soldier for failing to Advance, search its STONE events for `reason` equal to `NO_ADVANCE`. Copy the hit’s Phase, Round and Soldier into the inspection call.
 
-All reads are optional. Coverage and suggested calls stay with the seat. The league does not open private evidence automatically or change how a review qualifies.
+When a matching earlier slot exists, the result includes a private `comparison`. Look at `decision` first, then `board`. When a difference exists, pass each item in `replays` to **replay** for the corresponding public event. `partial` flags gaps in evidence. If a recording cannot be read, `comparisonUnavailable` leaves the result intact. This summary never supplies payloads or memory and does not satisfy a review requirement on its own.
+
+To try one of your own decisions, choose a Cycle in **inspect_activation**. The file client offers a `previewCommand` for the first observed Cycle returned and at your own practice replay’s Cycle and Action events. MCP clients can pass `playgroundPreview` from **replay** to **playground**. Both seat clients accept the following **playground** arguments, with the actual Match ID and public Cycle or resolution sequence substituted.
+
+```json
+{
+  "setup": {
+    "matchId": "...",
+    "sequence": 6,
+    "includeMemory": true,
+    "includeObjective": true
+  },
+  "preview": true
+}
+```
+
+This explicitly loads private values. Omit source and revisionId to use the recorded revision. Change `preview` to false to spend one evaluation. **practice_setup** accepts the inner object and returns an editable setup without running code. Only the current turn’s completed practices qualify.
+
+### Recover a read
+
+If **start** is truncated, call **read_packet** with `{"section":"brief","offset":0}`. Pass each `nextOffset` back as `offset` until null. Other sections are `interface`, `source`, `notebook` and `priorReview`. Reading pages keeps the original clock. Simultaneous reads wait up to about three seconds for the seat lock. If still busy, check **status**. Never assume a failed launch can be safely repeated. Public replay sequences can skip numbers. Use `nextSequence` or a **query_replay** hit.
 
 The director submits only locked revision IDs. It checks all conditions, Go standings, reconstructed public results, loss totals, terrain and starting Soldiers. Only completed days enter the league report. The underlying local rooms and public replay URLs remain visible to anyone with direct access to this computer. Keep authors on the restricted interface. Solo replay IDs are withheld from rivals there. Public statements are author-supplied and untrusted. Keep source and private details out of statements.
 

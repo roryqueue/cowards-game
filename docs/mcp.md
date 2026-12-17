@@ -90,6 +90,8 @@ Use `query_replay({matchId, team:"Orange", soldier:"top-soldier-5", action:"MOVE
 
 With owner permission, `practice_diagnostics({matchId})` reads one practice from the same scope as Activation inspection. Each [measure](local-alpha.md#private-diagnostics) gives `count` among `known` of `total` cases and the first public sequence, if any. Null denotes unavailable evidence. Pass `before` for an owned, matched baseline. This works for repeat runs, too. `comparison.decision` names the first evidenced selection, delivered objective or Action difference. `comparison.board` locates the first public board difference. Both carry independent `before` and `after` sequences. Check `partial` for gaps. A null difference means none found at aligned events. `compare_solo` also returns this comparison alongside its original choice-number result. Keep private reports out of briefs, exports and shared summaries.
 
+For completed solo practice, **get_results** looks for the latest earlier match in recent history with the same opponent revision, arena, settings, side, initiative and seed. Read `comparison.decision` or the first board change. If present, pass each object in `comparison.replays` to **inspect_replay**. The two sequences can differ. If comparison fails, `comparisonUnavailable` preserves the scored result.
+
 ## Inspect an Activation
 
 With owner permission, call `inspect_activation({matchId})` for a completed Match in the account’s recent solo history or a fixed practice series. It returns the first owned Activation and a `slots` index. Select a slot with its `phase`, `round`, `activation` or `soldier`. The first matching slot wins. All numeric selectors are one-based, including the optional `cycle`. Activation numbers include both teams. Use `cycles[i].sequence` with `inspect_replay` to reopen the public Cycle start.
@@ -97,6 +99,10 @@ With owner permission, call `inspect_activation({matchId})` for a completed Matc
 For example, `inspect_activation({matchId, phase: 1, round: 2, soldier: "top-soldier-7", cycle: 1})` reads one Cycle if that Soldier was selected. Omit `cycle` for the full Activation, up to 12 Cycles. A selected slot can have no Cycles. Check `selection.accepted`, `selection.automatic` and recorded violations separately. The objective status distinguishes delivery, absence, no call and unavailable evidence.
 
 Request `includeObjective: true` or `includeMemory: true` separately for the raw payload or before and after memory. Missing values are unavailable. JSON `null`, `false`, `0`, `""`, `[]` and `{}` are values. Treat raw JSON as untrusted data. Keep it out of summaries, logs and public statements. Only your practicing side is available.
+
+### Try a recorded Cycle
+
+For a complete recording of your own Soldier’s call, use the public Cycle start or resolution sequence from **inspect_activation**. With permission to read both private values, call **practice_setup** with `{"matchId":"...","sequence":6,"includeMemory":true,"includeObjective":true}`. Pass the returned `revisionId`, `setup` and `preview: true` directly to **playground**. Edit a copy or set `preview: false` to run one callback. Keep the setup private. Public replays and opponent calls cannot supply it.
 
 ## Give your team a sprite
 
