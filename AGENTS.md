@@ -26,6 +26,7 @@ Original specifications for background:
 
 ## Non-Negotiables
 
+- Keep player coordinates at the local Strategy and display boundaries. Resolve each frozen revision independently. Unmarked records use global coordinates. Preserve physical seats, Soldier IDs, canonical Chronicles and opaque JSON. See [.planning/player-perspectives.md](.planning/player-perspectives.md).
 - Keep the engine pure, deterministic, serializable, and side-effect free.
 - Do not put game rules in React components.
 - Do not execute user Strategy code in the web/API process.

@@ -2,7 +2,7 @@
 
 ## Simulation and evidence
 
-- Give both callbacks the owning player’s fixed `startingSide` (bottom or top) directly, independent of initiative, position, facing and memory.
+- Resolve per-revision [player coordinates](player-perspectives.md) independently of initiative, facing, memory and camera. Both callbacks receive bottom in player coordinates and the fixed physical seat in global coordinates.
 - Initialize private [Match memory](../CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) to null independently per player and Soldier. Replace it only on valid returns, preserving all legal JSON values across Activations, Rounds and Phases. Never carry memory between Matches.
 - Enforce [mandatory selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) in new Matches. Preserve earlier recordings without filling historical slots.
 - Follow the [Cycle-interleaved rules](../CowardsGameSpec_CycleInterleaved_v1.4.md), [architecture](../CowardsGame_Technical_Architecture_Spec_v1.4.md) and [integrity addendum](../CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). The original v1 specifications provide background. Resolve conflicts in favor of the current rules and the addendum’s specific rulings.

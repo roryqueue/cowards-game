@@ -37,7 +37,7 @@ Use `"cautious"` for the defensive example. The module also exports `soldierTrai
 
 ## How Soldiers choose
 
-Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
 
 The Commander uses the full board to choose Soldiers. Cautious favors exposed troops far from contact and sends them toward the middle. Reckless selects nearby pursuers and targets an enemy’s last known square. Both prioritize the rim in Round 4. Each Soldier uses its refreshed 5×5 view, self, objective, Activation state and SoldierMemory.
 

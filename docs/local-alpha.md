@@ -2,7 +2,7 @@
 
 [Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. A null value can also mean a later clear, even mid-Activation.
 
-Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
 
 The local alpha runs unranked exhibitions and round robins on the host computer. Each player needs a separate account. Use separate browser profiles or [connect one local MCP process per player](mcp.md). Public replays work without signing in. The Workshop, Go backend, runtime and database listen on loopback. A room link alone does not provide remote access.
 
@@ -22,9 +22,15 @@ Use the same host name and port throughout. Separate profiles keep cookies and d
 
 ## Choose your starting side
 
-In **Solo practice** or **Practice Match**, set **Starting side** to **Bottom · Blue** (default) or **Top · Orange**. Set **Initial initiative** to **Act first** (default) or **Act second** independently. Both choices apply to **Save & run** and **Launch test**. Coach offers the same controls for a new baseline. Fixed series still play both sides with both initiative orders.
+In **Solo practice** or **Practice Match**, set **Starting position** to **Position A · Blue** (default) or **Position B · Orange**. Set **Initial initiative** to **Act first** (default) or **Act second** independently. Both choices apply to **Save & run** and **Launch test**. Coach offers the same controls for a new baseline. Fixed series still play both sides with both initiative orders.
 
-To test against your last entry, submit a revision, then edit and submit another. Under **Practice Match**, select the new revision and choose the earlier one under **Opponent → My revisions**. Match the order format and visibility. For a mirror, choose the same revision twice. Select **Top · Orange** and **Act second**, then **Launch test**. Blue acts first. **Inspect my decisions** shows only Orange’s observations.
+The preview shows your opening. In Standard Cross the stones are near the opponent on the left in A and near you on the right in B. Soldier 1 starts at (2,11) in A and (9,11) in B. In Smoke the open terrain makes the two starts look similar. Try both.
+
+**Watch latest Match** opens your side. In Arcade or Classic choose **Spectator** for the shared board, or select either team to sit behind it. **Link to #** preserves the event, camera and selected Soldier. The spectator view and Position A share axes. For a program marked **Global coordinates**, use Spectator to see its directions. **Inspect my decisions** follows the program’s recorded frame.
+
+To try player coordinates on an existing global Strategy, open **Strategy setup → Port a copy to player coordinates**. Check code that flips directions, mirrors targets or infers a seat from IDs before submitting. Your saved revision stays intact. A global and a player-relative opponent can play together with matching orders and visibility.
+
+To test against your last entry, submit a revision, then edit and submit another. Under **Practice Match**, select the new revision and choose the earlier one under **Opponent → My revisions**. Match the order format and visibility. For a mirror, choose the same revision twice. Select **Position B · Orange** and **Act second**, then **Launch test**. Blue acts first. **Inspect my decisions** shows only Orange’s observations.
 
 **Rematch** and **Test draft from this start** keep a personal opponent fixed even after further submissions. Compare revisions against the same opponent version on the same arena, side and initiative. A changed preset or an unknown opponent version calls for a fresh baseline. Reviews across local settings are labeled separately.
 
@@ -54,7 +60,7 @@ Automatic changes require the exact current trained Reckless or Cautious source.
 ## Your first two Strategies
 
 1. Open [Home](http://127.0.0.1:3000/). Choose a prediction in the staged lesson, then rewind. The arrow shows facing. A sideways Push can displace a Soldier. An ACTIVE enemy directly behind it at a Cycle check turns it to STONE. Contraction removes the outer ring.
-2. Choose **Play Scout with Stone cover** and sign in or register. Keep **Starting side** on **Bottom · Blue** for this walkthrough. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
+2. Choose **Play Scout with Stone cover** and sign in or register. Keep **Starting position** on **Position A · Blue** for this walkthrough. **Run Scout vs Cautious** validates the TypeScript code, saves a revision and launches Standard Cross. Scout picks one ACTIVE Soldier and sends it toward (5,5). The Commander sees the whole board at Round start. A Soldier must decide each Action using its current view.
 3. Choose **Watch latest Match**. In **Final result**, choose **Edit Strategy**. The Workshop loads a copy with the recorded side, arena, orders and visibility. Preset rematches use the current trained opponent. **Inspect my decisions** shows your private pre-Action view alongside the actual board. In **Blue choice**, pick 8. At (3,5), the stone at (3,4) hides three squares, including (4,3). Predict what stepping right will reveal. At choice 9, the stone at (4,3) is visible.
 4. Choose **Back to editor**, then **Change signal to 2**. **Save & run** is directly below the code, one Tab away. **Compare revisions** opens at the first different Soldier or Action. At choice 8 Scout now turns up. Facing the stone costs a Cycle and leaves the same squares hidden. Does your new plan ever get around it? Try a different response, such as looking only once before moving on.
 5. **Rematch** selects a Match from your latest 12 solo runs. For a fair comparison, play both revisions against the same opponent. **Test draft from this start** uses your current draft against that personal revision or the current version of the preset. Later positions can change. Public replay links keep the Soldier’s view private.

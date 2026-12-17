@@ -1,12 +1,14 @@
 # Coward’s Game
 
+**[Play from your side](CowardsGameSpec_LocalPlay_v2.0.md#starting-side)** — Write one Strategy facing UP. Try Position A and Position B on Standard Cross with either initial initiative. In [replay](docs/local-alpha.md#choose-your-starting-side) follow either team or choose Spectator for the shared board.
+
 **v3.0.5 · [Diagnostics and replay queries](docs/local-alpha.md#search-a-replay)** — Find resolved Actions in a public replay. In private practice, count orders and memory changes or compare the first different decision with the first different board.
 
 **v3.0.4 · [Private Activation inspector](docs/local-alpha.md#inspect-an-activation)** — Follow one Commander order through each Cycle of a recent solo Match. The Workshop, MCP and league seat tools can show the practicing side’s recorded observations, objectives and memory.
 
 **v3.0.3 · [Practice conditions and self-play](docs/local-alpha.md#choose-your-starting-side)** — Choose either side, act first or second and test against a preset or a saved revision of your own. Workshop, Coach, MCP and restricted league practice share the four starts.
 
-**v3.0.2 · [Strategy API clarity](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Both callbacks receive `startingSide` for the entire Match. Bottom starts facing UP and top faces DOWN. Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
+**v3.0.2 · [Strategy API clarity](CowardsGameSpec_LocalPlay_v2.0.md#using-memory)** — Both callbacks receive `startingSide` for the entire Match. In player coordinates both teams start facing UP. Each player’s StrategyMemory and each Soldier’s SoldierMemory start at `null` in every Match. Valid returns replace the previous value, including a deliberate `null`. Check `phaseNumber === 1 && roundNumber === 1` for the opening Round.
 
 **[Official rules](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection)** — Each team activates 1, 2, 3 then 4 distinct Soldiers over a Phase’s four Rounds, or all its ACTIVE Soldiers if fewer remain. The game fills missing orders by Soldier number with no objective.
 

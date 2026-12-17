@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
+
 [v3.0.5](practice-tools.md#session-3) adds public replay search, private practice counts and matched decision and board comparisons.
 
 [v3.0.4](practice-tools.md#session-2) adds an owner-only Activation inspector to local solo and league practice.

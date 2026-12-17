@@ -18,12 +18,12 @@ pushed, turning or trying a blocked move does not count.
 
 ## Starting side
 
-The Commander and SoldierBrain both receive read-only `startingSide`.
-The `"bottom"` player starts at the bottom facing UP. The `"top"` player
-starts at the top facing DOWN. Either side can have initial initiative.
-Movement, turning, Contraction and changes of initiative never change this
-field. It uses no memory or objective capacity. Blue and Orange are
-spectator labels for bottom and top respectively.
+The shared board has Position A (Blue, bottom, facing UP) and Position B
+(Orange, top, facing DOWN). Either can act first. [Local player
+coordinates](CowardsGameSpec_LocalPlay_v2.0.md#starting-side) put the
+observing player at the bottom facing UP in both positions. Both callbacks
+receive read-only `startingSide` fixed at `"bottom"` in this frame or the
+physical side in global coordinates. It uses no memory or order space.
 
 ## Match memory
 

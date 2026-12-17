@@ -26,13 +26,15 @@ Every v1.4 implementation must align these surfaces:
 
 ## Strategy inputs
 
-In v3.0.2 the kernel supplies `readonly startingSide: PlayerSide` on every
-Commander and SoldierBrain call. Read the observing player’s `side` for
-selection and the Soldier owner’s `side` for Action requests. The only
-values are `"bottom"` (initially facing UP) and `"top"` (initially facing
-DOWN). Neither initiative nor a changing board snapshot determines side.
-Pass it directly through all languages, order formats and visibility modes,
-outside memory and objective quotas.
+The kernel builds canonical inputs from physical ownership. Local unranked
+execution resolves each immutable revision’s coordinate mode before runtime
+dispatch. Unmarked revisions retain global coordinates. In relative-v1 the
+top owner receives a half-turn derived from opening bounds and both owners
+receive `startingSide: "bottom"`. TypeScript, Python, Rust and Zig share the
+same ABI. The isolated adapter validates returns. The trusted boundary
+checks retained orders in program bounds and maps structured targets and
+MOVE or TURN directions back exactly once. Kernel checks, Chronicle and
+reconstruction remain canonical. See [verification and compatibility](.planning/player-perspectives.md).
 
 The current v1.19 observation schemas require this field. Reject missing
 and invalid values. Rebuild clients that construct inputs or validate exact

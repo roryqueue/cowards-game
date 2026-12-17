@@ -12,7 +12,13 @@ Null means empty memory. You can clear it on any call, so it cannot tell you whe
 
 ## Starting side
 
-The Commander and SoldierBrain each get read-only `input.startingSide`. The `"bottom"` player starts at the bottom facing UP. The `"top"` player starts at the top facing DOWN. Your side stays fixed regardless of current position, facing or initiative. It takes no memory or order space. Use `input.self.facing` for a Soldier’s current facing.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
+
+Position A is Blue in the shared board’s bottom seat. Position B is Orange in its top seat. Both play from y 11. In B the board turns 180° around the opening center. A shared square (x,y) becomes (11−x,11−y) and opposite directions exchange. In Standard Cross, terrain (3,2) appears at (8,9). Contraction removes cells without moving the origin. Soldier numbers stay fixed, so automatic fills still use number order.
+
+The Commander’s board, rosters and Structured targets use this frame. The Soldier sees the same axes for itself, its target, cell offsets, absolute coordinates and facing. Its grid stays row-major with self at index 12. MOVE and TURN use these axes throughout the Match, independent of current facing. JSON objectives and memories have no coordinate interpretation. Use `self.facing` for the current direction.
+
+New local Strategies use `relative-v1`. A recorded `global-v1` Strategy receives physical `startingSide` and shared coordinates. Use Spectator for its recorded directions. [Port a copy](docs/local-alpha.md#choose-your-starting-side) to change the contract.
 
 This complete TypeScript example counts Rounds per player and calls per Soldier. It uses the default selection order, tries to Advance toward the opposite starting row and holds its facing after an Advance.
 
@@ -24,7 +30,7 @@ export default {
   },
   soldierBrain(input) {
     const calls = input.soldierMemory ?? 0
-    const direction = input.startingSide === "bottom" ? "UP" : "DOWN"
+    const direction = "UP"
     const type = input.hasAdvancedThisActivation ? "TURN" : "MOVE"
     return { action: { type, direction }, soldierMemory: calls + 1 }
   },
