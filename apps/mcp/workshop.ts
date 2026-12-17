@@ -184,6 +184,7 @@ export async function readQuery(api: Workshop, filters: ReplayFilters) {
     ReplayPage,
   )
   if (
+    page.perspective !== (filters.perspective ?? "spectator") ||
     page.matchId !== filters.matchId ||
     page.offset !== filters.offset ||
     page.events.length > filters.limit

@@ -120,6 +120,11 @@ export function prepare(
     rules
       .slice(rules.indexOf("## Play"), rules.indexOf("Invalid files consume"))
       .replace(
+        /Blue starts facing UP.*?Play both sides/,
+        "Your eight Soldiers face UP on y 11 at x 2–9. Smoke is empty. In Standard Cross the terrain STONE cells in Position A are (3,2), (2,3), (4,3), (3,4). In Position B they are (8,9), (9,8), (7,8), (8,7). Play both sides",
+      )
+      .replace(/^Both the Commander and SoldierBrain receive .*$/m, "")
+      .replace(
         /A win earns 1,.*$/m,
         "A win earns 3 points, a draw 1 and a loss 0.",
       ) +
@@ -184,6 +189,7 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
   )
   write(statePath(dir), {
     tag,
+    coordinateMode: "relative-v1",
     fixtures,
     challenge,
     training,

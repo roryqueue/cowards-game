@@ -1,4 +1,4 @@
-import { soloPracticeCondition } from "@cowards/spec"
+import { soloPracticeCondition, revisionCoordinates } from "@cowards/spec"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
 import {
@@ -53,6 +53,8 @@ function inspectable(slot, training) {
 
 function matched(slot, prior) {
   return (
+    revisionCoordinates(prior.revision ?? "") ===
+      revisionCoordinates(slot.revision ?? "") &&
     prior.local === slot.local &&
     prior.opponent === slot.opponent &&
     prior.opponentRevisionId === slot.opponentRevisionId &&
@@ -63,6 +65,7 @@ function matched(slot, prior) {
   )
 }
 export const rules = {
+  coordinateMode: "relative-v1",
   sourceFormat: "typescript",
   orderContract: "structured-v1",
   visibility: "stone-cover-v1",
@@ -76,6 +79,10 @@ export function author(dir, s, n, api, now = Date.now) {
       check(Object.hasOwn(tools, name), "Unknown league action")
       const args = parseArgs(name, input)
       const st = state(dir)
+      const settings = {
+        ...rules,
+        coordinateMode: st.coordinateMode ?? "global-v1",
+      }
       check(st.day === n && st.stage === "open", "This matchday is closed.")
       const turn = read(path)
       const reviewing = st.challenge && n > 1
@@ -98,6 +105,7 @@ export function author(dir, s, n, api, now = Date.now) {
       }
       const status = () => ({
         day: n,
+        coordinateMode: settings.coordinateMode,
         seat: s,
         started: turn.started !== null,
         secondsLeft: Math.ceil(left() / 1000),
@@ -113,6 +121,7 @@ export function author(dir, s, n, api, now = Date.now) {
           arena: p.arena,
           startingSide: p.startingSide ?? "bottom",
           initialInitiative: p.initialInitiative ?? "first",
+          coordinateMode: revisionCoordinates(p.revision ?? ""),
           revisionId: p.revision,
           opponentRevisionId: p.opponentRevisionId,
           seed: p.seed,
@@ -177,7 +186,11 @@ export function author(dir, s, n, api, now = Date.now) {
         )
         return {
           total: games.length,
-          games: games.slice(args.offset, args.offset + 8),
+          games: games.slice(args.offset, args.offset + 8).map((game) => ({
+            perspective: "spectator",
+            coordinateModes: { bottom: "global-v1", top: "global-v1" },
+            ...game,
+          })),
         }
       }
       if (name === "finish") {
@@ -206,7 +219,7 @@ export function author(dir, s, n, api, now = Date.now) {
       }
       if (name === "validate") {
         const report = await api.requestData("workshop/validate", c.checked, {
-          ...rules,
+          ...settings,
           source: args.source,
         })
         check(
@@ -222,12 +235,12 @@ export function author(dir, s, n, api, now = Date.now) {
         const { revision, validation } = await api.requestData(
           "workshop/revisions",
           c.saved,
-          { ...rules, source: args.source },
+          { ...settings, source: args.source },
         )
         check(
           revision.valid &&
             validation.valid &&
-            Object.entries(rules).every(([k, v]) => revision[k] === v),
+            Object.entries(settings).every(([k, v]) => revision[k] === v),
           "Invalid entry",
         )
         check(
@@ -439,6 +452,7 @@ export function author(dir, s, n, api, now = Date.now) {
             dir,
             args.matchId,
             args.sequence,
+            args.perspective,
           )
         let allowed = turn.practice.some((x) => x.matchId === args.matchId)
         for (let d = 1; d < n && !allowed; d++)
@@ -448,7 +462,13 @@ export function author(dir, s, n, api, now = Date.now) {
           "Only released Matches and your own completed practice are available.",
         )
         if (name === "query_replay") return readQuery(api, args)
-        const window = await replay(api, args.matchId, args.sequence)
+        const window = await replay(
+          api,
+          args.matchId,
+          args.sequence,
+          false,
+          args.perspective,
+        )
         if (
           reviewing &&
           released(n - 1).games.some(
@@ -465,12 +485,20 @@ export function author(dir, s, n, api, now = Date.now) {
       }
     })
 }
-export async function replay(api, id, sequence, summary = false) {
+export async function replay(
+  api,
+  id,
+  sequence,
+  summary = false,
+  perspective = "spectator",
+) {
   const r = await api.requestData(
     "workshop/replay?match=" +
       encodeURIComponent(id) +
       "&sequence=" +
       sequence +
+      "&perspective=" +
+      perspective +
       (summary ? "&scout=1" : ""),
     summary ? scout : c.replay,
   )
@@ -489,6 +517,10 @@ function practiceSummary(r, slot, slots, training) {
   } = slot
   const team = startingSide === "top" ? "Orange" : "Blue"
   const { matchId } = r
+  const coordinateMode = revisionCoordinates(revisionId ?? "")
+  const perspective =
+    coordinateMode === "relative-v1" ? startingSide : "spectator"
+  const frame = coordinateMode === "relative-v1" ? { perspective } : {}
   const followUps = []
   if (inspectable(slot, training)) {
     // A re-read of an old result must never suggest a later slot as its baseline.
@@ -507,22 +539,41 @@ function practiceSummary(r, slot, slots, training) {
       { tool: "practice_diagnostics", args: { matchId } },
       {
         tool: "query_replay",
-        args: { matchId, team, action: "MOVE", outcome: "failed" },
+        args: { matchId, ...frame, team, action: "MOVE", outcome: "failed" },
       },
     )
     if (r.scouting?.sides[team].losses.noAdvance)
       followUps.push({
         tool: "query_replay",
-        args: { matchId, team, eventType: "SOLDIER_STONED" },
+        args: { matchId, ...frame, team, eventType: "SOLDIER_STONED" },
         lookFor: "NO_ADVANCE",
       })
-    followUps.push({ tool: "inspect_activation", args: { matchId } })
+    const first = r.events?.find(
+      (e) =>
+        [
+          "MOVE_ADVANCED",
+          "MOVE_BLOCKED",
+          "PUSH_BLOCKED",
+          "TURN_RESOLVED",
+        ].includes(e.type) && e.soldier?.startsWith(startingSide + "-soldier-"),
+    )
+    const focus = first
+      ? { phase: first.phase, round: first.round, soldier: first.soldier }
+      : {}
+    followUps.push({ tool: "inspect_activation", args: { matchId, ...focus } })
+    if (first)
+      followUps.push({
+        tool: "replay",
+        args: { matchId, ...frame, sequence: first.sequence },
+      })
   }
   return {
     status: "complete",
     matchId,
     practiceCoverage: coverage(slots),
     followUps,
+    coordinateMode,
+    perspective,
     startingSide,
     initialInitiative,
     seed,

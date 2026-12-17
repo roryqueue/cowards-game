@@ -41,6 +41,8 @@ test("start delivers the memory contract in every author format", async (t) => {
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
     )
     assert.match(packet.brief, /startingSide/)
+    assert.equal(packet.coordinateMode, "relative-v1")
+    assert.match(packet.example, /const direction = "UP"/)
     assert.match(packet.brief, /initialInitiative/)
     assert.match(packet.brief, /revisionIds/)
     assert.match(packet.brief, /practiceCoverage/)
@@ -117,6 +119,7 @@ test("challenge revisions require two own prior Matches and a completed trial, t
       if (p.has("query"))
         return {
           matchId: p.get("match"),
+          perspective: "spectator",
           total: 0,
           events: [],
           offset: 0,

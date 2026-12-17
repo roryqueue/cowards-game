@@ -63,7 +63,7 @@ export const tools = {
     { source, statement: z.string().max(500), notebook: z.string().max(4000) },
   ],
   practice: [
-    "Use one of four private solo starts with the latest saved entry. Choose bottom (Blue, default) or top (Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another. Read completed.followUps when available, otherwise poll result.",
+    "Use one of four private solo starts with the latest saved entry. Choose Position A (bottom, Blue, default) or Position B (top, Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another. Read completed.followUps when available, otherwise poll result.",
     {
       arena: c.arena,
       startingSide: c.startingSide.default("bottom"),
@@ -114,8 +114,12 @@ export const tools = {
     c.PracticeInspectionRequest.shape,
   ],
   replay: [
-    "Read a public event window for a released league Match or your own completed practice.",
-    { matchId: c.matchId, sequence: count.max(999999999).default(0) },
+    "Read a public event window for a released league Match or your own completed practice. Choose perspective spectator (default), bottom or top.",
+    {
+      matchId: c.matchId,
+      perspective: z.enum(["spectator", "bottom", "top"]).default("spectator"),
+      sequence: count.max(999999999).default(0),
+    },
   ],
   finish: [
     "Lock early. In a challenge revision, provide the private review and optionally restore the previous day's entry.",

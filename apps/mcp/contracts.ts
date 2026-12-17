@@ -1,6 +1,9 @@
 import { z } from "zod"
 import {
   ReplayQuery,
+  replayPerspective,
+  coordinateModes,
+  revisionCoordinates,
   DiagnosticRequest,
   FullBoardSnapshotSchema,
   PositionSchema,
@@ -19,13 +22,15 @@ const count = z.number().int().nonnegative()
 export const language = z.enum(["typescript", "python", "rust", "zig"])
 export const orders = z.enum(localOrderContracts)
 export const visibility = z.enum(Object.keys(visibilityLabels))
+export const coordinateMode = z.enum(coordinateModes)
 export const settings = {
+  coordinateMode: coordinateMode.default("relative-v1"),
   sourceFormat: language.default("typescript"),
   orderContract: orders.default("structured-v1"),
   visibility: visibility.default("stone-cover-v1"),
 }
 export const revisionId = text.regex(
-  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[a-f0-9]{64}$/,
+  /^strategy-revision:workshop:(typescript|python|rust|zig):(?:relative-v1:)?(?:structured-v1:)?(?:(?:stone|full)-cover-v1:)?[a-f0-9]{64}$/,
 )
 export const matchSetId = text
   .max(160)
@@ -40,7 +45,8 @@ export const arena = z.enum(["smoke", "standard-cross"])
 export const guide = z.object({
   handle: text,
   ranked: z.literal(false),
-  defaults: z.object({ orderContract: orders, visibility }),
+  defaults: z.object({ orderContract: orders, visibility, coordinateMode }),
+  coordinateModes: z.array(coordinateMode),
   languages: z.array(language),
   orderContracts: z.array(orders),
   visibility: z.record(text, text),
@@ -51,6 +57,7 @@ export const guide = z.object({
   rules: text,
 })
 export const starter = z.object({
+  coordinateMode,
   source: text,
   sourceFormat: language,
   orderContract: orders,
@@ -70,6 +77,7 @@ export const revision = z
   })
   .transform((r) => ({
     ...r,
+    coordinateMode: revisionCoordinates(r.id),
     orderContract: revisionOrders(r.id),
     visibility: revisionVisibility(r.id),
   }))
@@ -99,6 +107,11 @@ const condition = z.object({
     })
     .nullable(),
 })
+function withMode<T extends { revisionId?: string | undefined }>(item: T) {
+  return item.revisionId
+    ? { ...item, coordinateMode: revisionCoordinates(item.revisionId) }
+    : item
+}
 export const run = WorkshopTestSummarySchema.extend({
   startingSide: startingSide.optional(),
   initialInitiative: initialInitiative.optional(),
@@ -107,25 +120,33 @@ export const run = WorkshopTestSummarySchema.extend({
   conditions: z.array(condition).optional(),
   revisionId: revisionId.optional(),
   arenaVariantId: text.optional(),
-})
+}).transform(withMode)
 export const recent = z.object({
-  runs: z.array(z.object({ revisionId, arena: text, summary: run })).max(12),
+  runs: z
+    .array(
+      z.object({ revisionId, arena: text, summary: run }).transform(withMode),
+    )
+    .max(12),
 })
 export const series = z.object({
   series: z
     .array(
-      z.object({
-        revisionId,
-        matchSetId,
-        arenaVariantId: text,
-        rematchOpponent: text.optional(),
-      }),
+      z
+        .object({
+          revisionId,
+          matchSetId,
+          arenaVariantId: text,
+          rematchOpponent: text.optional(),
+        })
+        .transform(withMode),
     )
     .max(12),
 })
 
 const totals = z.object({ Blue: count, Orange: count })
 export const replay = z.object({
+  perspective: replayPerspective,
+  coordinateModes: z.object({ bottom: coordinateMode, top: coordinateMode }),
   sprites: z.object({ bottom: text, top: text }).optional(),
   matchId,
   arena: text,
@@ -162,6 +183,9 @@ const choice = z.object({
   position: PositionSchema,
 })
 export const observation = z.object({
+  coordinateMode,
+  perspective: replayPerspective,
+  side: startingSide,
   id: matchId,
   actions: z.array(
     choice.extend({
@@ -186,6 +210,8 @@ export const observation = z.object({
 })
 export const evidence = z.object({
   opening: z.object({
+    coordinateMode,
+    perspective: replayPerspective,
     id: matchId,
     revision: revisionId,
     opponentRevision: text,
@@ -247,6 +273,6 @@ export const queryFilters = {
 }
 export const diagnosticFilters = DiagnosticRequest.shape
 export const queryHelp =
-  "Search public events in sequence order. Combine team (Blue or Orange), soldier (bottom-soldier-1 etc.), one-based phase, round, activation across both teams, cycle, eventType, action and outcome. MOVE failed includes blocked and walked_off. Use eventType CONTRACTION_RESOLVED and each before sequence for the preceding board. Follow nextOffset."
+  "Search public events in sequence order. Set perspective to spectator (default), bottom or top. Optional direction filters resolved Advances and turns in that view. Combine team (Blue or Orange), soldier (bottom-soldier-1 etc.), one-based phase, round, activation across both teams, cycle, eventType, action and outcome. MOVE failed includes blocked and walked_off. Use eventType CONTRACTION_RESOLVED and each before sequence for the preceding board. Follow nextOffset."
 export const diagnosticsHelp =
   "Private counts for your completed practice. Optional before Match ID compares the same opponent revision, settings, arena, side and seed. Returns first evidenced decision and board differences at aligned game events. Later results do not establish cause. Counts cover known of total cases, null means unavailable. Public sequences open in replay. Keep private data out of summaries."

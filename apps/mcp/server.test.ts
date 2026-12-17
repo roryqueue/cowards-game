@@ -74,6 +74,7 @@ it("shares one login, forwards the account cookie only to loopback, and keeps th
     Response.json({
       source: "example",
       label: "Scout",
+      coordinateMode: "relative-v1",
       sourceFormat: "typescript",
       orderContract: "structured-v1",
       visibility: "stone-cover-v1",
@@ -83,7 +84,7 @@ it("shares one login, forwards the account cookie only to loopback, and keeps th
   const results = await Promise.all([call("get_starter"), call("get_starter")])
   expect(fetch).toHaveBeenCalledTimes(3)
   expect(fetch.mock.calls[1]?.[0]).toBe(
-    "http://127.0.0.1:3000/api/workshop/guide?sourceFormat=typescript&orderContract=structured-v1&visibility=stone-cover-v1",
+    "http://127.0.0.1:3000/api/workshop/guide?coordinateMode=relative-v1&sourceFormat=typescript&orderContract=structured-v1&visibility=stone-cover-v1",
   )
   expect(fetch.mock.calls[1]?.[1]).toMatchObject({
     redirect: "manual",
@@ -139,7 +140,11 @@ it("submits the selected fixed opponent and keeps legacy settings on source retr
   )
   expect(
     (await call("get_source", { revisionId })).structuredContent,
-  ).toMatchObject({ orderContract: "json-v1", visibility: "clear-v1" })
+  ).toMatchObject({
+    orderContract: "json-v1",
+    visibility: "clear-v1",
+    coordinateMode: "global-v1",
+  })
   fetch.mockResolvedValueOnce(
     Response.json({
       matchSetId: "test",
@@ -176,6 +181,8 @@ it("refuses incompatible solo comparisons and strips private data from errors", 
           opponent: "cautious",
           opponentRevision,
           side: "blue",
+          coordinateMode: "global-v1",
+          perspective: "spectator",
           seed: "same",
         },
         actions: [],

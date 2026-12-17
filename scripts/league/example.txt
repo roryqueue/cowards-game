@@ -7,7 +7,7 @@ export default {
     return { activationOrders, strategyMemory: null }
   },
   soldierBrain(input) {
-    const direction = input.startingSide === "bottom" ? "UP" : "DOWN"
+    const direction = "UP"
     const type = input.hasAdvancedThisActivation ? "TURN" : "MOVE"
     return { action: { type, direction }, soldierMemory: null }
   }

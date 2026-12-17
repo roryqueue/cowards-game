@@ -80,6 +80,7 @@ try {
     assert(starter.source.length)
   }
   const draft = await a("get_starter")
+  assert.equal(draft.coordinateMode, "relative-v1")
   assert.equal(
     (await a("validate_strategy", { ...draft, source: "export default {" }))
       .validation.valid,
@@ -97,6 +98,7 @@ try {
   const two = await submit(a, revised)
   const other = await submit(b, {
     ...draft,
+    coordinateMode: "global-v1",
     source: draft.source + "\n// Other entrant",
   })
   assert.equal(
@@ -237,6 +239,27 @@ try {
     async function checkReplay(matchId, stones) {
       const data = await b("inspect_replay", { matchId })
       assert.equal(data.after.soldiers.length, 16)
+      assert.equal(data.perspective, "spectator")
+      const rotated = await b("inspect_replay", { matchId, perspective: "top" })
+      assert.equal(rotated.perspective, "top")
+      assert.deepEqual(
+        rotated.after.soldiers.find((s) => s.id === "top-soldier-1").position,
+        { x: 9, y: 11 },
+      )
+      assert(
+        !/memory|objective|awareness|source|ownerPrivate/i.test(
+          JSON.stringify(rotated),
+        ),
+      )
+      const hits = await b("query_replay", {
+        matchId,
+        perspective: "top",
+        direction: "UP",
+        limit: 2,
+      })
+      assert.equal(hits.perspective, "top")
+      assert(hits.total > 0)
+      assert(hits.events.every((e) => e.direction === "UP"))
       assert.equal(data.after.terrainStones.length, stones)
       assert(
         !/memory|objective|awareness|source|ownerPrivate/i.test(

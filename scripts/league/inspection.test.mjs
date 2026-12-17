@@ -36,6 +36,7 @@ const uuid = "00000000-1111-2222-3333-444444444444"
 const revision =
   "strategy-revision:workshop:typescript:structured-v1:stone-cover-v1:" +
   "a".repeat(64)
+const relative = revision.replace("typescript:", "typescript:relative-v1:")
 const secret =
   /private-(top|bottom)|signal|acceptedOrderCount|strategyMemory|soldierMemory|objectivePayload/
 const privateOptions = { includeObjective: true, includeMemory: true }
@@ -67,18 +68,24 @@ function fixture(
     ),
     bottomPlayerId: player(bottomPlayerId),
     topPlayerId: player(topPlayerId),
-    bottomStrategyRevisionId: revision,
+    bottomStrategyRevisionId: variant === "relative" ? relative : revision,
     topStrategyRevisionId:
-      variant === "opponent"
-        ? revision.replace(/a{64}/, "b".repeat(64))
-        : revision,
+      variant === "relative"
+        ? relative
+        : variant === "opponent"
+          ? revision.replace(/a{64}/, "b".repeat(64))
+          : revision,
     initialInitiativePlayerId: player(initialInitiativePlayerId),
     runtime: {
       selectActivations({ mySoldiers, roundNumber, startingSide }) {
         const active = mySoldiers.filter((s) => s.status === "ACTIVE")
         const order = { soldierId: active.at(-1).id }
         if (roundNumber === 1)
-          order.objective = { targetX: 5, targetY: 5, signal: 0 }
+          order.objective = {
+            targetX: variant === "relative" ? 2 : 5,
+            targetY: 5,
+            signal: 0,
+          }
         if (startingSide === "bottom" && roundNumber === 1) {
           if (variant === "objective") order.objective.signal = 1
           if (variant === "selection") order.soldierId = active[0].id
@@ -271,110 +278,153 @@ test("pre-inspector recording retains its public replay and unknown prefix and i
   assert.equal(first.objectivePayload.signal, 0)
   assert.equal(JSON.stringify(old.stored.artifact), before)
 })
-test("training practice stays with this turn even for matching team revisions", async (t) => {
-  const parent = mkdtempSync(join(tmpdir(), "private-activation-"))
-  t.after(() => rmSync(parent, { recursive: true, force: true }))
-  const dir = parent + "/rehearsal"
-  prepare(dir, true, true, true)
-  write(statePath(dir), { ...state(dir), connected: seats })
-  open(dir)
-  const { matchId, seed, stored } = fixture(true, true)
-  const path = turnPath(dir, 1, "a")
-  const turn = read(path)
-  const slot = {
-    local: true,
-    id: matchId,
-    matchId,
-    opponent: "cautious",
-    revision,
-    opponentRevisionId: revision,
-    seed,
-    arena: "smoke",
-    startingSide: "top",
-    initialInitiative: "second",
-  }
-  write(path, { ...turn, practice: [slot] })
-  writeFileSync(
-    dir + "/private/" + uuid + ".json.gz",
-    gzipSync(JSON.stringify(stored.artifact)),
+for (const mode of ["global", "relative"])
+  test(
+    mode +
+      " training practice stays with this turn even for matching team revisions",
+    async (t) => {
+      const parent = mkdtempSync(join(tmpdir(), "private-activation-"))
+      t.after(() => rmSync(parent, { recursive: true, force: true }))
+      const dir = parent + "/rehearsal"
+      prepare(dir, true, true, true)
+      write(statePath(dir), { ...state(dir), connected: seats })
+      open(dir)
+      const { matchId, seed, stored } = fixture(true, true, true, false, mode)
+      const path = turnPath(dir, 1, "a")
+      const turn = read(path)
+      const slot = {
+        local: true,
+        id: matchId,
+        matchId,
+        opponent: "cautious",
+        revision: mode === "relative" ? relative : revision,
+        opponentRevisionId: mode === "relative" ? relative : revision,
+        seed,
+        arena: "smoke",
+        startingSide: "top",
+        initialInitiative: "second",
+      }
+      write(path, { ...turn, practice: [slot] })
+      writeFileSync(
+        dir + "/private/" + uuid + ".json.gz",
+        gzipSync(JSON.stringify(stored.artifact)),
+      )
+      const owner = author(dir, "a", 1),
+        rival = author(dir, "b", 1)
+      for (const call of [owner, rival]) await call("start")
+      const summary = await owner("result", { slot: 1 })
+      assert.equal(summary.practiceCoverage.top.second, 1)
+      assert.equal((await rival("status")).practiceCoverage.top.second, 0)
+      assert.doesNotMatch(JSON.stringify(summary.followUps), secret)
+      for (const { tool, args } of summary.followUps) {
+        assert.equal(args.matchId, matchId)
+        assert.equal(args.before, undefined)
+        const response = await owner(tool, args)
+        assert.doesNotMatch(JSON.stringify(response), secret)
+        await assert.rejects(rival(tool, args))
+      }
+      const args = { matchId, ...privateOptions }
+      const report = await owner("practice_diagnostics", { matchId })
+      assert.equal(report.current.startingSide, "top")
+      assert.equal(report.current.soldierChanges.count, 48)
+      assert.doesNotMatch(JSON.stringify(report), secret)
+      const request = {
+        matchId,
+        phase: 1,
+        round: 1,
+        activation: 2,
+        soldier: "top-soldier-8",
+        team: "Orange",
+        action: "TURN",
+        outcome: "turned",
+        eventType: "TURN_RESOLVED",
+        limit: 2,
+      }
+      const page = await owner("query_replay", request)
+      assert.equal(page.total, 6)
+      assert.equal(page.nextOffset, 2)
+      assert.doesNotMatch(JSON.stringify(page), secret)
+      await assert.rejects(rival("query_replay", request), /released Matches/)
+      await assert.rejects(
+        rival("practice_diagnostics", { matchId }),
+        /completed practice/,
+      )
+      await assert.rejects(
+        owner("practice_diagnostics", {
+          matchId,
+          before: matchId.slice(0, -1) + "0",
+        }),
+        /completed practice/,
+      )
+      await assert.rejects(owner("query_replay", { ...request, limit: 25 }))
+      await assert.rejects(
+        owner("query_replay", { ...request, includeMemory: true }),
+      )
+      const result = await owner("inspect_activation", args)
+      if (mode === "relative") {
+        assert.equal(result.perspective, "top")
+        assert.equal(summary.perspective, "top")
+        assert.equal(report.current.perspective, "top")
+        assert.deepEqual(result.objectivePayload, {
+          targetX: 2,
+          targetY: 5,
+          signal: 0,
+        })
+        assert.equal(result.cycles[0].action.direction, "UP")
+        assert.equal(result.cycles[0].observation.cells[12].absoluteY, 11)
+        const local = await owner("query_replay", {
+          ...request,
+          perspective: "top",
+          direction: "UP",
+        })
+        assert.equal(local.total, 6)
+        assert.equal(page.events[0].direction, "DOWN")
+        assert.equal(local.events[0].sequence, page.events[0].sequence)
+        assert.equal(
+          summary.followUps.find((s) => s.tool === "inspect_activation").args
+            .soldier,
+          "top-soldier-8",
+        )
+        const link = summary.followUps.find((s) => s.tool === "replay")
+        const view = await owner(link.tool, link.args)
+        assert.equal(view.events[0].soldier, "top-soldier-8")
+        assert.equal(view.perspective, "top")
+        assert.equal(view.sequence, result.cycles[0].resolution[0].sequence)
+        assert.match(view.events[0].fact, /facing up/)
+      } else {
+        assert.equal(result.selection.strategyMemory.after, "private-top")
+        assert.doesNotMatch(JSON.stringify(result), /private-bottom/)
+      }
+      assert.doesNotMatch(
+        JSON.stringify(
+          await owner("replay", {
+            matchId,
+            sequence: result.cycles[0].sequence,
+          }),
+        ),
+        secret,
+      )
+      await assert.rejects(
+        rival("inspect_activation", args),
+        /completed practice/,
+      )
+      await assert.rejects(
+        owner("inspect_activation", {
+          ...args,
+          matchId: matchId.slice(0, -1) + "2",
+        }),
+      )
+      await assert.rejects(owner("inspect_activation", { ...args, seat: "b" }))
+      assert.equal((await owner("status")).practiceUsed, 1)
+      write(path, { ...read(path), practice: [{ ...slot, revision: "wrong" }] })
+      await assert.rejects(owner("inspect_activation", args), /unavailable/)
+      await assert.rejects(
+        owner("practice_diagnostics", { matchId }),
+        /unavailable/,
+      )
+      await assert.rejects(owner("query_replay", request), /unavailable/)
+    },
   )
-  const owner = author(dir, "a", 1),
-    rival = author(dir, "b", 1)
-  for (const call of [owner, rival]) await call("start")
-  const summary = await owner("result", { slot: 1 })
-  assert.equal(summary.practiceCoverage.top.second, 1)
-  assert.equal((await rival("status")).practiceCoverage.top.second, 0)
-  assert.doesNotMatch(JSON.stringify(summary.followUps), secret)
-  for (const { tool, args } of summary.followUps) {
-    assert.equal(args.matchId, matchId)
-    assert.equal(args.before, undefined)
-    const response = await owner(tool, args)
-    assert.doesNotMatch(JSON.stringify(response), secret)
-    await assert.rejects(rival(tool, args))
-  }
-  const args = { matchId, ...privateOptions }
-  const report = await owner("practice_diagnostics", { matchId })
-  assert.equal(report.current.startingSide, "top")
-  assert.equal(report.current.soldierChanges.count, 48)
-  assert.doesNotMatch(JSON.stringify(report), secret)
-  const request = {
-    matchId,
-    phase: 1,
-    round: 1,
-    activation: 2,
-    soldier: "top-soldier-8",
-    team: "Orange",
-    action: "TURN",
-    outcome: "turned",
-    eventType: "TURN_RESOLVED",
-    limit: 2,
-  }
-  const page = await owner("query_replay", request)
-  assert.equal(page.total, 6)
-  assert.equal(page.nextOffset, 2)
-  assert.doesNotMatch(JSON.stringify(page), secret)
-  await assert.rejects(rival("query_replay", request), /released Matches/)
-  await assert.rejects(
-    rival("practice_diagnostics", { matchId }),
-    /completed practice/,
-  )
-  await assert.rejects(
-    owner("practice_diagnostics", {
-      matchId,
-      before: matchId.slice(0, -1) + "0",
-    }),
-    /completed practice/,
-  )
-  await assert.rejects(owner("query_replay", { ...request, limit: 25 }))
-  await assert.rejects(
-    owner("query_replay", { ...request, includeMemory: true }),
-  )
-  const result = await owner("inspect_activation", args)
-  assert.equal(result.selection.strategyMemory.after, "private-top")
-  assert.doesNotMatch(JSON.stringify(result), /private-bottom/)
-  assert.doesNotMatch(
-    JSON.stringify(
-      await owner("replay", { matchId, sequence: result.cycles[0].sequence }),
-    ),
-    secret,
-  )
-  await assert.rejects(rival("inspect_activation", args), /completed practice/)
-  await assert.rejects(
-    owner("inspect_activation", {
-      ...args,
-      matchId: matchId.slice(0, -1) + "2",
-    }),
-  )
-  await assert.rejects(owner("inspect_activation", { ...args, seat: "b" }))
-  assert.equal((await owner("status")).practiceUsed, 1)
-  write(path, { ...read(path), practice: [{ ...slot, revision: "wrong" }] })
-  await assert.rejects(owner("inspect_activation", args), /unavailable/)
-  await assert.rejects(
-    owner("practice_diagnostics", { matchId }),
-    /unavailable/,
-  )
-  await assert.rejects(owner("query_replay", request), /unavailable/)
-})
 
 test("an Advance and a selected Soldier with no call both survive inspection", () => {
   const { trace } = fixture(true, false, true, true)

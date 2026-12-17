@@ -2,7 +2,9 @@
 
 [Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. A null value can also mean a later clear, even mid-Activation.
 
-Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
+
+Use `startingSide` in practice requests to choose a physical position, `bottom` for A (Blue) or `top` for B (Orange). On public replay and query tools, `perspective` selects `spectator` (default), `bottom` or `top`. Filter `direction` in that view for resolved Advances or turns. Use the returned `perspective` from private inspection for the same public sequence. Camera choice grants no private access.
 
 [Round quotas](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) apply to practice, league play and frozen comparisons. Each team activates 1, 2, 3 then 4 distinct Soldiers, or all its ACTIVE Soldiers if fewer remain.
 

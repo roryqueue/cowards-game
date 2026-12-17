@@ -2,7 +2,9 @@
 
 StrategyMemory and SoldierMemory start at null in every Match. A later null can mean you cleared memory.
 
-Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
+
+Use `startingSide` in practice requests to choose a physical position, `bottom` for A (Blue) or `top` for B (Orange). On public replay and query tools, `perspective` selects `spectator` (default), `bottom` or `top`. Filter `direction` in that view for resolved Advances or turns. Use the returned `perspective` from private inspection for the same public sequence. Camera choice grants no private access.
 
 Win the highest cumulative points over three matchdays. Wins break points ties, then share the placing. Every day, field one complete TypeScript file against all three rivals on both known arenas. A Match plays automatically. Neither you nor any model can intervene during play.
 

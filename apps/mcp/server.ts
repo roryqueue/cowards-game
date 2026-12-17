@@ -3,6 +3,7 @@ import { z } from "zod"
 import { practiceOpponents } from "@cowards/spec"
 import {
   revisionOrders,
+  revisionCoordinates,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
 import {
@@ -24,6 +25,8 @@ import {
 
 const draft = {
   ...c.settings,
+  // Raw source from clients predating the field is global. New starters carry their choice.
+  coordinateMode: c.coordinateMode.default("global-v1"),
   source: z.string().min(1).max(65536),
   label: z.string().optional(),
   notes: z.string().optional(),
@@ -106,7 +109,7 @@ export function createServer(api = new Workshop()) {
       ...(await api.requestData("workshop/guide", c.guide)),
       play: [
         "In launch_practice choose a preset or pass your own matching revision ID as opponent. Choose startingSide (bottom or top) and initialInitiative (first or second) independently.",
-        "Keep more Soldiers ACTIVE. Blue starts at the bottom facing UP, Orange at the top facing DOWN. Coordinates start at 0,0 in the top left. Initial bounds are 0–11 inclusive. Each Phase ends after four Rounds with the outer ring falling away. Elimination loses immediately. A simultaneous wipeout or equal ACTIVE count at 2×2 draws.",
+        "Keep more Soldiers ACTIVE. Position A is bottom (Blue), B is top (Orange) on the spectator board. In relative-v1 both start at the bottom facing UP. Coordinates start at 0,0 in the top left. Initial bounds are 0–11 inclusive. Each Phase ends after four Rounds with the outer ring falling away. Elimination loses immediately. A simultaneous wipeout or equal ACTIVE count at 2×2 draws.",
         "Initiative alternates by Round. Selected slots interleave one Cycle at a time for up to 12 layers in snake order (A1 B1 B2 A2 A3 B3 A4 B4 when A starts). Closed slots drop out.",
         "MOVE one square UP, DOWN, LEFT or RIGHT. Success faces that direction and counts as an Advance. Leaving bounds means FALLEN. Reversing the last successful move ends the slot. A perpendicular collision with an ACTIVE Soldier can Push either team into space or over the edge. A block consumes a Cycle.",
         "TURN changes facing or holds in place. TURN_TO_STONE closes the slot. A selected Soldier still ACTIVE without an Advance at slot close becomes STONE. At Cycle start and end, an ACTIVE enemy immediately behind you causes a Backstab regardless of its facing. Victims become STONE simultaneously.",
@@ -117,7 +120,7 @@ export function createServer(api = new Workshop()) {
         soldier:
           "soldierBrain receives startingSide, self, awarenessGrid.cells (row-major, center 12), cycleIndex (0–11), maxCycles, optional objective, soldierMemory and hasAdvancedThisActivation. Return {action: {type, direction?}, soldierMemory}. Omit direction for TURN_TO_STONE. Return null for unused memory or the input value to preserve it. Test explicitly for null so false, 0 and empty strings survive.",
         observation:
-          "Both callbacks receive read-only input.startingSide (bottom or top) throughout the Match, independent of initiative, position and facing. It uses no order or memory space. Soldiers have id, ownerPlayerId, status, position (possibly null), facing and lastSuccessfulMoveDirection. Cells give dx, dy, absoluteX, absoluteY, contents and optional facing. Stone cover hides outer cells behind adjacent terrain and STONE. Full cover adds ACTIVE blockers. A cardinal blocker hides three cells and a diagonal one hides the far corner.",
+          "Both callbacks receive read-only input.startingSide (bottom in relative-v1, physical bottom or top in global-v1) throughout the Match, independent of initiative, position and facing. It uses no order or memory space. Soldiers have id, ownerPlayerId, status, position (possibly null), facing and lastSuccessfulMoveDirection. Cells give dx, dy, absoluteX, absoluteY, contents and optional facing. Stone cover hides outer cells behind adjacent terrain and STONE. Full cover adds ACTIVE blockers. A cardinal blocker hides three cells and a diagonal one hides the far corner.",
         constraints:
           "Start with get_starter for the language wrapper. Use synchronous deterministic code. No external dependencies, system access or live calls. Preserve settings when editing a saved copy.",
       },
@@ -125,7 +128,7 @@ export function createServer(api = new Workshop()) {
   )
   tool(
     "get_starter",
-    "Get editable code for a language and rules. Defaults to TypeScript Scout, Structured orders and Stone cover.",
+    "Get editable code for a language and rules. Defaults to TypeScript Scout, player coordinates (relative-v1), Structured orders and Stone cover.",
     c.settings,
     (args) =>
       api.requestData("workshop/guide?" + new URLSearchParams(args), c.starter),
@@ -141,12 +144,12 @@ export function createServer(api = new Workshop()) {
           "Checker unavailable. The Strategy has not been judged invalid.",
           { checker: report.checker },
         )
-      return report
+      return { ...report, coordinateMode: args.coordinateMode }
     },
   )
   tool(
     "submit_strategy",
-    "Validate and save an immutable Strategy Revision. Pass the full source and intended settings.",
+    "Validate and save an immutable Strategy Revision. Pass the full source and intended settings. Use coordinateMode relative-v1 for new work. Omission on raw source preserves global-v1.",
     draft,
     (args) => api.requestData("workshop/revisions", c.saved, args),
     true,
@@ -177,6 +180,7 @@ export function createServer(api = new Workshop()) {
         z.string(),
       ),
       sourceFormat: id.split(":")[2],
+      coordinateMode: revisionCoordinates(id),
       orderContract: revisionOrders(id),
       visibility: revisionVisibility(id),
     }),
@@ -360,11 +364,20 @@ export function createServer(api = new Workshop()) {
   )
   tool(
     "inspect_replay",
-    "Inspect a completed local Match including competitions. Returns public stats, boards around sequence and up to 24 events. Follow nextSequence.",
-    { matchId, sequence: z.number().int().nonnegative().default(0) },
-    ({ matchId, sequence }) =>
+    "Inspect a completed local Match including competitions. Returns public stats, boards around sequence and up to 24 events in perspective spectator (default), bottom or top. Follow nextSequence.",
+    {
+      matchId,
+      perspective: z.enum(["spectator", "bottom", "top"]).default("spectator"),
+      sequence: z.number().int().nonnegative().default(0),
+    },
+    ({ matchId, sequence, perspective }) =>
       api.requestData(
-        "workshop/replay?match=" + encode(matchId) + "&sequence=" + sequence,
+        "workshop/replay?match=" +
+          encode(matchId) +
+          "&sequence=" +
+          sequence +
+          "&perspective=" +
+          perspective,
         c.replay,
       ),
   )
@@ -396,6 +409,9 @@ export function createServer(api = new Workshop()) {
         })
       return {
         matchId: data.id,
+        coordinateMode: data.coordinateMode,
+        perspective: data.perspective,
+        startingSide: data.side,
         choice,
         choices: data.actions.length,
         ...action,
@@ -417,6 +433,7 @@ export function createServer(api = new Workshop()) {
         y.id !== after ||
         x.initialInitiative !== y.initialInitiative ||
         x.revision === y.revision ||
+        revisionCoordinates(x.revision) !== revisionCoordinates(y.revision) ||
         revisionOrders(x.revision) !== revisionOrders(y.revision) ||
         revisionVisibility(x.revision) !== revisionVisibility(y.revision) ||
         x.opponentRevision !== y.opponentRevision ||

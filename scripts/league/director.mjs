@@ -316,6 +316,8 @@ export async function run(dir, comparison = false, retry = false) {
           )
         rec.evidence[g.id] = {
           ...r.scouting,
+          perspective: r.perspective,
+          coordinateModes: r.coordinateModes,
           finalActive: r.finalActive,
           stats: r.stats,
         }

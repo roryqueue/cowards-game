@@ -11,8 +11,8 @@ result '{"slot":1}'
 Completed practice and result responses include optional followUps with a command for each read. Use the same seat and day. A practice_diagnostics call with before compares the latest matched earlier slot. status and completed results show practiceCoverage by side and initiative this turn. Reads cost clock time and no practice slots.
 standings '{"day":1}' (only previously released days)
 scout '{"day":1,"team":"SEAT","offset":0}' (optional team, rival, offset, 8 per page)
-replay '{"matchId":"...","sequence":0}'
-query_replay '{"matchId":"...","action":"MOVE","outcome":"failed","limit":8}' (released Matches or this turn’s completed practice. Optional team, soldier, phase, round, activation, cycle, eventType and offset. Use nextOffset for another page and before for the prior public position.)
+replay '{"matchId":"...","sequence":0,"perspective":"top"}' (spectator, bottom or top. Use the physical startingSide for your player view. New programs always start at the bottom facing UP.)
+query_replay '{"matchId":"...","action":"MOVE","outcome":"failed","limit":8}' (released Matches or this turn’s completed practice. Optional perspective (spectator, bottom or top), direction for Advances and turns in that view, team, soldier, phase, round, activation, cycle, eventType and offset. Use nextOffset for another page and before for the prior public position.)
 practice_diagnostics '{"matchId":"...","before":"..."}' (both IDs must be your completed practice this turn. Omit before for one report. Keep private.)
 inspect_activation '{"matchId":"...","phase":1,"round":2,"cycle":1}' (only your completed practice this turn. Omit selectors for the slot index. Optional activation and soldier choose a slot. Numbers start at one. Optional includeMemory and includeObjective default to false. Keep raw values private.)
 finish

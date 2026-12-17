@@ -2,11 +2,15 @@
 
 [Match memory](../CowardsGameSpec_LocalPlay_v2.0.md#using-memory) starts at `null` for each player and each Soldier in every Match. Each valid return replaces that private value. To detect the opening Round, use `phaseNumber === 1 && roundNumber === 1`. A null value can also mean a later clear, even mid-Activation.
 
-Both the Commander and SoldierBrain receive read-only `input.startingSide`. `"bottom"` starts facing UP and `"top"` starts facing DOWN. It stays fixed through movement, turns, Contraction and changes of initiative. It costs no order space or memory.
+Your Soldiers start at the bottom facing UP in either position. RIGHT increases x and UP decreases y. Both callbacks receive `input.startingSide` as `"bottom"` in player coordinates. Use `mySoldiers` and `enemySoldiers` to identify teams and preserve each Soldier’s ID. Initiative is independent.
+
+Use `startingSide` in practice requests to choose a physical position, `bottom` for A (Blue) or `top` for B (Orange). On public replay and query tools, `perspective` selects `spectator` (default), `bottom` or `top`. Filter `direction` in that view for resolved Advances or turns. Use the returned `perspective` from private inspection for the same public sequence. Camera choice grants no private access.
 
 [Round selection](../CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection) is mandatory. Choose `activationCount` distinct friendly ACTIVE Soldiers, or all of them if fewer remain. The engine keeps valid orders and fills missing slots in Soldier number order with no objective. Every SoldierBrain must handle a missing objective.
 
 An agent can register a local account, program a Strategy, run practice, compare decisions and enter a competition without opening the web UI. Play is local and unranked. Once a Match starts, only the submitted Strategies play. The MCP server never runs Strategy code.
+
+New starter drafts include `coordinateMode: "relative-v1"`. Keep that field on validation and submission. Raw source without it uses `global-v1` so an older client can resubmit unchanged code. Use the mode on each saved revision, even in self-play. To port, review inversion logic and submit a separate copy with the new mode.
 
 ## Connect a client
 

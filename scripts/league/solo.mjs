@@ -31,7 +31,7 @@ import { inspectActivation } from "../../apps/web/app/workshop/activation-inspec
 import { scout } from "../../apps/mcp/league.mjs"
 import { pool } from "./pool.mjs"
 
-function revision(source) {
+function revision(source, mode = "global-v1") {
   const checked = validatePracticeSource({
     source,
     sourceFormat: "typescript",
@@ -40,7 +40,7 @@ function revision(source) {
   assert(checked.ok, "Practice compile failed")
   const id =
     "strategy-revision:workshop:typescript:" +
-    localRevisionModifiers("structured-v1", "stone-cover-v1") +
+    localRevisionModifiers("structured-v1", "stone-cover-v1", mode) +
     checked.sourceHash
   return { ...checked, id, source }
 }
@@ -55,7 +55,7 @@ export function trial(
 ) {
   assert(personal ? personal.id === opponent : Object.hasOwn(pool, opponent))
   const { ordinal } = soloPracticeCondition(startingSide, initialInitiative)
-  const author = revision(source),
+  const author = revision(source, "relative-v1"),
     rival = revision(personal?.source ?? pool[opponent])
   if (personal) {
     assert.equal(rival.sourceHash, personal.sourceHash)
@@ -103,13 +103,13 @@ export function trial(
   )
   return { matchId, chronicle, opponentRevisionId: rival.id }
 }
-function windowFor(matchId, chronicle, sequence) {
+function windowFor(matchId, chronicle, sequence, perspective) {
   const data = buildReadyReplayFromStoredChronicle(
     parsePracticeChronicle(matchId, chronicle),
     { mode: "public" },
   )
   assert.equal(data.status, "ready")
-  const page = replayWindow(data, sequence)
+  const page = replayWindow(data, sequence, perspective)
   assert(page, "Choose a public sequence")
   return scout.parse({ ...page, scouting: scouting(data) })
 }
@@ -131,11 +131,12 @@ export function runSolo(dir, entry, slot, personal) {
   })
   return windowFor(matchId, chronicle, 0)
 }
-export function soloWindow(dir, matchId, sequence) {
+export function soloWindow(dir, matchId, sequence, perspective) {
   return windowFor(
     matchId,
     JSON.parse(gunzipSync(readFileSync(path(dir, matchId)))),
     sequence,
+    perspective,
   )
 }
 
