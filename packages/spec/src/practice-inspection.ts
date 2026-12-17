@@ -47,6 +47,8 @@ const result = z.object({
 })
 export const PracticeInspection = z.object({
   matchId,
+  coordinateMode: z.enum(["global-v1", "relative-v1"]),
+  perspective: z.enum(["spectator", "bottom", "top"]),
   startingSide: z.enum(["top", "bottom"]),
   revisionId: z.string(),
   opponentRevisionId: z.string(),

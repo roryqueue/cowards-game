@@ -183,9 +183,11 @@ async function run() {
   if (serve) {
     // Keep a running friends server's compiled assets intact.
     let webDir = "apps/web"
-    if (league) {
+    if (league || playtest) {
       mkdirSync(".strategy-lab", { recursive: true })
-      webDir = mkdtempSync(".strategy-lab/league-web-")
+      webDir = mkdtempSync(
+        playtest ? ".strategy-lab/playtest-web-" : ".strategy-lab/league-web-",
+      )
       for (const item of [
         "app",
         "lib",

@@ -26,7 +26,11 @@ const outcome = z.enum([
   "turned",
   "stoned",
 ])
+export const replayPerspective = z.enum(["spectator", "bottom", "top"])
+const direction = z.enum(["UP", "DOWN", "LEFT", "RIGHT"])
 export const ReplayQuery = z.strictObject({
+  perspective: replayPerspective.optional(),
+  direction: direction.optional(),
   matchId,
   ...context,
   team: team.optional(),
@@ -39,6 +43,7 @@ export const ReplayQuery = z.strictObject({
 })
 export type ReplayFilters = z.infer<typeof ReplayQuery>
 export const ReplayPage = z.object({
+  perspective: replayPerspective,
   matchId,
   total: n,
   offset: n,
@@ -50,6 +55,7 @@ export const ReplayPage = z.object({
         sequence: n,
         before: n.nullable(),
         eventType,
+        direction: direction.optional(),
         team: team.optional(),
         soldier,
         action: action.optional(),
@@ -76,6 +82,8 @@ const measure = z.object({
 })
 const summary = z.object({
   matchId,
+  coordinateMode: z.enum(["global-v1", "relative-v1"]),
+  perspective: z.enum(["spectator", "bottom", "top"]),
   startingSide: z.enum(["top", "bottom"]),
   arena: z.string(),
   seed: z.string(),

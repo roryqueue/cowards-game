@@ -47,7 +47,7 @@ describe("ReplayClient", () => {
 
   it("shows owner debug only when owner projection data exists", () => {
     expect(source).toContain(
-      "const ownerDebugAvailable = canShowOwnerDebug(data)",
+      "const ownerDebugAvailable = !rivalView && canShowOwnerDebug(data)",
     )
     expect(source).toContain("ownerDebugAvailable ?")
     expect(source).toContain("Owner debug")
@@ -125,7 +125,7 @@ describe("ReplayClient", () => {
       return
     }
     expect(source).toContain("useState(false)")
-    expect(source).toContain("ownerDebugVisible ?")
+    expect(source).toContain("ownerDebugVisible && !rivalView ?")
     expect(source).toContain('data-testid="replay-owner-debug-toggle"')
   })
 

@@ -113,6 +113,15 @@ describe("Local practice series", () => {
       runs.push(run)
       expect(run.rematchOpponent).toBe(slug)
       expect(canCompareRuns(run, full)).toBe(true)
+      const port = {
+        ...run,
+        revisionId: revisionId.replace(
+          "typescript:",
+          "typescript:relative-v1:",
+        ),
+      }
+      expect(canCompareRuns(port, full)).toBe(false)
+      expect(comparePracticeSeries(port, full)).toBeNull()
       expect(canCompareRuns(full, run)).toBe(false)
       expect(comparePracticeSeries(full, run)).toBeNull()
       expect(comparePracticeSeries(run, full)).toMatchObject({

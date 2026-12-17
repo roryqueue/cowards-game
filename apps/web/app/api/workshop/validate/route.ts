@@ -1,5 +1,7 @@
 import {
   isLocalVisibility,
+  isCoordinateMode,
+  type CoordinateMode,
   type LocalVisibility,
 } from "@cowards/spec/local-settings"
 import { readWriteBody } from "../../../../lib/local-write.js"
@@ -173,6 +175,7 @@ const runtimeServiceValidateStrategy = async (
   source: string,
   structured = false,
   visibility?: LocalVisibility,
+  coordinateMode?: CoordinateMode,
 ): Promise<WorkshopValidateResponse> => {
   const endpoint = workshopRuntimeEndpoint()
   if (!endpoint) {
@@ -199,6 +202,7 @@ const runtimeServiceValidateStrategy = async (
           : {}),
       },
       body: JSON.stringify({
+        coordinateMode,
         sourceFormat,
         source,
         ...(structured ? { orderContract: "structured-v1" } : {}),
@@ -296,6 +300,15 @@ export async function POST(request: Request): Promise<Response> {
       { status: 413 },
     )
   if (
+    body.coordinateMode !== undefined &&
+    (!isCoordinateMode(body.coordinateMode) ||
+      process.env.COWARDS_LOCAL_WORKSHOP !== "1")
+  )
+    return Response.json(
+      { error: "Unsupported coordinate mode." },
+      { status: 400 },
+    )
+  if (
     body.visibility !== undefined &&
     (!isLocalVisibility(body.visibility) ||
       !(process.env.COWARDS_LOCAL_WORKSHOP === "1"))
@@ -314,6 +327,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     )
   const response =
+    body.coordinateMode === "relative-v1" ||
     body.orderContract === "structured-v1" ||
     (body.visibility && body.visibility !== "clear-v1")
       ? await runtimeServiceValidateStrategy(
@@ -321,6 +335,7 @@ export async function POST(request: Request): Promise<Response> {
           body.source,
           body.orderContract === "structured-v1",
           body.visibility,
+          body.coordinateMode,
         )
       : await validateWithCache(sourceFormat, body.source)
   return Response.json(response)

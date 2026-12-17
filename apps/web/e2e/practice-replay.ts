@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  halfTurn,
   BOTTOM_STARTING_POSITIONS,
   TOP_STARTING_POSITIONS,
   CANONICAL_ARENA_CATALOG_V1_37,
@@ -18,11 +19,20 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
   const arena = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === arenaId && a.schedulable,
   )!
+  const topView =
+    (await page
+      .getByRole("group", { name: "Perspective" })
+      .getByRole("button", { name: /Orange/ })
+      .getAttribute("aria-pressed")) === "true"
+  const transform = topView
+    ? halfTurn(arena.initialBounds).point
+    : (p: { x: number; y: number }) => p
+  const terrain = arena.terrainStones.map(transform)
   const points = page.locator(".replay-board-proof-point")
   await expect(points.and(page.locator(".soldier"))).toHaveCount(
     BOTTOM_STARTING_POSITIONS.length + TOP_STARTING_POSITIONS.length,
   )
-  for (const { x, y } of arena.terrainStones) {
+  for (const { x, y } of terrain) {
     await expect(
       page.getByTestId(`replay-board-proof-terrain-${x}-${y}`),
     ).toHaveCount(1)
@@ -30,7 +40,7 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
   const positions = [
     ...BOTTOM_STARTING_POSITIONS,
     ...TOP_STARTING_POSITIONS,
-    ...arena.terrainStones,
+    ...terrain,
   ]
   await expect(points).toHaveCount(positions.length)
   const { minX, minY, maxX, maxY } = arena.initialBounds
@@ -62,14 +72,14 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
     "Arcade"
   const cells = [
     ...BOTTOM_STARTING_POSITIONS.map((p) => ({
-      ...p,
+      ...transform(p),
       rgb: arcade ? [36, 156, 255] : [37, 109, 133],
     })),
     ...TOP_STARTING_POSITIONS.map((p) => ({
-      ...p,
+      ...transform(p),
       rgb: arcade ? [255, 133, 56] : [182, 90, 58],
     })),
-    ...arena.terrainStones.map((p) => ({
+    ...terrain.map((p) => ({
       ...p,
       rgb: arcade ? [185, 184, 182] : [91, 101, 96],
     })),

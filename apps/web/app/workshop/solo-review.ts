@@ -1,3 +1,5 @@
+import { revisionCoordinates } from "@cowards/spec/local-settings"
+import { programFrame, replayView } from "../matches/perspective.js"
 import { soloSeat, LOCAL_WORKSHOP_PLAYER_ID } from "../../lib/solo-seats.js"
 import { opponentCode } from "./solo-compatibility.js"
 import { soloInitiative, type FullBoardSnapshot } from "@cowards/spec"
@@ -42,7 +44,11 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
   const { strategyRevisionIds, seed } = data.projection.reproducibility
   if (strategyRevisionIds.length !== 2) return null
   const { side, opponent, team, opponentIndex, localIndex } = soloSeat(metadata)
-  const actions = soloChoices(data, owner)
+  const frame = programFrame(data, LOCAL_WORKSHOP_PLAYER_ID)
+  const actions = soloChoices(
+    replayView(data, frame.perspective),
+    replayView(owner, frame.perspective),
+  )
   const first = story.events.Backstabs[0]
   // A single Cycle check can catch Soldiers on both teams.
   const caught = new Set(
@@ -51,6 +57,7 @@ export function summarizeSolo(data: ReplayReadyDto, owner: ReplayReadyDto) {
     ),
   )
   return {
+    ...frame,
     firstBackstab: first
       ? {
           sequence: timeline[first.index]!.sequence,
@@ -87,6 +94,7 @@ function sameOpponent(a: SoloReview, b: SoloReview) {
 export function samePosition(a: SoloReview, b: SoloReview) {
   return (
     a.revision !== b.revision &&
+    revisionCoordinates(a.revision) === revisionCoordinates(b.revision) &&
     a.arena === b.arena &&
     sameOpponent(a, b) &&
     a.side === b.side &&

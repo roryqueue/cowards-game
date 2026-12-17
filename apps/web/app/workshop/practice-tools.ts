@@ -1,5 +1,9 @@
 export const fields = [
   ["mySoldiers", "Your Soldiers at selection. Check status before choosing."],
+  [
+    "startingSide",
+    "Fixed in your program’s frame. In player coordinates this is always bottom. Use UP to move forward from the opening row.",
+  ],
   ["enemySoldiers", "Enemy Soldiers at selection. Check facing and position."],
   [
     "objective",

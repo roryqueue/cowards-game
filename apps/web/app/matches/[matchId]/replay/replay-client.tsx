@@ -11,6 +11,10 @@ import {
   useRef,
   useState,
 } from "react"
+import { replayView } from "../../perspective.js"
+import { revisionCoordinates } from "@cowards/spec/local-settings"
+import type { Perspective } from "@cowards/spec/perspective"
+import { buildPracticeReview } from "./practice-review.js"
 import type { ReplayReadyDto } from "../../types.js"
 import { buildReplayIntelligenceViewModel } from "../../../match-intelligence.js"
 import { replayEvidenceRows } from "../../../matchsets/evidence-copy.js"
@@ -55,6 +59,8 @@ export interface ReplayClientProps {
   sprites?: MatchSprites | null
   sample?: "original" | "trained" | false
   data: ReplayReadyDto
+  initialView?: Perspective
+  initialSoldier?: string | undefined
   localMatch?: boolean
   practiceReview?: PracticeReview | null
   seats?: { id: string; bottom: string; top: string } | null
@@ -69,13 +75,31 @@ const firstSoldierId = (data: ReplayReadyDto): string | null =>
 type AnnotationFilter = "all" | string
 
 export function ReplayClient({
-  data,
+  data: canonical,
+  initialView = "spectator",
+  initialSoldier,
   sample: recording = false,
   localMatch = false,
-  practiceReview,
+  practiceReview: originalReview,
   seats,
   sprites,
 }: ReplayClientProps) {
+  const [view, setView] = useState<Perspective>(initialView)
+  const data = useMemo(() => replayView(canonical, view), [canonical, view])
+  const practiceReview = useMemo(
+    () =>
+      originalReview && view === "top"
+        ? buildPracticeReview(data)
+        : originalReview,
+    [data, view, originalReview],
+  )
+  const rivalView =
+    data.mode === "owner" &&
+    view !== "spectator" &&
+    data.ownerPlayerId !==
+      data.metadata[view === "top" ? "topPlayerId" : "bottomPlayerId"]
+  const ids = data.projection.reproducibility.strategyRevisionIds
+  const globalTop = revisionCoordinates(ids[1] ?? "") === "global-v1"
   const sample = Boolean(recording)
   const look = useMemo(
     () => presentation(data.metadata, sample, seats, sprites),
@@ -160,7 +184,12 @@ export function ReplayClient({
           .reverse()
           .find((c) => c.start <= (preview ?? selectedIndex)))
   const [selectedSoldierId, setSelectedSoldierId] = useState<string | null>(
-    changeAt(initialIndex)?.soldierId ?? firstSoldierId(data),
+    initialSoldier &&
+      data.states[0]?.board.soldiers.some((s) => s.id === initialSoldier)
+      ? initialSoldier
+      : (changeAt(initialIndex)?.soldierId ??
+          data.timeline[initialIndex]?.context.soldierId ??
+          firstSoldierId(data)),
   )
   const [scrubbing, setScrubbing] = useState(false)
   const [ownerDebugVisible, setOwnerDebugVisible] = useState(false)
@@ -218,8 +247,9 @@ export function ReplayClient({
     [data.timeline],
   )
   const playbackIntervalMs = getPlaybackIntervalMs(playbackSpeed)
-  const ownerDebugAvailable = canShowOwnerDebug(data)
-  const statusLabel = data.mode === "owner" ? "Owner debug" : "Public view"
+  const ownerDebugAvailable = !rivalView && canShowOwnerDebug(data)
+  const statusLabel =
+    !rivalView && data.mode === "owner" ? "Owner debug" : "Public view"
   const countedState = data.competition?.countedState
   const evidenceRows = localMatch
     ? [
@@ -329,13 +359,14 @@ export function ReplayClient({
           {localMatch && (
             <p className="replay-muted">
               {revisionLabel(
-                data.projection.reproducibility.strategyRevisionIds[0] ?? "",
+                ids[view === "top" ? 1 : 0] ?? "",
+                view === "spectator",
               )}
             </p>
           )}
           {seats && (
             <p>
-              Blue · @{seats.bottom} (bottom) / Orange · @{seats.top} (top)
+              Blue · @{seats.bottom} (A) / Orange · @{seats.top} (B)
             </p>
           )}
           {!localMatch && (
@@ -473,6 +504,33 @@ export function ReplayClient({
           ) : null}
 
           {!localMatch && controls}
+          <div
+            className={practiceStyles.cameras}
+            role="group"
+            aria-label="Perspective"
+          >
+            {(["spectator", "bottom", "top"] as const).map((v) => (
+              <button
+                type="button"
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => {
+                  setOwnerDebugVisible(false)
+                  setView(v)
+                }}
+              >
+                {v === "spectator"
+                  ? "Spectator"
+                  : look[v].side + " · " + look[v].name}
+              </button>
+            ))}
+          </div>
+          {view === "top" && globalTop && (
+            <small>
+              Rotated camera · This program used global coordinates. Choose
+              Spectator for its recorded directions.
+            </small>
+          )}
           {story && (
             <div className={practiceStyles.tour}>
               <button
@@ -499,7 +557,17 @@ export function ReplayClient({
                 />
                 Skip idle events
               </label>
-              <a href={"?sequence=" + selectedEntry.sequence}>
+              <a
+                href={
+                  "?sequence=" +
+                  selectedEntry.sequence +
+                  "&view=" +
+                  view +
+                  (selectedSoldierId
+                    ? "&soldier=" + encodeURIComponent(selectedSoldierId)
+                    : "")
+                }
+              >
                 Link to #{selectedEntry.sequence}
               </a>
               {!sample &&
@@ -655,7 +723,8 @@ export function ReplayClient({
               <summary>Search replay events</summary>
               {search && (
                 <EventSearch
-                  data={data}
+                  view={view}
+                  data={canonical}
                   onJump={(sequence) => {
                     selectSequence(sequence)
                     boardRef.current?.scrollIntoView({ block: "start" })
@@ -948,7 +1017,7 @@ export function ReplayClient({
                 />
                 Owner debug
               </label>
-              {ownerDebugVisible ? (
+              {ownerDebugVisible && !rivalView ? (
                 <>
                   <div
                     className="replay-explanation-panel"
@@ -1019,6 +1088,12 @@ export function ReplayClient({
               <dd>{eventInspector.sequence}</dd>
               <dt>Context</dt>
               <dd>{eventInspector.context}</dd>
+              {selectedEntry.type === "ACTION_EMITTED" && (
+                <>
+                  <dt>Action</dt>
+                  <dd>{JSON.stringify(selectedEntry.payload)}</dd>
+                </>
+              )}
               <dt>Privacy</dt>
               <dd>{eventInspector.privacyLabel}</dd>
             </dl>

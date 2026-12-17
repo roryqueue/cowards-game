@@ -187,13 +187,13 @@ function Results({
                 : "losses"}
           </strong>
           <span>
-            {position.side === "bottom" ? "Bottom" : "Top"} ·{" "}
+            {position.side === "bottom" ? "Position A" : "Position B"} ·{" "}
             {position.first ? "You first" : "Opponent first"}
           </span>
           <a
             href={
               getReplayHref(replay.matchId) +
-              (sequence ? "?sequence=" + sequence : "")
+              (sequence ? "?view=program&sequence=" + sequence : "?view=player")
             }
             target="_blank"
             rel="noopener"
@@ -272,7 +272,7 @@ function Results({
                   <div key={match.matchId} className="series-condition">
                     <div>
                       <span>
-                        {c.side === "bottom" ? "Bottom" : "Top"} ·{" "}
+                        {c.side === "bottom" ? "Position A" : "Position B"} ·{" "}
                         {c.first ? "You first" : "Opponent first"}
                       </span>
                       <strong>
@@ -302,12 +302,20 @@ function Results({
                               : "Inspect Activation"}
                           </button>
                         )}
-                        <a href={href} target="_blank" rel="noopener">
+                        <a
+                          href={href + "?view=player"}
+                          target="_blank"
+                          rel="noopener"
+                        >
                           Replay
                         </a>
                         {review && review.firstSequence > 0 && (
                           <a
-                            href={href + "?sequence=" + review.firstSequence}
+                            href={
+                              href +
+                              "?view=program&sequence=" +
+                              review.firstSequence
+                            }
                             target="_blank"
                             rel="noopener"
                           >
@@ -316,7 +324,7 @@ function Results({
                         )}
                         {comparison && old && (
                           <a
-                            href={getReplayHref(old.matchId)}
+                            href={getReplayHref(old.matchId) + "?view=player"}
                             target="_blank"
                             rel="noopener"
                           >

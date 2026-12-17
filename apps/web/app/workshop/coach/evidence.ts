@@ -1,3 +1,4 @@
+import { programFrame, replayView } from "../../matches/perspective.js"
 import { opponentCode } from "../solo-compatibility.js"
 import { soloInitiative } from "@cowards/spec"
 import type { ReplayReadyDto } from "../../matches/types.js"
@@ -11,6 +12,8 @@ import type { SoloRun } from "../types.js"
 // Accept only a public projection of the exact completed solo run. Neither a
 // client-supplied caption nor an owner observation is evidence for a brief.
 export function evidence(data: ReplayReadyDto, run: SoloRun) {
+  const frame = programFrame(data, "player:workshop-local")
+  data = replayView(data, frame.perspective)
   const story = matchStory(data)
   const { metadata: m, timeline } = data
   const { strategyRevisionIds, seed } = data.projection.reproducibility
@@ -36,6 +39,7 @@ export function evidence(data: ReplayReadyDto, run: SoloRun) {
   )
     return null
   const opening = {
+    ...frame,
     id: m.matchId,
     revision,
     opponentRevision,

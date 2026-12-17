@@ -75,8 +75,8 @@ export function brief(note: Note, language: string, source?: string) {
       " (" +
       o.opponentRevision.slice(-8) +
       (o.side === "top"
-        ? "). I play Orange at the top and act "
-        : "). I play Blue at the bottom and act ") +
+        ? "). I play Orange in Position B and act "
+        : "). I play Blue in Position A and act ") +
       (o.initialInitiative ?? "first") +
       ". " +
       revisionLabel(o.revision) +
@@ -84,7 +84,7 @@ export function brief(note: Note, language: string, source?: string) {
     "The Commander sees the board at Round selection. Each Soldier chooses one Action per Cycle from its refreshed 5×5 view. UNKNOWN is not necessarily empty.",
     "An enemy directly behind a Soldier can cause a Backstab at either Cycle boundary. No Advance by Activation close risks STONE. The rim contracts after Round 4.",
     memoryGuide,
-    "Keep the language, interface, order format, visibility and unrelated decisions unchanged. Stay deterministic. No external calls or live instructions.",
+    "Keep the language, interface, coordinate mode, order format, visibility and unrelated decisions unchanged. Stay deterministic. No external calls or live instructions.",
     ...(source === undefined
       ? ["Source omitted. Ask me for the code if needed."]
       : ["My saved source", source]),

@@ -13,6 +13,7 @@ import { workshopEntry } from "./entry.js"
 
 it("starts every language with a matching editable Scout and honors explicit choices", () => {
   expect(newStrategy).toEqual({
+    coordinateMode: "relative-v1",
     orderContract: "structured-v1",
     visibility: "stone-cover-v1",
   })

@@ -6,6 +6,7 @@ import { readMatchSprites } from "../../../../lib/workshop-read-service-adapter.
 import { buildPracticeReview } from "./practice-review.js"
 import { getMatchReplay } from "../../server.js"
 import { resolveOwnerDebugReplayOptions } from "./owner-debug.js"
+import { programFrame } from "../../perspective.js"
 import { ReplayClient } from "./replay-client.js"
 import { ReplayUnavailable } from "./replay-unavailable.js"
 import type { AnalyticsReplayMomentType } from "@cowards/spec"
@@ -70,6 +71,7 @@ export default async function ReplayPage({
         : resolvedParams.matchId === "vanguard-trained"
           ? "trained"
           : false
+  const view = single(resolvedSearchParams?.view)
   const data = sample
     ? (await import("../../../learn/recording.js")).firstRecording(
         resolveReplayFocus(resolvedSearchParams),
@@ -92,12 +94,44 @@ export default async function ReplayPage({
       ? readMatchSprites(data.metadata.matchId).catch(() => null)
       : null,
   ])
+  const local = "player:workshop-local"
+  const own = data.ownerPlayerId ?? local
+  const initialView =
+    view === "top" || view === "bottom" || view === "spectator"
+      ? view
+      : view === "program" || data.mode === "owner"
+        ? programFrame(data, own).perspective
+        : view === "player" &&
+            [data.metadata.topPlayerId, data.metadata.bottomPlayerId].includes(
+              local,
+            )
+          ? data.metadata.topPlayerId === local
+            ? "top"
+            : "bottom"
+          : "spectator"
+  // Never serialize owner debug data into a rival camera link.
+  const rival =
+    data.mode === "owner" &&
+    initialView !== "spectator" &&
+    own !==
+      data.metadata[initialView === "top" ? "topPlayerId" : "bottomPlayerId"]
+  const playback = rival
+    ? await getMatchReplay(resolvedParams.matchId, {
+        focus: resolveReplayFocus(resolvedSearchParams),
+      })
+    : data
+  if (playback.status === "unavailable")
+    return <ReplayUnavailable data={playback} />
   return (
     <ReplayClient
+      initialView={initialView}
+      initialSoldier={single(resolvedSearchParams?.soldier)}
       sample={sample}
-      data={data}
+      data={playback}
       localMatch={localMatch}
-      practiceReview={practiceReview}
+      practiceReview={
+        rival && localMatch ? buildPracticeReview(playback) : practiceReview
+      }
       seats={seats}
       sprites={sprites}
     />

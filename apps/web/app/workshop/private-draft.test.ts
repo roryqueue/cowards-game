@@ -12,6 +12,7 @@ it("keeps source and metadata opaque and refuses a switched account", async () =
   expect(encrypted).not.toContain("private")
   expect(await openDraft(key, encrypted)).toEqual({
     ...draft,
+    coordinateMode: "global-v1",
     orderContract: "json-v1",
     visibility: "clear-v1",
   })
@@ -29,6 +30,7 @@ it("recovers each setting independently across draft generations", async () => {
     notes: "",
   }
   for (const settings of [
+    { coordinateMode: "relative-v1" },
     { orderContract: "structured-v1" },
     { visibility: "stone-cover-v1" },
     { orderContract: "json-v1", visibility: "full-cover-v1" },
@@ -37,6 +39,7 @@ it("recovers each setting independently across draft generations", async () => {
     const sealed = await seal(key, { ...draft, ...settings })
     expect(await openDraft(key, sealed)).toEqual({
       ...draft,
+      coordinateMode: "global-v1",
       orderContract: "json-v1",
       visibility: "clear-v1",
       ...settings,

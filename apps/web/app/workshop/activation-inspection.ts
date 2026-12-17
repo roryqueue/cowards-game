@@ -1,3 +1,4 @@
+import { programFrame, replayView } from "../matches/perspective.js"
 import {
   CoveredSoldierBrainInputV1Schema,
   PracticeInspection,
@@ -26,17 +27,17 @@ export function practiceEvidence(
   author: string,
 ) {
   const { artifact } = stored
-  const data = buildReadyReplayFromStoredChronicle(
+  const canonical = buildReadyReplayFromStoredChronicle(
     stored,
     { mode: "owner", allowOwnerDebug: true, ownerPlayerId: author },
     [author],
   )
-  if (
-    data.status !== "ready" ||
-    data.mode !== "owner" ||
-    data.ownerPlayerId !== author
+  if (canonical.status !== "ready") return null
+  const data = replayView(
+    canonical,
+    programFrame(canonical, author).perspective,
   )
-    return null
+  if (data.mode !== "owner" || data.ownerPlayerId !== author) return null
   const privateData = data.projection.ownerPrivate
   const byRef = privateData?.playerId === author ? object(privateData.data) : {}
   function evidence(event?: Event): Record<string, JsonValue> {
@@ -219,6 +220,7 @@ export function inspectActivation(
   const { seed, strategyRevisionIds: ids } = artifact.reproducibility
   const top = metadata.topPlayerId === author
   return PracticeInspection.parse({
+    ...programFrame(data, author),
     matchId: metadata.matchId,
     startingSide: top ? "top" : "bottom",
     seed,

@@ -10,7 +10,10 @@ import s from "./coach.module.css"
 export const matchId = (r: SoloRun) => r.summary.matches[0]!.matchId
 export function watch(id: string, sequence?: number) {
   return (
-    getReplayHref(id) + (sequence === undefined ? "" : "?sequence=" + sequence)
+    getReplayHref(id) +
+    (sequence === undefined
+      ? "?view=program"
+      : "?view=program&sequence=" + sequence)
   )
 }
 export function useRecording(id: string | undefined) {

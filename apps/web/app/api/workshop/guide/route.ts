@@ -1,6 +1,8 @@
 import { practiceOpponents } from "@cowards/spec"
 import {
   isLocalVisibility,
+  isCoordinateMode,
+  coordinateModes,
   localOrderContracts,
   visibilityLabels,
 } from "@cowards/spec/local-settings"
@@ -29,6 +31,7 @@ export async function GET(request: Request) {
         handle: owner.handle,
         ranked: false,
         defaults: newStrategy,
+        coordinateModes,
         languages: ["typescript", "python", "rust", "zig"],
         orderContracts: localOrderContracts,
         visibility: visibilityLabels,
@@ -47,9 +50,12 @@ export async function GET(request: Request) {
     (t) => t.sourceFormat === language,
   )
   const orderContract = params.get("orderContract") ?? newStrategy.orderContract
+  const coordinateMode =
+    params.get("coordinateMode") ?? newStrategy.coordinateMode
   const visibility = params.get("visibility") ?? newStrategy.visibility
   if (
     !template ||
+    !isCoordinateMode(coordinateMode) ||
     (orderContract !== "structured-v1" && orderContract !== "json-v1") ||
     !isLocalVisibility(visibility)
   )
@@ -57,7 +63,10 @@ export async function GET(request: Request) {
       { error: "Unknown language or settings." },
       { status: 400, headers },
     )
-  return Response.json(localExample(template, { orderContract, visibility }), {
-    headers,
-  })
+  return Response.json(
+    localExample(template, { orderContract, visibility, coordinateMode }),
+    {
+      headers,
+    },
+  )
 }

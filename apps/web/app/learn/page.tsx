@@ -29,6 +29,11 @@ export default function LearnPage(): JSX.Element {
             a draw.
           </p>
           <p>
+            Your Strategy starts at the bottom facing UP. Pick Position A or B
+            to see the arena from opposite sides, then choose who acts first. In
+            replay, switch between both teams and Spectator at any event.
+          </p>
+          <p>
             <a href="/">Predict three moves</a> in the staged lesson or{" "}
             <a href="/matches/vanguard-trained/replay">
               watch a recorded Match

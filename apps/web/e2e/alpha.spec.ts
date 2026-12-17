@@ -95,11 +95,11 @@ test("top solo practice keeps the owner, first initiative and matching replay si
   await page.goto("/workshop?starter=new")
   const pick = page
     .getByRole("region", { name: "Solo practice" })
-    .getByLabel("Starting side")
+    .getByLabel("Starting position")
   await expect(pick).toHaveValue("bottom")
   await pick.selectOption("top")
   await expect(
-    page.locator(".workshop-test-panel").getByLabel("Starting side"),
+    page.locator(".workshop-test-panel").getByLabel("Starting position"),
   ).toHaveValue("top")
   const launched = page.waitForResponse(
     (r) =>
@@ -126,16 +126,105 @@ test("top solo practice keeps the owner, first initiative and matching replay si
   )
   const data = await review.json()
   expect(data.opening.side).toBe("top")
+  expect(data.opening.perspective).toBe("top")
+  expect(data.actions[0]).toMatchObject({
+    position: { x: 9, y: 11 },
+    action: "MOVE UP",
+  })
   expect(data.actions[0].soldier).toMatch(/^top-soldier-/)
   expect(data.measures[0].name).toMatch(/^Orange /)
+  const trace = await page.request.post("/api/workshop/inspect", {
+    data: { matchId: match.matchId, cycle: 1 },
+  })
+  const first = (await trace.json()).cycles[0]
+  expect(first.action).toEqual({ type: "MOVE", direction: "UP" })
+  expect(first.observation.cells[12]).toMatchObject({
+    absoluteX: 9,
+    absoluteY: 11,
+  })
   await watch.click()
   await expectFullStart(page, "arena:standard-cross:v1")
+  const cameras = page.getByRole("group", { name: "Perspective" })
+  await expect(cameras.getByRole("button", { name: /Orange/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  for (const name of [/Spectator/, /Orange/]) {
+    await cameras.getByRole("button", { name }).click()
+    await expectFullStart(page, "arena:standard-cross:v1")
+  }
+  for (const [perspective, x, y, facing] of [
+    ["spectator", 2, 1, "DOWN"],
+    ["top", 9, 10, "UP"],
+  ] as const) {
+    const window = await (
+      await page.request.get("/api/workshop/replay", {
+        params: {
+          match: match.matchId,
+          perspective,
+          sequence: first.resolution[0].sequence,
+        },
+      })
+    ).json()
+    expect(window.after.soldiers).toContainEqual(
+      expect.objectContaining({
+        id: "top-soldier-1",
+        position: { x, y },
+        facing,
+      }),
+    )
+    expect(window.events[0].type).toBe("MOVE_ADVANCED")
+  }
   expect(await page.content()).not.toMatch(
     /awarenessGrid|objectivePayload|soldierMemory|strategyMemory/,
   )
   await page.getByText("Final result", { exact: true }).click()
   await page.getByRole("link", { name: "Edit Strategy", exact: true }).click()
   await expect(pick).toHaveValue("top")
+})
+
+test("port an unmarked revision and play the original as a personal opponent", async ({
+  page,
+}) => {
+  test.setTimeout(300000)
+  await register(page)
+  // Simulate a client which predates the coordinate field.
+  await page.route("**/api/workshop/revisions", async (route) => {
+    const request = route.request()
+    if (request.method() !== "POST") return route.continue()
+    const body = request.postDataJSON()
+    delete body.coordinateMode
+    await route.continue({ postData: JSON.stringify(body) })
+  })
+  const old = await submit(page, "typescript")
+  await page.unroute("**/api/workshop/revisions")
+  expect(old.id).not.toContain("relative-v1")
+  await page.reload()
+  await page.getByRole("button", { name: "Load source" }).click()
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await expect(editor).toHaveValue(new RegExp(old.secret))
+  const source = await editor.inputValue()
+  await page
+    .getByRole("button", { name: "Port a copy to player coordinates" })
+    .click()
+  await expect(editor).toHaveValue(source)
+  const current = await submit(page, "typescript", true)
+  expect(current.id).toContain(":relative-v1:")
+  expect(await (await page.request.get(old.url)).text()).toBe(source)
+  const panel = page.locator(".workshop-test-panel")
+  await panel
+    .getByRole("combobox", { name: "Opponent", exact: true })
+    .selectOption(old.id)
+  await panel.getByLabel("Starting position").selectOption("top")
+  await practice(page, true)
+  const match = decodeURIComponent(new URL(page.url()).pathname.split("/")[2]!)
+  const r = await page.request.get("/api/workshop/replay", {
+    params: { match },
+  })
+  expect((await r.json()).coordinateModes).toEqual({
+    bottom: "global-v1",
+    top: "relative-v1",
+  })
 })
 
 test("self-play keeps the top second author and frozen opponent through a rematch", async ({
@@ -150,7 +239,7 @@ test("self-play keeps the top second author and frozen opponent through a rematc
     exact: true,
   })
   await opponent.selectOption(original.id)
-  await panel.getByLabel("Starting side").selectOption("top")
+  await panel.getByLabel("Starting position").selectOption("top")
   await panel.getByLabel("Initial initiative").selectOption("second")
   const launch = () =>
     page.waitForResponse(
@@ -178,7 +267,7 @@ test("self-play keeps the top second author and frozen opponent through a rematc
   await page.getByRole("link", { name: "Rematch", exact: true }).click()
   await expect(opponent).toHaveValue(original.id)
   await expect(panel.getByLabel("Initial initiative")).toHaveValue("second")
-  await expect(panel.getByLabel("Starting side")).toHaveValue("top")
+  await expect(panel.getByLabel("Starting position")).toHaveValue("top")
   const editor = page.getByLabel("Strategy source", { exact: true })
   await expect(editor).toHaveValue(new RegExp(original.secret))
   await editor.fill((await editor.inputValue()) + "\n// revision two")
@@ -1041,7 +1130,7 @@ test("Full cover keeps the actual board and recorded sight together for the owne
     .getByRole("link", { name: /Before #/ })
     .first()
     .click()
-  await expect(page).toHaveURL(/replay\?sequence=\d+/)
+  await expect(page).toHaveURL(/replay\?view=program&sequence=\d+/)
 })
 
 test("Scout takes a new route after an owner inspects the shadow and edits the signal", async ({
@@ -1415,7 +1504,9 @@ test("coach two private revisions from a public event and restore the lineup", a
     /trainedStep|awarenessGrid|soldierMemory|strategyMemory|objectivePayload/,
   )
   expect(await page.content()).not.toContain(team)
-  await page.goto(replay + "?sequence=581")
+  const moment = new URL(replay!, page.url())
+  moment.searchParams.set("sequence", "581")
+  await page.goto(moment.href)
   await page.getByRole("link", { name: "Coach this moment" }).click()
   await expect(page.getByLabel("Public event")).toBeVisible({ timeout: 30000 })
   const sequence = new URL(page.url()).searchParams.get("sequence")
@@ -1722,7 +1813,7 @@ test("the private Activation separates explicit and filled orders in an Orange m
       const soldierId = active[active.length - 1].id
       return { activationOrders: [input.roundNumber === 1 ?
         { soldierId, objective: {targetX:5, targetY:5, signal:0} } : { soldierId }],
-        strategyMemory: "selection-private-" + input.startingSide }
+        strategyMemory: "selection-private-" + input.mySoldiers[0].id + "-" + input.startingSide }
     },
     soldierBrain(input) {
       return { action: input.cycleIndex === 0 ? {type:"TURN",direction:"UP"} : {type:"TURN_TO_STONE"},
@@ -1734,7 +1825,7 @@ test("the private Activation separates explicit and filled orders in an Orange m
   await panel
     .getByRole("combobox", { name: "Opponent", exact: true })
     .selectOption(revision.id)
-  await panel.getByLabel("Starting side").selectOption("top")
+  await panel.getByLabel("Starting position").selectOption("top")
   await panel.getByLabel("Initial initiative").selectOption("second")
   await practice(page, false)
   const matchId = decodeURIComponent(
@@ -1785,13 +1876,25 @@ test("the private Activation separates explicit and filled orders in an Orange m
   const response = await page.request.post(endpoint, { data })
   expect(response.headers()["cache-control"]).toContain("no-store")
   const trace = await response.json()
-  expect(JSON.stringify(trace)).not.toContain("private-bottom")
+  expect(trace).toMatchObject({
+    startingSide: "top",
+    coordinateMode: "relative-v1",
+    perspective: "top",
+    objectivePayload: { targetX: 5, targetY: 5, signal: 0 },
+  })
+  expect(trace.cycles[0].action).toMatchObject({
+    type: "TURN",
+    direction: "UP",
+  })
+  expect(JSON.stringify(trace)).not.toContain(
+    "selection-private-bottom-soldier",
+  )
   expect(trace.selection.strategyMemory).toEqual({
     before: null,
-    after: "selection-private-top",
+    after: "selection-private-top-soldier-1-bottom",
   })
   expect(trace.cycles[1].observation.soldierMemory).toEqual({
-    before: "call-private-top",
+    before: "call-private-bottom",
     after: false,
   })
   await page.goto("/workshop")
@@ -1810,7 +1913,7 @@ test("the private Activation separates explicit and filled orders in an Orange m
   await view.getByRole("button", { name: "Show objective" }).click()
   await expect(view).toContainText('"signal":0')
   await view.getByRole("button", { name: "Show memory" }).click()
-  await expect(view).toContainText("selection-private-top")
+  await expect(view).toContainText("selection-private-top-soldier-1-bottom")
   await view.getByRole("button", { name: "Next Cycle" }).click()
   await expect(view).toContainText("After false")
   await view
@@ -1880,7 +1983,7 @@ test("private Activation separates the account from the fixed series opponent", 
   })
   await expect(counts).not.toContainText("series-private-")
   await view.getByRole("button", { name: "Show objective" }).click()
-  await expect(view).toContainText("series-private-top", { timeout: 30000 })
+  await expect(view).toContainText("series-private-bottom", { timeout: 30000 })
   await view.getByRole("button", { name: "Show memory" }).click()
   await expect(view).toContainText('After ""', { timeout: 30000 })
   await expect(view).toContainText("After 0")
@@ -1898,6 +2001,50 @@ test("private Activation separates the account from the fixed series opponent", 
   } finally {
     await other.close()
   }
+})
+
+test("perspectives preserve playback, selected Soldier, links and resolved direction filters", async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const route = "/matches/vanguard-trained/replay"
+  await page.goto(route + "?sequence=1075&soldier=top-soldier-1")
+  const cameras = page.getByRole("group", { name: "Perspective" })
+  const speed = page.getByLabel("Replay speed")
+  const slider = page.getByRole("slider")
+  await expect(
+    cameras.getByRole("button", { name: "Spectator" }),
+  ).toHaveAttribute("aria-pressed", "true")
+  await speed.selectOption("2")
+  await page.getByText("Search replay events").click()
+  const search = page.getByRole("region", { name: "Public event search" })
+  const direction = search.getByLabel("Resolved direction")
+  await direction.selectOption("DOWN")
+  const hits = await search.getByRole("status").innerText()
+  await cameras.getByRole("button", { name: /Orange/ }).click()
+  await expect(direction).toHaveValue("UP")
+  await expect(search.getByRole("status")).toHaveText(hits)
+  await expect(speed).toHaveValue("2")
+  await expect(slider).toHaveValue("1075")
+  const link = page.getByRole("link", { name: "Link to #1075", exact: true })
+  await expect(link).toHaveAttribute(
+    "href",
+    "?sequence=1075&view=top&soldier=top-soldier-1",
+  )
+  await page.goto(route + (await link.getAttribute("href")))
+  await expect(cameras.getByRole("button", { name: /Orange/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(link).toHaveAttribute(
+    "href",
+    "?sequence=1075&view=top&soldier=top-soldier-1",
+  )
+  await page.getByRole("button", { name: "Step forward", exact: true }).click()
+  await expect(slider).toHaveValue("1076")
+  await page.getByRole("button", { name: "Play replay", exact: true }).click()
+  await cameras.getByRole("button", { name: /Blue/ }).click()
+  await page.getByRole("button", { name: "Pause replay", exact: true }).click()
 })
 
 test("public event search finds resolved moves and the board before contraction", async ({
@@ -1933,7 +2080,7 @@ test("public event search finds resolved moves and the board before contraction"
     .selectOption("CONTRACTION_RESOLVED")
   await expect(
     search.getByRole("link", { name: "Before #1076" }),
-  ).toHaveAttribute("href", "?sequence=1075")
+  ).toHaveAttribute("href", "?sequence=1075&view=spectator")
   await search.getByRole("link", { name: "Before #1076" }).click()
   await expect(page.getByRole("slider")).toHaveValue("1075")
   expect(

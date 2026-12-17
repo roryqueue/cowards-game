@@ -50,7 +50,9 @@ function Position({
         <div key={name}>
           {name} · {count}{" "}
           {sequence !== undefined && (
-            <a href={replay + "?sequence=" + sequence}>First #{sequence}</a>
+            <a href={replay + "?view=program&sequence=" + sequence}>
+              First #{sequence}
+            </a>
           )}
         </div>
       ))}
@@ -63,10 +65,26 @@ function Position({
             {move.soldier} at ({move.position.x}, {move.position.y}), facing{" "}
             {move.facing} → <strong>{move.action}</strong>
           </p>
-          <a href={replay + "?sequence=" + (move.sequence - 1)}>
+          <a
+            href={
+              replay +
+              "?view=program&soldier=" +
+              move.soldier +
+              "&sequence=" +
+              (move.sequence - 1)
+            }
+          >
             Before #{move.sequence}
           </a>{" "}
-          <a href={replay + "?sequence=" + move.sequence}>
+          <a
+            href={
+              replay +
+              "?view=program&soldier=" +
+              move.soldier +
+              "&sequence=" +
+              move.sequence
+            }
+          >
             View Action #{move.sequence}
           </a>
           <Sight move={move} team={review.team} />
@@ -288,7 +306,7 @@ export function Inspect({
                       <a
                         href={
                           getReplayHref(r.id) +
-                          "?sequence=" +
+                          "?view=program&sequence=" +
                           r.firstBackstab.sequence
                         }
                       >

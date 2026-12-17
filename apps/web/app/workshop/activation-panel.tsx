@@ -156,7 +156,13 @@ export function ActivationPanel({
   const current = cycles.find((c) => c.cycle === number) ?? cycles[0]
   const view = current?.observation
   const piece = view?.board.soldiers.find((s) => s.id === selected.soldier)
-  const replay = getReplayHref(review.id) + "?sequence="
+  const replay =
+    getReplayHref(review.id) +
+    "?view=" +
+    trace.perspective +
+    "&soldier=" +
+    selected.soldier +
+    "&sequence="
   const team = review.team
   const name = (id: string) =>
     id.replace("bottom-soldier-", "Blue ").replace("top-soldier-", "Orange ")
@@ -178,8 +184,9 @@ export function ActivationPanel({
     <section className={styles.trace} aria-label="Private Activation">
       <h3>{name(selected.soldier)} · Private Activation</h3>
       <small>
-        Revision {review.revision.slice(-8)} · Activation numbers include both
-        teams. Only your slots appear here.
+        {trace.coordinateMode === "relative-v1" ? "Player" : "Global"}{" "}
+        coordinates · Revision {review.revision.slice(-8)} · Activation numbers
+        include both teams. Only your slots appear here.
       </small>
       <div className={styles.traceButtons}>
         <label>

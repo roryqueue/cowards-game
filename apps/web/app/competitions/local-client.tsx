@@ -240,7 +240,9 @@ export function LocalContests({ handle, revisions, library }: Props) {
                         {r.id.includes(":structured-v1:")
                           ? "Structured orders"
                           : "JSON"}{" "}
-                        · {visibilityLabels[revisionVisibility(r.id)]}
+                        · {visibilityLabels[revisionVisibility(r.id)]} ·{" "}
+                        {r.id.includes(":relative-v1:") ? "Player" : "Global"}{" "}
+                        coordinates
                       </option>
                     ))}
                   </select>

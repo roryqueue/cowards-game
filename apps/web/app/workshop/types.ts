@@ -1,5 +1,6 @@
 import type {
   LocalOrderContract,
+  CoordinateMode,
   LocalVisibility,
   MatchSetId,
   PlayerSide,
@@ -129,6 +130,7 @@ export type WorkshopInitialData = WorkshopSnapshot & {
 
 export interface WorkshopSubmitRequest {
   visibility?: LocalVisibility | undefined
+  coordinateMode?: CoordinateMode | undefined
   orderContract?: LocalOrderContract | undefined
   source: string
   sourceFormat?: StrategyArtifactSourceFormat | undefined

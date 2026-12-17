@@ -1,10 +1,22 @@
-import { soloPracticeCondition } from "@cowards/spec"
+import { replayView } from "../matches/perspective.js"
+import {
+  type Perspective,
+  revisionCoordinates,
+  soloPracticeCondition,
+} from "@cowards/spec"
 import type { ReplayReadyDto } from "../matches/types.js"
 import { caption } from "../matches/[matchId]/replay/exchanges.js"
 import { matchStory, stats } from "../matches/[matchId]/replay/match-story.js"
 
 // Reuse the spectator projection. Never copy raw event payloads or owner views.
-export function replayWindow(data: ReplayReadyDto, sequence: number) {
+export function replayWindow(
+  data: ReplayReadyDto,
+  sequence: number,
+  perspective: Perspective = "spectator",
+) {
+  if (data.mode !== "public" || data.projection.viewer.access !== "public")
+    return null
+  data = replayView(data, perspective)
   const story = matchStory(data)
   if (!story) return null
   const { timeline, states, metadata } = data
@@ -46,6 +58,15 @@ export function replayWindow(data: ReplayReadyDto, sequence: number) {
   }
   return {
     matchId: metadata.matchId,
+    perspective,
+    coordinateModes: {
+      bottom: revisionCoordinates(
+        data.projection.reproducibility.strategyRevisionIds[0] ?? "",
+      ),
+      top: revisionCoordinates(
+        data.projection.reproducibility.strategyRevisionIds[1] ?? "",
+      ),
+    },
     arena: metadata.arenaVariantId,
     firstTeam: practiceFirstTeam(data),
     blue: metadata.bottomPlayerId,

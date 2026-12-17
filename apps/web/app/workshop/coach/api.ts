@@ -51,6 +51,7 @@ export async function submit(
       ? { orderContract: settings.orderContract }
       : {}),
     visibility: settings.visibility,
+    coordinateMode: settings.coordinateMode,
   })
   if (!result.ok) throw Error("The Strategy didn’t validate.")
   return result.revision

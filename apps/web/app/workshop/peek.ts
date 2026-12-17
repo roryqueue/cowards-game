@@ -10,7 +10,7 @@ export const peekSource = `export default {
   },
   soldierBrain(input) {
     const cells = input.awarenessGrid.cells
-    const north = input.self.id.startsWith("bottom-")
+    const north = input.startingSide === "bottom"
     const forward = north ? "UP" : "DOWN"
     const ahead = north ? 7 : 17
     const beyond = north ? 2 : 22

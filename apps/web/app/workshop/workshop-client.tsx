@@ -179,14 +179,23 @@ export function WorkshopClient({
   const starting = starter ? contactExample : undefined
   const initial =
     localPractice && firstTemplate && !starting
-      ? localExample(firstTemplate, classicDraft ? classic : newStrategy)
+      ? localExample(
+          firstTemplate,
+          classicDraft
+            ? { ...classic, coordinateMode: newStrategy.coordinateMode }
+            : newStrategy,
+        )
       : undefined
   const initialSource =
     starting?.source ??
     initial?.source ??
     firstTemplate?.source ??
     initialData.templateSource
-  const initialSettings = initial ?? classic
+  const freshJSON = { ...classic, coordinateMode: newStrategy.coordinateMode }
+  const initialSettings = initial ?? (localPractice ? freshJSON : classic)
+  const [coordinateMode, setCoordinateMode] = useState<
+    DraftSettings["coordinateMode"]
+  >(initialSettings.coordinateMode)
   const [quick, setQuick] = useState(false)
   const [quickMessage, setQuickMessage] = useState("")
   const runningQuick = useRef(false)
@@ -255,6 +264,7 @@ export function WorkshopClient({
     source,
     sourceFormat,
     orderContract,
+    coordinateMode,
     visibility,
     label,
     notes,
@@ -484,7 +494,7 @@ export function WorkshopClient({
   )
   const practiceSettings = selectedRevision
     ? settingsForRevision(selectedRevision.id)
-    : { orderContract, visibility }
+    : { orderContract, visibility, coordinateMode }
   const isScout =
     structured &&
     source ===
@@ -580,6 +590,7 @@ export function WorkshopClient({
         body: JSON.stringify({
           source: nextSource,
           sourceFormat: format,
+          ...(localPractice ? { coordinateMode } : {}),
           ...(structured ? { orderContract } : {}),
           ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
@@ -681,6 +692,7 @@ export function WorkshopClient({
   }
 
   const applySettings = (settings: DraftSettings) => {
+    setCoordinateMode(settings.coordinateMode)
     setOrderContract(settings.orderContract)
     setVisibility(settings.visibility)
   }
@@ -694,7 +706,7 @@ export function WorkshopClient({
 
   const applyTemplate = (
     original: WorkshopTemplateSummary,
-    settings: DraftSettings = classic,
+    settings: DraftSettings = localPractice ? freshJSON : classic,
     useExactSource = false,
   ) => {
     const template =
@@ -739,7 +751,7 @@ export function WorkshopClient({
     replacePracticeDraft()
     focusSource()
     setSelectedTemplateId("")
-    applySettings(classic)
+    applySettings(localPractice ? freshJSON : classic)
     setReference("")
     setSelectedStarterId(starter.id)
     setSelectedAdvancedId("")
@@ -765,7 +777,7 @@ export function WorkshopClient({
     focusSource()
     setSelectedTemplateId("")
     setSelectedStarterId("")
-    applySettings(classic)
+    applySettings(localPractice ? freshJSON : classic)
     setReference("")
     setSelectedAdvancedId(advanced.id)
     setSelectedSampleId("")
@@ -790,7 +802,7 @@ export function WorkshopClient({
     setSelectedTemplateId("")
     setSelectedStarterId("")
     setSelectedAdvancedId("")
-    applySettings(classic)
+    applySettings(localPractice ? freshJSON : classic)
     setReference("")
     setSelectedSampleId(sample.id)
     setSourceFormat(normalizeEditorSourceFormat(sample.sourceFormat))
@@ -847,6 +859,7 @@ export function WorkshopClient({
         headers: accountHeaders,
         body: JSON.stringify({
           ...(checked ?? { source, sourceFormat, label, notes }),
+          ...(localPractice ? { coordinateMode } : {}),
           ...(structured ? { orderContract } : {}),
           ...(visibility !== "clear-v1" ? { visibility } : {}),
         }),
@@ -1292,7 +1305,12 @@ export function WorkshopClient({
           {revisionLabel(revisionId)}
         </span>
         {canOpenReplay(match) && (
-          <a href={getReplayHref(match.matchId)}>
+          <a
+            href={
+              getReplayHref(match.matchId) +
+              (localPractice ? "?view=player" : "")
+            }
+          >
             {current ? "Open replay" : "Replay"}
           </a>
         )}
@@ -1380,7 +1398,12 @@ export function WorkshopClient({
                       ? "Play Vanguard Pressure on Smoke against trained Reckless."
                       : "Save & run plays the code in your editor against the selected opponent."}{" "}
                   <span className={styles.settingLine}>
-                    {settingsLabel({ orderContract, visibility })} · Unranked
+                    {settingsLabel({
+                      orderContract,
+                      visibility,
+                      coordinateMode,
+                    })}{" "}
+                    · Unranked
                   </span>
                 </p>
               )}
@@ -1404,6 +1427,7 @@ export function WorkshopClient({
           </div>
           <div className={styles.links}>
             <StartingSide
+              standard={selectedPresetId === "standard-v1"}
               side={startingSide}
               initiative={initialInitiative}
               onInitiative={setInitialInitiative}
@@ -1418,6 +1442,7 @@ export function WorkshopClient({
                     const item = draft.saved!
                     setReference("")
                     onSourceChange(item.source)
+                    setCoordinateMode(item.coordinateMode ?? "global-v1")
                     setVisibility(item.visibility ?? "clear-v1")
                     setOrderContract(item.orderContract ?? "json-v1")
                     setSourceFormat(item.sourceFormat)
@@ -1439,7 +1464,7 @@ export function WorkshopClient({
               </>
             )}
             {!quick && recentMatch && canOpenReplay(recentMatch) && (
-              <a href={getReplayHref(recentMatch.matchId)}>
+              <a href={getReplayHref(recentMatch.matchId) + "?view=player"}>
                 {reviewIndex
                   ? "Watch selected Match →"
                   : "Watch latest Match →"}
@@ -1727,8 +1752,7 @@ export function WorkshopClient({
                 </button>
                 <span>
                   {launchNotice ||
-                    "You start at the " +
-                      startingSide +
+                    (startingSide === "top" ? "Position B" : "Position A") +
                       " and act " +
                       initialInitiative +
                       "."}
@@ -1744,6 +1768,29 @@ export function WorkshopClient({
                 >
                   <h3>Strategy setup</h3>
                   <p className="workshop-muted">
+                    {coordinateMode === "relative-v1"
+                      ? "Player coordinates · You start at the bottom facing UP in either position. RIGHT increases x. UP decreases y."
+                      : "Global coordinates · Position A faces UP and Position B faces DOWN. Remove any side-based inversions before playing a player-relative copy."}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!editorReady || quick || submitting || checking}
+                    onClick={() =>
+                      portDraft({
+                        orderContract,
+                        visibility,
+                        coordinateMode:
+                          coordinateMode === "global-v1"
+                            ? "relative-v1"
+                            : "global-v1",
+                      })
+                    }
+                  >
+                    Port a copy to{" "}
+                    {coordinateMode === "relative-v1" ? "global" : "player"}{" "}
+                    coordinates
+                  </button>
+                  <p className="workshop-muted">
                     Changing language or order format replaces your code. To
                     port a copy, use Keep code below.
                   </p>
@@ -1758,7 +1805,11 @@ export function WorkshopClient({
                           (item) => item.sourceFormat === event.target.value,
                         )
                         if (starter)
-                          applyTemplate(starter, { orderContract, visibility })
+                          applyTemplate(starter, {
+                            orderContract,
+                            visibility,
+                            coordinateMode,
+                          })
                       }}
                     >
                       {WORKSHOP_EDITOR_SOURCE_FORMATS.map((format) => (
@@ -1780,6 +1831,7 @@ export function WorkshopClient({
                         )
                         if (example)
                           applyTemplate(example, {
+                            coordinateMode,
                             orderContract:
                               e.target.value === "structured-v1"
                                 ? "structured-v1"
@@ -1801,7 +1853,11 @@ export function WorkshopClient({
                       onChange={(e) => {
                         const next = e.target.value
                         if (!isLocalVisibility(next)) return
-                        portDraft({ orderContract, visibility: next })
+                        portDraft({
+                          orderContract,
+                          coordinateMode,
+                          visibility: next,
+                        })
                       }}
                     >
                       {Object.entries(visibilityLabels).map(([id, label]) => (
@@ -1875,7 +1931,7 @@ export function WorkshopClient({
                                 structuredSource: peekSource,
                                 label: "Peek · TypeScript",
                               },
-                              { orderContract, visibility },
+                              { orderContract, visibility, coordinateMode },
                             )
                         }}
                       >
@@ -1926,6 +1982,7 @@ export function WorkshopClient({
                     disabled={!editorReady || quick || submitting || checking}
                     onClick={() => {
                       portDraft({
+                        coordinateMode,
                         orderContract: structured ? "json-v1" : "structured-v1",
                         visibility,
                       })
@@ -1980,7 +2037,7 @@ export function WorkshopClient({
                           onClick={() =>
                             applyTemplate(
                               t,
-                              { orderContract, visibility },
+                              { orderContract, visibility, coordinateMode },
                               true,
                             )
                           }
@@ -2097,7 +2154,7 @@ export function WorkshopClient({
                     const template = initialData.templates.find(
                       (t) => t.sourceFormat === sourceFormat,
                     )
-                    if (template) applyTemplate(template, classic)
+                    if (template) applyTemplate(template, freshJSON)
                   }}
                 >
                   Load JSON / Clear starter
@@ -2811,6 +2868,7 @@ export function WorkshopClient({
             </label>
             {localPractice && (
               <StartingSide
+                standard={selectedPresetId === "standard-v1"}
                 side={startingSide}
                 initiative={initialInitiative}
                 onInitiative={setInitialInitiative}
@@ -2927,7 +2985,10 @@ export function WorkshopClient({
                               <>
                                 <a
                                   className="workshop-replay-link"
-                                  href={getReplayHref(match.matchId)}
+                                  href={
+                                    getReplayHref(match.matchId) +
+                                    (localPractice ? "?view=player" : "")
+                                  }
                                 >
                                   {replay.label}
                                 </a>

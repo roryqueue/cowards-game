@@ -16,7 +16,7 @@ const labels = {
 function replay(id: string, sequence: number, label = "") {
   return (
     <a
-      href={getReplayHref(id) + "?sequence=" + sequence}
+      href={getReplayHref(id) + "?view=program&sequence=" + sequence}
       target="_blank"
       rel="noreferrer"
     >

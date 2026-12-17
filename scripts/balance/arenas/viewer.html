@@ -202,6 +202,11 @@
     </header>
     <div class="row">
       <select id="match" aria-label="Pairing and starting condition"></select>
+      <select id="perspective" aria-label="Perspective">
+        <option value="spectator">Spectator</option>
+        <option value="bottom">Blue</option>
+        <option value="top">Orange</option>
+      </select>
       <select id="clips" aria-label="Report examples">
         <option value="">Watch examples</option>
       </select>
@@ -296,6 +301,28 @@
       el("match").hidden = !groups.length
       let setup, game, frames, index, timer
       board.addEventListener("contextrestored", () => show(index))
+      const camera = el("perspective")
+      const flip = () => camera.value === "top"
+      const coord = (v) => (flip() ? 11 - v : v)
+      const facing = (d) => (flip() ? (d + 2) % 4 : d)
+      const caption = (s) =>
+        flip()
+          ? s
+              .replace(
+                /\b(up|down|left|right)\b/g,
+                (d) =>
+                  ({ up: "down", down: "up", left: "right", right: "left" })[d],
+              )
+              .replace(
+                /\((\d+),(\d+)\)/g,
+                (_, x, y) => "(" + coord(x) + "," + coord(y) + ")",
+              )
+          : s
+      camera.onchange = () => {
+        for (const opt of el("moments").options)
+          if (opt.value !== "") opt.textContent = caption(opt.dataset.canonical)
+        show(index)
+      }
       function load(i, sequence = 0) {
         pause()
         setup = openings[i]
@@ -351,6 +378,13 @@
         if (study === "flanks")
           document.querySelector('label[for="moments"]').textContent =
             "Lane changes (" + lanes.children.length + "), Pushes and losses"
+        camera.options[1].text = game?.bottom ?? "Blue"
+        camera.options[2].text = game?.top ?? "Orange"
+        for (const opt of el("moments").options)
+          if (opt.value !== "") {
+            opt.dataset.canonical = opt.textContent
+            opt.textContent = caption(opt.textContent)
+          }
         seek(sequence)
       }
       function seek(n) {
@@ -377,7 +411,7 @@
             ? "Open midline columns · " + width
             : "Midline sealed"
         }
-        el("event").textContent = text
+        el("event").textContent = caption(text)
         el("range").value = index
         el("jump").value = n
         el("prev").disabled = !index
@@ -412,8 +446,8 @@
         )
         for (const p of setup.terrain)
           if (inside(p.x, p.y)) {
-            const x = p.x * 72,
-              y = p.y * 72
+            const x = coord(p.x) * 72,
+              y = coord(p.y) * 72
             rect(x + 7, y + 7, 58, 60, "#16142b")
             rect(x + 10, y + 10, 52, 52, "#77758c")
             rect(x + 10, y + 10, 52, 38, "#d7d1be")
@@ -425,21 +459,21 @@
           if (v < 0) return
           const d = v % 5,
             sq = Math.floor(v / 5),
-            x = (sq % 12) * 72,
-            y = Math.floor(sq / 12) * 72
+            x = coord(sq % 12) * 72,
+            y = coord(Math.floor(sq / 12)) * 72
           const side = j < 8 ? "Blue" : "Orange",
             art = game?.art[j < 8 ? 0 : 1] ?? (j < 8 ? "rook" : "fox")
           if (j === focus) {
             ctx.strokeStyle = "#ffda77"
             ctx.strokeRect(x + 3, y + 3, 66, 66)
           }
-          const pose = d === 4 ? game.stonePoses[j] : d
+          const pose = d === 4 ? 4 + facing(game.stonePoses[j] - 4) : facing(d)
           for (const p of sprites[side + art][pose])
             rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
           if (d < 4) {
             ctx.save()
             ctx.translate(x + 36, y + 36)
-            ctx.rotate((d * Math.PI) / 2)
+            ctx.rotate((facing(d) * Math.PI) / 2)
             ctx.beginPath()
             ctx.moveTo(0, -33)
             ctx.lineTo(11, -22)
@@ -590,7 +624,8 @@
         e.target.value = ""
       }
       function jump(target) {
-        const [key, sequence] = target.split("@")
+        const [key, sequence, view] = target.split("@")
+        if (["spectator", "top", "bottom"].includes(view)) camera.value = view
         const g = games.find((g) => g.key === key) ?? games[0]
         if (g) el("match").value = g.key.split("-").slice(0, 3).join("-")
         load(

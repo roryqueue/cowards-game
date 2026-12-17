@@ -1,3 +1,4 @@
+import { replayView } from "../matches/perspective.js"
 import type {
   ReplayFilters,
   ReplayHit,
@@ -31,7 +32,8 @@ function resolution(
 }
 
 export function queryReplay(data: ReplayReadyDto, filters: ReplayFilters) {
-  const { projection, metadata } = data
+  const perspective = filters.perspective ?? "spectator"
+  const { projection, metadata } = replayView(data, perspective)
   if (
     data.mode !== "public" ||
     projection.viewer.access !== "public" ||
@@ -73,6 +75,13 @@ export function queryReplay(data: ReplayReadyDto, filters: ReplayFilters) {
         c.activationIndex === undefined ? undefined : c.activationIndex + 1,
       cycle: c.cycleIndex === undefined ? undefined : c.cycleIndex + 1,
       ...resolution(type, p.reason),
+      direction:
+        p.direction === "UP" ||
+        p.direction === "DOWN" ||
+        p.direction === "LEFT" ||
+        p.direction === "RIGHT"
+          ? p.direction
+          : undefined,
       reason: typeof p.reason === "string" ? p.reason : undefined,
     }
     if (
@@ -86,6 +95,7 @@ export function queryReplay(data: ReplayReadyDto, filters: ReplayFilters) {
           "cycle",
           "eventType",
           "action",
+          "direction",
         ] as const
       ).some((k) => filters[k] !== undefined && filters[k] !== hit[k])
     )
@@ -100,6 +110,7 @@ export function queryReplay(data: ReplayReadyDto, filters: ReplayFilters) {
   }
   return {
     matchId,
+    perspective,
     total,
     offset,
     nextOffset: offset + limit < total ? offset + limit : null,

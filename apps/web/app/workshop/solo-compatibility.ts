@@ -3,6 +3,7 @@ import {
   PERSONAL_OPPONENT,
   isLocalRevision,
   revisionOrders,
+  revisionCoordinates,
   revisionVisibility,
 } from "@cowards/spec/local-settings"
 import { soloSeat } from "../../lib/solo-seats.js"
@@ -63,6 +64,8 @@ export function previousSolo(run: SoloRun, earlier: SoloRun[]) {
       summary.seed !== other.summary.seed ||
       summary.initialInitiative !== other.summary.initialInitiative ||
       other.revisionId === revisionId ||
+      revisionCoordinates(other.revisionId) !==
+        revisionCoordinates(revisionId) ||
       prior.bottomPlayerId !== match.bottomPlayerId ||
       prior.topPlayerId !== match.topPlayerId ||
       opponentCode(

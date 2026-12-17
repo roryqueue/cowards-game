@@ -1,12 +1,15 @@
 import { classic } from "./local-draft.js"
 import {
   isLocalVisibility,
+  isCoordinateMode,
+  type CoordinateMode,
   type LocalVisibility,
   type LocalOrderContract,
 } from "@cowards/spec/local-settings"
 import { useEffect, useState } from "react"
 
 type Draft = {
+  coordinateMode?: CoordinateMode | undefined
   visibility?: LocalVisibility | undefined
   orderContract?: LocalOrderContract | undefined
   source: string
@@ -48,6 +51,8 @@ export async function openDraft(secret: string, value: string): Promise<Draft> {
   )
   const draft = JSON.parse(new TextDecoder().decode(decrypted))
   if (
+    (draft?.coordinateMode !== undefined &&
+      !isCoordinateMode(draft.coordinateMode)) ||
     (draft?.visibility !== undefined && !isLocalVisibility(draft.visibility)) ||
     (draft?.orderContract !== undefined &&
       !["json-v1", "structured-v1"].includes(draft.orderContract)) ||
@@ -65,7 +70,15 @@ export function usePrivateDraft(
   key: string | undefined,
   handle: string | null | undefined,
   dirty: boolean,
-  { source, sourceFormat, label, notes, orderContract, visibility }: Draft,
+  {
+    source,
+    sourceFormat,
+    label,
+    notes,
+    coordinateMode,
+    orderContract,
+    visibility,
+  }: Draft,
 ) {
   const slot = "cg:draft:" + handle
   const [saved, setSaved] = useState<Draft | null>(null)
@@ -105,6 +118,7 @@ export function usePrivateDraft(
       sourceFormat,
       label,
       notes,
+      coordinateMode,
       orderContract,
       visibility,
     }
@@ -128,6 +142,7 @@ export function usePrivateDraft(
     sourceFormat,
     label,
     notes,
+    coordinateMode,
     orderContract,
     visibility,
     key,

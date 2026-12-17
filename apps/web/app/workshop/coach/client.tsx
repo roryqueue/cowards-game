@@ -300,6 +300,7 @@ export function Coach({
           </select>
         </label>
         <StartingSide
+          standard={arena === "Standard Cross"}
           side={startingSide}
           initiative={initialInitiative}
           onInitiative={setInitialInitiative}
@@ -310,7 +311,7 @@ export function Coach({
         </button>
       </div>
       <p>
-        {soloColor(startingSide)} starts at the {startingSide} and acts{" "}
+        You play {startingSide === "top" ? "Position B" : "Position A"} and act{" "}
         {initialInitiative}. Watch for a decision you’d change.
       </p>
     </>

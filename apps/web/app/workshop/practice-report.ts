@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as equal } from "node:util"
 import {
   PracticeReport,
+  revisionCoordinates,
   revisionOrders,
   revisionVisibility,
   StructuredObjectiveV1Schema,
@@ -40,6 +41,13 @@ function summarize(stored: Stored, author: string) {
   const top = metadata.topPlayerId === author
   const revisionId = ids[top ? 1 : 0]!
   const summary: Summary = {
+    coordinateMode: revisionCoordinates(revisionId),
+    perspective:
+      revisionCoordinates(revisionId) === "global-v1"
+        ? "spectator"
+        : top
+          ? "top"
+          : "bottom",
     matchId: metadata.matchId,
     startingSide: top ? "top" : "bottom",
     arena: metadata.arenaVariantId,
@@ -246,6 +254,7 @@ function compare(a: Analysis, b: Analysis): Comparison {
     x.startingSide !== y.startingSide ||
     x.arena !== y.arena ||
     x.seed !== y.seed ||
+    revisionCoordinates(x.revisionId) !== revisionCoordinates(y.revisionId) ||
     revisionOrders(x.revisionId) !== revisionOrders(y.revisionId) ||
     revisionVisibility(x.revisionId) !== revisionVisibility(y.revisionId)
   )

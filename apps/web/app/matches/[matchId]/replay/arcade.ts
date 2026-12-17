@@ -203,7 +203,15 @@ export function drawArcade(
   const cols = a.maxX - a.minX + 1,
     rows = a.maxY - a.minY + 1
   const floor = assets.get(
-    [env, b.minX, b.minY, b.maxX, b.maxY].join("/"),
+    // The same bounds can show a different arrangement when the camera turns.
+    [
+      env,
+      b.minX,
+      b.minY,
+      b.maxX,
+      b.maxY,
+      ...model.terrain.map(({ position: p }) => p.x + "," + p.y),
+    ].join("/"),
     cols * tile,
     rows * tile,
     (r) => landscape(r, model, env),

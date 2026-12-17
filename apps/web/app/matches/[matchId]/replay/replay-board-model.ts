@@ -714,5 +714,5 @@ export function describeReplayMoment(
       if (payload.reason === "TURN_TO_STONE")
         return "The Strategy chose to turn this Soldier to STONE."
   }
-  return "Blue starts at the bottom and Orange at the top. A diamond marks STONE."
+  return "Both teams start facing the center. A diamond marks STONE."
 }

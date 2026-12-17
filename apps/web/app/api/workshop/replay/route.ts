@@ -1,4 +1,4 @@
-import { ReplayQuery } from "@cowards/spec"
+import { ReplayQuery, replayPerspective } from "@cowards/spec"
 import { queryReplay } from "../../../workshop/replay-query.js"
 import {
   isPracticeMatch,
@@ -42,7 +42,11 @@ export async function GET(request: Request) {
       return Response.json(queryReplay(data, filters.data), {
         headers: { "cache-control": "no-store" },
       })
-    const result = replayWindow(data, Number(sequence))
+    const view = replayPerspective.safeParse(
+      params.get("perspective") ?? "spectator",
+    )
+    if (!view.success) return missing()
+    const result = replayWindow(data, Number(sequence), view.data)
     if (!result) return missing()
     const choices = await readMatchSprites(id).catch(() => null)
     const sprites = choices
