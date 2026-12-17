@@ -25,6 +25,7 @@ import {
   replayWindow,
   scouting,
 } from "../../apps/web/app/workshop/replay-window.ts"
+import { inspectActivation } from "../../apps/web/app/workshop/activation-inspection.ts"
 import { scout } from "../../apps/mcp/league.mjs"
 import { pool } from "./pool.mjs"
 
@@ -134,4 +135,18 @@ export function soloWindow(dir, matchId, sequence) {
     JSON.parse(gunzipSync(readFileSync(path(dir, matchId)))),
     sequence,
   )
+}
+
+// Only the seat's stored slot determines the file, role and player identity.
+// Training presets use duel A. Personal Matches use the Workshop author.
+export function soloInspection(dir, slot, args) {
+  const id = slot.matchId
+  const stored = parsePracticeChronicle(
+    id,
+    JSON.parse(gunzipSync(readFileSync(path(dir, id)))),
+  )
+  const author = Object.hasOwn(pool, slot.opponent)
+    ? "player:duel:a"
+    : "player:workshop-local"
+  return inspectActivation(stored, author, args)
 }

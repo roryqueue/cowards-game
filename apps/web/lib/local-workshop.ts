@@ -147,7 +147,10 @@ export const readPracticeTestSummary = async (
   matchSetId: MatchSetId,
   env: Environment = process.env,
   fetchImpl: typeof fetch = fetch,
-): Promise<WorkshopTestSummaryServiceDto | null> => {
+): Promise<
+  | (WorkshopTestSummaryServiceDto & { summary: SoloSummary | PracticeSeries })
+  | null
+> => {
   if (
     !localWorkshopEnabled(env) ||
     (!practiceSet.test(matchSetId) && !isPracticeSeriesId(matchSetId))

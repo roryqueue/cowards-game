@@ -616,3 +616,36 @@
     column-gap: 26px;
   }
 }
+
+.trace {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  grid-template-columns: minmax(0, 1fr);
+}
+.traceButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  padding-block: 6px;
+}
+.traceButtons label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.traceButtons a {
+  padding: 8px;
+}
+.trace pre {
+  max-height: 150px;
+  overflow: auto;
+  background: white;
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

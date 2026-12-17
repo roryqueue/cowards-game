@@ -233,3 +233,7 @@ export const room = z.object({
     )
     .nullable(),
 })
+
+export { PracticeInspectionRequest, PracticeInspection } from "@cowards/spec"
+export const inspectionHelp =
+  "Private inspection of your completed practice only. Omit selectors for your first Activation and an index of your slots. Narrow by phase, round, activation (Round slot across both teams), soldier ID or cycle. Numbers are one-based. Use cycle sequence with public replay. Raw values require includeMemory or includeObjective. Keep private data out of summaries."

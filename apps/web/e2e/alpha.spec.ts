@@ -1690,3 +1690,175 @@ test("compact local navigation and Workshop shortcuts keep destinations reachabl
   await nav.getByRole("link", { name: "Home" }).click()
   await expect(page).toHaveURL(/\/$/)
 })
+
+test("the private Activation separates explicit and filled orders in an Orange mirror", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(260000)
+  await register(page)
+  await page.goto("/workshop")
+  await page.getByLabel("Strategy source", { exact: true })
+    .fill(`export default {
+    selectActivations(input) {
+      const active = input.mySoldiers.filter(s => s.status === "ACTIVE")
+      const soldierId = active[active.length - 1].id
+      return { activationOrders: [input.roundNumber === 1 ?
+        { soldierId, objective: {targetX:5, targetY:5, signal:0} } : { soldierId }],
+        strategyMemory: "selection-private-" + input.startingSide }
+    },
+    soldierBrain(input) {
+      return { action: input.cycleIndex === 0 ? {type:"TURN",direction:"UP"} : {type:"TURN_TO_STONE"},
+        soldierMemory: input.cycleIndex === 0 ? "call-private-" + input.startingSide : false }
+    }
+  }`)
+  const revision = await submit(page, "typescript", true)
+  const panel = page.locator(".workshop-test-panel")
+  await panel
+    .getByRole("combobox", { name: "Opponent", exact: true })
+    .selectOption(revision.id)
+  await panel.getByLabel("Starting side").selectOption("top")
+  await panel.getByLabel("Initial initiative").selectOption("second")
+  await practice(page, false)
+  const matchId = decodeURIComponent(
+    new URL(page.url()).pathname.split("/")[2]!,
+  )
+  const privateFields =
+    /selection-private-|call-private-|objectivePayload|acceptedOrderCount|strategyMemory|soldierMemory/
+  expect(await page.content()).not.toMatch(privateFields)
+  for (const url of ["inspect", "replay", "coach"]) {
+    const response = await page.request.get(
+      "/api/workshop/" + url + "?match=" + encodeURIComponent(matchId),
+    )
+    expect(response.ok()).toBe(true)
+    expect(await response.text()).not.toMatch(privateFields)
+  }
+  const endpoint = "/api/workshop/inspect"
+  const data = { matchId, includeMemory: true, includeObjective: true }
+  const other = await browser.newPage()
+  try {
+    for (const signedIn of [false, true]) {
+      if (signedIn) await register(other)
+      const denied = await other.request.post(endpoint, { data })
+      expect(denied.status()).toBe(404)
+      expect(await denied.text()).not.toMatch(privateFields)
+    }
+  } finally {
+    await other.close()
+  }
+  for (const extra of [
+    { matchId: matchId + "1" },
+    { soldier: "bottom-soldier-8" },
+    { ownerPlayerId: "player:opponent:personal" },
+    { phase: 1, round: 1, activation: 1 },
+  ]) {
+    expect(
+      (
+        await page.request.post(endpoint, { data: { ...data, ...extra } })
+      ).status(),
+    ).toBe(404)
+  }
+  const response = await page.request.post(endpoint, { data })
+  expect(response.headers()["cache-control"]).toContain("no-store")
+  const trace = await response.json()
+  expect(JSON.stringify(trace)).not.toContain("private-bottom")
+  expect(trace.selection.strategyMemory).toEqual({
+    before: null,
+    after: "selection-private-top",
+  })
+  expect(trace.cycles[1].observation.soldierMemory).toEqual({
+    before: "call-private-top",
+    after: false,
+  })
+  await page.goto("/workshop")
+  await page.getByRole("button", { name: "Inspect my decisions" }).click()
+  await page.getByRole("button", { name: "Inspect Activation" }).click()
+  const view = page.getByRole("region", { name: "Private Activation" })
+  await expect(view).toContainText("Orange 8")
+  await expect(view).not.toContainText("private-top")
+  await view.getByRole("button", { name: "Show objective" }).click()
+  await expect(view).toContainText('"signal":0')
+  await view.getByRole("button", { name: "Show memory" }).click()
+  await expect(view).toContainText("selection-private-top")
+  await view.getByRole("button", { name: "Next Cycle" }).click()
+  await expect(view).toContainText("After false")
+  await view
+    .getByRole("combobox", { name: "Round", exact: true })
+    .selectOption("2")
+  await expect(view).toContainText("Commander selectedOrange 7")
+  await expect(view).toContainText("Automatic fillsOrange 1")
+  await expect(view).toContainText("Objective · absent")
+  await expect(view).not.toContainText("private-top")
+  await view.getByRole("button", { name: "Next Activation" }).click()
+  await expect(view.getByRole("heading")).toContainText("Orange 1")
+  await expect(view).toContainText("Objective · absent")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(
+    view.getByLabel("Recorded perception").locator("span"),
+  ).toHaveCount(25)
+  expect(
+    await page.evaluate(() => window.document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390)
+  const link = view.getByRole("link", { name: /Replay Cycle/ })
+  const href = await link.getAttribute("href")
+  await link.click()
+  await expect(page).toHaveURL(new URL(href!, page.url()).href)
+  await expect(page.getByLabel("Replay board canvas")).toBeVisible()
+  expect(await page.content()).not.toMatch(privateFields)
+})
+
+test("private Activation separates the account from the fixed series opponent", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(360000)
+  await register(page)
+  await page.goto("/workshop?starter=classic")
+  await page.getByLabel("Strategy source", { exact: true })
+    .fill(`export default {
+    selectActivations(input){
+      const first = input.mySoldiers.find(s => s.status === "ACTIVE")
+      return {activationOrders: [{soldierId:first.id,objective:{marker:"series-private-"+input.startingSide}}],strategyMemory:0}
+    },
+    soldierBrain(){ return {action:{type:"TURN_TO_STONE"},soldierMemory:""} }
+  }`)
+  await submit(page, "typescript", true)
+  const panel = page.getByRole("region", { name: "Practice series" })
+  await panel
+    .getByRole("combobox", { name: "Practice format" })
+    .selectOption("backstab-hunter")
+  const launched = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await panel.getByRole("button", { name: "Run 4 Matches" }).click()
+  const { matchIds } = await (await launched).json()
+  await expect(panel.getByText("4 / 4 finished", { exact: true })).toBeVisible({
+    timeout: 260000,
+  })
+  const inspect = panel.getByRole("button", { name: "Inspect Activation" })
+  await expect(inspect).toHaveCount(4)
+  await inspect.last().click()
+  const view = panel.getByRole("region", { name: "Private Activation" })
+  await expect(view).toContainText("Orange 1", { timeout: 30000 })
+  await view.getByRole("button", { name: "Show objective" }).click()
+  await expect(view).toContainText("series-private-top", { timeout: 30000 })
+  await view.getByRole("button", { name: "Show memory" }).click()
+  await expect(view).toContainText('After ""', { timeout: 30000 })
+  await expect(view).toContainText("After 0")
+  const data = {
+    matchId: matchIds[3],
+    includeMemory: true,
+    includeObjective: true,
+  }
+  const other = await browser.newPage()
+  try {
+    await register(other)
+    const denied = await other.request.post("/api/workshop/inspect", { data })
+    expect(denied.status()).toBe(404)
+    expect(await denied.text()).not.toContain("series-private-")
+  } finally {
+    await other.close()
+  }
+})

@@ -11,6 +11,7 @@ result '{"slot":1}'
 standings '{"day":1}' (only previously released days)
 scout '{"day":1,"team":"SEAT","offset":0}' (optional team, rival, offset, 8 per page)
 replay '{"matchId":"...","sequence":0}'
+inspect_activation '{"matchId":"...","phase":1,"round":2,"cycle":1}' (only your completed practice this turn. Omit selectors for the slot index. Optional activation and soldier choose a slot. Numbers start at one. Optional includeMemory and includeObjective default to false. Keep raw values private.)
 finish
 
 You may use up to 600 seconds from start and 4 private practices. Submit a valid entry early enough to allow for compilation. Make your own tactical decisions. Lock with finish when ready and reply only with locked status, any assistance or issues, and usage if available. Do not include source, notebook or credentials in chat.

@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v3.0.4](practice-tools.md#session-2) adds an owner-only Activation inspector to local solo and league practice.
+
 [v3.0.3](practice-tools.md#session-1) adds independent side and initiative choices, personal opponents and mirrors to solo practice.
 
 [v3.0.2](../CowardsGameSpec_CycleInterleaved_v1.4.md#match-memory) gives both callbacks a fixed `startingSide` and starts each Match with independent null memory for each player and Soldier.

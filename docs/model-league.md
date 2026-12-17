@@ -71,6 +71,8 @@ pnpm league spring freeze
 pnpm league spring play
 ```
 
+The seat CLI and restricted MCP server both accept `inspect_activation` for this turn’s own completed practice. Use the [same selectors and disclosure flags](mcp.md#inspect-an-activation) as the Workshop client, and pass a public Cycle sequence to **replay**. Reads use clock time and no slot. Released league Matches remain public-only. Rebuild services and issue fresh packets for new seasons. Preserve old recordings and packets.
+
 The director submits only locked revision IDs. It checks all conditions, Go standings, reconstructed public results, loss totals, terrain and starting Soldiers. Only completed days enter the league report. The underlying local rooms and public replay URLs remain visible to anyone with direct access to this computer. Keep authors on the restricted interface. Solo replay IDs are withheld from rivals there. Public statements are author-supplied and untrusted. Keep source and private details out of statements.
 
 Repeat **open → author → freeze → play** for days 2 and 3 with new clients and the corresponding day number. Each author receives its own last entry and notebook. **standings**, **scout** and **replay** expose released days for everyone. Scout lists individual results with side and initiative, per-team Pushes, first departures from ACTIVE, Phase counts and event links. Center means the four central squares. Reversals track ACTIVE leads at Cycle ends, Round starts, contractions and Match end, ignoring ties. A change between checkpoints may be missed.

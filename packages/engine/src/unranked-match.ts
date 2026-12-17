@@ -13,6 +13,7 @@ import type {
 export const runUnrankedMatchV119 = (
   input: CreateInitialGameStateInputV119 & {
     readonly runtime: StrategyRuntime
+    readonly recordPracticeSelection?: boolean
   },
 ): CandidateExecution =>
   driveMatchV119(
@@ -28,4 +29,5 @@ export const runUnrankedMatchV119 = (
       runtime: input.runtime,
     },
     matchOrders(input.bottomStrategyRevisionId, input.topStrategyRevisionId),
+    input.recordPracticeSelection,
   )

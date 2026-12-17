@@ -445,6 +445,18 @@ const resolveSelection = (
     })
   }
 
+  // The player's slots preserve the accepted prefix in order. A count
+  // distinguishes explicit orders without objectives from automatic fills,
+  // even when the Soldier never reaches its first observation.
+  if (machine.recordPracticeSelection) {
+    events = events.map((entry) => ({
+      ...entry,
+      privatePayload: {
+        ...(entry.privatePayload as Record<string, JsonValue>),
+        acceptedOrderCount: orders.length,
+      },
+    }))
+  }
   const consumed = appendKernelRequestIdHistory(
     machine.consumedRequestIds,
     input.requestId,

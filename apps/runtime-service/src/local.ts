@@ -433,6 +433,7 @@ function runPractice(request: VerifiedPractice) {
       return timePractice("match", () =>
         runUnrankedMatchV119({
           ...request.match,
+          recordPracticeSelection: true,
           initialInitiativePlayerId: request.match.initialInitiativePlayerId!,
           runtime: {
             selectActivations: (input) =>

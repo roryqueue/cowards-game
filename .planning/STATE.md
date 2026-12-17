@@ -1,14 +1,20 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.3
-milestone_name: Practice conditions and self-play
+milestone: v3.0.4
+milestone_name: Private Activation inspector
 status: implemented
 last_updated: "2026-12-16"
 ---
 
 # Project state
 
-**[v3.0.3 · Practice conditions and self-play](practice-tools.md#session-1) · December 16, 2026.** Workshop, Coach, MCP and league seats can choose side and initial initiative independently, play an earlier compatible revision or mirror the current one. Defaults remain bottom and first. Use the frozen seats, revision IDs and seed for owner views and comparisons. League practice still costs one of four slots. Rebuild local services and issue fresh packets. Next is [Session 2 · Private Activation inspector](practice-tools.md#session-2).
+**[v3.0.4 · Private Activation inspector](practice-tools.md#session-2) · December 16, 2026.** Open [Inspect Activation](../docs/local-alpha.md#inspect-an-activation) from owner review or a completed series position. [MCP and league seats](../docs/mcp.md#inspect-an-activation) use `inspect_activation`. Raw objectives and memory require separate opt-ins. Rebuild the local services and generate fresh packets. Only new practice recordings store the accepted order count privately. Preserve older Chronicles. Missing selection and initial memory evidence stays unavailable. Next is [Session 3 · Diagnostics and replay queries](practice-tools.md#session-3).
+
+In the top, second-initiative mirror, Orange 8 received signal zero. In Round 2 Orange 7 was explicitly ordered without an objective and Orange 1 filled automatically. Both lacked objectives. The [trace fixtures](../scripts/league/inspection.test.mjs) check both sides, interleaving, memory replacement and retention, violations, a slot without a call and an older-format recording with identical public projection. Public replay, Coach, wrong accounts, rival Soldiers, another seat and altered IDs did not disclose the private markers.
+
+`pnpm check:product` passed with 19 existing report-only imports. Also passed `pnpm league:test`, focused Vitest including Docker and all 16 openings, `go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .` on temporary Postgres, two stdio clients using `apps/mcp/journey.mjs --practice-only`, and disposable server-backed and training seat mirrors with matching training CLI and restricted MCP results. Three Playwright journeys passed in Chromium, covering both opening boards, desktop and 390px inspection, and owner and wrong-account checks for a four-Match JSON / Clear series. Optional Redis was skipped. No tournament, independent playtest, physical phone, push or release.
+
+**[v3.0.3 · Practice conditions and self-play](practice-tools.md#session-1) · December 16, 2026.** Workshop, Coach, MCP and league seats can choose side and initial initiative independently, play an earlier compatible revision or mirror the current one. Defaults remain bottom and first. Use the frozen seats, revision IDs and seed for owner views and comparisons. League practice still costs one of four slots. Rebuild local services and issue fresh packets.
 
 Verification passed with `pnpm check:product`, `pnpm league:test`, focused Vitest (web, MCP, replay and Docker runtime), `go test -tags localworkshop -run '^Test(LocalWorkshop|TrialEvidence)' .` against disposable Postgres and desktop Playwright in `alpha.spec.ts`. Covered all 16 opening cases, a live rematch after resubmission, Coach restore, two MCP accounts and an isolated training seat with simulated submission transport. Replay passed separately after a timeout under load. Optional Redis was skipped. No tournament or independent playtest.
 

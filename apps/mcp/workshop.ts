@@ -1,5 +1,9 @@
 import { z } from "zod"
-import { StrategyRevisionValidationReportSchema } from "@cowards/spec"
+import {
+  PracticeInspection,
+  type InspectionRequest,
+  StrategyRevisionValidationReportSchema,
+} from "@cowards/spec"
 
 export class Problem extends Error {
   constructor(
@@ -14,7 +18,7 @@ const messages: Record<number, string> = {
   400: "Check the request, ownership and settings. Only JSON / Clear supports fixed series.",
   401: "Session unavailable. Check the configured account and sign in again.",
   403: "The local friends server denied this request.",
-  404: "Unavailable here. Check the ID, ownership, recent history and v3.0.3 server build.",
+  404: "Unavailable here. Check the ID, ownership, recent history and v3.0.4 server build.",
   409: "Already taken or incompatible. Check the room, revision or account before retrying.",
   413: "Request too large. Strategy source is limited to 64 KiB.",
   429: "Local limit reached. Check pending Matches and wait before retrying.",
@@ -143,4 +147,27 @@ export class Workshop {
       return schema.parse(await response.text())
     return schema.parse(await response.json())
   }
+}
+
+// Keep a mismatched response or an unsolicited disclosure out of tool output.
+export async function readActivation(api: Workshop, query: InspectionRequest) {
+  const trace = await api.requestData(
+    "workshop/inspect",
+    PracticeInspection,
+    query,
+  )
+  if (
+    trace.matchId !== query.matchId ||
+    (["phase", "round", "activation", "soldier"] as const).some(
+      (key) => query[key] !== undefined && query[key] !== trace.selected[key],
+    ) ||
+    (query.cycle !== undefined &&
+      (trace.cycles.length !== 1 || trace.cycles[0]?.cycle !== query.cycle)) ||
+    (!query.includeObjective && trace.objectivePayload !== undefined) ||
+    (!query.includeMemory &&
+      (trace.selection.strategyMemory ||
+        trace.cycles.some((c) => c.observation?.soldierMemory)))
+  )
+    throw new Problem("Unexpected inspection response.")
+  return trace
 }

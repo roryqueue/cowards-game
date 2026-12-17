@@ -1,7 +1,6 @@
 import { revisionLabel, settingsForRevision } from "./local-draft.js"
 import { useEffect, useRef, useState } from "react"
 import {
-  boardCell,
   firstDifference,
   samePosition,
   type SoloReview,
@@ -11,6 +10,7 @@ import {
   getAccountRevisionSourceHref,
 } from "./workshop-client-state.js"
 import styles from "./practice.module.css"
+import { ActivationPanel, Sight } from "./activation-panel.js"
 import { Diff } from "./source-tools.js"
 
 async function inspect(id: string): Promise<SoloReview> {
@@ -26,77 +26,6 @@ async function source(id: string) {
   if (!r.ok) throw Error()
   return r.text()
 }
-type Choice = SoloReview["actions"][number]
-function Sight({ move, team }: { move: Choice; team: SoloReview["team"] }) {
-  const { cells, board, position } = move
-  if (!cells || !board) return <p>Observation unavailable for this Action.</p>
-
-  const glyphs: Record<string, string> = {
-    UNKNOWN: "?",
-    EMPTY: "·",
-    WALL: "×",
-    TERRAIN_STONE: "#",
-    FRIENDLY_STONE: "◆",
-    ENEMY_STONE: "◆",
-    UP: "↑",
-    DOWN: "↓",
-    LEFT: "←",
-    RIGHT: "→",
-  }
-  return (
-    <>
-      <p>
-        Before this Action ·{" "}
-        {cells.some((c) => c.contents === "UNKNOWN")
-          ? "A ? could hide empty ground, a stone or another Soldier. Check the next Cycle to see what came into view."
-          : "All 25 cells were visible."}
-      </p>
-      <div className={styles.sight}>
-        {["Actual board", "Recorded perception"].map((label, i) => (
-          <div key={label}>
-            <strong>{i ? "Soldier saw" : "Actual board"}</strong>
-            <div
-              className={styles.cells}
-              data-team={team}
-              aria-label={label}
-              role="group"
-            >
-              {cells.map((c) => {
-                const x = position.x + c.dx,
-                  y = position.y + c.dy
-                const { contents, facing } = i
-                  ? c
-                  : boardCell(board, move.soldier, x, y)
-                const description = [`(${x}, ${y})`, contents, facing]
-                  .filter(Boolean)
-                  .join(" ")
-                return (
-                  <span
-                    key={c.key}
-                    aria-label={description}
-                    title={description}
-                    style={{ gridRow: c.dy + 3, gridColumn: c.dx + 3 }}
-                    data-unit={contents.split("_")[0]}
-                    data-shadow={c.contents === "UNKNOWN"}
-                  >
-                    {glyphs[contents] ?? glyphs[facing ?? ""] ?? "●"}
-                  </span>
-                )
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      <small>
-        Center is your Soldier. {team} is friendly,{" "}
-        {team === "Blue" ? "Orange" : "Blue"} is enemy. ? obscured · empty ×
-        wall # terrain ◆ STONE. Outlines mark the same hidden squares on both
-        grids.
-      </small>
-    </>
-  )
-}
-
 function Position({
   review,
   index,
@@ -167,6 +96,7 @@ export function Inspect({
   disabled: boolean
 }) {
   const [pair, setPair] = useState<SoloReview[]>([])
+  const [trace, setTrace] = useState<SoloReview | null>(null)
   const [index, setIndex] = useState(0)
   const [message, setMessage] = useState("")
   const [diff, setDiff] = useState<string[]>([])
@@ -258,7 +188,7 @@ export function Inspect({
           {message}
         </p>
       )}
-      {pair.length === 2 && (
+      {!trace && pair.length === 2 && (
         <div
           role="group"
           aria-label="Recorded Actions"
@@ -301,97 +231,123 @@ export function Inspect({
         <>
           <a href="#draft-editor">Back to editor</a>
           <h3>Owner review</h3>
-          <p>
-            {pair[0]?.team} starts {pair[0]?.initialInitiative} · Both teams’
-            event totals
-          </p>
-          <p>
-            {pair.length === 2
-              ? pair[0]?.opponentRevision === pair[1]?.opponentRevision
-                ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
-                : "Different local settings. Same arena, side, initiative and opponent code. The same choice number may show different positions."
-              : ""}
-          </p>
-          <p>
-            First Backstab ·{" "}
-            {pair.map((r, i) => (
-              <span key={r.id}>
-                {i > 0 && " → "}
-                {r.firstBackstab ? (
-                  <a
-                    href={
-                      getReplayHref(r.id) +
-                      "?sequence=" +
-                      r.firstBackstab.sequence
-                    }
-                  >
-                    {r.firstBackstab.victim ?? "Soldier"} caught at #
-                    {r.firstBackstab.sequence}
-                  </a>
-                ) : (
-                  "None recorded"
-                )}
-              </span>
-            ))}
-          </p>
-          <label>
-            {pair[0]?.team} choice{" "}
-            <select
-              value={index}
-              onChange={(e) => setIndex(Number(e.target.value))}
-            >
-              {choices.map(({ sequence, hidden }, i) => (
-                <option key={i} value={i}>
-                  {i + 1} · #{sequence}
-                  {hidden ? " · ?" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            disabled={index + 1 >= choices.length}
-            onClick={() => setIndex(index + 1)}
-          >
-            Next choice
-          </button>
-          {firstHidden >= 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                setIndex(nextHidden < 0 ? firstHidden : nextHidden)
-              }
-            >
-              Next obscured view
-            </button>
-          )}
-          <div
-            className={styles.columns}
-            style={
-              pair.length === 1
-                ? { gridTemplateColumns: "minmax(0,1fr)" }
-                : undefined
-            }
-          >
-            {pair.map((r, i) => (
-              <Position
-                key={r.id}
-                review={r}
-                index={index}
-                title={pair.length === 2 && !i ? "Before" : "Selected Match"}
-              />
-            ))}
+          <div className={styles.traceButtons}>
+            {trace && (
+              <button type="button" onClick={() => setTrace(null)}>
+                Back to choices
+              </button>
+            )}
+            {pair.map((r, i) =>
+              trace?.id === r.id ? null : (
+                <button type="button" key={r.id} onClick={() => setTrace(r)}>
+                  Inspect Activation
+                  {pair.length === 2 ? (i ? " · Selected" : " · Earlier") : ""}
+                </button>
+              ),
+            )}
           </div>
-          {pair.length === 2 &&
-            (diff.length === 2 ? (
-              <Diff before={diff[0]!} after={diff[1]!} />
-            ) : (
-              <p>Source diff unavailable.</p>
-            ))}
+          {trace ? (
+            <ActivationPanel
+              key={trace.id}
+              review={trace}
+              choice={trace.actions[index]}
+            />
+          ) : (
+            <>
+              <p>
+                {pair[0]?.team} starts {pair[0]?.initialInitiative} · Both
+                teams’ event totals
+              </p>
+              <p>
+                {pair.length === 2
+                  ? pair[0]?.opponentRevision === pair[1]?.opponentRevision
+                    ? "Matched arena, opponent revision, side and initiative. The same choice number may show different positions."
+                    : "Different local settings. Same arena, side, initiative and opponent code. The same choice number may show different positions."
+                  : ""}
+              </p>
+              <p>
+                First Backstab ·{" "}
+                {pair.map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 && " → "}
+                    {r.firstBackstab ? (
+                      <a
+                        href={
+                          getReplayHref(r.id) +
+                          "?sequence=" +
+                          r.firstBackstab.sequence
+                        }
+                      >
+                        {r.firstBackstab.victim ?? "Soldier"} caught at #
+                        {r.firstBackstab.sequence}
+                      </a>
+                    ) : (
+                      "None recorded"
+                    )}
+                  </span>
+                ))}
+              </p>
+              <label>
+                {pair[0]?.team} choice{" "}
+                <select
+                  value={index}
+                  onChange={(e) => setIndex(Number(e.target.value))}
+                >
+                  {choices.map(({ sequence, hidden }, i) => (
+                    <option key={i} value={i}>
+                      {i + 1} · #{sequence}
+                      {hidden ? " · ?" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={index + 1 >= choices.length}
+                onClick={() => setIndex(index + 1)}
+              >
+                Next choice
+              </button>
+              {firstHidden >= 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIndex(nextHidden < 0 ? firstHidden : nextHidden)
+                  }
+                >
+                  Next obscured view
+                </button>
+              )}
+              <div
+                className={styles.columns}
+                style={
+                  pair.length === 1
+                    ? { gridTemplateColumns: "minmax(0,1fr)" }
+                    : undefined
+                }
+              >
+                {pair.map((r, i) => (
+                  <Position
+                    key={r.id}
+                    review={r}
+                    index={index}
+                    title={
+                      pair.length === 2 && !i ? "Before" : "Selected Match"
+                    }
+                  />
+                ))}
+              </div>
+              {pair.length === 2 &&
+                (diff.length === 2 ? (
+                  <Diff before={diff[0]!} after={diff[1]!} />
+                ) : (
+                  <p>Source diff unavailable.</p>
+                ))}
+            </>
+          )}
           <p>
             Test your current code from this Match’s opening in isolation. Later
-            positions may differ. Private memory, objectives and arbitrary
-            mid-Match restarts are unavailable here.
+            positions may differ. Memory starts fresh in every Match.
           </p>
           {notice && <p>{notice}</p>}
           <button disabled={disabled} onClick={onTest}>

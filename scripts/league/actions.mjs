@@ -1,7 +1,7 @@
 import { soloPracticeCondition } from "@cowards/spec"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
-import { Problem } from "../../apps/mcp/workshop.ts"
+import { Problem, readActivation } from "../../apps/mcp/workshop.ts"
 import * as c from "../../apps/mcp/contracts.ts"
 import { day, parseArgs, scout, tools } from "../../apps/mcp/league.mjs"
 import {
@@ -340,6 +340,36 @@ export function author(dir, s, n, api, now = Date.now) {
           save()
         }
         return practiceSummary(r, slot)
+      }
+      if (name === "inspect_activation") {
+        const slot = turn.practice.find((x) => x.matchId === args.matchId)
+        check(
+          slot?.id &&
+            !slot.failed &&
+            slot.seed &&
+            slot.opponentRevisionId &&
+            (slot.local
+              ? st.training && slot.id === slot.matchId
+              : slot.matchId === "match:" + slot.id + ":0"),
+          "Choose a completed practice from this turn.",
+        )
+        const trace = slot.local
+          ? (await import("./solo.mjs")).soloInspection(dir, slot, args)
+          : await readActivation(api, args)
+        check(
+          trace &&
+            trace.matchId === slot.matchId &&
+            trace.startingSide === slot.startingSide &&
+            trace.revisionId === slot.revision &&
+            trace.opponentRevisionId === slot.opponentRevisionId &&
+            trace.arena === "arena:" + slot.arena + ":v1" &&
+            trace.seed === slot.seed &&
+            slot.seed ===
+              soloPracticeCondition(slot.startingSide, slot.initialInitiative)
+                .seed,
+          "Practice inspection unavailable.",
+        )
+        return trace
       }
       if (name === "replay") {
         if (turn.practice.some((x) => x.local && x.matchId === args.matchId))

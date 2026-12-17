@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, existsSync } from "node:fs"
+import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -43,6 +43,12 @@ test("start delivers the memory contract in every author format", async (t) => {
     assert.match(packet.brief, /startingSide/)
     assert.match(packet.brief, /initialInitiative/)
     assert.match(packet.brief, /revisionIds/)
+    assert.match(packet.brief, /inspect_activation/)
+    if (mode !== "pilot")
+      assert.match(
+        readFileSync(dir + "/brief/assignment.txt", "utf8"),
+        /inspect_activation/,
+      )
     assert.match(packet.interface, /type PlayerSide = "bottom" \| "top"/)
     assert.equal(
       packet.interface.match(/readonly startingSide: PlayerSide/g)?.length,

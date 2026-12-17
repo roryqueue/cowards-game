@@ -35,6 +35,7 @@ const privateMarkerValues = [
 const privateKeyNames = [
   "source",
   "strategySource",
+  "acceptedOrderCount",
   "strategyMemory",
   "soldierMemory",
   "objective",
@@ -143,6 +144,7 @@ const createChronicle = (): Chronicle => ({
         cycleIndex: 0,
         source: playerMarker(PRIVATE_STRATEGY_SOURCE_MARKER, "bottom"),
         strategySource: playerMarker(PRIVATE_STRATEGY_SOURCE_MARKER, "bottom"),
+        acceptedOrderCount: 1,
         strategyMemory: [
           {
             marker: playerMarker(PRIVATE_STRATEGY_MEMORY_MARKER, "bottom"),

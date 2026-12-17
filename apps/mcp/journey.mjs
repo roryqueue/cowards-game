@@ -128,65 +128,105 @@ try {
     await b("inspect_choice", { matchId, choice: 8 }, true)
     const decision = await a("inspect_choice", { matchId, choice: 8 })
     assert.equal(decision.cells.length, 25)
+    const query = {
+      matchId,
+      phase: decision.phase,
+      round: decision.round,
+      soldier: decision.soldier,
+      cycle: decision.cycle + 1,
+    }
+    const optIn = { ...query, includeMemory: true, includeObjective: true }
+    await b("inspect_activation", optIn, true)
+    const limited = await a("inspect_activation", query)
+    assert.doesNotMatch(
+      JSON.stringify(limited),
+      /soldierMemory|strategyMemory|objectivePayload/,
+    )
+    const trace = await a("inspect_activation", optIn)
+    assert.equal(trace.cycles.length, 1)
+    const cycle = trace.cycles[0]
+    assert.equal(cycle.observation.cells.length, 25)
+    assert.deepEqual(cycle.observation.board, decision.board)
+    assert.equal(trace.objectivePayload.signal, revisionId === one ? 1 : 2)
+    assert.equal(trace.selection.strategyMemory.before, null)
+    assert(Object.hasOwn(cycle.observation.soldierMemory, "after"))
+    const replay = await b("inspect_replay", {
+      matchId,
+      sequence: cycle.sequence,
+    })
+    assert.equal(replay.sequence, cycle.sequence)
+    assert.doesNotMatch(
+      JSON.stringify(replay),
+      /soldierMemory|strategyMemory|objectivePayload|acceptedOrderCount/,
+    )
     console.log("Choice 8", decision.action)
     return matchId
   }
   const before = await practice(one)
   const after = await practice(two)
-  const { id } = await a("create_competition", {
-    revisionId: two,
-    arena: "smoke",
-    capacity: 2,
-    name: "Agent trial",
-  })
-  assert((await b("list_competitions")).rooms.some((room) => room.id === id))
-  await a("set_default_sprite", { spriteId: "auto" })
-  await b("join_competition", { id, revisionId: other, spriteId }, true)
-  await b("join_competition", { id, revisionId: other, spriteId: "fox" })
-  console.log("Started exhibition", id)
-  assert.equal((await a("practice_history")).runs.length, 2)
-  const diff = (await a("compare_solo", { before, after })).firstDifference
-  assert.equal(diff.choice, 8)
-  assert.equal(diff.before.action, "MOVE RIGHT")
-  assert.equal(diff.after.action, "TURN UP")
-  async function checkReplay(matchId, stones) {
-    const data = await b("inspect_replay", { matchId })
-    assert.equal(data.after.soldiers.length, 16)
-    assert.equal(data.after.terrainStones.length, stones)
-    assert(
-      !/memory|objective|awareness|source|ownerPrivate/i.test(
-        JSON.stringify(data),
-      ),
+  if (process.argv.includes("--practice-only")) {
+    assert.equal(
+      (await a("compare_solo", { before, after })).firstDifference.choice,
+      8,
     )
-    const next = await b("inspect_replay", {
-      matchId,
-      sequence: data.nextSequence,
+    console.log("Private practice journey passed")
+  } else await exhibition()
+  async function exhibition() {
+    const { id } = await a("create_competition", {
+      revisionId: two,
+      arena: "smoke",
+      capacity: 2,
+      name: "Agent trial",
     })
-    assert.equal(next.events[0].sequence, data.nextSequence)
-    return data.sprites
+    assert((await b("list_competitions")).rooms.some((room) => room.id === id))
+    await a("set_default_sprite", { spriteId: "auto" })
+    await b("join_competition", { id, revisionId: other, spriteId }, true)
+    await b("join_competition", { id, revisionId: other, spriteId: "fox" })
+    console.log("Started exhibition", id)
+    assert.equal((await a("practice_history")).runs.length, 2)
+    const diff = (await a("compare_solo", { before, after })).firstDifference
+    assert.equal(diff.choice, 8)
+    assert.equal(diff.before.action, "MOVE RIGHT")
+    assert.equal(diff.after.action, "TURN UP")
+    async function checkReplay(matchId, stones) {
+      const data = await b("inspect_replay", { matchId })
+      assert.equal(data.after.soldiers.length, 16)
+      assert.equal(data.after.terrainStones.length, stones)
+      assert(
+        !/memory|objective|awareness|source|ownerPrivate/i.test(
+          JSON.stringify(data),
+        ),
+      )
+      const next = await b("inspect_replay", {
+        matchId,
+        sequence: data.nextSequence,
+      })
+      assert.equal(next.events[0].sequence, data.nextSequence)
+      return data.sprites
+    }
+    assert.equal((await checkReplay(before, 4)).bottom, set.name)
+    const result = await poll(
+      () => b("get_competition", { id }),
+      (r) => r.standings || r.matches.some((m) => m.status === "failed_system"),
+    )
+    assert.equal(result.standings.length, 2)
+    assert.equal(result.matches.length, 4)
+    assert(result.matches.every((m) => m.status === "complete"))
+    console.log("Exhibition complete", result.matches[0].id)
+    assert.deepEqual(
+      result.players.map((p) => p.spriteName),
+      [set.name, "Fox"],
+    )
+    for (const match of result.matches) {
+      const expected =
+        match.bottom === result.players[0].handle
+          ? [set.name, "Fox"]
+          : ["Fox", set.name]
+      const sprites = await checkReplay(match.id, 0)
+      assert.deepEqual([sprites.bottom, sprites.top], expected)
+    }
+    console.log("MCP journey passed")
   }
-  assert.equal((await checkReplay(before, 4)).bottom, set.name)
-  const result = await poll(
-    () => b("get_competition", { id }),
-    (r) => r.standings || r.matches.some((m) => m.status === "failed_system"),
-  )
-  assert.equal(result.standings.length, 2)
-  assert.equal(result.matches.length, 4)
-  assert(result.matches.every((m) => m.status === "complete"))
-  console.log("Exhibition complete", result.matches[0].id)
-  assert.deepEqual(
-    result.players.map((p) => p.spriteName),
-    [set.name, "Fox"],
-  )
-  for (const match of result.matches) {
-    const expected =
-      match.bottom === result.players[0].handle
-        ? [set.name, "Fox"]
-        : ["Fox", set.name]
-    const sprites = await checkReplay(match.id, 0)
-    assert.deepEqual([sprites.bottom, sprites.top], expected)
-  }
-  console.log("MCP journey passed")
 } finally {
   await Promise.all(clients.map((c) => c.close()))
 }

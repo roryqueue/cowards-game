@@ -124,7 +124,11 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.0.3 · Practice and experimentation
 
-[Session 1](practice-tools.md#session-1) is implemented. [Practice against an earlier revision](../docs/local-alpha.md#choose-your-starting-side) on either side with either initiative. Session 2 is next.
+[Session 1](practice-tools.md#session-1) is implemented. [Practice against an earlier revision](../docs/local-alpha.md#choose-your-starting-side) on either side with either initiative. The four practice conditions also apply to mirrors.
+
+### v3.0.4 · Private Activation inspector
+
+[Session 2](practice-tools.md#session-2) is implemented. [Trace one Activation](../docs/local-alpha.md#inspect-an-activation) from selection to its final Cycle. [Session 3](practice-tools.md#session-3) is next.
 
 [Five sequential sessions with copy-ready prompts](practice-tools.md) cover all four starts and self-play, private Activation inspection, diagnostics and replay queries, a single-callback playground and neutral starting examples. The first three form a useful stopping point before the next playtest. This work leaves the competition roadmap and scoring unchanged.
 

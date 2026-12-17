@@ -688,6 +688,7 @@ export const runCandidateMatchV119 = (input: CandidateMatchInputV119) =>
 export const driveMatchV119 = (
   input: CandidateMatchInputV119,
   localOrders?: MatchMachine["localOrders"],
+  recordPracticeSelection = false,
 ): CandidateExecution => {
   let machine: MatchMachine
   try {
@@ -696,6 +697,7 @@ export const driveMatchV119 = (
       machine = {
         ...machine,
         localOrders,
+        recordPracticeSelection,
         localVisibility: revisionVisibility(input.bottomStrategyRevisionId),
       }
   } catch {

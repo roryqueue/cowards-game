@@ -67,6 +67,17 @@ Use **API help & completion** or Ctrl+Space to insert a field. Escape cancels co
 
 For independent sessions on a disposable stack see the [facilitator guide](playtest.md). No registration is required to view the lesson or public recording. Neither runs a Strategy.
 
+## Inspect an Activation
+
+In the Workshop, open **Inspect my decisions** on a completed Match from your latest 12 solo runs. Pick a choice and select **Inspect Activation**. In a comparison, choose the earlier or selected revision. **Back to choices** restores the original view. For a fixed JSON / Clear series or rematch, expand the opponent in **Practice series** and choose **Inspect Activation** beside a completed Match.
+
+- Choose Phase and Round, then an Activation. Numbers include the opponent’s interleaved slots, so gaps are normal. **Soldier** jumps to that Soldier’s first Activation. **Next Activation** also reaches selections that never got a turn.
+- Read **Commander selected** and **Automatic fills** together. In the [automated mirror example](../apps/web/e2e/alpha.spec.ts), Orange 8 receives signal `0` in Round 1. In Round 2 the Commander orders Orange 7 without an objective. The engine adds Orange 1. Both show **Objective · absent**. The recorded order count distinguishes the two.
+- Step through the Cycles to compare the actual area with the recorded Awareness Grid. Check the resolution and Advance for each Action, then the Activation end. **Replay Cycle** opens the public event. A selection can end before the first call. A violation can leave a call without an Action.
+- **Show objective** and **Show memory** reveal private JSON separately for this Activation. Memory shows the values before and after selection or a SoldierBrain call. A violation retains the previous value. A valid return can clear it to `null`. Switching Activations hides these values again.
+
+Only the practicing side is available, including in a mirror. Earlier recordings can lack the selection count, initial memory evidence or observations. **Unavailable** means the recording cannot establish that fact. The inspector never runs a Strategy. Ordinary playback, shared links and coaching briefs omit these details.
+
 ## Watch a Match
 
 Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. **Play highlights** pauses before key Actions. The numbers beside the team portraits count ACTIVE Soldiers at the displayed position. **Stop highlights** holds the frame. **Rewind exchange** plays the current or most recent exchange once. Try [#498](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=498), where Blue pushes a teammate into position for a Backstab. Then rewind [#938](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=938) to watch Orange use the edge against Blue.

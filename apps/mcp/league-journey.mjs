@@ -16,7 +16,7 @@ try {
   const config = read(dir + "/connect/2-a.json").mcpServers.cowards_league
   await client.connect(new StdioClientTransport(config))
   const tools = (await client.listTools()).tools
-  assert.equal(tools.length, 10)
+  assert.equal(tools.length, 11)
   const call = async (name, args = {}) => {
     const r = await client.callTool({ name, arguments: args })
     if (r.isError) throw Error(r.content[0].text)
@@ -34,6 +34,9 @@ try {
   assert.equal(
     (await call("replay", { matchId: games[0].id })).after.soldiers.length,
     16,
+  )
+  await assert.rejects(
+    call("inspect_activation", { matchId: games[0].id, includeMemory: true }),
   )
   assert.equal((await call("finish")).locked, true)
   await assert.rejects(

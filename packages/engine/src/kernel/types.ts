@@ -192,6 +192,7 @@ export interface KernelRecorderMaterial {
 }
 
 export interface MatchMachine {
+  readonly recordPracticeSelection?: boolean
   readonly localVisibility?: LocalVisibility
   readonly localOrders?: LocalOrderContract
   readonly executionMode: "match" | "activation"

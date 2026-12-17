@@ -2105,6 +2105,7 @@ export function WorkshopClient({
               </section>
             ) : (
               <PracticeSeriesPanel
+                signedIn={Boolean(accountHandle)}
                 presetId={selectedPresetId}
                 onPresetChange={setSelectedPresetId}
                 opponents={practiceOpponents}

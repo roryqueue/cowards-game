@@ -40,6 +40,7 @@ const pages = new Set([
   "/api/local-competitions",
 ])
 const writes = new Set([
+  "/api/workshop/inspect",
   "/api/auth/sign-in",
   "/api/auth/sign-up",
   "/api/auth/sign-out",

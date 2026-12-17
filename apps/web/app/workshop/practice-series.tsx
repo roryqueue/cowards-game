@@ -1,5 +1,7 @@
 "use client"
 
+import { ActivationPanel } from "./activation-panel.js"
+import styles from "./practice.module.css"
 import { Challenges } from "./challenges.js"
 import { useEffect, useRef, useState } from "react"
 import type {
@@ -56,14 +58,17 @@ function useSeries(id: string) {
 }
 
 function Results({
+  signedIn,
   series,
   baseline,
   onRematch,
 }: {
+  signedIn: boolean
   onRematch: (opponent: string) => void
   series: PracticeSeries
   baseline: PracticeSeries | null
 }) {
+  const [inspection, setInspection] = useState("")
   const { results, finished, wins, losses, draws, errors } = seriesStats(series)
   const comparison = baseline && comparePracticeSeries(series, baseline)
   const groups = Array.from(new Set(series.conditions.map((c) => c.opponent)))
@@ -278,6 +283,23 @@ function Results({
                     {events && <p className="workshop-muted">{events}</p>}
                     {match.hasReplay && (
                       <div className="series-links">
+                        {signedIn && (
+                          <button
+                            type="button"
+                            aria-expanded={inspection === match.matchId}
+                            onClick={() =>
+                              setInspection(
+                                inspection === match.matchId
+                                  ? ""
+                                  : match.matchId,
+                              )
+                            }
+                          >
+                            {inspection === match.matchId
+                              ? "Close inspection"
+                              : "Inspect Activation"}
+                          </button>
+                        )}
                         <a href={href} target="_blank" rel="noopener">
                           Replay
                         </a>
@@ -301,6 +323,17 @@ function Results({
                         )}
                       </div>
                     )}
+                    {signedIn && inspection === match.matchId && (
+                      <section className={styles.inspect}>
+                        <ActivationPanel
+                          review={{
+                            id: match.matchId,
+                            revision: series.revisionId,
+                            team: c.side === "top" ? "Orange" : "Blue",
+                          }}
+                        />
+                      </section>
+                    )}
                   </div>
                 )
               })}
@@ -321,6 +354,7 @@ const arenaLabel = (id: SeriesRef["arenaVariantId"]) =>
   id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
 
 export function PracticeSeriesPanel({
+  signedIn,
   presetId,
   onPresetChange,
   revision,
@@ -329,6 +363,7 @@ export function PracticeSeriesPanel({
   revisions,
   opponents,
 }: {
+  signedIn: boolean
   presetId: MatchSetPresetId
   onPresetChange: (presetId: MatchSetPresetId) => void
   opponents: { slug: string; label: string }[]
@@ -605,6 +640,7 @@ export function PracticeSeriesPanel({
       )}
       {latest.series && (
         <Results
+          signedIn={signedIn}
           key={latest.series.matchSetId}
           series={latest.series}
           baseline={previous.series}
