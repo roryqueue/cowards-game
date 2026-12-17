@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import type { SpriteSet } from "@cowards/spec/local-sprites"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
@@ -39,6 +40,10 @@ afterEach(async () => {
 
 it("discovers tools offline and rejects unknown fields, nonlocal ports and malformed IDs before login", async () => {
   const { client, call, fetch } = await setup()
+  const product = JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+  )
+  expect(client.getServerVersion()?.version).toBe(product.version)
   const { tools } = await client.listTools()
   expect(
     tools.find((t) => t.name === "submit_strategy")?.annotations?.readOnlyHint,

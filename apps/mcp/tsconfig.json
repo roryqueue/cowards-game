@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "composite": true, "noEmit": true },
   "references": [{ "path": "../../packages/spec" }],
-  "include": ["*.ts"]
+  "include": ["*.ts", "package.json"]
 }

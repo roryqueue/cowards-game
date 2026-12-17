@@ -1,6 +1,6 @@
 # Less bookkeeping when writing a Strategy
 
-**Local work · December 16, 2026** · [Project state](STATE.md) · [Practice tools](practice-tools.md) · [Astra vs Sol](v3.0.5-lens.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md)
+**v3.0.6 · Local work · December 16, 2026** · [Project state](STATE.md) · [Practice tools](practice-tools.md) · [Astra vs Sol](v3.0.5-lens.md) · [Local rules](../CowardsGameSpec_LocalPlay_v2.0.md)
 
 An author should be deciding who goes first, what to communicate, when to risk an Advance and which revision to field. The game can supply the clock, the result of a Soldier’s own Action and the identity of the revision that actually played.
 
