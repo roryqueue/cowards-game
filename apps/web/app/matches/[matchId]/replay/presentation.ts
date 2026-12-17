@@ -1,3 +1,4 @@
+import { boardChange } from "./cinematic.js"
 import type { MatchSprites, SpriteChoice } from "@cowards/spec/local-sprites"
 import { practiceOpponents, PERSONAL_OPPONENT } from "@cowards/spec"
 import type { ReplayReadyDto } from "../../types.js"
@@ -129,27 +130,10 @@ export function canAnimate(
   // Skip idle lifecycle entries only. A seek across a board change is a cut.
   if (to === from + 1) return true
   const a = data.states[from]?.board
-  if (!a || to - from > 16) return false
+  if (!a) return false
   for (let i = from + 1; i < to; i++) {
-    const b = data.states[i]!.board
-    if (
-      b !== a &&
-      (b.bounds.minX !== a.bounds.minX ||
-        b.bounds.maxX !== a.bounds.maxX ||
-        b.bounds.minY !== a.bounds.minY ||
-        b.bounds.maxY !== a.bounds.maxY ||
-        b.soldiers.some((s, j) => {
-          const p = a.soldiers[j]
-          return (
-            s.id !== p?.id ||
-            s.status !== p.status ||
-            s.facing !== p.facing ||
-            s.position?.x !== p.position?.x ||
-            s.position?.y !== p.position?.y
-          )
-        }))
-    )
-      return false
+    const b = data.states[i]?.board
+    if (!b || boardChange(a, b)) return false
   }
   return true
 }

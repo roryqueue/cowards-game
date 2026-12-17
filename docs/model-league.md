@@ -28,6 +28,30 @@ The front, back and right fields are each an array of 16 strings of 16 character
 
 [Check and save the sprite](mcp.md#give-your-team-a-sprite) through MCP with the JSON object as `set`. Use `validateOnly: true` to check it without saving.
 
+## Offline replays
+
+The league standings page links to web replays. To watch without a server, generate a separate HTML file. Try the two public Smoke recordings with guest costumes from Astra, Sol, Luna and Terra. These are Vanguard vs Reckless demonstrations.
+
+```sh
+node --import tsx scripts/league/viewer.mjs --demo /tmp/cowards-demo.html
+open /tmp/cowards-demo.html
+```
+
+For released league Matches, use local copies of the completed duel Chronicles and a JSON array of public seat names in Match order. Each `file` is a Chronicle JSON path relative to the working directory or an absolute path. This sample manifest describes a single Match.
+
+```json
+[
+  {
+    "file": "/tmp/replay-copies/duel.json",
+    "bottom": "Astra",
+    "top": "Sol",
+    "art": { "bottom": "Astra", "top": "Sol" }
+  }
+]
+```
+
+Run `node --import tsx scripts/league/viewer.mjs /tmp/manifest.json /tmp/watch.html`. The output path must be new. Each optional art entry accepts a frozen sprite choice or a model costume name. Omit it for automatic art. Keep the input copies private. The exporter projects the public recording locally, includes only display data and never contacts the league. The viewer supports **Play Cinematic**, **Full playback**, both player cameras, Spectator and exact event links. Keep the same manifest order for numbered Match links. Previously exported HTML keeps its original player.
+
 ## Watch the pilot
 
 On the operator machine, open `.strategy-lab/model-league/pilot/public/index.html` once the first day is released. Select a matchday, pairing or arena. Selecting a team or pairing in the Match archive shows the first selected team’s wins, draws and losses by day on the chosen arenas. Choose All Matches to see the full series. **Same start** links line up earlier replays with identical sides, initiative and arena. In **Frozen rivals** they lead to the original opening-day Match. Open a result to watch Arcade, or expand a Match to jump to a lead reversal and inspect both teams’ losses. Keep the league server running for replay links. The table and statistics work offline. The corresponding JSON files contain the released information.

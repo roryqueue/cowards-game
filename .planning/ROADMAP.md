@@ -154,6 +154,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Review matched starts](../docs/local-alpha.md#private-diagnostics) and try a recorded Cycle in Workshop, MCP and league practice. New league seats can recover long briefs and use branded sprites. See [verification](STATE.md).
 
+### v3.0.10 · Cinematic replay
+
+[Watch a complete Match](../docs/local-alpha.md#watch-a-match) in the web player or a newly generated league or study viewer. [Timing](../docs/replay-art.md#cinematic-timing) and [verification](STATE.md) cover board changes, precise inspection and historical recordings.
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.

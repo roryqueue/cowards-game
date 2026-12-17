@@ -1,12 +1,29 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.9
-milestone_name: Practice review and Model League reliability
+milestone: v3.0.10
+milestone_name: Cinematic replay
 status: implemented
 last_updated: "2026-12-17"
 ---
 
 # Project state
+
+**[v3.0.10 · Cinematic replay](../docs/local-alpha.md#watch-a-match) · December 17, 2026.** Rebuild the web viewer or generate a new [league](../docs/model-league.md#offline-replays) or [study](../docs/replay-art.md#offline-arena-viewer) HTML file from saved evidence. Previously exported HTML is self-contained. Chronicle sequences, gameplay, results and artwork stay intact. No tournament work or release.
+
+[Playback](../docs/replay-art.md#cinematic-timing) compares consecutive public boards and preserves every change plus both ends. Web 2× scheduled times include the final hold. The previous Skip idle events column includes the opening and uses 350 ms per stop. The last column measures complete Chromium runs with other checks running.
+
+| Public Smoke recording | All events | Skip idle events | Cinematic | Observed Cinematic |
+| --- | ---: | ---: | ---: | ---: |
+| Vanguard vs trained Reckless | 1,579 | 313 · 109.6 s | 257 · 71.0 s | 103.4 s desktop |
+| Vanguard vs original Reckless | 1,058 | 199 · 69.7 s | 185 · 48.4 s | 64.8 s portrait |
+
+All 442 observed web stops matched an independent comparison of bounds, sorted terrain and visible Soldier IDs, owners, squares, statuses and facings. The same comparison across 243,836 public states in 80 Turning Pockets study Matches found 20,217 transitions. All were present at their original sequences. The 47,970 previously packed resolutions matched the archived viewer. The export now also shows Backstab at its original check, before the separate confirmation.
+
+Measured in Chromium at 4× on the same study recordings, v3.0.9 Resolutions took 36.6 s for 406 stops on `local-haven-2-pockets` (25 Pushes). Cinematic took 18.0 s for 271 stops. On `latch-haven-0-pockets` the comparison was 42.1 s for 468 stops versus 10.6 s for 167.
+
+Chromium checked desktop and 390×844 portrait emulation, three cameras, Smoke and Standard Cross opening geometry, reduced motion, pause, speed, precise stepping, links to skipped events, full playback, a chained Push, repeated blocked moves, 14 fixture WAITs recorded as unchanged turns, contraction, a draw and all four model costumes. No physical phone or independent spectator study.
+
+Isolated checks passed with 361 focused tests, a six-test rerun including sparse offline evidence, 33 league tests, four web browser cases and the offline viewer checks. `pnpm check:product` passed all 44 tasks with 19 report-only imports and zero strict, ownership or retirement findings.
 
 **[v3.0.9 · Practice review](../docs/local-alpha.md#private-diagnostics) · December 17, 2026.** Matched practice results surface a first decision difference and both replay positions. The owner can load a recorded Cycle into the playground. Rebuild services together, restart stdio clients and prepare fresh [league packets](../docs/model-league.md#after-a-practice-match). Existing seasons and submitted revisions stay intact.
 

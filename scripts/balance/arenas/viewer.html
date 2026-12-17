@@ -60,10 +60,14 @@
         cursor: default;
       }
       button[aria-pressed="true"],
+      #cinema,
       #play {
         color: #23192f;
         background: #ffda77;
         font-weight: 700;
+      }
+      nav[hidden] {
+        display: none;
       }
       nav {
         display: grid;
@@ -127,6 +131,23 @@
         font-variant-numeric: tabular-nums;
         font-size: 14px;
       }
+      #modes {
+        margin: 8px 0;
+        flex-wrap: wrap;
+      }
+      #modes > * {
+        flex: 1 1 auto;
+      }
+      #link {
+        color: #ffda77;
+        font-size: 14px;
+      }
+      .row select {
+        max-width: 100%;
+      }
+      .team {
+        overflow-wrap: anywhere;
+      }
       #jump {
         width: 84px;
       }
@@ -162,7 +183,7 @@
           margin-top: 10px;
         }
         #event {
-          min-height: 25px;
+          min-height: 42px;
           font-size: 15px;
         }
         p {
@@ -230,6 +251,14 @@
         <div id="passage" hidden></div>
         <div id="event" aria-live="polite"></div>
         <div id="controls">
+          <div class="row" id="modes">
+            <button id="cinema" aria-pressed="false">Play Cinematic</button>
+            <select id="mode" aria-label="Playback mode">
+              <option value="compact">Resolutions</option>
+              <option value="full">Full playback</option>
+              <option value="cinema">Cinematic</option>
+            </select>
+          </div>
           <input id="range" aria-label="Replay position" type="range" min="0" />
           <div class="row">
             <button id="start">Start</button
@@ -247,6 +276,7 @@
             ><input type="checkbox" id="skip" /> Skip unchanged facing during
             playback</label
           >
+          <p><a id="link"></a></p>
           <form class="row">
             <label for="jump">Event #</label
             ><input type="number" id="jump" min="0" required /><button>
@@ -267,7 +297,7 @@
     </main>
     <script>
       const { games, openings, sprites, study } = /*DATA*/ null
-      if (study !== "arenas")
+      if (study !== "arenas" && study !== "league")
         document.querySelector("header small").textContent =
           "V2.2 · " + study.toUpperCase()
       const el = (id) => document.getElementById(id)
@@ -285,6 +315,18 @@
       ]
       for (const key of groups) {
         const [a, b, n] = key.split("-")
+        if (study === "league") {
+          const g = games.find((g) => g.key.startsWith(key + "-"))
+          const arena = openings.find((s) => g.key.endsWith("-" + s.key))
+          el("match").add(
+            new Option(
+              n + " · " + g.bottom + " vs " + g.top + " · " + arena.name,
+              key,
+            ),
+          )
+          document.querySelector("nav").hidden = true
+          continue
+        }
         el("match").add(
           new Option(
             a[0].toUpperCase() +
@@ -299,7 +341,24 @@
         )
       }
       el("match").hidden = !groups.length
-      let setup, game, frames, index, timer
+      let setup,
+        game,
+        frames,
+        index,
+        timer,
+        playing = false
+      const cinematic = () => el("mode").value === "cinema"
+      const compact = () => el("mode").value === "compact"
+      // Reuse immutable packed boards across intervening clock/Action events.
+      function expand(g) {
+        let last
+        return [...g.frames, ...(g.extra ?? [])]
+          .sort((a, b) => a[0] - b[0])
+          .map((f) => {
+            if (f.length >= 7) last = f
+            return f.length === 5 ? [...f, last[5], last[6]] : f
+          })
+      }
       board.addEventListener("contextrestored", () => show(index))
       const camera = el("perspective")
       const flip = () => camera.value === "top"
@@ -327,15 +386,17 @@
         pause()
         setup = openings[i]
         game = games.find((g) => g.key === el("match").value + "-" + setup.key)
-        frames = game?.frames ?? [
-          [0, "Opening preview", 1, 1, null, 0, setup.pieces, -1],
-        ]
+        frames = game
+          ? expand(game)
+          : [[0, "Opening preview", 1, 1, null, 0, setup.pieces, -1]]
         buttons.forEach((b, j) =>
           b.setAttribute("aria-pressed", String(i === j)),
         )
         document.querySelector("h1").textContent = setup.name
         el("controls").hidden = !game
         el("first").textContent = game ? game.first + " first" : "Preview"
+        el("cinema").hidden = !game?.holds
+        el("mode").querySelector('[value="cinema"]').disabled = !game?.holds
         el("range").max = frames.length - 1
         el("jump").max = frames.at(-1)[0]
         el("moments").replaceChildren(new Option("Jump to an exchange", ""))
@@ -398,6 +459,10 @@
         index = Math.max(0, Math.min(frames.length - 1, i))
         const [n, text, phase, round, cycle, inset, pieces, focus] =
           frames[index]
+        if (game) {
+          el("link").href = "#" + game.key + "@" + n + "@" + camera.value
+          el("link").textContent = "Link to #" + n
+        }
         el("stamp").textContent =
           "#" +
           n +
@@ -490,30 +555,77 @@
           ctx.font = "bold 20px monospace"
           ctx.fillText((j % 8) + 1, x + 53, y + 64)
         })
-        if (index === frames.length - 1) pause()
+        updateControls()
+      }
+      function updateControls() {
+        el("play").textContent = playing ? "Pause" : "Play"
+        el("cinema").setAttribute("aria-pressed", String(cinematic()))
+        el("cinema").textContent =
+          (cinematic() && playing
+            ? "Pause"
+            : index === frames.length - 1
+              ? "Replay"
+              : cinematic() && index
+                ? "Resume"
+                : "Play") + " Cinematic"
+        el("skip").disabled = !compact()
       }
       function pause() {
-        clearInterval(timer)
-        timer = null
-        el("play").textContent = "Play"
+        clearTimeout(timer)
+        playing = false
+        if (frames) updateControls()
+      }
+      function advance(from, direction, auto) {
+        let next = from + direction
+        while (next > 0 && next < frames.length - 1) {
+          const f = frames[next]
+          if (auto && cinematic()) {
+            if (game.holds[f[0]]) break
+          } else if (
+            !compact() ||
+            (f[8] !== undefined && !(auto && el("skip").checked && f[8] === -1))
+          )
+            break
+          next += direction
+        }
+        return next
+      }
+      function schedule() {
+        clearTimeout(timer)
+        if (!playing || document.hidden) return
+        const delay = +el("speed").value
+        // The original offline 1× interval (360 ms) is close to web 2×.
+        // Match the default Cinematic rhythm across the two players.
+        const hold = cinematic()
+          ? ((game.holds[frames[index][0]] ?? 380) * delay) / 720
+          : delay
+        timer = setTimeout(() => {
+          if (index === frames.length - 1) return pause()
+          show(advance(index, 1, true))
+          schedule()
+        }, hold)
       }
       function play() {
         if (index === frames.length - 1) show(0)
-        timer = setInterval(() => {
-          let next = index + 1
-          if (el("skip").checked) while (frames[next]?.[8] === -1) next++
-          show(next)
-        }, +el("speed").value)
-        el("play").textContent = "Pause"
+        playing = true
+        updateControls()
+        schedule()
       }
-      el("play").onclick = () => (timer ? pause() : play())
-      el("speed").onchange = () => {
-        if (timer) {
-          pause()
-          play()
-        }
+      el("play").onclick = () => (playing ? pause() : play())
+      el("cinema").onclick = () => {
+        if (cinematic() && playing) return pause()
+        el("mode").value = "cinema"
+        play()
+        document.querySelector("main").scrollIntoView({ block: "start" })
       }
-      el("match").onchange = () => load(openings.indexOf(setup))
+      el("mode").onchange = pause
+      el("speed").onchange = schedule
+      document.addEventListener("visibilitychange", schedule)
+      el("match").onchange = () => {
+        if (study === "league")
+          jump(games.find((g) => g.key.startsWith(el("match").value + "-")).key)
+        else load(openings.indexOf(setup))
+      }
       el("range").oninput = (e) => {
         pause()
         show(+e.target.value)
@@ -533,7 +645,12 @@
       }))
         el(id).onclick = () => {
           pause()
-          show(index + offset)
+          let next = index
+          if (id === "start") next = 0
+          else
+            for (let j = 0; j < Math.abs(offset); j++)
+              next = advance(next, Math.sign(offset), false)
+          show(next)
         }
       document.querySelector("form").onsubmit = (e) => {
         e.preventDefault()

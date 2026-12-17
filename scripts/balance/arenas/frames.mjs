@@ -1,11 +1,14 @@
 // Allowlist display data from the public replay only. Store one compact board
 // per visible event so seeking is independent of the previous playhead.
 import assert from "node:assert/strict"
+import { cinematicStops } from "../../../apps/web/app/matches/[matchId]/replay/cinematic.ts"
 import { laneChange } from "./lanes.mjs"
 const label = (id) =>
   id.replace("bottom-soldier-", "Blue ").replace("top-soldier-", "Orange ")
 function description({ type, payload: p }, row) {
   const who = p.soldierId ? label(p.soldierId) : ""
+  const reason =
+    typeof p.reason === "string" ? " · " + p.reason.replaceAll("_", " ") : ""
   switch (type) {
     case "MATCH_STARTED":
       return "Opening position"
@@ -25,9 +28,9 @@ function description({ type, payload: p }, row) {
     case "TURN_RESOLVED":
       return who + " turns " + (p.direction ?? p.facing ?? "").toLowerCase()
     case "SOLDIER_STONED":
-      return who + " → STONE · " + p.reason.replaceAll("_", " ")
+      return who + " → STONE" + reason
     case "SOLDIER_FELL":
-      return who + " falls · " + p.reason.replaceAll("_", " ")
+      return who + " falls" + reason
     case "CONTRACTION_RESOLVED":
       return "Contraction · " + (12 - 2 * p.bounds.minX) + " squares across"
     case "MATCH_ENDED":
@@ -75,22 +78,61 @@ export function game(row, replay, markLanes = false) {
   const frames = []
   const stonePoses = []
   const switched = new Set()
-  for (const event of replay.projection.events) {
+  const { events } = replay.projection
+  const { states } = replay
+  assert.equal(states.length, events.length)
+  const holds = Object.fromEntries(
+    cinematicStops(states, events).map(({ index, ms }) => [
+      events[index].sequence,
+      ms,
+    ]),
+  )
+  // Preserve the historical packed resolutions. For exact inspection, add
+  // just a label and clock for intervening events. A change first made at
+  // an omitted event (notably a Backstab) needs its own complete board.
+  const extra = []
+  for (const [i, event] of events.entries()) {
     let text = description(event, row)
-    if (!text) continue
     const { sequence, context: c, type, payload: p } = event
-    const [inset, pieces] = encode(
-      replay.states[sequence].board,
-      row,
-      stonePoses,
-    )
+    assert.equal(states[i].sequence ?? sequence, sequence)
+    if (!text) {
+      const title =
+        type === "AWARENESS_GRID_OBSERVED"
+          ? "Observation"
+          : type.replaceAll("_", " ")
+      const frame = [
+        sequence,
+        title,
+        c.phaseNumber,
+        c.roundNumber,
+        c.cycleIndex,
+      ]
+      if (holds[sequence]) {
+        if (type === "BACKSTAB_RESOLVED") {
+          const victims = states[i].board.soldiers.filter(
+            (s) =>
+              s.status === "STONE" &&
+              states[i - 1].board.soldiers.some(
+                (t) => t.id === s.id && t.status === "ACTIVE",
+              ),
+          )
+          frame[1] =
+            "Backstab · " +
+            victims.map((s) => label(s.id)).join(" + ") +
+            " → STONE"
+        }
+        frame.push(...encode(states[i].board, row, stonePoses))
+      }
+      extra.push(frame)
+      continue
+    }
+    const [inset, pieces] = encode(states[i].board, row, stonePoses)
     let lane
     if (markLanes && type === "MOVE_ADVANCED" && !switched.has(p.soldierId)) {
       const position = (n) =>
-        replay.states[n].board.soldiers.find((s) => s.id === p.soldierId)
-          .position
-      const { x, y } = position(sequence - 1)
-      const toX = position(sequence).x
+        states[n].board.soldiers.find((s) => s.id === p.soldierId).position
+      const { x, y } = position(i - 1)
+      const toX = position(i).x
       lane = laneChange(c.phaseNumber, x, y, toX)
       if (lane) {
         switched.add(p.soldierId)
@@ -107,9 +149,8 @@ export function game(row, replay, markLanes = false) {
     ].includes(type)
     const hold =
       type === "TURN_RESOLVED" &&
-      replay.states[sequence - 1].board.soldiers.find(
-        (s) => s.id === p.soldierId,
-      ).facing === p.direction
+      states[i - 1].board.soldiers.find((s) => s.id === p.soldierId).facing ===
+        p.direction
     frames.push([
       sequence,
       hold
@@ -127,6 +168,8 @@ export function game(row, replay, markLanes = false) {
   return {
     key,
     stonePoses,
+    holds,
+    extra,
     matchId: match.matchId,
     bottom,
     top,

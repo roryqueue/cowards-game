@@ -64,3 +64,45 @@ it("preserves packed frames and the last facing of every statue, even after it f
     )
   }
 })
+
+it("packs the actual Backstab before its confirmation and preserves the sparse original sequences", () => {
+  const soldier = {
+    id: "bottom-soldier-1",
+    facing: "UP",
+    status: "ACTIVE",
+    position: { x: 4, y: 4 },
+  }
+  const setup = {
+    bounds: { minX: 0, minY: 0, maxX: 11, maxY: 11 },
+    terrainStones: [],
+    soldiers: [soldier],
+  }
+  const events = [
+    "MATCH_STARTED",
+    "PUSH_BLOCKED",
+    "BACKSTAB_RESOLVED",
+    "SOLDIER_STONED",
+    "MATCH_ENDED",
+  ].map((type, i) => ({
+    type,
+    sequence: i * 3,
+    context: {},
+    payload: { type: "DRAW", soldierId: soldier.id, reason: "BACKSTAB" },
+  }))
+  const states = events.map(({ sequence }) => ({
+    sequence,
+    board: {
+      ...setup,
+      soldiers: [{ ...soldier, status: sequence < 6 ? "ACTIVE" : "STONE" }],
+    },
+  }))
+  const view = game(
+    { setup, match: {}, slot: {} },
+    { states, projection: { events } },
+  )
+  expect(view.frames.map((f: number[]) => f[0])).toEqual([0, 3, 9, 12])
+  expect(view.extra[0][0]).toBe(6)
+  expect(view.extra[0][6]).toEqual(view.frames[2][6])
+  expect(Object.keys(view.holds)).toEqual(["0", "6", "12"])
+  expect(view.frames.at(-1)[1]).toBe("Draw")
+})

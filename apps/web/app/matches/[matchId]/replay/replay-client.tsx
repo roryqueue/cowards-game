@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { cinematicStops } from "./cinematic.js"
 import { replayView } from "../../perspective.js"
 import { revisionCoordinates } from "@cowards/spec/local-settings"
 import type { Perspective } from "@cowards/spec/perspective"
@@ -129,6 +130,19 @@ export function ReplayClient({
     [localMatch, data],
   )
   const [skip, setSkip] = useState(sample)
+  const [cinematic, setCinematic] = useState(false)
+  // Keep one canonical cursor for links, scrubbing, camera changes and tours.
+  // Historical snapshot-only evidence may not have an event-by-event board.
+  const holds = useMemo(() => {
+    const { states, timeline } = canonical
+    if (
+      states.length < 2 ||
+      states.length !== timeline.length ||
+      states.some((state, i) => state.sequence !== timeline[i]?.sequence)
+    )
+      return null
+    return new Map(cinematicStops(states, timeline).map((s) => [s.index, s.ms]))
+  }, [canonical])
   const [tour, setTour] = useState<{
     clips: Exchange[]
     clip: number
@@ -156,6 +170,7 @@ export function ReplayClient({
     boardRef.current?.scrollIntoView({ block: "start" })
   }
   const startTour = (clips: Exchange[]) => {
+    setCinematic(false)
     setPlayback(false)
     setTour({ clips, clip: 0, beat: 0 })
     boardRef.current?.scrollIntoView({ block: "start" })
@@ -246,7 +261,19 @@ export function ReplayClient({
     () => new Map(data.timeline.map((entry) => [entry.sequence, entry])),
     [data.timeline],
   )
-  const playbackIntervalMs = getPlaybackIntervalMs(playbackSpeed)
+  const playbackIntervalMs = cinematic
+    ? (holds?.get(selectedIndex) ?? 380) / Number(playbackSpeed)
+    : getPlaybackIntervalMs(playbackSpeed)
+  const atEnd = selectedIndex === data.timeline.length - 1
+  const togglePlayback = (watch: boolean) => {
+    const start = !playing || watch !== cinematic
+    setCinematic(watch)
+    setPlaying(start)
+    if (start) {
+      setPreview(null)
+      if (atEnd) setSelectedIndex(0)
+    }
+  }
   const ownerDebugAvailable = !rivalView && canShowOwnerDebug(data)
   const statusLabel =
     !rivalView && data.mode === "owner" ? "Owner debug" : "Public view"
@@ -307,21 +334,34 @@ export function ReplayClient({
     if (!playing || hidden) {
       return
     }
-    setPreview(null)
-    const interval = window.setInterval(() => {
-      setSelectedIndex((current) => {
-        let next = stepReplayIndex(current, 1, data.timeline.length)
-        while (story && skip && next < story.end && !story.visible.has(next))
-          next++
-        if (next === current) {
-          window.clearInterval(interval)
-          setPlayback(false)
-        }
-        return next
-      })
+    // Schedule once per committed position so a busy renderer cannot batch
+    // several visible changes into a single update.
+    const timer = window.setTimeout(() => {
+      if (atEnd) {
+        setPlayback(false)
+        return
+      }
+      let next = selectedIndex + 1
+      if (cinematic && holds) {
+        while (next < data.timeline.length - 1 && !holds.has(next)) next++
+      } else if (story && skip) {
+        while (next < story.end && !story.visible.has(next)) next++
+      }
+      setSelectedIndex(next)
     }, playbackIntervalMs)
-    return () => window.clearInterval(interval)
-  }, [data.timeline.length, playbackIntervalMs, playing, story, skip, hidden])
+    return () => window.clearTimeout(timer)
+  }, [
+    data.timeline.length,
+    playbackIntervalMs,
+    playing,
+    story,
+    skip,
+    hidden,
+    selectedIndex,
+    atEnd,
+    cinematic,
+    holds,
+  ])
 
   const step = (direction: -1 | 1) => {
     setPlaying(false)
@@ -346,11 +386,67 @@ export function ReplayClient({
     [data.timeline],
   )
 
+  const tours = story && (
+    <div className={practiceStyles.tour}>
+      <button
+        onClick={() => {
+          setPlayback(false)
+          if (tour !== null) setTour(null)
+          else startTour(story.clips)
+        }}
+      >
+        {tour !== null ? "Stop highlights" : "Play highlights"}
+      </button>
+      <button disabled={!rewind} onClick={() => rewind && startTour([rewind])}>
+        Rewind exchange
+      </button>
+      <label>
+        <input
+          type="checkbox"
+          checked={!cinematic && skip}
+          disabled={cinematic}
+          onChange={(e) => setSkip(e.target.checked)}
+        />
+        Skip idle events
+      </label>
+      <a
+        href={
+          "?sequence=" +
+          selectedEntry.sequence +
+          "&view=" +
+          view +
+          (selectedSoldierId
+            ? "&soldier=" + encodeURIComponent(selectedSoldierId)
+            : "")
+        }
+      >
+        Link to #{selectedEntry.sequence}
+      </a>
+      {!sample &&
+        data.metadata.matchId.startsWith(
+          "match:match-set:workshop:practice:",
+        ) &&
+        data.metadata.matchId.split(":").length === 6 &&
+        story.visible.has(selectedIndex) &&
+        selectedEntry.privacy === "public" && (
+          <a href={coachHref(data.metadata.matchId, selectedEntry.sequence)}>
+            Coach this moment
+          </a>
+        )}
+    </div>
+  )
+  const cinemaBar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (cinematic && playing)
+      cinemaBar.current?.scrollIntoView({ block: "start" })
+  }, [cinematic, playing])
+
   return (
     <main
       className="replay-page"
       data-local={localMatch || undefined}
       data-preset={preset}
+      data-cinematic={cinematic || undefined}
     >
       <header className="replay-header">
         <div>
@@ -456,7 +552,7 @@ export function ReplayClient({
               )}
             </>
           )}
-          <details open={!localMatch}>
+          <details open={!localMatch && !cinematic}>
             <summary>Match details and evidence</summary>
             <p className="replay-mono" title={data.metadata.matchId}>
               {shortId(data.metadata.matchId)}
@@ -531,76 +627,60 @@ export function ReplayClient({
               Spectator for its recorded directions.
             </small>
           )}
-          {story && (
-            <div className={practiceStyles.tour}>
+          {holds && (
+            <div ref={cinemaBar} className={practiceStyles.cinema}>
               <button
+                type="button"
                 className="primary"
-                onClick={() => {
-                  setPlayback(false)
-                  if (tour !== null) setTour(null)
-                  else startTour(story.clips)
-                }}
+                aria-pressed={cinematic}
+                onClick={() => togglePlayback(true)}
               >
-                {tour !== null ? "Stop highlights" : "Play highlights"}
+                {cinematic && playing
+                  ? "Pause Cinematic"
+                  : atEnd
+                    ? "Replay Cinematic"
+                    : cinematic && selectedIndex
+                      ? "Resume Cinematic"
+                      : "Play Cinematic"}
               </button>
-              <button
-                disabled={!rewind}
-                onClick={() => rewind && startTour([rewind])}
-              >
-                Rewind exchange
-              </button>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={skip}
-                  onChange={(e) => setSkip(e.target.checked)}
-                />
-                Skip idle events
-              </label>
-              <a
-                href={
-                  "?sequence=" +
-                  selectedEntry.sequence +
-                  "&view=" +
-                  view +
-                  (selectedSoldierId
-                    ? "&soldier=" + encodeURIComponent(selectedSoldierId)
-                    : "")
-                }
-              >
-                Link to #{selectedEntry.sequence}
-              </a>
-              {!sample &&
-                data.metadata.matchId.startsWith(
-                  "match:match-set:workshop:practice:",
-                ) &&
-                data.metadata.matchId.split(":").length === 6 &&
-                story.visible.has(selectedIndex) &&
-                selectedEntry.privacy === "public" && (
-                  <a
-                    href={coachHref(
-                      data.metadata.matchId,
-                      selectedEntry.sequence,
-                    )}
+              {cinematic ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCinematic(false)
+                      setSkip(false)
+                      setPlaying(false)
+                    }}
                   >
-                    Coach this moment
-                  </a>
-                )}
+                    Full playback
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectSequence(data.timeline[0]!.sequence)}
+                  >
+                    Start
+                  </button>
+                </>
+              ) : (
+                <span>Watch every board change from here</span>
+              )}
             </div>
           )}
+          {!cinematic && tours}
           <div
             className={`replay-arena-placeholder ${localMatch ? practiceStyles.board : ""}`}
             aria-label="Replay board"
             ref={boardRef}
           >
-            {story && (
+            {(story || cinematic) && (
               <Scoreboard
                 look={look}
                 preset={preset}
                 counts={activeCounts(data, selectedIndex)}
               />
             )}
-            {story && (
+            {(story || cinematic) && (
               <div className={practiceStyles.cue} data-caption="">
                 <strong>
                   {tour
@@ -610,11 +690,13 @@ export function ReplayClient({
                         (tour.clip + 1) +
                         " / " +
                         tour.clips.length
-                    : "#" + selectedEntry.sequence}
+                    : (cinematic ? "Cinematic · " : "") +
+                      "#" +
+                      selectedEntry.sequence}
                 </strong>
                 <span>
-                  {!comparing && selectedIndex === story.end
-                    ? story.result
+                  {!comparing && atEnd
+                    ? (story?.result ?? displaySeats(summary.outcome))
                     : caption(
                         data,
                         comparing ? preview : selectedIndex,
@@ -679,7 +761,7 @@ export function ReplayClient({
               <button
                 type="button"
                 aria-label={playing ? "Pause replay" : "Play replay"}
-                onClick={() => setPlaying(!playing)}
+                onClick={() => togglePlayback(cinematic)}
               >
                 {playing ? "Pause replay" : "Play replay"}
               </button>
@@ -715,6 +797,7 @@ export function ReplayClient({
             </div>
           </div>
 
+          {cinematic && tours}
           {localMatch && data.mode === "public" && (
             <details
               className={practiceStyles.panel}
@@ -793,7 +876,7 @@ export function ReplayClient({
           </section>
 
           {practiceReview && (
-            <details open={!story}>
+            <details open={!story && !cinematic}>
               <summary>Practice changes</summary>
               <PracticeReviewPanel
                 review={practiceReview}
@@ -817,7 +900,7 @@ export function ReplayClient({
             </p>
           </div>
 
-          {!localMatch && (
+          {!localMatch && !cinematic && (
             <section
               className="replay-intelligence-panel"
               aria-label="Replay intelligence annotations"
@@ -903,7 +986,7 @@ export function ReplayClient({
         </section>
 
         <aside className="replay-rail" aria-label="Replay inspector">
-          <details open={!localMatch}>
+          <details open={!localMatch && !cinematic}>
             <summary>Match-end statistics</summary>
             <section
               className="replay-tactical-panels"

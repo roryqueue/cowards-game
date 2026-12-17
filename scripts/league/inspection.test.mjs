@@ -724,3 +724,53 @@ test("an opted-in Cycle rebuilds its Soldier input including zero, WAIT and priv
     null,
   )
 })
+
+test("offline Cinematic uses the public boards, omits WAITs and preserves their exact positions", async () => {
+  const { leagueViewer } = await import("./viewer.mjs")
+  const rows = [false, true].map((top) => {
+    const { stored } = fixture(top, true, true, false, "author")
+    return {
+      replay: buildReadyReplayFromStoredChronicle(stored, {}),
+      bottom: top ? "Sol" : "Astra",
+      top: top ? "Astra" : "Sol",
+      art: { bottom: top ? "Sol" : "Astra", top: top ? "Astra" : "Sol" },
+    }
+  })
+  const html = leagueViewer(rows)
+  assert.doesNotMatch(html, secret)
+  assert.doesNotMatch(
+    html,
+    /strategySource|awarenessGrid|ownerPrivate|privateRef|objectivePayload/i,
+  )
+  const { games, sprites } = JSON.parse(
+    html.split("sprites, study } = ")[1].split("\n")[0],
+  )
+  for (const [index, g] of games.entries()) {
+    const { states, timeline } = rows[index].replay
+    // The fixture explicitly waits in Cycle index 1. Public play records
+    // only the equivalent TURN. Never infer or export private intent.
+    assert.doesNotMatch(html, /WAIT|waited/)
+    const waits = timeline.filter(
+      (e) => e.type === "TURN_RESOLVED" && e.cycle === 1,
+    )
+    assert(waits.length > 1)
+    for (const { sequence } of waits) {
+      assert(g.frames.some((f) => f[0] === sequence && f[8] === -1))
+      assert(!g.holds[sequence])
+    }
+    const frames = [...g.frames, ...g.extra].sort((a, b) => a[0] - b[0])
+    assert.deepEqual(
+      frames.map((f) => f[0]),
+      timeline.map((e) => e.sequence),
+    )
+    assert(g.holds[0] && g.holds[states.at(-1).sequence])
+    assert.equal(sprites["Blue" + g.art[0]].length, 8)
+    assert.equal(sprites["Orange" + g.art[1]].length, 8)
+  }
+  assert.deepEqual(games[0].art, games[1].art.toReversed())
+  assert.throws(() =>
+    leagueViewer([
+      { ...rows[0], replay: { ...rows[0].replay, mode: "owner" } },
+    ]),
+  )
+})

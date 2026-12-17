@@ -28,7 +28,17 @@ In [the replay folder](../apps/web/app/matches/%5BmatchId%5D/replay/) start with
 
 To compare, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500 and stays facing right. Blue 8 becomes STONE without an Advance at #1199 and keeps facing up. In the original recording, step from [#477](http://127.0.0.1:3000/matches/vanguard/replay?sequence=477) to see Blue 5 and Orange 4 freeze together facing opposite directions.
 
-A Push and the mover’s subsequent Advance have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of one event interval and shows stills at 8× and above. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
+A Push and the mover’s subsequent Advance have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of the current interval and shows stills for intervals below 100 ms. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
+
+## Cinematic timing
+
+[cinematic.ts](../apps/web/app/matches/%5BmatchId%5D/replay/cinematic.ts) compares consecutive public boards in their original coordinates. It compares all four bounds, terrain squares and each visible Soldier’s ID, side, square, status and facing. Order within an array, the clock, past moves, captions, selection and private detail cannot add stops. The opening and the terminal sequence always have a hold. A change on the terminal sequence shares that hold. A later confirmation of a change has no second effect.
+
+At the web default of 2×, a turn gets 140 ms and a quiet move 190 ms. A Push gets at least 550 ms, a loss 950 ms and a changed rim 1.2 seconds. The preceding setup gets at least 380 ms before a loss or contraction, as does the position after a Push. Opening and finish each get 1.4 seconds. Speed scales the holds. These are scheduled times. The renderer and browser can add time. Hidden tabs suspend playback. A camera change redraws the current sequence.
+
+The web cursor stays on the original timeline. After an exact seek between stops, automatic play continues to the next change. Snapshot-only evidence without aligned positions keeps its existing controls. Highlights and Skip idle events retain their own event selections.
+
+The [offline exporter](../scripts/balance/arenas/frames.mjs) saves the same holds by sequence. It keeps packed resolutions intact and adds the intervening public event labels and any missing board changes. This lets an offline Backstab appear at the original check even when its confirmation follows later. **Resolutions** preserves the compact controls. **Full playback** and manual steps in Cinematic use every event. The offline default of 1× matches the web default Cinematic timing. Offline boards use stills. Open a saved link such as `#latch-haven-0-pockets@2040@top` in the corresponding viewer.
 
 ## Story timing
 
@@ -48,4 +58,4 @@ node --import tsx scripts/balance/arenas/browser.mjs
 open "$ARENA_VIEW_DIR/watch.html"
 ```
 
-Choose **Pockets · The reply to Haven**. Seek to #2039 and watch Blue 8 at (7,7). The next visible event, #2041, shows a grey statue with a blue number. Step back to compare the same downward pose in Blue. These are study event numbers, separate from the public Smoke recordings.
+Choose **Pockets · The reply to Haven**. Seek to #2039 and watch Blue 8 at (7,7). The next visible event, #2041, shows a grey statue with a blue number in Resolutions. In Cinematic, the Backstab appears at #2040. Step back to compare the same downward pose in Blue. These are study event numbers, separate from the public Smoke recordings.

@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v3.0.10 · Cinematic replay](../docs/local-alpha.md#watch-a-match) follows every board change and keeps the full Chronicle timeline available for inspection. [Offline viewers](../docs/model-league.md#offline-replays) run from an HTML file.
+
 [v3.0.9 · Practice review](../docs/local-alpha.md#private-diagnostics) connects matched decisions to replay and recorded Soldier inputs to the playground. [Model League](../docs/model-league.md#team-sprites) uses model-designed sprites for new seasons.
 
 [v3.0.8 · Starting examples](practice-tools.md#session-5) adds an optional skeleton and four runnable examples in each supported language.

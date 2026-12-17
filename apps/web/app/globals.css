@@ -2583,3 +2583,27 @@ textarea.workshop-source {
 .replay-scenery {
   background: #15152d;
 }
+
+/* Leave the changing inspector and the event list below the viewing area. */
+.replay-page[data-cinematic] .replay-shell {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1024px;
+  margin-inline: auto;
+}
+.replay-page[data-cinematic] .replay-center {
+  order: -1;
+}
+.replay-page[data-cinematic] .replay-rail {
+  min-height: auto;
+}
+.replay-page[data-cinematic] .replay-board-host {
+  max-width: max(246px, 100dvh - 365px);
+}
+.replay-page[data-cinematic] [data-caption] {
+  order: 2;
+}
+@media (max-width: 759px) {
+  .replay-page[data-cinematic] [data-caption] {
+    min-height: 82px;
+  }
+}
