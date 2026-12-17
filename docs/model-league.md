@@ -75,6 +75,16 @@ Use [query_replay and practice_diagnostics](mcp.md#query-events-and-compare-evid
 
 The seat CLI and restricted MCP server both accept `inspect_activation` for this turn’s own completed practice. Use the [same selectors and disclosure flags](mcp.md#inspect-an-activation) as the Workshop client, and pass a public Cycle sequence to **replay**. Reads use clock time and no slot. Released league Matches remain public-only. Rebuild services and issue fresh packets for new seasons. Preserve old recordings and packets.
 
+### After a practice Match
+
+The [Astra–Sol tournament](../.planning/v3.0.5-lens.md) prompted three additions to the seat client. Generate fresh packets to include the new instructions. Restart existing stdio clients to load the updated tools.
+
+- Check `practiceCoverage` in **status** or the completed result. It counts completed starts for this seat this turn, across all arenas, opponents and revisions. For example, `bottom.second` counts Blue moving second. Pending and failed launches can consume slots without increasing these counts.
+- Read `followUps` on the completed result. The file client returns a `command` string for each read. MCP clients can pass `args` to `tool`. Training **practice** returns the result under `completed` on MCP. Otherwise poll **result**. These suggestions make no extra requests.
+- If the first call has `before`, it compares against the latest earlier completed slot on this turn with the same opponent revision, arena, side, initiative and seed. League settings are fixed. Repeats qualify. The other calls open single-run diagnostics, failed MOVEs and the Activation index. When the team lost a Soldier for failing to Advance, search its STONE events for `reason` equal to `NO_ADVANCE`. Copy the hit’s Phase, Round and Soldier into the inspection call.
+
+All reads are optional. Coverage and suggested calls stay with the seat. The league does not open private evidence automatically or change how a review qualifies.
+
 The director submits only locked revision IDs. It checks all conditions, Go standings, reconstructed public results, loss totals, terrain and starting Soldiers. Only completed days enter the league report. The underlying local rooms and public replay URLs remain visible to anyone with direct access to this computer. Keep authors on the restricted interface. Solo replay IDs are withheld from rivals there. Public statements are author-supplied and untrusted. Keep source and private details out of statements.
 
 Repeat **open → author → freeze → play** for days 2 and 3 with new clients and the corresponding day number. Each author receives its own last entry and notebook. **standings**, **scout** and **replay** expose released days for everyone. Scout lists individual results with side and initiative, per-team Pushes, first departures from ACTIVE, Phase counts and event links. Center means the four central squares. Reversals track ACTIVE leads at Cycle ends, Round starts, contractions and Match end, ignoring ties. A change between checkpoints may be missed.

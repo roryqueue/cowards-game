@@ -43,6 +43,8 @@ test("start delivers the memory contract in every author format", async (t) => {
     assert.match(packet.brief, /startingSide/)
     assert.match(packet.brief, /initialInitiative/)
     assert.match(packet.brief, /revisionIds/)
+    assert.match(packet.brief, /practiceCoverage/)
+    assert.match(packet.brief, /followUps/)
     for (const name of [
       "inspect_activation",
       "query_replay",
@@ -616,4 +618,105 @@ test("same-seat submissions survive replacement and carry, with one ordinary slo
   ])
   await next("practice", { ...args, opponent: id("d") })
   assert.equal(launches[1].opponentId, launches[1].revisionId)
+})
+
+test("practice follow-ups use the latest earlier matched slot and count completed starts only", async (t) => {
+  const dir = fixture(t)
+  const path = turnPath(dir, 1, "a")
+  const slot = (i) => {
+    const id = "match-set:workshop:practice:solo-" + i
+    return {
+      id,
+      matchId: "match:" + id + ":0",
+      arena: "smoke",
+      opponent: "reckless",
+      revision: "revision-" + i,
+      opponentRevisionId: "preset",
+      startingSide: "top",
+      initialInitiative: "first",
+      seed: "seed:smoke:001:practice1",
+    }
+  }
+  const current = slot(4)
+  const call = author(dir, "a", 1, {
+    requestData: async (url) => {
+      if (url.startsWith("workshop/tests/")) {
+        const p = read(path).practice.find((x) =>
+          url.endsWith(encodeURIComponent(x.id)),
+        )
+        return {
+          matchSetId: p.id,
+          revisionId: p.revision,
+          opponentRevisionId: p.opponentRevisionId,
+          arenaVariantId: "arena:" + p.arena + ":v1",
+          seed: p.seed,
+          startingSide: p.startingSide,
+          initialInitiative: p.initialInitiative,
+          matchCount: 1,
+          status: "complete",
+          scoring: { complete: true },
+          matches: [
+            {
+              status: "complete",
+              matchId: p.matchId,
+              outcome: { type: "WIN" },
+            },
+          ],
+        }
+      }
+      return {
+        matchId: new URL(url, "http://localhost").searchParams.get("match"),
+        sequence: 0,
+        scouting: { sides: { Orange: { losses: { noAdvance: 1 } } } },
+      }
+    },
+  })
+  await call("start")
+  const set = (practice) => write(path, { ...read(path), practice })
+  set([slot(1), slot(2), { ...slot(3), failed: true }, current])
+  const summary = await call("result", { slot: 4 })
+  assert.deepEqual(summary.practiceCoverage, {
+    bottom: { first: 0, second: 0 },
+    top: { first: 3, second: 0 },
+  })
+  assert.deepEqual(summary.followUps[0], {
+    tool: "practice_diagnostics",
+    args: { matchId: current.matchId, before: slot(2).matchId },
+  })
+  assert.deepEqual(
+    summary.followUps
+      .filter((x) => x.tool === "query_replay")
+      .map((x) => x.args),
+    [
+      {
+        matchId: current.matchId,
+        team: "Orange",
+        action: "MOVE",
+        outcome: "failed",
+      },
+      { matchId: current.matchId, team: "Orange", eventType: "SOLDIER_STONED" },
+    ],
+  )
+  assert.equal(
+    (await call("result", { slot: 1 })).followUps.some((x) => x.args.before),
+    false,
+  )
+  for (const mismatch of [
+    { arena: "standard-cross" },
+    { opponentRevisionId: "different" },
+    { opponentRevisionId: undefined },
+    { startingSide: "bottom", initialInitiative: "second" },
+    { initialInitiative: "second", seed: "seed:smoke:001:practice" },
+    { seed: "bad" },
+    { failed: true },
+    { matchId: undefined },
+    { local: true, id: slot(1).matchId },
+  ]) {
+    set([{ ...slot(1), ...mismatch }, current])
+    const result = await call("result", { slot: 2 })
+    assert.equal(
+      result.followUps.some((x) => x.args.before),
+      false,
+    )
+  }
 })

@@ -8,6 +8,8 @@ last_updated: "2026-12-16"
 
 # Project state
 
+**[Astra vs Sol · Practice tools](v3.0.5-lens.md) · December 16, 2026.** The three-round local tournament finished 36–36. Both spent ten of twelve starts on self-play. Neither requested diagnostics, search or Activation inspection. The [seat client](../docs/model-league.md#after-a-practice-match) now shows completed start counts and optional follow-up calls, including matched comparisons. Issue fresh author packets. The tournament predates these prompts. No repeat is scheduled.
+
 **[v3.0.5 · Diagnostics and replay queries](practice-tools.md#session-3) · December 16, 2026.** [Search replay events](../docs/local-alpha.md#search-a-replay) uses only public resolutions. Open private diagnostics from owner review, matched Coach trials or series positions. [MCP and league tools](../docs/mcp.md#query-events-and-compare-evidence) use `query_replay` and `practice_diagnostics`. Rebuild local services and generate fresh author packets. Existing recordings and rules stay unchanged.
 
 The [hand count](../scripts/league/inspection.test.mjs) found three explicit selections, five fills, one delivered objective and 49 SoldierMemory changes in 50 calls. Changing only the delivered signal left all public positions and query results unchanged. Two disposable Scout revisions against Cautious on Standard Cross had 44 and 47 failed MOVEs across both teams. Browser and MCP agreed on both totals and one contraction each. The first different Action was Blue choice 8. These counts do not establish cause or quality.

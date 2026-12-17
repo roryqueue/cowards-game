@@ -54,7 +54,7 @@ export const tools = {
     {},
   ],
   status: [
-    "Check your clock, saved revision IDs for self-play and private practice slots. No clock starts here.",
+    "Check your clock, saved revision IDs for self-play, private slots and practiceCoverage for all four starts this turn. No clock starts here.",
     {},
   ],
   validate: ["Check TypeScript in isolation without saving.", { source }],
@@ -63,7 +63,7 @@ export const tools = {
     { source, statement: z.string().max(500), notebook: z.string().max(4000) },
   ],
   practice: [
-    "Use one of four private solo starts with the latest saved entry. Choose bottom (Blue, default) or top (Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another.",
+    "Use one of four private solo starts with the latest saved entry. Choose bottom (Blue, default) or top (Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another. Read completed.followUps when available, otherwise poll result.",
     {
       arena: c.arena,
       startingSide: c.startingSide.default("bottom"),
@@ -83,7 +83,7 @@ export const tools = {
     },
   ],
   result: [
-    "Poll one of your own practice slots for the outcome and replay ID.",
+    "Poll one of your own practice slots for the outcome, replay ID, practiceCoverage and optional followUps. Each follow-up supplies a tool and args for inspection, search or diagnostics, including a matched comparison when available.",
     { slot: z.number().int().min(1).max(4) },
   ],
   standings: [

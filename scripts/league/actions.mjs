@@ -24,6 +24,44 @@ import {
 function check(ok, msg) {
   if (!ok) throw new Problem(msg)
 }
+// Count only recorded starts. A reserved or failed slot still costs a launch.
+function coverage(slots) {
+  const counts = {
+    bottom: { first: 0, second: 0 },
+    top: { first: 0, second: 0 },
+  }
+  for (const slot of slots)
+    if (slot.id && slot.matchId && !slot.failed)
+      counts[slot.startingSide ?? "bottom"][slot.initialInitiative ?? "first"]++
+  return counts
+}
+
+function inspectable(slot, training) {
+  return (
+    slot?.id &&
+    slot.matchId &&
+    !slot.failed &&
+    slot.opponentRevisionId &&
+    slot.seed &&
+    slot.seed ===
+      soloPracticeCondition(slot.startingSide, slot.initialInitiative).seed &&
+    (slot.local
+      ? training && slot.id === slot.matchId
+      : slot.matchId === "match:" + slot.id + ":0")
+  )
+}
+
+function matched(slot, prior) {
+  return (
+    prior.local === slot.local &&
+    prior.opponent === slot.opponent &&
+    prior.opponentRevisionId === slot.opponentRevisionId &&
+    prior.arena === slot.arena &&
+    prior.startingSide === slot.startingSide &&
+    prior.initialInitiative === slot.initialInitiative &&
+    prior.seed === slot.seed
+  )
+}
 export const rules = {
   sourceFormat: "typescript",
   orderContract: "structured-v1",
@@ -69,6 +107,7 @@ export function author(dir, s, n, api, now = Date.now) {
         revisionIds: [...personal.keys()],
         carried: turn.entry?.carried ?? false,
         practiceUsed: turn.practice.length,
+        practiceCoverage: coverage(turn.practice),
         slots: turn.practice.map((p, i) => ({
           slot: i + 1,
           arena: p.arena,
@@ -265,7 +304,7 @@ export function author(dir, s, n, api, now = Date.now) {
             return {
               slot: turn.practice.length,
               ...status(),
-              completed: practiceSummary(r, slot),
+              completed: practiceSummary(r, slot, turn.practice, st.training),
             }
           } catch (e) {
             slot.failed = true
@@ -294,6 +333,8 @@ export function author(dir, s, n, api, now = Date.now) {
           return practiceSummary(
             (await import("./solo.mjs")).soloWindow(dir, slot.matchId, 0),
             slot,
+            turn.practice,
+            st.training,
           )
         const run = await api.requestData(
           "workshop/tests/" + encodeURIComponent(slot.id),
@@ -344,21 +385,12 @@ export function author(dir, s, n, api, now = Date.now) {
           slot.outcome = { result: r.result, finalActive: r.finalActive }
           save()
         }
-        return practiceSummary(r, slot)
+        return practiceSummary(r, slot, turn.practice, st.training)
       }
       function completed(id) {
         const slot = turn.practice.find((x) => x.matchId === id)
         check(
-          slot?.id &&
-            !slot.failed &&
-            slot.seed &&
-            slot.opponentRevisionId &&
-            slot.seed ===
-              soloPracticeCondition(slot.startingSide, slot.initialInitiative)
-                .seed &&
-            (slot.local
-              ? st.training && slot.id === slot.matchId
-              : slot.matchId === "match:" + slot.id + ":0"),
+          inspectable(slot, st.training),
           "Choose a completed practice from this turn.",
         )
         return slot
@@ -378,16 +410,7 @@ export function author(dir, s, n, api, now = Date.now) {
       if (name === "practice_diagnostics") {
         const slot = completed(args.matchId)
         const prior = args.before && completed(args.before)
-        if (prior)
-          check(
-            prior.local === slot.local &&
-              prior.opponent === slot.opponent &&
-              prior.opponentRevisionId === slot.opponentRevisionId &&
-              prior.arena === slot.arena &&
-              prior.startingSide === slot.startingSide &&
-              prior.seed === slot.seed,
-            "Choose matched practice.",
-          )
+        if (prior) check(matched(slot, prior), "Choose matched practice.")
         const report = slot.local
           ? (await import("./solo.mjs")).soloDiagnostics(dir, slot, prior)
           : await readDiagnostics(api, args)
@@ -454,7 +477,7 @@ export async function replay(api, id, sequence, summary = false) {
   check(r.matchId === id && r.sequence === sequence, "Unexpected replay")
   return r
 }
-function practiceSummary(r, slot) {
+function practiceSummary(r, slot, slots, training) {
   const {
     startingSide = "bottom",
     initialInitiative = "first",
@@ -464,9 +487,42 @@ function practiceSummary(r, slot) {
     revision: revisionId,
     arena,
   } = slot
+  const team = startingSide === "top" ? "Orange" : "Blue"
+  const { matchId } = r
+  const followUps = []
+  if (inspectable(slot, training)) {
+    // A re-read of an old result must never suggest a later slot as its baseline.
+    const prior = slots
+      .slice(0, slots.indexOf(slot))
+      .findLast(
+        (p) =>
+          p.matchId !== matchId && inspectable(p, training) && matched(slot, p),
+      )
+    if (prior)
+      followUps.push({
+        tool: "practice_diagnostics",
+        args: { matchId, before: prior.matchId },
+      })
+    followUps.push(
+      { tool: "practice_diagnostics", args: { matchId } },
+      {
+        tool: "query_replay",
+        args: { matchId, team, action: "MOVE", outcome: "failed" },
+      },
+    )
+    if (r.scouting?.sides[team].losses.noAdvance)
+      followUps.push({
+        tool: "query_replay",
+        args: { matchId, team, eventType: "SOLDIER_STONED" },
+        lookFor: "NO_ADVANCE",
+      })
+    followUps.push({ tool: "inspect_activation", args: { matchId } })
+  }
   return {
     status: "complete",
-    matchId: r.matchId,
+    matchId,
+    practiceCoverage: coverage(slots),
+    followUps,
     startingSide,
     initialInitiative,
     seed,
@@ -474,7 +530,7 @@ function practiceSummary(r, slot) {
     opponentRevisionId,
     revisionId,
     arena,
-    team: startingSide === "top" ? "Orange" : "Blue",
+    team,
     result: r.result,
     finalActive: r.finalActive,
     stats: r.stats,

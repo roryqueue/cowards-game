@@ -8,6 +8,7 @@ validate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts
 submit .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts 'public statement' 'private notebook'
 practice '{"arena":"smoke","opponent":"cautious","startingSide":"top","initialInitiative":"second"}' (also standard-cross or reckless, or use an exact ID from your status revisionIds as opponent. Choose startingSide bottom or top and initialInitiative first or second. Defaults are bottom and first. Each launch uses one slot and waits for result, run only one at a time. If your shell yields a running session wait for it to finish. Check status and poll result for pending slots before another practice.)
 result '{"slot":1}'
+Completed practice and result responses include optional followUps with a command for each read. Use the same seat and day. A practice_diagnostics call with before compares the latest matched earlier slot. status and completed results show practiceCoverage by side and initiative this turn. Reads cost clock time and no practice slots.
 standings '{"day":1}' (only previously released days)
 scout '{"day":1,"team":"SEAT","offset":0}' (optional team, rival, offset, 8 per page)
 replay '{"matchId":"...","sequence":0}'

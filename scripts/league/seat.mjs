@@ -18,6 +18,13 @@ try {
     action === "practice"
       ? await practice(call, input)
       : await call(action, input)
+  // Only format the read-only calls built by the seat, never player text.
+  if (action === "practice" || action === "result") {
+    for (const next of result.followUps ?? []) {
+      const json = JSON.stringify(next.args).replaceAll("'", "'\\''")
+      next.command = `node --import tsx scripts/league/seat.mjs ${id} ${s} ${Number(n)} ${next.tool} '${json}'`
+    }
+  }
   console.log(JSON.stringify(result, null, 2))
 } catch (e) {
   console.error(e.message, e.details ?? "")

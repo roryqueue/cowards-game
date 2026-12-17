@@ -301,6 +301,17 @@ test("training practice stays with this turn even for matching team revisions", 
   const owner = author(dir, "a", 1),
     rival = author(dir, "b", 1)
   for (const call of [owner, rival]) await call("start")
+  const summary = await owner("result", { slot: 1 })
+  assert.equal(summary.practiceCoverage.top.second, 1)
+  assert.equal((await rival("status")).practiceCoverage.top.second, 0)
+  assert.doesNotMatch(JSON.stringify(summary.followUps), secret)
+  for (const { tool, args } of summary.followUps) {
+    assert.equal(args.matchId, matchId)
+    assert.equal(args.before, undefined)
+    const response = await owner(tool, args)
+    assert.doesNotMatch(JSON.stringify(response), secret)
+    await assert.rejects(rival(tool, args))
+  }
   const args = { matchId, ...privateOptions }
   const report = await owner("practice_diagnostics", { matchId })
   assert.equal(report.current.startingSide, "top")
