@@ -87,6 +87,77 @@ async function practice(page: Page, standard: boolean) {
   )
 }
 
+test("named candidates repeat a start and field the tested ID after an edit", async ({
+  page,
+}) => {
+  test.setTimeout(620000)
+  await register(page)
+  const posts: string[] = []
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /workshop\/(tests|revisions)$/.test(r.url()))
+      posts.push(r.url())
+  })
+  const panel = page.getByRole("region", { name: "Private candidate" })
+  const a = await submit(page, "typescript")
+  await expect(panel).toContainText("Draft matches")
+  await panel.getByLabel("Private candidate name").fill("First choice")
+  await panel.getByText("Save name").click()
+  await expect(panel.locator("strong")).toContainText("First choice")
+  await practice(page, true)
+  const b = await submit(page, "typescript")
+  await expect(panel).toContainText("No completed solo")
+  await panel.getByText("Recorded starts and repeat options").click()
+  const repeated = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workshop/tests") &&
+      r.request().method() === "POST",
+  )
+  await panel.getByText("Repeat with " + b.id.slice(-8)).click()
+  expect((await repeated).request().postDataJSON().revisionId).toBe(b.id)
+  await expect(panel).toContainText("Tested this ID", { timeout: 260000 })
+  await panel.getByText("Select for competition").click()
+  await expect(
+    panel.getByRole("link", { name: /Review selected/ }),
+  ).toBeVisible()
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  await editor.fill((await editor.inputValue()) + "\n// pending draft")
+  await page
+    .getByRole("combobox", { name: "Revision", exact: true })
+    .selectOption(a.id)
+  await expect(panel).toContainText("Draft differs")
+  await expect(panel).toContainText("First choice")
+  await panel.getByLabel("Private candidate name").fill("A renamed")
+  await panel.getByText("Save name").click()
+  await expect(panel.locator("strong")).toContainText("A renamed")
+  await panel.getByText("Select for competition").click()
+  const review = panel.getByRole("link", { name: /Review selected/ })
+  await expect(review).toBeVisible()
+  page.on("dialog", (d) => d.accept())
+  await page.reload()
+  await expect(panel.locator("strong")).toContainText("A renamed")
+  await expect(panel).toContainText("Tested this ID")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await panel.getByText("Recorded starts and repeat options").click()
+  await expect(panel.getByText("Repeat with " + a.id.slice(-8))).toHaveCount(2)
+  await panel.scrollIntoViewIfNeeded()
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  await review.click()
+  await expect(page.getByLabel("Your revision")).toHaveValue(a.id)
+  await page.getByLabel("Competition name").fill("Candidate trial")
+  const entry = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/local-competitions") &&
+      r.request().method() === "POST",
+  )
+  await page.getByText("Create and enter").click()
+  const response = await entry
+  expect(response.ok()).toBe(true)
+  expect(response.request().postDataJSON().revision).toBe(a.id)
+  expect(posts).toHaveLength(4)
+})
+
 test("top solo practice keeps the owner, first initiative and matching replay side", async ({
   page,
 }) => {

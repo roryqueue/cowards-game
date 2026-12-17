@@ -6,7 +6,7 @@ import { redirect } from "next/navigation.js"
 import { practiceOpponents } from "@cowards/spec"
 import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { WorkshopClient } from "./workshop-client.js"
-import { getWorkshopInitialData } from "./server.js"
+import { readCandidates, getWorkshopInitialData } from "./server.js"
 import type { JSX } from "react"
 
 export const dynamic = "force-dynamic"
@@ -36,6 +36,10 @@ export default async function WorkshopPage({
     )
   const initialData = await getWorkshopInitialData(owner.id)
   if (localWorkshopEnabled()) {
+    const [book, solo] = await Promise.all([
+      owner.handle ? readCandidates(owner.id) : undefined,
+      readRecentSolo().catch(() => null),
+    ])
     const token = process.env.COWARDS_GO_BACKEND_INTERNAL_TOKEN
     const draftKey =
       owner.handle && token
@@ -64,7 +68,8 @@ export default async function WorkshopPage({
           }
           draftKey={draftKey}
           room={room}
-          initialSolo={await readRecentSolo().catch(() => null)}
+          initialBook={book}
+          initialSolo={solo}
           localPractice
           accountHandle={owner.handle}
           practiceOpponents={practiceOpponents}

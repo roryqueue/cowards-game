@@ -5,6 +5,7 @@ import {
   visibilityLabels,
   type LocalVisibility,
 } from "@cowards/spec/local-settings"
+import type { CandidateBook } from "../workshop/candidates.js"
 import { useEffect, useState } from "react"
 import { withRoom, roomHref as href, roomId } from "../room-invitation.js"
 import type { SpriteLibrary } from "@cowards/spec/local-sprites"
@@ -42,6 +43,7 @@ interface Contest {
 interface Props {
   library: SpriteLibrary | null
   handle: string
+  book?: CandidateBook | null
   revisions: { id: string; label: string }[]
 }
 const languageNames: Record<string, string> = {
@@ -54,10 +56,15 @@ const endpoint = "/api/local-competitions"
 const arenaName = (id: string) =>
   id === "arena:smoke:v1" ? "Smoke" : "Standard Cross"
 
-export function LocalContests({ handle, revisions, library }: Props) {
+export function LocalContests({ handle, revisions, library, book }: Props) {
   const [spriteId, chooseSprite] = useState(library?.defaultId ?? "auto")
   const [events, setEvents] = useState<Contest[] | null>(null)
-  const [revision, setRevision] = useState(revisions[0]?.id ?? "")
+  const [revision, setRevision] = useState(
+    revisions.find((r) => r.id === book?.selected)?.id ??
+      revisions[0]?.id ??
+      "",
+  )
+  const candidate = book?.candidates.find((c) => c.revisionId === revision)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [offline, setOffline] = useState(false)
@@ -248,9 +255,32 @@ export function LocalContests({ handle, revisions, library }: Props) {
                   </select>
                 </label>
                 <span>
+                  {candidate?.tested
+                    ? "Tested this ID · " +
+                      candidate.starts.length +
+                      " solo starts. "
+                    : "No completed solo test recorded for this ID. "}
+                  {book?.candidates.some(
+                    (c) =>
+                      c.tested &&
+                      c.sourceHash === candidate?.sourceHash &&
+                      c.revisionId !== revision,
+                  ) && "Identical source has tests under a different ID. "}
                   Entry locks your revision and sprite. Your handle, language
                   and sprite are public.
                 </span>
+                {candidate?.tested && (
+                  <details>
+                    <summary>Starts for {revision.slice(-8)}</summary>
+                    {candidate.starts.map((s) => (
+                      <p key={s.matchId}>
+                        {s.arena} · {s.startingSide}, {s.initialInitiative} vs{" "}
+                        {s.opponentRevisionId.slice(-8)} · {s.seed}
+                        {!s.available && " · opponent changed"}
+                      </p>
+                    ))}
+                  </details>
+                )}
                 <a href={withRoom("/workshop", invitation)}>Open Workshop</a>
               </div>
               {library ? (

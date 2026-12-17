@@ -48,6 +48,7 @@ async function player(restore) {
     return player({ handle, password })
   }
   assert.equal((await call("game_guide")).handle, handle)
+  call.reconnect = () => player({ handle, password })
   return call
 }
 async function poll(read, ready) {
@@ -59,7 +60,7 @@ async function poll(read, ready) {
   throw Error("Timed out")
 }
 try {
-  const [a, b] = await Promise.all([player(), player()])
+  let [a, b] = await Promise.all([player(), player()])
   const { set } = await a("get_sprite_template")
   assert.equal(
     (await a("submit_sprite_set", { set, validateOnly: true })).valid,
@@ -196,8 +197,33 @@ try {
     )
     return matchId
   }
+  await a("name_candidate", { revisionId: one, label: "My private A" })
   const before = await practice(one)
   const after = await practice(two)
+  const twin = await submit(a, { ...draft, coordinateMode: "global-v1" })
+  await a("select_candidate", { revisionId: two })
+  a = await a.reconnect()
+  await a("name_candidate", { revisionId: one, label: "My renamed A" })
+  await b("name_candidate", { revisionId: one, label: "unavailable" }, true)
+  await b("select_candidate", { revisionId: one }, true)
+  assert(!JSON.stringify(await b("candidate_status")).includes(one))
+  const book = await a("candidate_status", { draft: revised.source })
+  const byId = (id) => book.candidates.find((c) => c.revisionId === id)
+  assert.equal(book.selected, two)
+  assert.equal(byId(one).label, "My renamed A")
+  assert.equal(byId(one).draftMatches, false)
+  assert.equal(byId(two).draftMatches, true)
+  assert.equal(byId(twin).tested, false)
+  assert.deepEqual(byId(twin).sameSourceIds, [one])
+  assert.equal(byId(one).starts[0].matchId, before)
+  assert.equal(byId(one).starts[0].available, true)
+  assert.equal(byId(two).starts[0].matchId, after)
+  const { selected } = await a("select_candidate", { revisionId: one })
+  assert.equal(selected, one)
+  await a("select_candidate", { revisionId: other }, true)
+  assert.equal((await a("candidate_status")).selected, one)
+  assert.equal((await a("list_revisions")).total, 3)
+  console.log("Reconnected and selected tested ID", selected)
   await b("practice_diagnostics", { before, matchId: after }, true)
   const pair = await a("practice_diagnostics", { before, matchId: after })
   assert.equal(pair.comparison.decision.kind, "objective")
@@ -221,7 +247,7 @@ try {
   } else await exhibition()
   async function exhibition() {
     const { id } = await a("create_competition", {
-      revisionId: two,
+      revisionId: selected,
       arena: "smoke",
       capacity: 2,
       name: "Agent trial",
@@ -278,6 +304,7 @@ try {
       () => b("get_competition", { id }),
       (r) => r.standings || r.matches.some((m) => m.status === "failed_system"),
     )
+    assert.doesNotMatch(JSON.stringify(result), /My renamed A|My private A/)
     assert.equal(result.standings.length, 2)
     assert.equal(result.matches.length, 4)
     assert(result.matches.every((m) => m.status === "complete"))

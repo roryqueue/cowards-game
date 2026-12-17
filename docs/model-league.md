@@ -64,6 +64,20 @@ The clock starts with **start**, including on file transport. A reconnect keeps 
 
 For a client without stdio use the [file instructions](../scripts/league/author-turn.txt), replacing the season name, seat and day. This transport relies on author cooperation on a shared machine. Only the draft belongs to the author. The file command for practice waits for completion, while MCP returns a slot for polling. Never send the private directory or another team's notebook. Neither transport attests to the author's identity, actual compute or outside activity.
 
+## Keep a candidate without replacing the entry
+
+The seat CLI and restricted MCP use the same private history. For example, after starting the turn, use the seat command with these arguments in order.
+
+```sh
+node --import tsx scripts/league/seat.mjs SEASON a 1 save_candidate draft.ts "Hold center" "Cover the center" "Compare both starts"
+node --import tsx scripts/league/seat.mjs SEASON a 1 status draft.ts
+node --import tsx scripts/league/seat.mjs SEASON a 1 practice '{"revisionId":"ID","arena":"smoke","opponent":"reckless"}'
+node --import tsx scripts/league/seat.mjs SEASON a 1 name_candidate '{"revisionId":"ID","label":"Center A"}'
+node --import tsx scripts/league/seat.mjs SEASON a 1 select_candidate '{"revisionId":"ID"}'
+```
+
+Replace SEASON and ID with the actual season and the accepted ID from status. Each practice costs one of four starts. Use a recorded start’s `repeat` arguments plus another owned ID for comparison. Verify seed and opponent ID. Names and draft comparisons are private. Selection replaces the pending entry by ID and can supply a new statement and notebook. Direct submit still selects immediately. All deadlines, reviews, previous-entry choices and locks still apply.
+
 ## Lock and release
 
 When all four windows finish or expire, run the following.

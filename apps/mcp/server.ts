@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { geometry } from "@cowards/spec/local-settings"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -193,6 +194,58 @@ export function createServer(api = new Workshop()) {
       orderContract: revisionOrders(id),
       visibility: revisionVisibility(id),
     }),
+  )
+  const candidatePath = "workshop/candidates"
+  tool(
+    "candidate_status",
+    "Owner only. View the fielding selection and completed solo starts by exact ID. Optional draft compares source bytes only. To repeat an available start, pass its arena, opponent, startingSide and initialInitiative with a compatible revisionId to launch_practice. Check opponentRevisionId before comparing.",
+    { draft: draft.source.optional() },
+    async ({ draft: source }) => {
+      const { selected, candidates } = await api.requestData(
+        candidatePath,
+        c.candidateBook,
+      )
+      const hash =
+        source === undefined
+          ? null
+          : createHash("sha256").update(source).digest("hex")
+      return {
+        selected,
+        candidates: candidates.map((item) => ({
+          ...item,
+          ...(hash && { draftMatches: item.sourceHash === hash }),
+          sameSourceIds: candidates
+            .filter(
+              (other) =>
+                other.revisionId !== item.revisionId &&
+                other.sourceHash === item.sourceHash,
+            )
+            .map((other) => other.revisionId),
+        })),
+      }
+    },
+  )
+  tool(
+    "name_candidate",
+    "Give an owned revision a private name. This leaves the selection and starts intact.",
+    { revisionId, label: z.string().trim().min(1).max(60) },
+    (args) =>
+      api.requestData(candidatePath, c.candidateBook, {
+        action: "name",
+        ...args,
+      }),
+    true,
+  )
+  tool(
+    "select_candidate",
+    "Remember an accepted ID for fielding. Pass that ID explicitly to create_competition or join_competition. Locked entries stay unchanged.",
+    { revisionId },
+    (args) =>
+      api.requestData(candidatePath, c.candidateBook, {
+        action: "select",
+        ...args,
+      }),
+    true,
   )
   const spritePath = "workshop/sprites"
   const library = () => api.requestData(spritePath, spriteLibrarySchema)

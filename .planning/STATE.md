@@ -8,7 +8,7 @@ last_updated: "2026-12-16"
 
 # Project state
 
-[Strategy authoring](strategy-authoring.md) · Steps 1–3 implemented. New starters and fresh league packets use author-v1. Rebuild local services together. Existing submissions are unchanged.
+[Strategy authoring](strategy-authoring.md) · All four steps implemented on the committed player perspectives baseline. Rebuild local services together so startup installs the private candidate tables. New starters and fresh league packets use author-v1. Existing submissions are unchanged. [Fielding](../docs/local-alpha.md#name-and-field-a-tested-revision) uses owner-selected immutable IDs. Only completed solo starts with recorded conditions count in the candidate list. See the [verification record](strategy-authoring.md#verification-record) for the isolated journeys and historical test limitations. Series, competitions and restricted seat records keep their own histories. Observable movement classifications remain deferred.
 
 [Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
 

@@ -1,5 +1,7 @@
 # Product status and next steps
 
+[Strategy authoring](strategy-authoring.md) · Local author-v1 supplies a clock, schedule, own Action results, temporary memory and WAIT. Practice and field a named private revision by ID.
+
 [Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
 
 [v1.40](v1.40.md) builds on the [v1.39 local alpha](v1.39.md). The [v1.38 closeout](STATE.md) supersedes old continuation plans.

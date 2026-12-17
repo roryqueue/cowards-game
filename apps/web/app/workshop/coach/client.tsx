@@ -464,14 +464,22 @@ export function Coach({
                   </div>
                 </section>
                 {book.candidate ? (
-                  <Comparison
-                    note={note}
-                    warning={warning}
-                    candidate={book.candidate}
-                    trial={trial && matchId(trial)}
-                    launch={(fresh) => launch(fresh ? "fresh" : "trial")}
-                    decide={decide}
-                  />
+                  <>
+                    <p>
+                      {describe(book.candidate)} ·{" "}
+                      {trial && !warning
+                        ? "Tested on this start"
+                        : "No verified matching start for this ID"}
+                    </p>
+                    <Comparison
+                      note={note}
+                      warning={warning}
+                      candidate={book.candidate}
+                      trial={trial && matchId(trial)}
+                      launch={(fresh) => launch(fresh ? "fresh" : "trial")}
+                      decide={decide}
+                    />
+                  </>
                 ) : (
                   <section>
                     {warning && (
@@ -482,6 +490,43 @@ export function Coach({
                         </button>
                       </>
                     )}
+                    <label>
+                      Try an accepted candidate
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const revision = e.target.value
+                          if (revision)
+                            void work("Choosing candidate…", () =>
+                              update(
+                                { action: "candidate", revision },
+                                "Accepted candidate selected. The lineup stays unchanged.",
+                              ),
+                            )
+                        }}
+                      >
+                        <option value="">Choose a saved revision</option>
+                        {revisions
+                          .filter(
+                            (r) =>
+                              r.id !== current.id &&
+                              revisionLabel(r.id) === revisionLabel(current.id),
+                          )
+                          .map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {title(r)} ·{" "}
+                              {r.tested ||
+                              runs.some(
+                                (run) =>
+                                  run.revisionId === r.id &&
+                                  run.summary.status === "complete",
+                              )
+                                ? "tested"
+                                : "no recorded solo test"}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
                     <Proposal
                       key={current.id}
                       current={current}

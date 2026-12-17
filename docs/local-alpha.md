@@ -36,6 +36,14 @@ To test against your last entry, submit a revision, then edit and submit another
 
 **Rematch** and **Test draft from this start** keep a personal opponent fixed even after further submissions. Compare revisions against the same opponent version on the same arena, side and initiative. A changed preset or an unknown opponent version calls for a fresh baseline. Reviews across local settings are labeled separately.
 
+## Name and field a tested revision
+
+In **Practice Match**, choose a saved **Revision** and give it a private name. You can keep editing the draft while practicing a saved ID. **Launch test** uses the dropdown. **Recorded starts and repeat options** lets you try that ID on a previous solo start, including a mirror against a fixed revision. A different opponent version, missing conditions or incompatible settings need a fresh comparison.
+
+Tests belong to the exact ID, even when two submissions share source or a name. Completed solo tests include Coach trials. Series and competition results stay in their own histories. In Coach, **Try an accepted candidate** brings a compatible revision back to the current coaching moment.
+
+**Select for competition** remembers a revision across visits. Check the ID and recorded starts in Competitions before creating or joining. Entry locks your choice. Renaming, practicing or changing the selection later leaves that entry intact.
+
 ## Coach your team
 
 Open **Workshop → Coach your team** after signing in. The launcher adds a private notebook to the local database on startup. No new keys or services are needed. A fresh account can start without visiting the code editor.

@@ -1,5 +1,7 @@
 # Coward’s Game
 
+**[Writing a local Strategy](CowardsGameSpec_LocalPlay_v2.0.md#local-author-callbacks)** · New starters include the Round clock, slot schedule, the Soldier’s own Action result, temporary memory and WAIT. [Name a candidate](docs/local-alpha.md#name-and-field-a-tested-revision) to repeat a solo start or enter the exact tested revision.
+
 **[Play from your side](CowardsGameSpec_LocalPlay_v2.0.md#starting-side)** — Write one Strategy facing UP. Try Position A and Position B on Standard Cross with either initial initiative. In [replay](docs/local-alpha.md#choose-your-starting-side) follow either team or choose Spectator for the shared board.
 
 **v3.0.5 · [Diagnostics and replay queries](docs/local-alpha.md#search-a-replay)** — Find resolved Actions in a public replay. In private practice, count orders and memory changes or compare the first different decision with the first different board.

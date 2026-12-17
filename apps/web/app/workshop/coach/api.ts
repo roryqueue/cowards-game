@@ -6,6 +6,7 @@ import type { Evidence } from "./evidence.js"
 import type { Team } from "./team.js"
 
 export type Revision = {
+  tested?: boolean
   id: string
   label?: string | undefined
   sourceFormat: StrategyArtifactSourceFormat

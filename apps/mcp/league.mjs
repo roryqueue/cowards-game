@@ -48,23 +48,46 @@ const source = z
   .min(1)
   .max(65536)
   .refine((s) => Buffer.byteLength(s) <= 65536, "Maximum 65,536 bytes")
+const submission = {
+  source,
+  statement: z.string().max(500),
+  notebook: z.string().max(4000),
+}
+const label = z.string().trim().min(1).max(60)
 export const tools = {
   start: [
     "Begin this team's clock or resume it. Returns the common rules, example, interface, roster, previous entry and private notebook.",
     {},
   ],
   status: [
-    "Check your clock, saved revision IDs for self-play, private slots and practiceCoverage for all four starts this turn. No clock starts here.",
-    {},
+    "Check clock, selection, exact candidate tests and private starts. After start, pass optional draft source for comparison without compiling.",
+    { draft: source.optional() },
   ],
   validate: ["Check TypeScript in isolation without saving.", { source }],
   submit: [
-    "Validate and save a complete TypeScript entry. Latest valid submission at deadline plays. Keep source and private details out of the public statement.",
-    { source, statement: z.string().max(500), notebook: z.string().max(4000) },
+    "Validate and save a complete TypeScript entry. This selects it for the deadline. Keep source and private details out of the public statement.",
+    submission,
+  ],
+  save_candidate: [
+    "Validate and name a private candidate without replacing your entry.",
+    { ...submission, label },
+  ],
+  name_candidate: [
+    "Rename your accepted revision. Trial history follows the exact ID.",
+    { revisionId: c.revisionId, label },
+  ],
+  select_candidate: [
+    "Use your accepted revision by ID as your entry without a new submission. Finish still requires all reviews.",
+    {
+      revisionId: c.revisionId,
+      statement: submission.statement.optional(),
+      notebook: submission.notebook.optional(),
+    },
   ],
   practice: [
-    "Use one of four private solo starts with the latest saved entry. Choose Position A (bottom, Blue, default) or Position B (top, Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another. Read completed.followUps when available, otherwise poll result.",
+    "Use one of four private starts with revisionId or your selected entry. Repeat a recorded start with its practice arguments. Choose Position A (bottom, Blue, default) or Position B (top, Orange). Choose initialInitiative first (default) or second. Use a preset (cautious or reckless, seven in training) or one of your own revision IDs from status as opponent. Wait for the result before launching another. Read completed.followUps when available, otherwise poll result.",
     {
+      revisionId: c.revisionId.optional(),
       arena: c.arena,
       startingSide: c.startingSide.default("bottom"),
       initialInitiative: c.initialInitiative.default("first"),

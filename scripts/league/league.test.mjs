@@ -728,3 +728,129 @@ test("practice follow-ups use the latest earlier matched slot and count complete
     )
   }
 })
+
+test("a named candidate can reclaim its tested seat without another start or compile", async (t) => {
+  const dir = fixture(t)
+  const id = (i) =>
+    "strategy-revision:workshop:typescript:author-v1:relative-v1:structured-v1:stone-cover-v1:" +
+    String(i).repeat(64)
+  let clock = 100,
+    compilations = 0
+  const launches = []
+  const api = {
+    requestData: async (url, _, body) => {
+      if (url === "workshop/revisions")
+        return {
+          ...saved,
+          revision: { ...saved.revision, id: id(++compilations) },
+        }
+      if (url === "workshop/tests") {
+        launches.push(body)
+        return {
+          matchSetId: "match-set:workshop:practice:solo-" + launches.length,
+          opponentRevisionId: "preset",
+        }
+      }
+      if (url.startsWith("workshop/tests/")) {
+        const i = Number(url.slice(-1)),
+          matchSetId = "match-set:workshop:practice:solo-" + i
+        return {
+          matchSetId,
+          revisionId: launches[i - 1].revisionId,
+          opponentRevisionId: i === 3 ? "changed" : "preset",
+          arenaVariantId: "arena:smoke:v1",
+          seed: "seed:smoke:001:practice1",
+          startingSide: "top",
+          initialInitiative: "first",
+          matchCount: 1,
+          status: "complete",
+          scoring: { complete: true },
+          matches: [
+            {
+              status: "complete",
+              matchId: "match:" + matchSetId + ":0",
+              outcome: { type: "WIN" },
+            },
+          ],
+        }
+      }
+      return {
+        matchId: new URL(url, "http://localhost").searchParams.get("match"),
+        sequence: 0,
+        result: "Draw",
+      }
+    },
+  }
+  const connect = (seat) => author(dir, seat, 1, api, () => clock)
+  const own = connect("a"),
+    rival = connect("b")
+  await own("start")
+  await rival("start")
+  await own("submit", sub)
+  await own("name_candidate", { revisionId: id(1), label: "A" })
+  await own("practice", {
+    arena: "smoke",
+    startingSide: "top",
+    opponent: "reckless",
+  })
+  await own("result", { slot: 1 })
+  const b = await own("save_candidate", {
+    ...sub,
+    source: "second",
+    label: "B",
+  })
+  assert.equal(b.revisionId, id(1))
+  const args = b.candidates[0].starts[0].repeat
+  await own("practice", { ...args, revisionId: id(2) })
+  await own("result", { slot: 2 })
+  await own("select_candidate", { revisionId: id(2) })
+  await own("save_candidate", { ...sub, label: "A" })
+  const again = connect("a")
+  await again("name_candidate", { revisionId: id(1), label: "return" })
+  const status = await again("status", { draft: "second" })
+  assert.equal(status.selectedTested, true)
+  assert.equal(status.candidates[0].draftMatches, false)
+  assert.equal(status.candidates[1].draftMatches, true)
+  assert.equal(status.candidates[2].tested, false)
+  assert.deepEqual(status.candidates[2].sameSourceIds, [id(1)])
+  assert.deepEqual(status.candidates[1].starts[0].repeat, args)
+  assert.equal(status.candidates[0].label, "return")
+  assert.deepEqual((await rival("status")).candidates, [])
+  for (const action of ["name_candidate", "select_candidate", "practice"]) {
+    await assert.rejects(
+      rival(action, {
+        revisionId: id(1),
+        ...(action === "practice"
+          ? args
+          : action === "name_candidate"
+            ? { label: "A" }
+            : {}),
+      }),
+      /own accepted/,
+    )
+  }
+  const selected = await again("select_candidate", { revisionId: id(1) })
+  assert.equal(selected.selectedTested, true)
+  assert.equal(selected.revisionId, id(1))
+  assert.equal(compilations, 3)
+  assert.equal(launches.length, 2)
+  await assert.rejects(again("select_candidate", { revisionId: id(9) }))
+  await again("practice", { ...args, revisionId: id(3) })
+  await assert.rejects(again("result", { slot: 3 }), /mismatched/)
+  assert.equal((await again("status")).candidates[2].tested, false)
+  assert.equal((await again("status")).candidates[2].missingEvidence, true)
+  await again("finish")
+  await assert.rejects(
+    again("select_candidate", { revisionId: id(2) }),
+    /locked/,
+  )
+  assert.equal(read(turnPath(dir, 1, "a")).entry.id, id(1))
+  await rival("submit", sub)
+  clock += 600001
+  assert.equal((await rival("status")).expired, true)
+  await assert.rejects(
+    rival("select_candidate", { revisionId: id(4) }),
+    /expired/,
+  )
+  assert.equal((await rival("status")).revisionId, id(4))
+})

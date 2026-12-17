@@ -137,3 +137,15 @@ returns jsonb language sql stable as $$
             from local_sprite_sets where owner_id=player and id::text=key)
   end from choice
 $$;
+
+-- Private workspace annotations never change the frozen Strategy or a locked entry.
+create table if not exists local_candidate_names (
+  owner_id text not null references users(id),
+  revision_id text not null references strategy_revisions(id),
+  label text not null check (length(label) between 1 and 60),
+  primary key (owner_id, revision_id)
+);
+create table if not exists local_candidate_choices (
+  owner_id text primary key references users(id),
+  revision_id text not null references strategy_revisions(id)
+);

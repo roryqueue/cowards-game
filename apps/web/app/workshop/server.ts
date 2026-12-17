@@ -1,4 +1,5 @@
 import { customSpriteSchema, type SpriteSet } from "@cowards/spec/local-sprites"
+import { candidates } from "./candidates.js"
 import type { Notebook } from "./coach/team.js"
 import { localWorkshopEnabled } from "../../lib/workshop-read-service-adapter.js"
 import { createDatabasePool } from "@cowards/persistence/db"
@@ -287,3 +288,72 @@ export const setDefaultSprite = (owner: string, spriteId: string) =>
     )
     return result.rowCount === 1
   })
+
+// Resolve the owner independently for reads and writes. An opponent in a
+// personal Match may have the same ID, but only the local seat earns evidence.
+export async function annotateCandidate(
+  owner: string,
+  id: string,
+  label?: string,
+) {
+  return withDatabasePool(async (pool) => {
+    const target =
+      label === undefined ? "local_candidate_choices" : "local_candidate_names"
+    const result = await pool.query(
+      `insert into ${target}(owner_id,revision_id${label === undefined ? "" : ",label"})
+ select $1,sr.id${label === undefined ? "" : ",$4"} from strategy_revisions sr join strategies s on s.id=sr.strategy_id
+ where sr.id=$2 and s.owner_user_id=$1 and s.id=$3 and sr.locked_at is not null
+ and sr.validation->>'valid'='true' and sr.metadata->'tags' ? 'local-practice'
+ ${label === undefined ? "on conflict(owner_id) do update set revision_id=excluded.revision_id" : "on conflict(owner_id,revision_id) do update set label=excluded.label"}`,
+      [
+        owner,
+        id,
+        workshopStrategyId(owner),
+        ...(label === undefined ? [] : [label]),
+      ],
+    )
+    return result.rowCount === 1
+  })
+}
+export async function candidateBook(owner: string) {
+  return withDatabasePool(async (pool) => {
+    const { rows } = await pool.query<{
+      id: string
+      label: string
+      sourceHash: string
+      selected: boolean
+      matchId: string | null
+      seed: string
+      side: "top" | "bottom"
+      arenaId: string
+      opponent: string
+      opponentRevisionId: string
+    }>(
+      `
+ with mine as (
+ select sr.id,coalesce(n.label,sr.metadata->>'label','Untitled') label,sr.source_hash, c.revision_id is not null as selected
+ from strategy_revisions sr join strategies s on s.id=sr.strategy_id
+ left join local_candidate_names n on n.revision_id=sr.id and n.owner_id=$1
+ left join local_candidate_choices c on c.revision_id=sr.id and c.owner_id=$1
+ where s.owner_user_id=$1 and s.id=$2 and sr.locked_at is not null and sr.validation->>'valid'='true' and sr.metadata->'tags' ? 'local-practice'
+ ), starts as (
+ select id, seed,created_at,arena_variant->>'id' arena,
+ case when bottom_player_id='player:workshop-local' then 'bottom' else 'top' end side,
+ case when bottom_player_id='player:workshop-local' then bottom_strategy_revision_id else top_strategy_revision_id end own,
+ case when bottom_player_id='player:workshop-local' then top_strategy_revision_id else bottom_strategy_revision_id end rival,
+ case when bottom_player_id='player:workshop-local' then top_player_id else bottom_player_id end opponent
+ from local_workshop_matches where status='complete' and chronicle is not null
+ and 'player:workshop-local' in (bottom_player_id,top_player_id)
+ and match_set_id ~ '^match-set:workshop:practice:[0-9a-f-]{36}$'
+ )
+ select mine.id,label,source_hash as "sourceHash",selected,starts.id as "matchId",seed,side,arena as "arenaId",opponent,rival as "opponentRevisionId"
+ from mine left join starts on starts.own=mine.id order by starts.created_at desc nulls last,mine.id
+ `,
+      [owner, workshopStrategyId(owner)],
+    )
+    return rows
+  })
+}
+
+export const readCandidates = async (owner: string) =>
+  candidates(await candidateBook(owner), getWorkshopStaticSnapshot().opponents)

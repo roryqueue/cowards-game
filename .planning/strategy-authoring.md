@@ -4,19 +4,13 @@
 
 An author should be deciding who goes first, what to communicate, when to risk an Advance and which revision to field. The game can supply the clock, the result of a Soldier’s own Action and the identity of the revision that actually played.
 
-## Prompt for a fresh session
+## Implementation
 
-Copy this block into a new session in the Coward’s Game checkout.
+The four local steps are complete. See [current callbacks](../CowardsGameSpec_LocalPlay_v2.0.md#local-author-callbacks), [Workshop and Coach](../docs/local-alpha.md#name-and-field-a-tested-revision), [general MCP](../docs/mcp.md#return-to-a-tested-revision) and [league seats](../docs/model-league.md#keep-a-candidate-without-replacing-the-entry). The original kickoff and pre-implementation scope are in Git at `556865db`.
 
-```text
-Work through the four core steps in .planning/strategy-authoring.md. Give me a short plan first, then implement, verify and commit each step locally in order. Continue through all four without waiting for approval between steps. Resume from any recorded progress after checking the code and tests.
+The work builds on player perspectives through `921d0eef`. Each revision keeps its own frame and callback contract. New local starters use author-v1. Unmarked source retains the classic contract. The optional geometry snippet is editable TypeScript. The callback fields work in all four local languages.
 
-Read AGENTS.md, its required planning files, the current rules and this roadmap. Check the branch, recent commits, working tree and staged changes. Player-relative perspectives belong to a separate thread. Use its landed behavior and tests as the baseline. If it is still in progress, follow the coordination section and do independent work first. Preserve other work and commit only your own paths or hunks.
-
-Keep this local and unranked. Preserve the tactical choices, sandbox, privacy, historical revisions and replays. Cover human and model authoring, including Workshop, MCP and restricted league clients within their existing permissions. WAIT is in scope. Observable movement classifications are deferred and require a separate request. Do not build them, even behind a flag.
-
-Use the acceptance checks in the roadmap. Keep guides and handoff current. Report what changed, checks actually run, gaps, local commits and the next unfinished step if any. Stop after the core work. No tournament, push, deployment, promotion or release.
-```
+Previously a Commander might reserve a signal for contraction while a Soldier compared coordinates to guess whether a MOVE succeeded. Now it can read `input.contractsAfterRound` and `input.lastAction?.result`. The author still chooses whether to Advance, turn or WAIT, and what to communicate.
 
 ## Coordination with player perspectives
 
@@ -31,7 +25,7 @@ The other thread owns the change that lets both players write from the bottom of
 - [x] 1. Clock and schedule in the local author contract. New starters use author-v1.
 - [x] 2. Own result and Activation memory.
 - [x] 3. WAIT, geometry and default callbacks.
-- [ ] 4. Named candidates and fielding.
+- [x] 4. Named candidates and fielding.
 
 ## Core sequence
 
@@ -80,6 +74,13 @@ In [Astra vs Sol](v3.0.5-lens.md#what-the-authors-chose), both authors edited af
 - Cover Workshop and Coach trials, general MCP, league status, seat CLI and restricted MCP. Preserve direct submission, explicit owner choice, mirror and self-play identity, deadlines, required reviews, `keepPrevious`, carry-forward and lock behavior. Keep four discretionary starts per league turn. Never auto-field a practice winner or expose a rival’s private revision.
 
 **Pass when** an author names A, practices A, tests B under the same conditions, reconnects, reselects A and fields the exact tested ID without another compilation or practice start. Verify the actual Match uses A. Repeat with an edited draft, a renamed label, an unmatched opponent, a forbidden seat, a missed review, an expired deadline and a locked entry. Verify selection and practice failures preserve the prior valid entry.
+
+## Verification record
+
+- Focused steps passed 96, 98 and 121 tests respectively, with overlapping coverage. The Docker local runtime passed 41 tests. The targeted matrix covered TypeScript, Python, Rust and Zig in both seats, both initiatives and both arenas, a deterministic repeat and six mixed settings. It checked board bounds, reconstruction and public privacy.
+- Product checks passed with 19 existing report-only import findings. League passed 24 tests. Go parity and the local Workshop database tests passed against separate temporary databases. The current spec package passed 377 tests with one signed-conformance database check skipped.
+- A broader Vitest sweep passed 1,034 tests and skipped one. The manifest generator passed on rerun with local pipe access. Seven historical authority expectations and one semantic vector assertion still fail identically on the pre-authoring snapshot at `921d0eef`. Neither file is part of the current spec package test command.
+- In the compiled Workshop a browser author named A, practiced A and B on the same start, edited the draft, renamed and selected A, reloaded and entered A. The journey checked desktop and a 390 px viewport. Coach trials and lineup restoration passed. The two-account MCP journey verified access denials, a same-source twin and a reconnect. All four exhibition Chronicles matched the selected ID and both physical seats. A separate seat CLI and restricted MCP check used a simulated acceptance in a disposable season. No live season or human playtest was involved.
 
 ## Verification and handoff
 

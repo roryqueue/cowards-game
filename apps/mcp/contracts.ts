@@ -46,6 +46,35 @@ export const roomId = z.uuid()
 export const initialInitiative = z.enum(["first", "second"])
 export const startingSide = z.enum(["bottom", "top"])
 export const arena = z.enum(["smoke", "standard-cross"])
+export const candidateBook = z.object({
+  selected: revisionId.nullable(),
+  candidates: z.array(
+    z.object({
+      revisionId,
+      label: text,
+      sourceHash: text,
+      callbacks,
+      coordinateMode,
+      orderContract: orders,
+      visibility,
+      tested: z.boolean(),
+      missingEvidence: z.boolean(),
+      starts: z.array(
+        z.object({
+          matchId,
+          seed: text,
+          opponentRevisionId: text,
+          opponentCoordinates: coordinateMode,
+          available: z.boolean(),
+          arena,
+          opponent: text,
+          startingSide,
+          initialInitiative,
+        }),
+      ),
+    }),
+  ),
+})
 export const guide = z.object({
   handle: text,
   ranked: z.literal(false),

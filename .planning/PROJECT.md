@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[Strategy authoring](strategy-authoring.md) · Local author-v1 supplies a clock, schedule, own Action results, temporary memory and WAIT. Practice and field a named private revision by ID.
+
 [Player perspectives](player-perspectives.md) · New local Strategies face UP in either position. Replay supports Spectator and either team. Existing recordings and unmarked revisions keep their coordinates. Local only, unreleased.
 
 [v3.0.5](practice-tools.md#session-3) adds public replay search, private practice counts and matched decision and board comparisons.

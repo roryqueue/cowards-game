@@ -23,6 +23,8 @@ import {
   settingsLabel,
   type DraftSettings,
 } from "./local-draft.js"
+import { CandidatePanel } from "./candidate-panel.js"
+import type { CandidateBook } from "./candidates.js"
 import { geometry } from "@cowards/spec/local-settings"
 import { peekSource } from "./peek.js"
 import {
@@ -93,6 +95,7 @@ export interface WorkshopClientProps {
   starter?: boolean
   draftKey?: string | undefined
   room?: string
+  initialBook?: CandidateBook | undefined
   initialSolo?: SoloRun[] | null
   initialData: WorkshopInitialData
   localPractice?: boolean
@@ -171,6 +174,7 @@ export function WorkshopClient({
   accountHandle,
   practiceOpponents = [],
   room = "",
+  initialBook,
   initialSolo = [],
 }: WorkshopClientProps) {
   const firstTemplate = initialData.templates[0]
@@ -342,8 +346,15 @@ export function WorkshopClient({
     }
   }, [localPractice, accountHandle])
   const [revisions, setRevisions] = useState(initialData.revisions)
+  const [book, setBook] = useState<CandidateBook>(
+    initialBook ?? { selected: null, candidates: [] },
+  )
+  const candidateName = (id: string) =>
+    book.candidates.find((c) => c.revisionId === id)?.label
   const [selectedRevisionId, setSelectedRevisionId] = useState(
-    localPractice ? "" : (initialData.revisions[0]?.id ?? ""),
+    localPractice
+      ? (initialBook?.selected ?? "")
+      : (initialData.revisions[0]?.id ?? ""),
   )
   const [submitting, setSubmitting] = useState(false)
   const [submitMessage, setSubmitMessage] = useState("")
@@ -529,7 +540,7 @@ export function WorkshopClient({
     practiceSettings.visibility === "clear-v1"
   const practiceLaunch = getPracticeLaunchState({
     revision: selectedRevision,
-    dirty: isDirty,
+    dirty: isDirty && !localPractice,
     submitting,
     launching: launchingTest,
   })
@@ -586,7 +597,6 @@ export function WorkshopClient({
     setChecking(false)
     setValidation(null)
     setCompletion(null)
-    setSelectedRevisionId("")
     setSubmitMessage("")
     setSubmitError("")
     setChecker(null)
@@ -2496,12 +2506,13 @@ export function WorkshopClient({
                   >
                     <button
                       type="button"
-                      disabled={
-                        localPractice && (!editorReady || isDirty || submitting)
-                      }
+                      disabled={localPractice && (!editorReady || submitting)}
                       onClick={() => setSelectedRevisionId(revision.id)}
                     >
-                      {revision.label ?? "Untitled revision"}
+                      {candidateName(revision.id) ??
+                        revision.label ??
+                        "Untitled revision"}
+                      {localPractice && " · " + revision.id.slice(-8)}
                       {localPractice && " · " + revisionLabel(revision.id)}
                     </button>
                     <p className="workshop-muted">
@@ -2874,9 +2885,7 @@ export function WorkshopClient({
             <label>
               <span className="workshop-label">Revision</span>
               <select
-                disabled={
-                  localPractice && (!editorReady || isDirty || submitting)
-                }
+                disabled={localPractice && (!editorReady || submitting)}
                 autoComplete="off"
                 value={selectedRevisionId}
                 onChange={(event) => setSelectedRevisionId(event.target.value)}
@@ -2886,7 +2895,10 @@ export function WorkshopClient({
                   .filter((revision) => revision.valid)
                   .map((revision) => (
                     <option key={revision.id} value={revision.id}>
-                      {revision.label ?? revision.sourceHash.slice(0, 10)}
+                      {candidateName(revision.id) ??
+                        revision.label ??
+                        revision.sourceHash.slice(0, 10)}
+                      {localPractice && " · " + revision.id.slice(-8)}
                       {localPractice && " · " + revisionLabel(revision.id)}
                       {localPractice && revision.label
                         ? ` · ${sourceFormatLanguageLabel(revision.sourceFormat)} · ${revision.sourceHash.slice(0, 10)}`
@@ -2895,6 +2907,41 @@ export function WorkshopClient({
                   ))}
               </select>
             </label>
+            {localPractice && accountHandle && (
+              <CandidatePanel
+                handle={accountHandle}
+                source={source}
+                sourceFormat={sourceFormat}
+                settings={{
+                  coordinateMode,
+                  visibility,
+                  orderContract,
+                  callbacks,
+                }}
+                revision={selectedRevision}
+                book={book}
+                setBook={setBook}
+                busy={!canLaunchTest}
+                refresh={
+                  solo[0]?.summary.status === "complete"
+                    ? solo[0].summary.matchSetId
+                    : ""
+                }
+                repeat={(s) => {
+                  if (selectedRevision)
+                    void launchTest({
+                      revisionId: selectedRevision.id,
+                      presetId:
+                        s.arena === "smoke" ? "smoke-v1" : "standard-v1",
+                      opponentId: s.opponent.startsWith("strategy-")
+                        ? s.opponent
+                        : "opponent:" + s.opponent,
+                      initialInitiative: s.initialInitiative,
+                      startingSide: s.startingSide,
+                    })
+                }}
+              />
+            )}
             <label>
               <span className="workshop-label">Opponent</span>
               <select

@@ -6,18 +6,31 @@ import {
   parsePracticeChronicle,
   buildReadyReplayFromStoredChronicle,
 } from "../../matches/replay-ready.js"
-import { getWorkshopInitialData, readNotebook } from "../server.js"
+import {
+  readCandidates,
+  getWorkshopInitialData,
+  readNotebook,
+} from "../server.js"
 import { evidence } from "./evidence.js"
 import { ownedBook } from "./team.js"
 
 export async function coachingData(owner: string) {
-  const [team, data] = await Promise.all([
+  const [team, data, book] = await Promise.all([
     readNotebook(owner),
     getWorkshopInitialData(owner),
+    readCandidates(owner),
   ])
   const revisions = data.revisions
     .filter((r) => r.valid && r.metadata.tags?.includes("local-practice"))
-    .map(({ id, label, sourceFormat }) => ({ id, label, sourceFormat }))
+    .map(({ id, label, sourceFormat }) => {
+      const item = book.candidates.find((c) => c.revisionId === id)
+      return {
+        id,
+        label: item?.label ?? label,
+        sourceFormat,
+        tested: item?.tested ?? false,
+      }
+    })
   const ids = new Set<string>(revisions.map((r) => r.id))
   if (team.notebook && !ownedBook(team.notebook, ids))
     throw Error("Revision unavailable")

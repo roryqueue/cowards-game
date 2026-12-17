@@ -47,6 +47,9 @@ function inspectable(slot, training) {
     !slot.failed &&
     slot.opponentRevisionId &&
     slot.seed &&
+    ["top", "bottom"].includes(slot.startingSide) &&
+    ["first", "second"].includes(slot.initialInitiative) &&
+    ["smoke", "standard-cross"].includes(slot.arena) &&
     slot.seed ===
       soloPracticeCondition(slot.startingSide, slot.initialInitiative).seed &&
     (slot.local
@@ -104,12 +107,38 @@ export function author(dir, s, n, api, now = Date.now) {
             : Math.max(0, turn.started + allowance(turn) - now())
       // Only accepted submissions for this seat in this season qualify. Keep
       // superseded entries private, including revisions replaced on the same day.
-      const personal = new Map()
+      const personal = new Map(),
+        names = new Map(),
+        missing = new Set(),
+        starts = []
+      // Keep practice identities separate from mutable labels and entry selection.
       for (let d = 1; d <= n; d++) {
         const history = d === n ? turn : read(turnPath(dir, d, s))
         for (const entry of [...(history.submissions ?? []), history.entry]) {
-          if (entry) personal.set(entry.id, entry)
+          if (entry)
+            personal.set(entry.id, { ...personal.get(entry.id), ...entry })
         }
+        for (const [id, label] of Object.entries(history.names ?? {}))
+          names.set(id, label)
+        for (const [i, p] of (history.practice ?? []).entries())
+          if (inspectable(p, st.training)) {
+            starts.push({
+              day: d,
+              slot: i + 1,
+              revisionId: p.revision,
+              matchId: p.matchId,
+              coordinateMode: revisionCoordinates(p.revision ?? ""),
+              opponentCoordinates: revisionCoordinates(p.opponentRevisionId),
+              opponentRevisionId: p.opponentRevisionId,
+              seed: p.seed,
+              repeat: {
+                arena: p.arena,
+                opponent: p.opponent,
+                startingSide: p.startingSide,
+                initialInitiative: p.initialInitiative,
+              },
+            })
+          } else if (p.matchId || p.failed) missing.add(p.revision)
       }
       const status = () => ({
         day: n,
@@ -119,6 +148,25 @@ export function author(dir, s, n, api, now = Date.now) {
         started: turn.started !== null,
         secondsLeft: Math.ceil(left() / 1000),
         locked: !!turn.finished,
+        expired: !turn.finished && turn.started !== null && left() === 0,
+        selectedTested:
+          !!turn.entry && starts.some((p) => p.revisionId === turn.entry.id),
+        candidates: [...personal.values()].map((e) => ({
+          revisionId: e.id,
+          label: names.get(e.id) ?? null,
+          selected: e.id === turn.entry?.id,
+          missingEvidence: missing.has(e.id),
+          tested: starts.some((p) => p.revisionId === e.id),
+          starts: starts.filter((p) => p.revisionId === e.id),
+          ...(name === "status" &&
+            args.draft !== undefined && {
+              draftMatches: e.source === args.draft,
+            }),
+          sameSourceIds: [...personal.values()]
+            .filter((other) => other.id !== e.id && other.source === e.source)
+            .map((other) => other.id),
+        })),
+
         saved: !!turn.entry,
         revisionId: turn.entry?.id ?? null,
         revisionIds: [...personal.keys()],
@@ -145,7 +193,13 @@ export function author(dir, s, n, api, now = Date.now) {
                 : "poll result",
         })),
       })
-      if (name === "status") return status()
+      if (name === "status") {
+        check(
+          args.draft === undefined || turn.started !== null,
+          "Start before comparing drafts.",
+        )
+        return status()
+      }
       if (name === "start" && turn.started === null) turn.started = now()
       check(
         turn.started !== null && left() > 0,
@@ -237,7 +291,40 @@ export function author(dir, s, n, api, now = Date.now) {
         )
         return { ...status(), validation: report.validation }
       }
-      if (name === "submit") {
+      function rememberEntry() {
+        turn.submissions ??= []
+        if (
+          turn.entry &&
+          !turn.entry.carried &&
+          !turn.submissions.some((e) => e.id === turn.entry.id)
+        )
+          turn.submissions.push({ ...turn.entry })
+      }
+      function rename(id, label) {
+        names.set(id, label)
+        turn.names = { ...turn.names, [id]: label }
+      }
+      if (name === "name_candidate" || name === "select_candidate") {
+        const e = personal.get(args.revisionId)
+        check(e, "Choose your own accepted revision.")
+        if (name === "name_candidate") rename(e.id, args.label)
+        else {
+          check(left() > 0, "Deadline passed. Prior entry retained.")
+          rememberEntry()
+          turn.entry = {
+            id: e.id,
+            sourceHash: e.sourceHash,
+            source: e.source,
+            accepted: now(),
+            carried: false,
+            statement: st.training ? "" : (args.statement ?? e.statement ?? ""),
+            notebook: args.notebook ?? e.notebook ?? "",
+          }
+        }
+        save()
+        return status()
+      }
+      if (name === "submit" || name === "save_candidate") {
         if (st.training) {
           args.statement = ""
         }
@@ -257,32 +344,28 @@ export function author(dir, s, n, api, now = Date.now) {
           "Deadline passed during compilation. Prior entry retained.",
         )
         if (st.training) turn.proposal ??= args.notebook
-        // A turn opened on an older build only stored its latest entry.
-        if (!turn.submissions && turn.entry && !turn.entry.carried) {
-          const { id, sourceHash, source } = turn.entry
-          turn.submissions = [{ id, sourceHash, source }]
-        }
-        turn.entry = {
-          ...args,
+        rememberEntry()
+        const entry = {
+          source: args.source,
+          statement: args.statement,
+          notebook: args.notebook,
           id: revision.id,
           sourceHash: revision.sourceHash,
           carried: false,
           accepted: now(),
         }
-        if (!personal.has(revision.id)) {
-          turn.submissions ??= []
-          turn.submissions.push({
-            id: revision.id,
-            sourceHash: revision.sourceHash,
-            source: args.source,
-          })
-        }
-        personal.set(revision.id, turn.entry)
+        if (!personal.has(entry.id)) turn.submissions.push(entry)
+        personal.set(entry.id, entry)
+        if (name === "save_candidate") rename(entry.id, args.label)
+        else turn.entry = entry
         save()
         return status()
       }
       if (name === "practice") {
-        check(turn.entry, "Submit first.")
+        const candidate = args.revisionId
+          ? personal.get(args.revisionId)
+          : turn.entry
+        check(candidate, "Submit first. Choose your own accepted revision.")
         check(turn.practice.length < 4, "Four practice slots used.")
         const pending = turn.practice.findIndex(
           (slot) => slot.id && !slot.matchId && !slot.failed,
@@ -303,14 +386,14 @@ export function author(dir, s, n, api, now = Date.now) {
         )
         const slot = {
           ...args,
-          revision: turn.entry.id,
+          revision: candidate.id,
           opponentRevisionId: opponent?.id,
           seed: soloPracticeCondition(args.startingSide, args.initialInitiative)
             .seed,
         }
         if (st.challenge) {
           slot.changed =
-            reviewing && turn.entry.source !== previous().entry.source
+            reviewing && candidate.source !== previous().entry.source
         }
         turn.practice.push(slot)
         save() // Reserve before launch, including uncertain writes.
@@ -318,7 +401,7 @@ export function author(dir, s, n, api, now = Date.now) {
           const start = now()
           try {
             const { runSolo } = await import("./solo.mjs")
-            const r = runSolo(dir, turn.entry, slot, opponent)
+            const r = runSolo(dir, candidate, slot, opponent)
             slot.id = slot.matchId = r.matchId
             slot.outcome = { result: r.result, finalActive: r.finalActive }
             slot.local = true
@@ -337,7 +420,7 @@ export function author(dir, s, n, api, now = Date.now) {
           }
         }
         const run = await api.requestData("workshop/tests", c.run, {
-          revisionId: turn.entry.id,
+          revisionId: candidate.id,
           presetId: args.arena === "smoke" ? "smoke-v1" : "standard-v1",
           opponentId: opponent?.id ?? "opponent:" + args.opponent,
           startingSide: slot.startingSide,
