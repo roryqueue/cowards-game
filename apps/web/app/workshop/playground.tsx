@@ -14,7 +14,12 @@ import type {
   SoldierBrainInputV119,
 } from "@cowards/spec"
 import { ObservationGrid } from "./activation-panel.js"
-import { settingsForRevision } from "./local-draft.js"
+import {
+  exampleMenu,
+  exampleSource,
+  type ExampleLanguage,
+} from "@cowards/spec/examples"
+import { newStrategy, settingsForRevision } from "./local-draft.js"
 import styles from "./playground.module.css"
 
 type Piece = NonNullable<PlaygroundPosition["soldiers"]>[number]
@@ -41,12 +46,27 @@ export function Playground({
   draft,
   handle,
   revisions,
+  loadExample,
+  locked,
 }: {
+  loadExample: (program: PlaygroundProgram, label: string) => boolean
+  locked: boolean
   draft: PlaygroundProgram
   handle: string
   revisions: { id: string; label?: string | null | undefined }[]
 }) {
-  const [revisionId, choose] = useState("")
+  const [selection, choose] = useState("")
+  const [languageChoice, setLanguage] = useState<ExampleLanguage>()
+  const language = languageChoice ?? draft.sourceFormat
+  const sample = exampleMenu.find((e) => e.id === selection)
+  const sampleDraft = sample
+    ? {
+        ...newStrategy,
+        sourceFormat: language,
+        source: exampleSource(sample.id, language),
+      }
+    : undefined
+  const revisionId = sample ? "" : selection
   const [pieces, place] = useState(opening)
   const [terrain, paint] = useState<Position[]>([])
   const [bounds, resize] = useState<BoardBounds>(INITIAL_BOUNDS)
@@ -64,7 +84,9 @@ export function Playground({
   const [busy, wait] = useState(false)
   const [last, show] = useState<{ key: string; result: PlaygroundReply }>()
   const brain = method === "soldierBrain"
-  const settings = revisionId ? settingsForRevision(revisionId) : draft
+  const settings = revisionId
+    ? settingsForRevision(revisionId)
+    : (sampleDraft ?? draft)
   const fields = brain
     ? [
         "soldierMemory",
@@ -91,7 +113,7 @@ export function Playground({
       ? { soldier, cycleIndex, hasAdvancedThisActivation: advanced }
       : {}),
   }
-  const program = revisionId ? { revisionId } : { draft }
+  const program = revisionId ? { revisionId } : { draft: sampleDraft ?? draft }
   const key = JSON.stringify({ program, setup, json, synthetic })
   const result = last?.key === key ? last.result : undefined
   const input = result?.input
@@ -171,16 +193,32 @@ export function Playground({
   }
   return (
     <details className={styles.lab}>
-      <summary>Strategy playground</summary>
+      <summary>
+        <span>Strategy playground</span> · Starting examples
+      </summary>
       <p>
-        Try one callback privately. Nothing is saved or played. Hypothetical
-        positions may be unreachable.
+        Try one callback with your draft, a revision or an optional starting
+        example. Runs never save or field code. Hypothetical positions may be
+        unreachable.
       </p>
       <div className={styles.controls}>
         <label>
           Program
-          <select value={revisionId} onChange={(e) => choose(e.target.value)}>
+          <select
+            value={selection}
+            onChange={(e) => {
+              choose(e.target.value)
+              if (!e.target.value) setLanguage(undefined)
+            }}
+          >
             <option value="">Current draft</option>
+            <optgroup label="Starting examples">
+              {exampleMenu.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.label}
+                </option>
+              ))}
+            </optgroup>
             {revisions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.label} · {r.id.slice(-8)}
@@ -188,6 +226,43 @@ export function Playground({
             ))}
           </select>
         </label>
+        {sample && (
+          <label>
+            Example language
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as ExampleLanguage)}
+            >
+              {["typescript", "python", "rust", "zig"].map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {sample && sampleDraft && (
+        <section aria-label="Starting example">
+          <h4>{sample.label}</h4>
+          <p>{sample.description}</p>
+          <p>
+            Author v1 · Player coordinates · Structured orders · Stone cover.{" "}
+            {sample.runnable
+              ? "Run below without replacing the draft."
+              : "Load a copy to finish the code."}
+          </p>
+          <pre>{sampleDraft.source}</pre>
+          <button
+            type="button"
+            disabled={locked || busy}
+            onClick={() => {
+              if (loadExample(sampleDraft, sample.label)) choose("")
+            }}
+          >
+            Load editable copy
+          </button>
+        </section>
+      )}
+      <div className={styles.controls}>
         <label>
           Callback
           <select value={method} onChange={(e) => callback(e.target.value)}>
@@ -425,7 +500,7 @@ export function Playground({
         <button
           type="button"
           className="primary"
-          disabled={busy}
+          disabled={busy || sample?.runnable === false}
           onClick={() => void run(false)}
         >
           Run one callback

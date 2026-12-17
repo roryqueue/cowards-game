@@ -47,7 +47,23 @@ test("start delivers the memory contract in every author format", async (t) => {
     assert.match(packet.interface, /WAIT/)
     assert.match(packet.brief, /function cellsFor/)
     assert.equal(packet.coordinateMode, "relative-v1")
-    assert.match(packet.example, /const direction = "UP"/)
+    assert(!("example" in packet))
+    assert.deepEqual(
+      packet.examples.map((e) => e.id),
+      ["skeleton", "minimal", "objective", "memory", "grid"],
+    )
+    const peer = author(dir, "b", 1)
+    assert.deepEqual((await peer("start")).examples, packet.examples)
+    for (const { id } of packet.examples) {
+      const a = await author(dir, "a", 1)("get_example", { id })
+      assert.deepEqual(await peer("get_example", { id }), a)
+      assert.equal(a.runnable, id !== "skeleton")
+      assert(a.source.includes("soldierBrain"))
+    }
+    const after = await peer("status")
+    assert.equal(after.practiceUsed, 0)
+    assert.equal(after.playground.used, 0)
+    assert.equal(after.saved, false)
     assert.match(packet.brief, /initialInitiative/)
     assert.match(packet.brief, /revisionIds/)
     assert.match(packet.brief, /practiceCoverage/)
@@ -77,8 +93,7 @@ test("start delivers the memory contract in every author format", async (t) => {
       packet.interface,
       /Private to one player. Starts at null each Match/,
     )
-    assert.match(packet.example, /strategyMemory: null/)
-    assert.match(packet.example, /soldierMemory: null/)
+    assert.match(packet.brief, /get_example/)
   }
 })
 
@@ -903,4 +918,55 @@ test("one durable playground allowance per seat and day across concurrent and re
   assert.equal(status.practiceUsed, 0)
   assert.equal(status.saved, false)
   assert.equal((await b("start")).playground.remaining, 1)
+})
+
+test("a packet prepared before the playground keeps its original example and tools cannot grant it a budget", async (t) => {
+  const dir = fixture(t)
+  const legacy = state(dir)
+  delete legacy.examples
+  delete legacy.playgroundLimit
+  write(statePath(dir), legacy)
+  const original = readFileSync("scripts/league/example.txt", "utf8")
+  write(dir + "/brief/example.ts", original)
+  const a = author(dir, "a", 1)
+  const packet = await a("start")
+  assert.equal(packet.example, original)
+  assert(!("examples" in packet))
+  await assert.rejects(a("get_example", { id: "minimal" }), /this packet/)
+  await assert.rejects(
+    a("playground", { setup: { method: "soldierBrain" }, source: original }),
+    /fresh packet/,
+  )
+  assert.equal((await a("status")).playground.used, 0)
+})
+
+test("an interrupted dispatch stays charged and cannot change a saved entry or the clock", async (t) => {
+  const dir = fixture(t, true, true)
+  let now = 5000
+  const api = {
+    requestData: async (path) => {
+      if (path === "workshop/revisions") return saved
+      now += 3000
+      throw Error("connection interrupted")
+    },
+  }
+  const a = author(dir, "a", 1, api, () => now)
+  await a("start")
+  await a("submit", sub)
+  const initial = read(turnPath(dir, 1, "a"))
+  await assert.rejects(
+    a("playground", {
+      source: "trial",
+      setup: { method: "selectActivations" },
+    }),
+    /interrupted/,
+  )
+  const status = await author(dir, "a", 1, api, () => now)("status")
+  assert.equal(status.playground.used, 1)
+  assert.equal(status.secondsLeft, 897)
+  assert.equal(status.practiceUsed, 0)
+  const after = read(turnPath(dir, 1, "a"))
+  assert.deepEqual(after.entry, initial.entry)
+  assert.deepEqual(after.submissions, initial.submissions)
+  assert.equal(after.paused, 0)
 })

@@ -1,4 +1,5 @@
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
+import * as provider from "./local-provider.js"
 import { CANONICAL_ARENA_CATALOG_V1_37 } from "@cowards/spec"
 import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import { evaluatePlayground } from "./local.js"
@@ -11,6 +12,23 @@ const preview = (setup: unknown, settings = {}) =>
   evaluatePlayground({ preview: true, draft: { source, ...settings }, setup })
 const brain = { method: "soldierBrain" }
 const commander = { method: "selectActivations" }
+it("previews need no compiler and a provider outage gives no Strategy verdict", () => {
+  const compile = vi
+    .spyOn(provider, "checkPracticeProvider")
+    .mockImplementation(() => {
+      throw new Error("internal provider details")
+    })
+  try {
+    expect(preview(brain).status).toBe("preview")
+    expect(compile).not.toHaveBeenCalled()
+    const result = evaluatePlayground({ draft: { source }, setup: brain })
+    expect(result.status).toBe("system_failure")
+    expect(JSON.stringify(result)).not.toContain("internal provider details")
+    expect(compile).toHaveBeenCalledTimes(1)
+  } finally {
+    compile.mockRestore()
+  }
+})
 it.each(["bottom", "top"])(
   "matches both actual first invocations for %s acting second",
   (side) => {

@@ -13,14 +13,10 @@ export async function fixtures(dir) {
     const call = author(dir, s, 1)
     const status = await call("status")
     if (status.locked) continue
-    const { example } = await call("start")
-    const source =
-      example.replace(
-        'type: "TURN", direction: "UP"',
-        'type: "TURN_TO_STONE"',
-      ) +
-      "\n// " +
-      s
+    const packet = await call("start")
+    const example =
+      packet.example ?? (await call("get_example", { id: "minimal" })).source
+    const source = example + "\n// " + s
     await call("submit", {
       source,
       statement: "Testing " + s,

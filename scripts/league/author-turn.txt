@@ -8,6 +8,7 @@ save_candidate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts 'private lab
 name_candidate '{"revisionId":"...","label":"..."}'
 select_candidate '{"revisionId":"..."}'
 Practice any own candidate by adding revisionId to practice. Only submit or select_candidate sets your entry. Check selectedTested before finish.
+get_example '{"id":"minimal"}' (optional, choose any id in start.examples. Skeleton is incomplete. Reads only.)
 playground '{"setup":{"method":"soldierBrain","side":"top","initialInitiative":"second"},"preview":true}' .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts
 Use selectActivations for the Commander. Omit preview to spend one evaluation. Instead of a path you may supply revisionId in the JSON. Clock runs throughout. Check status.playground.
 validate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts

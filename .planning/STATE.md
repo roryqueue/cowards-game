@@ -1,16 +1,22 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.7
-milestone_name: Strategy playground
+milestone: v3.0.8
+milestone_name: Neutral starting examples
 status: implemented
 last_updated: "2026-12-17"
 ---
 
 # Project state
 
+**[v3.0.8 · Neutral starting examples](practice-tools.md#session-5) · December 17, 2026.** All five sessions implemented. Choose a skeleton or one of four examples in [Workshop](../docs/local-alpha.md#starting-examples), [MCP](../docs/mcp.md#choose-an-example) or a fresh [league packet](../docs/model-league.md#optional-typescript-examples). Rebuild local services together. Keep existing packets and recordings. Loading an editable copy leaves submissions and fielding alone.
+
+Compiled Chromium and two stdio clients (`apps/mcp/journey.mjs --practice-only --examples`) tried the zero signal, compared two owned revisions from the top with second initiative against the same frozen opponent on Standard Cross, inspected a private Activation and followed diagnostic links to public events. The first Action changed from WAIT to TURN_TO_STONE. The objective also changed. Public replay excluded private payloads and memory. A temporary seat client copy pointed at the disposable server verified shared CLI and restricted MCP accounting with a two-call limit.
+
+Passed `pnpm check:product` (19 existing report-only imports), `pnpm league:test` (27), local Docker Vitest (82), both callbacks of all 16 runnable language examples, the simulated provider failure, 107 focused engine, replay, MCP and Workshop checks, and local Workshop Go tests with temporary PostgreSQL. Optional Redis skipped. Chromium included 390px emulation, the existing Scout walkthrough and Soldier training. No tournament, physical phone, independent player study or release. The optional [playtest](practice-tools.md#how-to-run-the-work) remains open.
+
 **[v3.0.7 · Strategy playground](practice-tools.md#session-4) · December 17, 2026.** [Workshop](../docs/local-alpha.md#strategy-playground), [MCP](../docs/mcp.md#try-one-callback) and fresh league seats preview an engine-derived or synthetic input and run one isolated callback. The [seat allowance](../docs/model-league.md#playground-budget) defaults to 12 per day, separate from four practice starts. Rebuild services together and use fresh packets.
 
-Passed `pnpm check:product` (19 existing report-only imports), `pnpm league:test` (25), focused MCP and Docker playground Vitest, local Workshop Go tests with disposable PostgreSQL, the two-client MCP practice journey and the compiled Chromium playground test at desktop and 390px. Both actual opening callbacks matched the preview for each seat acting second. No physical phone or player study. Next is [Session 5](practice-tools.md#session-5).
+Passed `pnpm check:product` (19 existing report-only imports), `pnpm league:test` (25), focused MCP and Docker playground Vitest, local Workshop Go tests with disposable PostgreSQL, the two-client MCP practice journey and the compiled Chromium playground test at desktop and 390px. Both actual opening callbacks matched the preview for each seat acting second. No physical phone or player study.
 
 **[v3.0.6 · Strategy authoring](strategy-authoring.md)** · All four steps implemented on the committed player perspectives baseline. Rebuild local services together so startup installs the private candidate tables. New starters and fresh league packets use author-v1. Existing submissions are unchanged. [Fielding](../docs/local-alpha.md#name-and-field-a-tested-revision) uses owner-selected immutable IDs. Only completed solo starts with recorded conditions count in the candidate list. See the [verification record](strategy-authoring.md#verification-record) for the isolated journeys and historical test limitations. Series, competitions and restricted seat records keep their own histories. Observable movement classifications remain deferred.
 

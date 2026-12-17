@@ -1,6 +1,7 @@
 // This server exposes only the day and team chosen by its launcher.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
+import { exampleIds } from "@cowards/spec/examples"
 import { z } from "zod"
 import { Buffer } from "node:buffer"
 import { buildVersion, Problem } from "./workshop.ts"
@@ -56,12 +57,16 @@ const submission = {
 const label = z.string().trim().min(1).max(60)
 export const tools = {
   start: [
-    "Begin this team's clock or resume it. Returns the common rules, example, interface, roster, previous entry and private notebook.",
+    "Begin this team's clock or resume it. Returns the common rules, optional example menu, interface, roster, previous entry and private notebook.",
     {},
   ],
   status: [
     "Check clock, selection, exact candidate tests and private starts. After start, pass optional draft source for comparison without compiling.",
     { draft: source.optional() },
+  ],
+  get_example: [
+    "Read one optional TypeScript starting example from start.examples. Skeleton is incomplete. No submission, practice or evaluation cost. Clock continues.",
+    { id: z.enum(exampleIds) },
   ],
   playground: [
     c.playgroundHelp +

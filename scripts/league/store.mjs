@@ -1,3 +1,4 @@
+import { exampleMenu, exampleSource } from "@cowards/spec/examples"
 import process from "node:process"
 import { geometry } from "@cowards/spec/local-settings"
 import assert from "node:assert/strict"
@@ -220,12 +221,12 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
         readFileSync("docs/league-strategy.md", "utf8"),
     )
   }
-  write(
-    dir + "/brief/example.ts",
-    readFileSync("scripts/league/example.txt", "utf8"),
-  )
+  // Freeze the menu and its sources with the rest of a new packet.
+  for (const { id } of exampleMenu)
+    write(dir + "/brief/" + id + ".ts", exampleSource(id, "typescript"))
   write(statePath(dir), {
     tag,
+    examples: exampleMenu,
     playgroundLimit,
     callbacks: "author-v1",
     coordinateMode: "relative-v1",

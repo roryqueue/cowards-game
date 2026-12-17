@@ -2224,3 +2224,117 @@ test("playground previews cover, runs one private callback and keeps the draft",
   })
   expect(denied.status()).toBe(401)
 })
+
+test("neutral example to a matched Orange comparison without leaking private evidence", async ({
+  page,
+}) => {
+  test.setTimeout(500000)
+  await register(page)
+  await page.goto("/workshop")
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  const initial = await editor.inputValue()
+  const edit = initial + "\n// my unsaved draft"
+  await editor.fill(edit)
+  const writes: string[] = []
+  page.on("request", (r) => {
+    if (
+      r.method() === "POST" &&
+      /workshop\/(tests|revisions|candidates)$/.test(r.url())
+    )
+      writes.push(r.url())
+  })
+  const open = page.getByText("Strategy playground", { exact: true })
+  await open.click()
+  const lab = page
+    .locator("details")
+    .filter({ has: page.getByRole("group", { name: "Position editor" }) })
+    .last()
+  const select = lab.getByRole("combobox", { name: "Program", exact: true })
+  const run = lab.getByRole("button", { name: "Run one callback" })
+  const load = lab.getByRole("button", { name: "Load editable copy" })
+  await select.selectOption("skeleton")
+  await expect(run).toBeDisabled()
+  await expect(
+    lab.getByRole("region", { name: "Starting example" }),
+  ).toContainText("TODO")
+  await select.selectOption("objective")
+  const language = lab.getByRole("combobox", { name: "Example language" })
+  for (const l of ["python", "rust", "zig", "typescript"])
+    await language.selectOption(l)
+  await lab.getByLabel("My side").selectOption("top")
+  await lab.getByLabel("Initial initiative").selectOption("second")
+  await lab
+    .getByRole("textbox", { name: "objective", exact: true })
+    .fill('{"targetX":0,"targetY":0,"signal":0}')
+  await run.click()
+  await expect(lab.getByRole("status")).toHaveText("valid", { timeout: 50000 })
+  await expect(lab.getByText("Raw return").locator("+ pre")).toContainText(
+    '"soldierMemory": 0',
+  )
+  await open.click()
+  await expect(editor).toHaveValue(edit)
+  await open.click()
+  page.once("dialog", (d) => d.dismiss())
+  await load.click()
+  await expect(editor).toHaveValue(edit)
+  page.once("dialog", (d) => d.accept())
+  await load.click()
+  await expect(editor).toHaveValue(/signal: 0/)
+  expect(writes).toEqual([])
+  const source = await editor.inputValue()
+  await open.click()
+  const a = await submit(page, "typescript", true)
+  const panel = page.locator(".workshop-test-panel")
+  for (const second of [false, true]) {
+    if (second) {
+      await page.goto("/workshop")
+      await editor.fill(
+        source
+          .replace("signal: 0", "signal: 1")
+          .replace('type: "WAIT"', 'type: "TURN_TO_STONE"'),
+      )
+      const b = await submit(page, "typescript", true)
+      expect(b.id).not.toBe(a.id)
+    }
+    await panel
+      .getByRole("combobox", { name: "Opponent", exact: true })
+      .selectOption(a.id)
+    await panel.getByLabel("Starting position").selectOption("top")
+    await panel.getByLabel("Initial initiative").selectOption("second")
+    await practice(page, true)
+    expect(await page.content()).not.toMatch(
+      /objectivePayload|acceptedOrderCount|soldierMemory|strategyMemory|awarenessGrid/,
+    )
+  }
+  await page.goto("/workshop")
+  await page
+    .getByRole("button", { name: "Compare revisions", exact: true })
+    .click()
+  await page
+    .getByRole("button", { name: "Inspect Activation · Selected" })
+    .click()
+  const slot = page.getByRole("region", { name: "Private Activation" })
+  await expect(slot).toContainText("Orange 1")
+  await slot.getByRole("button", { name: "Show objective" }).click()
+  await expect(slot).toContainText('"signal":1')
+  await page
+    .getByRole("button", { name: "Compare private diagnostics" })
+    .click()
+  const report = page.getByRole("region", { name: "Private diagnostics" })
+  await expect(report).toContainText("My decision · objective", {
+    timeout: 30000,
+  })
+  await expect(report).toContainText("Public board · position changed")
+  const event = report.getByRole("link", { name: /Selected #/ }).first()
+  const sequence = (await event.innerText()).match(/#(\d+)/)![1]
+  const tab = page.waitForEvent("popup")
+  await event.click()
+  const replay = await tab
+  await replay.waitForURL("**/replay?**sequence=" + sequence + "*")
+  await expect(replay.locator(".replay-header")).toBeVisible()
+  expect(await replay.content()).not.toMatch(
+    /objectivePayload|acceptedOrderCount|soldierMemory|strategyMemory|awarenessGrid/,
+  )
+  await replay.close()
+  expect(writes).toHaveLength(4)
+})

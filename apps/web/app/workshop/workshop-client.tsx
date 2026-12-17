@@ -1800,6 +1800,24 @@ export function WorkshopClient({
                     orderContract,
                   }}
                   revisions={accountHandle ? revisions : []}
+                  locked={!editorReady || quick || submitting}
+                  loadExample={(program, title) => {
+                    if (
+                      (isDirty || draft.saved) &&
+                      !window.confirm(replaceDraftCopy)
+                    )
+                      return false
+                    setReference("")
+                    onSourceChange(program.source)
+                    setSelectedTemplateId("")
+                    setSelectedSampleId("")
+                    setSourceFormat(program.sourceFormat)
+                    applySettings(program)
+                    setLabel(title)
+                    setNotes("")
+                    focusSource()
+                    return true
+                  }}
                 />
                 <div
                   id="strategy-settings"

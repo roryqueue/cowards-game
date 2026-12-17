@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto"
+import {
+  exampleMenu,
+  exampleIds,
+  exampleSource,
+  examples,
+} from "@cowards/spec/examples"
 import { geometry } from "@cowards/spec/local-settings"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -120,6 +126,7 @@ export function createServer(api = new Workshop()) {
         "TURN changes facing or holds in place. TURN_TO_STONE closes the slot. A selected Soldier still ACTIVE without an Advance at slot close becomes STONE. At Cycle start and end, an ACTIVE enemy immediately behind you causes a Backstab regardless of its facing. Victims become STONE simultaneously.",
       ],
       authoring: {
+        examples: exampleMenu,
         geometry,
         commander:
           "selectActivations receives startingSide, phaseNumber, roundNumber, activationCount, board (bounds, terrainStones, soldiers), mySoldiers, enemySoldiers, strategyMemory, initialInitiativePlayerId, hasInitialInitiative, roundInitiativePlayerId and hasRoundInitiative. Return {activationOrders: [{soldierId, objective?}], strategyMemory}. Each team activates min(activationCount, ACTIVE count) distinct Soldiers. Valid orders go first. Missing slots are filled in Soldier number order without objectives. Handle a missing objective in soldierBrain.",
@@ -134,10 +141,27 @@ export function createServer(api = new Workshop()) {
   )
   tool(
     "get_starter",
-    "Get editable code for a language and rules. Defaults to TypeScript Scout, player coordinates (relative-v1), Structured orders and Stone cover.",
-    c.settings,
-    (args) =>
-      api.requestData("workshop/guide?" + new URLSearchParams(args), c.starter),
+    "Get editable code. Omit example for the usual starter (default TypeScript Scout). For optional Author v1 examples see game_guide.authoring.examples. Skeleton is incomplete. Pass the result as playground draft.",
+    { ...c.settings, example: z.enum(exampleIds).optional() },
+    async ({ example, ...args }) => {
+      if (!example)
+        return api.requestData(
+          "workshop/guide?" + new URLSearchParams(args),
+          c.starter,
+        )
+      if (
+        args.callbacks !== "author-v1" ||
+        args.orderContract !== "structured-v1"
+      )
+        throw new Problem(
+          "Choose Author v1 and Structured orders for starting examples.",
+        )
+      return {
+        ...args,
+        source: exampleSource(example, args.sourceFormat),
+        label: examples[example].label,
+      }
+    },
   )
   tool(
     "playground",
@@ -145,7 +169,9 @@ export function createServer(api = new Workshop()) {
       " Pass exactly one draft (source and settings) or owned revisionId.",
     {
       setup: c.PlaygroundSetup,
-      draft: c.PlaygroundDraft.optional(),
+      draft: c.PlaygroundDraft.extend({
+        label: z.string().optional(),
+      }).optional(),
       revisionId: c.revisionId.optional(),
       preview: z.boolean().default(false),
     },
@@ -155,7 +181,9 @@ export function createServer(api = new Workshop()) {
       return api.requestData(
         "workshop/playground" + (args.preview ? "?preview=1" : ""),
         c.PlaygroundResult,
-        args,
+        args.draft
+          ? { ...args, draft: { ...args.draft, label: undefined } }
+          : args,
       )
     },
   )

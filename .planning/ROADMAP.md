@@ -108,7 +108,7 @@ The question for the first season is whether a metagame emerges when independent
 
 [Completed locally](v3.0.md#six-day-result) with four GPT variants. The [season director](../docs/model-league.md) provides restricted competitor tools, shared scouting reports and cumulative standings. The pilot continued from three to six matchdays on known Smoke and Standard Cross. Each team fields one immutable TypeScript Strategy Revision against all rivals on both arenas with Structured orders and Stone cover. Play all four side and initiative combinations per pairing per arena. Award the league by cumulative local competition points.
 
-Give each team the same rules, interface and minimal example. Allow ten minutes of development and up to four private practice Matches per matchday. Keep notebooks and source private. Lock every entry before releasing results, replays and team statements together. Preserve a previous valid entry on a missed revision deadline. Track author settings, effort, cost and assistance where available. Keep models outside live play.
+Give each team the same rules, interface and optional example menu. Allow ten minutes of development and up to four private practice Matches per matchday. Keep notebooks and source private. Lock every entry before releasing results, replays and team statements together. Preserve a previous valid entry on a missed revision deadline. Track author settings, effort, cost and assistance where available. Keep models outside live play.
 
 After days 3 and 6, compare each team's current entry with every other team's frozen opening entry over 96 unscored starts per checkpoint. Report gains and regressions separately from the 288-Match title. Rehearse the workflow before inviting real authors.
 
@@ -145,6 +145,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 ### v3.0.7 · Strategy playground
 
 [Session 4](practice-tools.md#session-4) is implemented. [Preview and try a callback](../docs/local-alpha.md#strategy-playground) without saving or starting a Match.
+
+### v3.0.8 · Neutral starting examples
+
+[Session 5](practice-tools.md#session-5) completes the practice tools roadmap. [Try an example](../docs/local-alpha.md#starting-examples) or write a Strategy directly. Fresh league packets offer an optional menu.
 
 ### v3.1 · The Metagame
 

@@ -36,6 +36,20 @@ To test against your last entry, submit a revision, then edit and submit another
 
 **Rematch** and **Test draft from this start** keep a personal opponent fixed even after further submissions. Compare revisions against the same opponent version on the same arena, side and initiative. A changed preset or an unknown opponent version calls for a fresh baseline. Reviews across local settings are labeled separately.
 
+## Starting examples
+
+In **Workshop → Strategy playground → Program**, choose an example and its language. Previewing the source or trying a callback leaves your draft alone. **Load editable copy** replaces the editor and settings after a warning if you have work to protect. It never submits or selects a revision. The Scout lesson, trained examples and direct programming remain available.
+
+| Example            | What to try                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Empty skeleton     | Complete both typed callback bodies before running.                                                                                                       |
+| Minimal Strategy   | Inspect the empty orders. A real Match fills the quota automatically without objectives. Each Soldier returns WAIT for one Cycle.                         |
+| Objective delivery | Run the Commander. Copy its objective into SoldierBrain and compare the returned zero with the null you get when you omit the objective.                  |
+| Persistent memory  | Start with null, then supply the returned true on a second call. The example returns false. Memory persists in a Match. Playground calls are independent. |
+| Awareness Grid     | Place terrain one square above your Soldier in program coordinates. Cell 7 changes from EMPTY to TERRAIN_STONE.                                           |
+
+These are small demonstrations of Author v1 with Structured orders and Stone cover. The Rust and Zig wrappers read the specific compact JSON fields used here. Adapt the parsing if you change the data format.
+
 ## Strategy playground
 
 Open **Strategy playground** below the code editor. Choose the draft or a saved revision, then select a callback. Smoke starts with all sixteen Soldiers. Pick a Soldier and tap an empty square to move it, or choose Terrain to toggle stones. A smaller board requires moving or removing pieces outside its bounds. Phase and bounds are independent so you can ask hypothetical questions.
@@ -44,7 +58,7 @@ For example, choose Orange, second initiative and Soldier 1. Put terrain at (2, 
 
 **Preview input** builds the observation without compiling or executing. **Run one callback** shows the exact input, raw return (including returned memory when available) and validation verdict. A valid Action has not been resolved. There is no continuation or retained state. To try another Cycle, supply any memory, objective and feedback yourself. Blank memory means null and blank objective means absent. Choose the Commander to try selection. Its raw list precedes quota truncation and automatic fills.
 
-The playground uses the same isolated compiler, runtime and [resource limits](#credentials-and-resource-limits) as local practice. Source is limited to 64 KiB, StrategyMemory to 32 KiB, combined Soldier and Activation memory to 2 KiB and an objective to 1 KiB. Each run uses a compiler request (15 per account per minute, 60 server-wide, shared with validation and submission). Previews have a separate 60/180 limit. Nothing is submitted, selected or added to Match history.
+The playground uses the same isolated compiler, runtime and [resource limits](#credentials-and-resource-limits) as local practice. Source is limited to 64 KiB, StrategyMemory to 32 KiB, combined Soldier and Activation memory to 2 KiB and an objective to 1 KiB. The guest has one second per call, a 256 KiB output limit and a 64 KiB stderr limit. WebAssembly also has 10 million fuel and a 64 MiB memory limit. Each run uses a compiler request (15 per account per minute, 60 server-wide, shared with validation and submission). Previews have a separate 60/180 limit. Nothing is submitted, selected or added to Match history.
 
 ## Name and field a tested revision
 

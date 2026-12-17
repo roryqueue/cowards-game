@@ -80,7 +80,28 @@ try {
     assert.equal(starter.sourceFormat, sourceFormat)
     assert(starter.source.length)
   }
-  const draft = await a("get_starter")
+  const examples = (await a("game_guide")).authoring.examples
+  assert.deepEqual(
+    examples.map((e) => e.id),
+    ["skeleton", "minimal", "objective", "memory", "grid"],
+  )
+  const sample = await a("get_starter", { example: "objective" })
+  const trial = await a("playground", {
+    draft: sample,
+    setup: {
+      method: "soldierBrain",
+      side: "top",
+      initialInitiative: "second",
+      objective: { targetX: 0, targetY: 0, signal: 0 },
+    },
+  })
+  assert.equal(trial.status, "valid")
+  assert.equal(trial.raw.soldierMemory, 0)
+  assert.equal((await a("list_revisions")).total, 0)
+  const fromExample =
+    process.argv.includes("--examples") &&
+    process.argv.includes("--practice-only")
+  const draft = fromExample ? sample : await a("get_starter")
   assert.equal(draft.coordinateMode, "relative-v1")
   assert.equal(
     (await a("validate_strategy", { ...draft, source: "export default {" }))
@@ -89,7 +110,11 @@ try {
   )
   const revised = {
     ...draft,
-    source: draft.source.replace("signal: 1", "signal: 2"),
+    source: fromExample
+      ? draft.source
+          .replace("signal: 0", "signal: 1")
+          .replace('type: "WAIT"', 'type: "TURN_TO_STONE"')
+      : draft.source.replace("signal: 1", "signal: 2"),
   }
   assert.notEqual(draft.source, revised.source)
   assert.equal((await a("validate_strategy", draft)).validation.valid, true)
@@ -135,8 +160,11 @@ try {
   const practice = async (revisionId) => {
     const { matchSetId } = await a("launch_practice", {
       revisionId,
-      opponent: "cautious",
+      opponent: fromExample ? one : "cautious",
       arena: "standard-cross",
+      ...(fromExample
+        ? { startingSide: "top", initialInitiative: "second" }
+        : {}),
     })
     console.log("Launched", matchSetId)
     await b("get_results", { matchSetId }, true)
@@ -151,8 +179,9 @@ try {
     )
     const matchId = result.matches[0].matchId
     console.log("Solo complete", matchId)
-    await b("inspect_choice", { matchId, choice: 8 }, true)
-    const decision = await a("inspect_choice", { matchId, choice: 8 })
+    const choice = fromExample ? 1 : 8
+    await b("inspect_choice", { matchId, choice }, true)
+    const decision = await a("inspect_choice", { matchId, choice })
     assert.equal(decision.cells.length, 25)
     const query = {
       matchId,
@@ -169,11 +198,15 @@ try {
       /soldierMemory|strategyMemory|objectivePayload/,
     )
     const trace = await a("inspect_activation", optIn)
+    assert.equal(trace.startingSide, fromExample ? "top" : "bottom")
     assert.equal(trace.cycles.length, 1)
     const cycle = trace.cycles[0]
     assert.equal(cycle.observation.cells.length, 25)
     assert.deepEqual(cycle.observation.board, decision.board)
-    assert.equal(trace.objectivePayload.signal, revisionId === one ? 1 : 2)
+    assert.equal(
+      trace.objectivePayload.signal,
+      (revisionId === one ? 1 : 2) - (fromExample ? 1 : 0),
+    )
     assert.equal(trace.selection.strategyMemory.before, null)
     assert(Object.hasOwn(cycle.observation.soldierMemory, "after"))
     const replay = await b("inspect_replay", {
@@ -211,7 +244,7 @@ try {
       assert.deepEqual(at.before, prior.after)
     }
     console.log(
-      "Choice 8",
+      "Choice " + choice,
       decision.action,
       "failed MOVEs",
       page.total,
@@ -240,6 +273,11 @@ try {
   assert.deepEqual(byId(twin).sameSourceIds, [one])
   assert.equal(byId(one).starts[0].matchId, before)
   assert.equal(byId(one).starts[0].available, true)
+  assert.equal(byId(one).starts[0].startingSide, fromExample ? "top" : "bottom")
+  assert.equal(
+    byId(one).starts[0].initialInitiative,
+    fromExample ? "second" : "first",
+  )
   assert.equal(byId(two).starts[0].matchId, after)
   const { selected } = await a("select_candidate", { revisionId: one })
   assert.equal(selected, one)
@@ -264,7 +302,7 @@ try {
   if (process.argv.includes("--practice-only")) {
     assert.equal(
       (await a("compare_solo", { before, after })).firstDifference.choice,
-      8,
+      fromExample ? 1 : 8,
     )
     console.log("Private practice journey passed")
   } else await exhibition()

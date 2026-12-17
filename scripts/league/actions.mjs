@@ -219,6 +219,14 @@ export function author(dir, s, n, api, now = Date.now) {
         check(d >= 1 && d < n, "Only prior released days are available.")
         return read(releasePath(dir, d))
       }
+      if (name === "get_example") {
+        const item = st.examples?.find((e) => e.id === args.id)
+        check(item, "Choose an example from this packet.")
+        return {
+          ...item,
+          source: readFileSync(dir + "/brief/" + args.id + ".ts", "utf8"),
+        }
+      }
       if (name === "start") {
         const load = (file) => readFileSync(dir + "/brief/" + file, "utf8")
         return {
@@ -231,7 +239,9 @@ export function author(dir, s, n, api, now = Date.now) {
               )
             : load("brief.md"),
           interface: load("interface.d.ts"),
-          example: load("example.ts"),
+          ...(st.examples
+            ? { examples: st.examples }
+            : { example: load("example.ts") }),
           source: turn.entry?.source ?? null,
           notebook: turn.entry?.notebook ?? "",
           ...(reviewing ? { priorReview: previous().review ?? null } : {}),

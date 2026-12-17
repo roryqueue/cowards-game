@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v3.0.8 · Starting examples](practice-tools.md#session-5) adds an optional skeleton and four runnable examples in each supported language.
+
 [v3.0.7 · Strategy playground](practice-tools.md#session-4) runs one private callback on a hypothetical position.
 
 [v3.0.6 · Strategy authoring](strategy-authoring.md) · Local author-v1 supplies a clock, schedule, own Action results, temporary memory and WAIT. Practice and field a named private revision by ID.
