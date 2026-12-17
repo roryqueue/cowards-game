@@ -63,6 +63,16 @@ export const tools = {
     "Check clock, selection, exact candidate tests and private starts. After start, pass optional draft source for comparison without compiling.",
     { draft: source.optional() },
   ],
+  playground: [
+    c.playgroundHelp +
+      " Pass TypeScript source or your own revisionId. Preview is free. Check status for remaining evaluations. Clock runs throughout.",
+    {
+      setup: c.PlaygroundSetup,
+      source: source.optional(),
+      revisionId: c.revisionId.optional(),
+      preview: z.boolean().default(false),
+    },
+  ],
   validate: ["Check TypeScript in isolation without saving.", { source }],
   submit: [
     "Validate and save a complete TypeScript entry. This selects it for the deadline. Keep source and private details out of the public statement.",

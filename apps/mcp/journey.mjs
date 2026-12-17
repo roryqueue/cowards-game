@@ -108,7 +108,30 @@ try {
   )
   assert.equal((await a("list_revisions")).total, 2)
   await b("get_source", { revisionId: one }, true)
-  console.log("Submissions and private source checks passed")
+  const setup = {
+    method: "soldierBrain",
+    side: "top",
+    initialInitiative: "second",
+    soldierMemory: false,
+    terrainStones: [{ x: 2, y: 1 }],
+  }
+  const preview = await a("playground", {
+    revisionId: one,
+    setup,
+    preview: true,
+  })
+  assert.equal(preview.status, "preview")
+  assert.equal(preview.input.soldierMemory, false)
+  assert(
+    preview.input.awarenessGrid.cells.some((c) => c.contents === "UNKNOWN"),
+  )
+  const evaluated = await a("playground", { revisionId: one, setup })
+  assert.deepEqual(evaluated.input, preview.input)
+  assert.equal(evaluated.status, "valid")
+  assert(evaluated.raw.action)
+  await b("playground", { revisionId: one, setup }, true)
+  assert.equal((await a("list_revisions")).total, 2)
+  console.log("Submissions, private source and playground checks passed")
   const practice = async (revisionId) => {
     const { matchSetId } = await a("launch_practice", {
       revisionId,

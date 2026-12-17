@@ -36,6 +36,16 @@ To test against your last entry, submit a revision, then edit and submit another
 
 **Rematch** and **Test draft from this start** keep a personal opponent fixed even after further submissions. Compare revisions against the same opponent version on the same arena, side and initiative. A changed preset or an unknown opponent version calls for a fresh baseline. Reviews across local settings are labeled separately.
 
+## Strategy playground
+
+Open **Strategy playground** below the code editor. Choose the draft or a saved revision, then select a callback. Smoke starts with all sixteen Soldiers. Pick a Soldier and tap an empty square to move it, or choose Terrain to toggle stones. A smaller board requires moving or removing pieces outside its bounds. Phase and bounds are independent so you can ask hypothetical questions.
+
+For example, choose Orange, second initiative and Soldier 1. Put terrain at (2, 1) and preview SoldierBrain with Stone cover. The editor shows the spectator board. In player coordinates the Soldier is at (9, 11) and the stone hides three squares. A question mark means UNKNOWN. To change the perception alone, enable **Synthetic grid edits** and enter `[{"index":2,"contents":"EMPTY"}]`. The result is labeled synthetic.
+
+**Preview input** builds the observation without compiling or executing. **Run one callback** shows the exact input, raw return (including returned memory when available) and validation verdict. A valid Action has not been resolved. There is no continuation or retained state. To try another Cycle, supply any memory, objective and feedback yourself. Blank memory means null and blank objective means absent. Choose the Commander to try selection. Its raw list precedes quota truncation and automatic fills.
+
+The playground uses the same isolated compiler, runtime and [resource limits](#credentials-and-resource-limits) as local practice. Source is limited to 64 KiB, StrategyMemory to 32 KiB, combined Soldier and Activation memory to 2 KiB and an objective to 1 KiB. Each run uses a compiler request (15 per account per minute, 60 server-wide, shared with validation and submission). Previews have a separate 60/180 limit. Nothing is submitted, selected or added to Match history.
+
 ## Name and field a tested revision
 
 In **Practice Match**, choose a saved **Revision** and give it a private name. You can keep editing the draft while practicing a saved ID. **Launch test** uses the dropdown. **Recorded starts and repeat options** lets you try that ID on a previous solo start, including a mirror against a fixed revision. A different opponent version, missing conditions or incompatible settings need a fresh comparison.

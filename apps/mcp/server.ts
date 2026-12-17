@@ -140,6 +140,26 @@ export function createServer(api = new Workshop()) {
       api.requestData("workshop/guide?" + new URLSearchParams(args), c.starter),
   )
   tool(
+    "playground",
+    c.playgroundHelp +
+      " Pass exactly one draft (source and settings) or owned revisionId.",
+    {
+      setup: c.PlaygroundSetup,
+      draft: c.PlaygroundDraft.optional(),
+      revisionId: c.revisionId.optional(),
+      preview: z.boolean().default(false),
+    },
+    async (args) => {
+      if (!!args.draft === !!args.revisionId)
+        throw new Problem("Choose one draft or owned revision.")
+      return api.requestData(
+        "workshop/playground" + (args.preview ? "?preview=1" : ""),
+        c.PlaygroundResult,
+        args,
+      )
+    },
+  )
+  tool(
     "validate_strategy",
     "Check a complete source file in the isolated runtime without saving. Read validation.errors for invalid code.",
     draft,

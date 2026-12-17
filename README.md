@@ -1,5 +1,7 @@
 # Coward’s Game
 
+**v3.0.7 · [Strategy playground](docs/local-alpha.md#strategy-playground)** · Preview the exact input and try one private callback in the Workshop, MCP or a fresh league seat.
+
 **v3.0.6 · [Writing a local Strategy](CowardsGameSpec_LocalPlay_v2.0.md#local-author-callbacks)** · New starters include the Round clock, slot schedule, the Soldier’s own Action result, temporary memory and WAIT. [Name a candidate](docs/local-alpha.md#name-and-field-a-tested-revision) to repeat a solo start or enter the exact tested revision.
 
 **[Play from your side](CowardsGameSpec_LocalPlay_v2.0.md#starting-side)** — Write one Strategy facing UP. Try Position A and Position B on Standard Cross with either initial initiative. In [replay](docs/local-alpha.md#choose-your-starting-side) follow either team or choose Spectator for the shared board.
@@ -154,4 +156,4 @@ Open the [Strategy balance and counterplay report](docs/balance-report.html) in 
 
 Read the [v3.0.2 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-The current development version is **v3.0.6**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
+The current development version is **v3.0.7**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.

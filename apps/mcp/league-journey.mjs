@@ -16,7 +16,7 @@ try {
   const config = read(dir + "/connect/2-a.json").mcpServers.cowards_league
   await client.connect(new StdioClientTransport(config))
   const tools = (await client.listTools()).tools
-  assert.equal(tools.length, 16)
+  assert.equal(tools.length, 17)
   for (const name of ["name_candidate", "save_candidate", "select_candidate"])
     assert(tools.some((t) => t.name === name))
   const call = async (name, args = {}) => {

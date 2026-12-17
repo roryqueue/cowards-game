@@ -2158,3 +2158,69 @@ test("public event search finds resolved moves and the board before contraction"
     await page.evaluate(() => window.document.body.scrollWidth),
   ).toBeLessThanOrEqual(390)
 })
+
+test("playground previews cover, runs one private callback and keeps the draft", async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const handle = await register(page)
+  await page.goto("/workshop")
+  const editor = page.getByLabel("Strategy source", { exact: true })
+  const source = await editor.inputValue()
+  const writes: string[] = []
+  page.on("request", (r) => {
+    if (
+      r.method() === "POST" &&
+      /workshop\/(tests|revisions|candidates)$/.test(r.url())
+    )
+      writes.push(r.url())
+  })
+  await page.getByText("Strategy playground", { exact: true }).click()
+  const lab = page
+    .locator("details")
+    .filter({ has: page.getByRole("group", { name: "Position editor" }) })
+    .last()
+  await lab.getByLabel("My side").selectOption("top")
+  await lab.getByLabel("Initial initiative").selectOption("second")
+  await lab
+    .getByRole("combobox", { name: "Place", exact: true })
+    .selectOption("-1")
+  await lab.getByRole("button", { name: "(2, 1) empty", exact: true }).click()
+  await lab.getByLabel("soldierMemory", { exact: true }).fill("false")
+  await lab.getByRole("button", { name: "Preview input" }).click()
+  await expect(
+    lab.getByRole("group", { name: "Callback perception" }),
+  ).toContainText("?")
+  const exact = JSON.parse(await lab.locator("pre").last().innerText())
+  expect(exact.self.id).toBe("top-soldier-1")
+  expect(exact.soldierMemory).toBe(false)
+  expect(exact).not.toHaveProperty("objective")
+  await lab.getByRole("button", { name: "Run one callback" }).click()
+  await expect(lab.getByRole("status")).toHaveText("valid", { timeout: 50000 })
+  expect(JSON.parse(await lab.locator("pre").last().innerText())).toEqual(exact)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await lab.getByLabel("Synthetic grid edits").check()
+  await lab
+    .getByLabel("syntheticCells")
+    .fill('[{"index":2,"contents":"EMPTY"}]')
+  await lab.getByRole("button", { name: "Preview input" }).click()
+  await expect(lab.getByText("Synthetic input", { exact: true })).toBeVisible()
+  expect(
+    await lab.evaluate((e) => e.scrollWidth <= e.clientWidth + 2),
+  ).toBeTruthy()
+  await lab
+    .getByRole("combobox", { name: "Callback", exact: true })
+    .selectOption("selectActivations")
+  await lab.getByRole("button", { name: "Run one callback" }).click()
+  await expect(lab.getByRole("status")).toHaveText("valid", { timeout: 50000 })
+  expect(
+    JSON.parse(await lab.locator("pre").last().innerText()).hasRoundInitiative,
+  ).toBe(false)
+  await expect(editor).toHaveValue(source)
+  expect(writes).toEqual([])
+  const denied = await page.request.post("/api/workshop/playground", {
+    headers: { "x-workshop-account": handle + "x" },
+    data: { draft: { source }, setup: { method: "soldierBrain" } },
+  })
+  expect(denied.status()).toBe(401)
+})

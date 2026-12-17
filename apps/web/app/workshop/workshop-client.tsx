@@ -37,6 +37,7 @@ import type { PlayerSide, SoloInitiative } from "@cowards/spec"
 import { previousSolo, rematchNotice } from "./solo-compatibility.js"
 import { Inspect } from "./inspect.js"
 import { paint, SourceHelp, Completion, Diff } from "./source-tools.js"
+import { Playground } from "./playground.js"
 import { usePrivateDraft } from "./private-draft.js"
 import { roomHref } from "../room-invitation.js"
 import styles from "./practice.module.css"
@@ -1788,6 +1789,18 @@ export function WorkshopClient({
             )}
             {localPractice && (
               <>
+                <Playground
+                  handle={accountHandle ?? ""}
+                  draft={{
+                    source,
+                    sourceFormat,
+                    callbacks,
+                    coordinateMode,
+                    visibility,
+                    orderContract,
+                  }}
+                  revisions={accountHandle ? revisions : []}
+                />
                 <div
                   id="strategy-settings"
                   className={styles.settings}

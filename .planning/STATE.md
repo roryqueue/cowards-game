@@ -1,12 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.6
-milestone_name: Player perspectives and Strategy authoring
+milestone: v3.0.7
+milestone_name: Strategy playground
 status: implemented
 last_updated: "2026-12-17"
 ---
 
 # Project state
+
+**[v3.0.7 · Strategy playground](practice-tools.md#session-4) · December 17, 2026.** [Workshop](../docs/local-alpha.md#strategy-playground), [MCP](../docs/mcp.md#try-one-callback) and fresh league seats preview an engine-derived or synthetic input and run one isolated callback. The [seat allowance](../docs/model-league.md#playground-budget) defaults to 12 per day, separate from four practice starts. Rebuild services together and use fresh packets.
+
+Passed `pnpm check:product` (19 existing report-only imports), `pnpm league:test` (25), focused MCP and Docker playground Vitest, local Workshop Go tests with disposable PostgreSQL, the two-client MCP practice journey and the compiled Chromium playground test at desktop and 390px. Both actual opening callbacks matched the preview for each seat acting second. No physical phone or player study. Next is [Session 5](practice-tools.md#session-5).
 
 **[v3.0.6 · Strategy authoring](strategy-authoring.md)** · All four steps implemented on the committed player perspectives baseline. Rebuild local services together so startup installs the private candidate tables. New starters and fresh league packets use author-v1. Existing submissions are unchanged. [Fielding](../docs/local-alpha.md#name-and-field-a-tested-revision) uses owner-selected immutable IDs. Only completed solo starts with recorded conditions count in the candidate list. See the [verification record](strategy-authoring.md#verification-record) for the isolated journeys and historical test limitations. Series, competitions and restricted seat records keep their own histories. Observable movement classifications remain deferred.
 

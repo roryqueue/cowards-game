@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import {
   MATCH_KERNEL,
+  playgroundInput,
   createStrategyInput,
   createSoldierBrainInput,
 } from "@cowards/engine"
@@ -29,6 +30,8 @@ import {
   revisionCallbacks,
   revisionVisibility,
   CoveredRuntimeRequestV1Schema,
+  PlaygroundRequest,
+  type PlaygroundReply,
   parseAuthorResult,
   type JsonValue,
   SoldierBrainResultSchema,
@@ -63,6 +66,7 @@ import {
 import { privateArtifactRequestAuthorized, readBody } from "./server.js"
 
 import {
+  checkPracticeProvider,
   parsePracticeRevision,
   verifyPracticeRevision,
   validatePracticeSource,
@@ -242,6 +246,7 @@ function practiceRuntime(
   revision: StrategyRevision,
   container: ReturnType<typeof openPracticeContainer>,
   openingIssue?: (path: string) => void,
+  capture?: (value: unknown) => void,
 ): LocalStrategyRuntime {
   const { adapter } = container
   const { timeoutMs, stdoutBytes: outputByteLimit } = revision.runtime.limits
@@ -295,13 +300,15 @@ function practiceRuntime(
           : brainSchema
       schema.parse(input)
     }
-    return adapter.execute({
+    const result = adapter.execute({
       source,
       methodName,
       input,
       timeoutMs,
       outputByteLimit,
     })
+    if (result.ok) capture?.(result.value)
+    return result
   }
   const invalid = (issues: readonly { message: string }[]) => ({
     ok: false as const,
@@ -344,6 +351,111 @@ function practiceRuntime(
         ? { ok: true, value: parsed.data }
         : invalid(parsed.error.issues)
     },
+  }
+}
+
+// Deliberately bypass checkOpening. It can call both entrypoints.
+export function evaluatePlayground(body: unknown): PlaygroundReply {
+  const parsed = PlaygroundRequest.safeParse(body)
+  if (!parsed.success || !parsed.data.draft)
+    return {
+      status: "invalid_setup",
+      message: "Check the position, callback and source (up to 64 KiB).",
+    }
+  const { setup, draft, preview } = parsed.data
+  let observation
+  try {
+    observation = playgroundInput(setup, draft)
+  } catch (error) {
+    return {
+      status: "invalid_setup",
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : "Check objective, memory limits and synthetic cells.",
+    }
+  }
+  const details = {
+    input: { ...observation.input },
+    synthetic: observation.synthetic,
+  }
+  if (preview) return { ...details, status: "preview" }
+  try {
+    const checked = checkPracticeProvider(draft.sourceFormat, draft.source)
+    if (!checked.ok)
+      return {
+        ...details,
+        status: "strategy_violation",
+        message:
+          checked.validation.errors[0]?.message ?? "Compilation rejected.",
+      }
+    const revision = {
+      ...checked.revision,
+      id:
+        "practice:" +
+        localRevisionModifiers(
+          draft.orderContract,
+          draft.visibility,
+          draft.coordinateMode,
+          draft.callbacks,
+        ) +
+        "playground",
+    }
+    const container = openPracticeContainer(revision)
+    try {
+      let raw: unknown
+      const runtime = practiceRuntime(
+        revision,
+        container,
+        undefined,
+        (value) => {
+          raw = value
+        },
+      )
+      const result =
+        observation.method === "selectActivations"
+          ? runtime.selectActivations(observation.input)
+          : runtime.runSoldierBrain(observation.input)
+      const report = { ...details, raw }
+      if (!result.ok) {
+        if ("systemFailure" in result)
+          return { ...details, status: "system_failure" }
+        return {
+          ...report,
+          status:
+            result.violation.type === "TIMEOUT"
+              ? "timeout"
+              : "strategy_violation",
+          message: result.violation.type,
+        }
+      }
+      if (
+        "activationOrders" in result.value &&
+        observation.method === "selectActivations"
+      ) {
+        const available = new Set(
+          observation.input.mySoldiers
+            .filter((s) => s.status === "ACTIVE")
+            .map((s) => s.id),
+        )
+        if (
+          result.value.activationOrders.some(
+            (o) => !available.delete(o.soldierId),
+          )
+        )
+          return {
+            ...report,
+            status: "strategy_violation",
+            message:
+              "Each retained order must name a different ACTIVE Soldier on your team.",
+          }
+      }
+      return { ...report, status: "valid" }
+    } finally {
+      container.close()
+    }
+  } catch {
+    return { ...details, status: "system_failure" }
   }
 }
 
@@ -630,7 +742,11 @@ export function createPracticeServer() {
       return send(res, 200, { ok: true, service: protocol, counted: false })
     if (
       req.method !== "POST" ||
-      !["/local/execute-match", "/validate-strategy"].includes(req.url ?? "")
+      ![
+        "/local/execute-match",
+        "/validate-strategy",
+        "/local/playground",
+      ].includes(req.url ?? "")
     )
       return send(res, 404, { ok: false })
     try {
@@ -649,6 +765,8 @@ export function createPracticeServer() {
           ),
         ),
       )
+      if (req.url === "/local/playground")
+        return send(res, 200, evaluatePlayground(data))
       if (req.url === "/validate-strategy") {
         const callbacks =
           data.callbacks === undefined ? "classic" : data.callbacks

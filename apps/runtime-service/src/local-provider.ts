@@ -149,7 +149,7 @@ export function verifyPracticeRevision(submitted: StrategyRevision) {
   return { ...checked, id: submitted.id }
 }
 
-function checkPracticeProvider(sourceFormat: Language, source: string) {
+export function checkPracticeProvider(sourceFormat: Language, source: string) {
   const sourceHash = digest(source)
   const key = sourceFormat + ":" + sourceHash
   const cached = recent.get(key)

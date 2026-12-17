@@ -5,16 +5,19 @@ import { getReplayHref } from "./workshop-client-state.js"
 import styles from "./practice.module.css"
 
 type Choice = SoloReview["actions"][number]
-export function Sight({
-  move,
+export function ObservationGrid({
+  label,
+  cells,
   team,
+  position,
+  actual,
 }: {
-  move: Pick<Choice, "board" | "position" | "cells" | "soldier">
+  label: string
+  cells: NonNullable<Choice["cells"]>
   team: SoloReview["team"]
+  position: Choice["position"]
+  actual?: { board: NonNullable<Choice["board"]>; soldier: string } | undefined
 }) {
-  const { cells, board, position } = move
-  if (!cells || !board) return <p>Observation unavailable for this Action.</p>
-
   const glyphs: Record<string, string> = {
     UNKNOWN: "?",
     EMPTY: "·",
@@ -28,6 +31,48 @@ export function Sight({
     RIGHT: "→",
   }
   return (
+    <div
+      className={styles.cells}
+      data-team={team}
+      aria-label={label}
+      role="group"
+    >
+      {cells.map((c) => {
+        const x = position.x + c.dx,
+          y = position.y + c.dy
+        const { contents, facing } = !actual
+          ? c
+          : boardCell(actual.board, actual.soldier, x, y)
+        const description = [`(${x}, ${y})`, contents, facing]
+          .filter(Boolean)
+          .join(" ")
+        return (
+          <span
+            key={c.key}
+            aria-label={description}
+            title={description}
+            style={{ gridRow: c.dy + 3, gridColumn: c.dx + 3 }}
+            data-unit={contents.split("_")[0]}
+            data-shadow={c.contents === "UNKNOWN"}
+          >
+            {glyphs[contents] ?? glyphs[facing ?? ""] ?? "●"}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+export function Sight({
+  move,
+  team,
+}: {
+  move: Pick<Choice, "board" | "position" | "cells" | "soldier">
+  team: SoloReview["team"]
+}) {
+  const { cells, board, position } = move
+  if (!cells || !board) return <p>Observation unavailable for this Action.</p>
+
+  return (
     <>
       <p>
         Before this Action ·{" "}
@@ -39,35 +84,13 @@ export function Sight({
         {["Actual board", "Recorded perception"].map((label, i) => (
           <div key={label}>
             <strong>{i ? "Soldier saw" : "Actual board"}</strong>
-            <div
-              className={styles.cells}
-              data-team={team}
-              aria-label={label}
-              role="group"
-            >
-              {cells.map((c) => {
-                const x = position.x + c.dx,
-                  y = position.y + c.dy
-                const { contents, facing } = i
-                  ? c
-                  : boardCell(board, move.soldier, x, y)
-                const description = [`(${x}, ${y})`, contents, facing]
-                  .filter(Boolean)
-                  .join(" ")
-                return (
-                  <span
-                    key={c.key}
-                    aria-label={description}
-                    title={description}
-                    style={{ gridRow: c.dy + 3, gridColumn: c.dx + 3 }}
-                    data-unit={contents.split("_")[0]}
-                    data-shadow={c.contents === "UNKNOWN"}
-                  >
-                    {glyphs[contents] ?? glyphs[facing ?? ""] ?? "●"}
-                  </span>
-                )
-              })}
-            </div>
+            <ObservationGrid
+              label={label}
+              cells={cells}
+              team={team}
+              position={position}
+              actual={i ? undefined : { board, soldier: move.soldier }}
+            />
           </div>
         ))}
       </div>

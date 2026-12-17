@@ -19,6 +19,13 @@ import {
   visibilityLabels,
 } from "@cowards/spec/local-settings"
 
+export {
+  PlaygroundSetup,
+  PlaygroundDraft,
+  PlaygroundResult,
+} from "@cowards/spec"
+export const playgroundHelp =
+  "Preview the exact input with preview:true or privately evaluate one selectActivations or soldierBrain callback. setup needs method only for Smoke. Positions use spectator coordinates, objective, lastAction and syntheticCells use program coordinates. No Match, save or fielding."
 const text = z.string()
 const count = z.number().int().nonnegative()
 export const language = z.enum(["typescript", "python", "rust", "zig"])

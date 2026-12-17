@@ -854,3 +854,53 @@ test("a named candidate can reclaim its tested seat without another start or com
   )
   assert.equal((await rival("status")).revisionId, id(4))
 })
+
+test("one durable playground allowance per seat and day across concurrent and reconnected clients", async (t) => {
+  const dir = fixture(t)
+  const st = state(dir)
+  assert.equal(st.playgroundLimit, 12)
+  write(statePath(dir), { ...st, playgroundLimit: 1 })
+  const api = {
+    async requestData(path, schema, body) {
+      assert.match(path, /^workshop\/playground/)
+      assert.equal(body.draft.source, "draft")
+      return { status: body.preview ? "preview" : "valid" }
+    },
+  }
+  const a = author(dir, "a", 1, api)
+  const b = author(dir, "b", 1, api)
+  const args = { source: "draft", setup: { method: "soldierBrain" } }
+  await assert.rejects(a("playground", args), /start/)
+  await a("start")
+  await assert.rejects(
+    a("playground", {
+      ...args,
+      setup: { ...args.setup, terrainStones: [{ x: 2, y: 11 }] },
+    }),
+    /Invalid playground/,
+  )
+  await assert.rejects(
+    a("playground", {
+      setup: args.setup,
+      revisionId: "strategy-revision:workshop:typescript:" + "f".repeat(64),
+    }),
+    /own accepted/,
+  )
+  assert.equal(
+    (await a("playground", { ...args, preview: true })).playground.used,
+    0,
+  )
+  const second = author(dir, "a", 1, api)
+  const pair = await Promise.allSettled([
+    a("playground", args),
+    second("playground", args),
+  ])
+  assert.equal(pair.filter((r) => r.status === "fulfilled").length, 1)
+  const reconnect = author(dir, "a", 1, api)
+  await assert.rejects(reconnect("playground", args), /No playground/)
+  const status = await reconnect("status")
+  assert.deepEqual(status.playground, { limit: 1, used: 1, remaining: 0 })
+  assert.equal(status.practiceUsed, 0)
+  assert.equal(status.saved, false)
+  assert.equal((await b("start")).playground.remaining, 1)
+})

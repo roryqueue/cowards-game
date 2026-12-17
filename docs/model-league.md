@@ -91,7 +91,13 @@ Use [query_replay and practice_diagnostics](mcp.md#query-events-and-compare-evid
 
 The seat CLI and restricted MCP server both accept `inspect_activation` for this turn’s own completed practice. Use the [same selectors and disclosure flags](mcp.md#inspect-an-activation) as the Workshop client, and pass a public Cycle sequence to **replay**. Reads use clock time and no slot. Released league Matches remain public-only. Rebuild services and issue fresh packets for new seasons. Preserve old recordings and packets.
 
-### After a practice Match
+### Playground budget
+
+Fresh packets share a limit of 12 evaluations per seat per matchday. Set `COWARDS_LEAGUE_PLAYGROUND_LIMIT` to a nonnegative integer at **prepare** to freeze another limit for all seats. Zero permits previews only. The CLI and restricted MCP share the turn lock and durable counter. See `status.playground`. Reconnection preserves usage. A valid setup reserves one before dispatch, including on compile rejection, timeout, provider error or lost connection. Previews, bad setups and denied IDs consume none. The clock runs throughout, including in training. The four practice starts and review requirements stay separate.
+
+Use the [playground setup](mcp.md#try-one-callback) with your seat's own accepted revisionId or raw TypeScript source at the top level. On the seat CLI pass the JSON after `playground`, followed by the draft path when using source. Rebuild the local services together. Old packets have no allowance.
+
+## After a practice Match
 
 The [Astra–Sol tournament](../.planning/v3.0.5-lens.md) prompted three additions to the seat client. Generate fresh packets to include the new instructions. Restart existing stdio clients to load the updated tools.
 

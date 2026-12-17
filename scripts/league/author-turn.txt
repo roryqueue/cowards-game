@@ -8,6 +8,8 @@ save_candidate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts 'private lab
 name_candidate '{"revisionId":"...","label":"..."}'
 select_candidate '{"revisionId":"..."}'
 Practice any own candidate by adding revisionId to practice. Only submit or select_candidate sets your entry. Check selectedTested before finish.
+playground '{"setup":{"method":"soldierBrain","side":"top","initialInitiative":"second"},"preview":true}' .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts
+Use selectActivations for the Commander. Omit preview to spend one evaluation. Instead of a path you may supply revisionId in the JSON. Clock runs throughout. Check status.playground.
 validate .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts
 submit .strategy-lab/model-league/pilot/work/SEAT/dayDAY.ts 'public statement' 'private notebook'
 practice '{"arena":"smoke","opponent":"cautious","startingSide":"top","initialInitiative":"second"}' (also standard-cross or reckless, or use an exact ID from your status revisionIds as opponent. Choose startingSide bottom or top and initialInitiative first or second. Defaults are bottom and first. Each launch uses one slot and waits for result, run only one at a time. If your shell yields a running session wait for it to finish. Check status and poll result for pending slots before another practice.)

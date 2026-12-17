@@ -3,6 +3,7 @@ import {
   revisionCallbacks,
   revisionCoordinates,
 } from "@cowards/spec"
+import { playgroundInput } from "@cowards/engine"
 import { readFileSync } from "node:fs"
 import { setTimeout as wait } from "node:timers/promises"
 import {
@@ -171,6 +172,11 @@ export function author(dir, s, n, api, now = Date.now) {
         revisionId: turn.entry?.id ?? null,
         revisionIds: [...personal.keys()],
         carried: turn.entry?.carried ?? false,
+        playground: {
+          limit: st.playgroundLimit ?? 0,
+          used: turn.evaluations ?? 0,
+          remaining: (st.playgroundLimit ?? 0) - (turn.evaluations ?? 0),
+        },
         practiceUsed: turn.practice.length,
         practiceCoverage: coverage(turn.practice),
         slots: turn.practice.map((p, i) => ({
@@ -279,6 +285,47 @@ export function author(dir, s, n, api, now = Date.now) {
         turn.finished = now()
         save()
         return status()
+      }
+      if (name === "playground") {
+        check(
+          st.playgroundLimit !== undefined,
+          "Playground requires a fresh packet.",
+        )
+        check(
+          !!args.source !== !!args.revisionId,
+          "Choose source or one owned revision.",
+        )
+        const source = args.source ?? personal.get(args.revisionId)?.source
+        check(source, "Choose your own accepted revision.")
+        const draft = c.PlaygroundDraft.parse({ ...settings, source })
+        // Validate before reserving. The turn lock covers CLI and MCP, and a
+        // durable reservation survives disconnection or ambiguous transport.
+        try {
+          playgroundInput(args.setup, draft)
+        } catch {
+          throw new Problem(
+            "Invalid playground setup. Check positions, memory, objective and cell edits.",
+          )
+        }
+        if (!args.preview) {
+          check(
+            (turn.evaluations ?? 0) < st.playgroundLimit,
+            "No playground evaluations left.",
+          )
+          check(left() > 0, "Deadline passed.")
+          turn.evaluations = (turn.evaluations ?? 0) + 1
+          save()
+        }
+        const result = await api.requestData(
+          "workshop/playground" + (args.preview ? "?preview=1" : ""),
+          c.PlaygroundResult,
+          { draft, setup: args.setup, preview: args.preview },
+        )
+        return {
+          ...result,
+          playground: status().playground,
+          secondsLeft: status().secondsLeft,
+        }
       }
       if (name === "validate") {
         const report = await api.requestData("workshop/validate", c.checked, {

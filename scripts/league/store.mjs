@@ -67,6 +67,13 @@ export function prepare(
   challenge = false,
   training = false,
 ) {
+  const playgroundLimit = Number(
+    process.env.COWARDS_LEAGUE_PLAYGROUND_LIMIT ?? 12,
+  )
+  assert(
+    Number.isSafeInteger(playgroundLimit) && playgroundLimit >= 0,
+    "Use a nonnegative playground limit.",
+  )
   if (training) challenge = true
   mkdirSync(resolve(dir, ".."), { recursive: true })
   mkdirSync(dir)
@@ -156,6 +163,7 @@ export function prepare(
         "A win earns 3 points, a draw 1 and a loss 0.",
       ) +
     details.slice(details.indexOf("## Input details")) +
+    "\n\n## Optional playground\n\nUse playground with TypeScript source or your own revisionId and setup containing method selectActivations or soldierBrain. Omit board fields for Smoke. Preview with preview:true. Positions are physical. Delivered objectives and synthetic cell edits are in your callback frame. Clock runs throughout. After setup checks each evaluation request costs one even on failure. Previews cost none. See status.playground for your separate allowance.\n" +
     "\n\n## Optional editable geometry\n\n" +
     geometry
   assert(!brief.includes("Cautious, then"))
@@ -218,6 +226,7 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
   )
   write(statePath(dir), {
     tag,
+    playgroundLimit,
     callbacks: "author-v1",
     coordinateMode: "relative-v1",
     fixtures,
