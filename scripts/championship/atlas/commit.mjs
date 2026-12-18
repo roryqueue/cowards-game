@@ -24,12 +24,12 @@ export const fingerprint = (value) =>
   createHash("sha256")
     .update(JSON.stringify(canonical(value)))
     .digest("hex")
-export function allocation(days) {
+export function allocation(days, edition) {
   assert([2, 10, 12].includes(days))
   return Object.entries({
     league: days,
     "league-reserve": 2,
-    ...(days === 2
+    ...(days === 2 && !edition
       ? {}
       : {
           quarter: 3,
@@ -51,9 +51,19 @@ export function settings({
   cutoff,
   practice,
   roster,
+  edition,
 }) {
   return {
     version: "atlas-v1",
+    ...(edition
+      ? {
+          edition,
+          seeding:
+            "shared places by ascending SHA256 JSON [year, number, team]",
+          scouting: "A",
+          cupMinutes: 15,
+        }
+      : {}),
     rules,
     days,
     openingMinutes,
@@ -73,7 +83,7 @@ function leaf(settings, slot, { salt, board }) {
   return fingerprint(["atlas-board-v1", settings, slot, salt, board])
 }
 export function seal(settings, boards) {
-  const slots = allocation(settings.days)
+  const slots = allocation(settings.days, settings.edition)
   assert.equal(boards.length, slots.length)
   checkUnique([...practice, ...boards])
   boards.forEach(screen)
@@ -105,7 +115,7 @@ export function verifyOpening(root, commitment, opening) {
   const { entries, settings } = commitment
   assert.deepEqual(
     entries.map((e) => e.slot),
-    allocation(settings.days),
+    allocation(settings.days, settings.edition),
   )
   const entry = entries.find((e) => e.slot === opening.slot)
   assert(
@@ -120,7 +130,7 @@ export function catalog(atlas, config) {
   assert.deepEqual(commitment.settings, settings(config))
   assert.deepEqual(
     openings.map((o) => o.slot),
-    allocation(config.days),
+    allocation(config.days, config.edition),
   )
   for (const o of openings) verifyOpening(root, commitment, o)
   const boards = openings.map((o) => o.board)

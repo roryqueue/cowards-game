@@ -11,18 +11,19 @@ import {
   standings,
 } from "../format.mjs"
 import { publicReplay, verify } from "../runner.mjs"
+import { cupRelease } from "../cup.mjs"
 import { inspect } from "./highlights.mjs"
 
 const sides = ["bottom", "top"]
 export function closedBatches(season) {
   const { config, plan, s, teams } = season
-  // Only this format has a closure rule today. A final league release cannot
-  // stand in for a closed Cup. The Cup director will supply its own locks.
+  // Legacy disposable seasons end after the league. An edition always
+  // requires every stage through the decisive final release.
   assert(
-    config.rehearsal &&
-      config.days === 2 &&
+    (config.edition
+      ? season.day === config.days + (config.cutoff === 8 ? 4 : 3)
+      : config.rehearsal && config.days === 2 && season.day === config.days) &&
       !s.comparison &&
-      season.day === config.days &&
       s.stage === "released" &&
       !s.batch &&
       s.releases.length >= config.days,
@@ -34,6 +35,20 @@ export function closedBatches(season) {
   let decision
   const rows = schedule(config)
   for (const [i, ref] of s.releases.entries()) {
+    if (ref.id.startsWith("cup-")) {
+      const data = season.releaseData(ref)
+      const batch = cupRelease(
+        season,
+        batches.at(-1).data,
+        ref,
+        data.games,
+        data.day,
+      )
+      assert.deepEqual(data, batch.data)
+      batches.push({ ...batch, jobs: ref.jobs })
+      continue
+    }
+    assert(!batches.at(-1)?.data.cup)
     const day = Math.min(i + 1, config.days)
     const tie = i >= config.days
     assert.equal(ref.id, tie ? "tie-" + (i - config.days + 1) : "day-" + day)
@@ -84,6 +99,14 @@ export function closedBatches(season) {
     batches.push({ jobs: ref.jobs, entries, data })
   }
   assert(!decision.next, "Resolve consequential ties before disclosure")
+  if (config.edition) {
+    assert(batches.at(-1).data.cup?.champion, "Finish Cup before disclosure")
+    if (!config.rehearsal)
+      assert(
+        s.authors?.policy === "A" &&
+          s.authors.budget.profiles.every((p) => !p.fixture),
+      )
+  }
   return batches
 }
 
@@ -244,12 +267,13 @@ export function collect(season, grant, save) {
       games.push(record)
       save(record, replay)
     }
-    if (data.id.startsWith("day-"))
-      for (const team of season.teams) {
+    if (data.id.startsWith("day-") || data.cup?.reserve === 0)
+      for (const team of Object.keys(entries)) {
         const turn = season.s.days[data.day - 1][team]
         sessions.push({
           team,
           day: data.day,
+          ...(data.cup ? { stage: data.cup.stage } : {}),
           revision: entries[team].id,
           statement: safe(data.statements[team]),
           resources: resources(turn),
@@ -257,5 +281,12 @@ export function collect(season, grant, save) {
       }
   }
   assert.equal(new Set(games.map((g) => g.key)).size, games.length)
-  return { games, codes, sessions, decision: batches.at(-1).data.decision }
+  const cup = batches
+    .filter((b) => b.data.cup)
+    .map(({ data }) => ({
+      ...data.cup,
+      day: data.day,
+      arenas: data.openings.map((o) => o.board.id),
+    }))
+  return { games, codes, sessions, cup, decision: batches.at(-1).data.decision }
 }

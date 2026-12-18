@@ -88,6 +88,15 @@ export function fixtures(data) {
   const { games, edition, teams, picks, rounds, rivals } = data
   return {
     edition,
+    ...(data.championship
+      ? {
+          championship: data.championship,
+          rehearsal: data.rehearsal,
+          knockout: file(
+            games.find((g) => g.stage === "semi" || g.stage === "quarter"),
+          ),
+        }
+      : {}),
     teams,
     picks,
     rounds,
@@ -152,6 +161,7 @@ function changes(data, session) {
   const prior = data.sessions.find((s) => s.team === team && s.day === day - 1)
   if (!prior) return "Opening entry"
   if (prior.revision === revision) return "Retained"
+  if (session.stage) return "Changed"
   const stable = data.sessions.filter(
     (s) =>
       s.day === day &&
@@ -182,6 +192,62 @@ function changes(data, session) {
   return ["Changed", ...comparisons].join("<br>")
 }
 
+function stageName(stage) {
+  return (
+    {
+      quarter: "Quarterfinal",
+      semi: "Semifinal",
+      "final-a": "Final · first three",
+      "final-b": "Final · last four",
+    }[stage] ?? stage
+  )
+}
+
+function bracket(data) {
+  if (!data.cup?.length) return ""
+  const { champion, seeds } = data.cup.at(-1)
+  const seeded = (t) => "#" + (seeds.indexOf(t) + 1) + " " + title(t)
+  const rows = []
+  for (const batch of data.cup) {
+    for (const tie of batch.ties) {
+      const games = data.games.filter(
+        (g) => batch.arenas.includes(g.arena) && plays(g, tie.teams[0]),
+      )
+      if (!games.length) continue
+      const stage =
+        stageName(batch.stage) +
+        (batch.reserve ? " · reserve " + batch.reserve : "")
+      const pair = tie.teams.map((t) => {
+        const code = games[0].programs.find((p) => p.team === t)
+        const prior = data.sessions.find(
+          (s) => s.team === t && s.day === batch.day - 1,
+        )
+        const changed = !batch.reserve && prior.revision !== code.id
+        return (
+          '<a href="' +
+          code.file +
+          '">' +
+          seeded(t) +
+          "</a>" +
+          (changed ? " · changed" : "")
+        )
+      })
+      rows.push([
+        watch(games[0], stage),
+        pair[0],
+        pair[1],
+        tie.teams.map((t) => score(games, t)).join("–"),
+        tie.score.join("–"),
+        tie.winner
+          ? title(tie.winner) + (tie.bySeed ? " by seed" : "")
+          : "Pending",
+      ])
+    }
+  }
+  return `<h2 id="bracket">Coward’s Cup · ${title(champion)}</h2>
+ <p>Scores follow the teams in the order shown, even when they swap colors. Open a stage to watch its first Match or a team to inspect its locked program. Each board has four starts. A win earns three points and a draw earns one. The final carries the first three boards’ points through one revision window. A level tie gets up to two fresh boards, then the higher league seed advances. Cup points never change the Model League title.</p>
+ <div class="ties">${table(["Watch", "Team A", "Team B", "Segment", "Running total", "Advances"], rows)}</div>`
+}
 export function report(data) {
   const { games, sessions, teams, picks, ordinary, ranking, decision, cutoff } =
     data
@@ -205,6 +271,7 @@ export function report(data) {
   })
   const revisions = sessions.filter(
     (s) =>
+      !s.stage &&
       s.day > 1 &&
       sessions.some(
         (p) =>
@@ -250,9 +317,9 @@ export function report(data) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Championship · Research report</title><link rel="stylesheet" href="site.css">
  <main class="document"><a href="index.html">← Spoiler-free fixtures</a>
- <p class="eyebrow">Coward’s Game Championship · Disposable rehearsal</p>
- <h1>Model League report</h1>
- <p>${teams.length} scripted teams · ${total.length} scored Matches. Local and unranked. No Coward’s Cup played.</p>
+ <p class="eyebrow">Coward’s Game Championship ${data.championship ? data.championship.year + " · Edition " + data.championship.number : ""} ${data.rehearsal ? "· Disposable rehearsal" : ""}</p>
+ <h1>${data.championship ? "Championship" : "Model League"} report</h1>
+ <p>${teams.length} ${data.rehearsal ? "scripted" : "autonomous"} teams · ${total.length} league Matches. Local and unranked. ${data.championship ? "Two separate titles." : "No Coward’s Cup played."}</p>
  <button id="reveal" onclick="document.getElementById('results').hidden=false;this.hidden=true;document.getElementById('standings').focus()">Reveal standings, replays and dataset</button>
  <section hidden id="results">
  <p><a href="dataset.json" download>Public dataset (JSON)</a> · <a href="scores.csv" download>Score sheet (CSV)</a></p>
@@ -270,6 +337,7 @@ export function report(data) {
      r.losses,
    ]),
  )}
+ ${bracket(data)}
  <h2>What changed</h2>
  ${observations.join("") || "<p>Every team kept its opening entry.</p>"}
  <p>Points earned / available. The same opening lock played familiar Smoke and the first unseen board. Every later matchday uses fresh terrain. Each split overlaps other columns.</p>
@@ -283,18 +351,18 @@ export function report(data) {
      "Author statement at lock · untested claim",
    ],
    sessions.map((s) => [
-     s.day,
+     s.stage ? stageName(s.stage) : s.day,
      title(s.team),
      changes(data, s),
      escape(s.statement) || "—",
    ]),
  )}
  <h2>Resource use</h2>
- <p>Elapsed author time includes local validation. Unknown measurements are marked —. Scripted rehearsal used no model inference. Local compute costs were not metered. Token subsets in the dataset overlap totals.</p>
+ <p>Elapsed author time includes local validation. Unknown measurements are marked —. ${data.rehearsal ? "Scripted rehearsal used no model inference. Token counts from doubles are character estimates. Local compute costs were not metered." : "API fees exclude local compute."} Token subsets in the dataset overlap totals.</p>
  ${table(
    ["Day", "Team", "Elapsed ms", "Practices", "Tokens in", "Tokens out", "USD"],
    sessions.map((s) => [
-     s.day,
+     s.stage ? stageName(s.stage) : s.day,
      title(s.team),
      ...usage.map((k) => s.resources[k] ?? "—"),
    ]),
@@ -312,7 +380,7 @@ export function report(data) {
    )
    .join("")}
  <h2>All ${games.length} verified Matches</h2>
- <p>Ranked by the published heuristic. Open a Match for both exact programs. The JSON and CSV follow schedule order. This single rehearsal establishes no model-family ranking. Independent replication and spectator testing remain open.</p>
+ <p>Ranked by the published heuristic. Open a Match for both exact programs. The JSON and CSV follow schedule order. This single edition establishes no model-family ranking. Independent replication and spectator testing remain open.</p>
  ${table(
    [...headers, "Rating", "Evidence"],
    selected(ranking).map((g) => [

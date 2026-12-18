@@ -9,6 +9,7 @@ import { write, publicReplay } from "../runner.mjs"
 export function split(s) {
   assert(
     s.config.rehearsal &&
+      !s.config.edition &&
       s.day === 1 &&
       s.s.stage === "released" &&
       s.s.authors?.policy === "A",
@@ -53,6 +54,7 @@ export function compare(base) {
   for (const s of branches) {
     assert(
       s.config.rehearsal &&
+        !s.config.edition &&
         s.day === 2 &&
         s.s.stage === "released" &&
         s.s.comparison === s.s.authors.policy,

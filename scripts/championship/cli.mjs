@@ -9,6 +9,7 @@ import { split, compare } from "./authors/comparison.mjs"
 import { wave } from "./authors/loop.mjs"
 import { estimate, balance } from "./authors/providers.mjs"
 import { cleanup } from "./authors/workspace.mjs"
+import { parallel } from "./parallel.mjs"
 import { prepare, Season } from "./season.mjs"
 
 const root = resolve(".strategy-lab/championship")
@@ -36,6 +37,9 @@ async function commandLine() {
       case "build":
         build(dir)
         break
+      case "cup":
+        season.cup()
+        break
       case "open":
         season.open()
         break
@@ -52,7 +56,10 @@ async function commandLine() {
         season.remedy(a, Number(b))
         break
       case "author":
-        assert(!season.s.authors, "Use wave for this field")
+        assert(
+          !season.s.authors && !season.config.edition,
+          "Use wave for this field",
+        )
         return season.author(
           a,
           Number(b),
@@ -75,7 +82,7 @@ async function commandLine() {
         season.freeze()
         break
       case "play":
-        season.play()
+        await parallel(season, Number(a ?? 1))
         break
       case "release":
         season.release()

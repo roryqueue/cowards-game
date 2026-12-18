@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer"
 import process from "node:process"
 
 export const hosted = "gpt-5-mini-2025-08-07"
+export const candidate = "gpt-5.4-mini-2026-03-17"
 export const limits = { input: 32768, output: 4096, bytes: 24576 }
 export const prices = {
   date: "2026-12-18",
@@ -10,6 +11,13 @@ export const prices = {
   input: 0.25,
   cached: 0.025,
   output: 2,
+}
+const currentPrices = {
+  date: "2026-12-18",
+  model: candidate,
+  input: 0.75,
+  cached: 0.075,
+  output: 4.5,
 }
 const count = (n) => Number.isSafeInteger(n) && n >= 0
 const money = (n) => Number.isFinite(n) && n >= 0
@@ -20,7 +28,7 @@ export function profile(entry, fixture = false) {
   )
   assert(["responses", "ollama"].includes(transport))
   if (!fixture) {
-    if (transport === "responses") assert.equal(model, hosted)
+    if (transport === "responses") assert([hosted, candidate].includes(model))
     else assert(/^[0-9a-f]{64}$/.test(digest) && !/cloud/i.test(model))
   }
   return {
@@ -54,12 +62,13 @@ export function usage(input, cached, output, reasoning) {
 export function cost(p, u) {
   if (p.fixture) return 0
   if (p.transport === "ollama") return 0 // API fee only. Local compute is budgeted separately.
-  assert(p.model === hosted)
+  assert([hosted, candidate].includes(p.model))
+  const rate = p.model === candidate ? currentPrices : prices
   if (!u || u.cachedTokens == null) return null
   return (
-    (u.uncachedTokens * prices.input +
-      u.cachedTokens * prices.cached +
-      u.outputTokens * prices.output) /
+    (u.uncachedTokens * rate.input +
+      u.cachedTokens * rate.cached +
+      u.outputTokens * rate.output) /
     1e6
   )
 }
@@ -89,20 +98,32 @@ export function estimate(plan) {
   )
   const profiles = entries.map((entry) => profile(entry, plan.fixture === true))
   const sessions = days + qualification + cup + identity + (days === 2 ? 1 : 0)
-  const worst = profiles.reduce((s, p) => s + maximum(p) * sessions * calls, 0)
+  const { openingCalls = calls, retryCalls = 0 } = plan
+  assert(count(openingCalls) && openingCalls >= calls && count(retryCalls))
+  const totalCalls = (sessions - 1) * calls + openingCalls + retryCalls
+  const worst = profiles.reduce((s, p) => s + maximum(p) * totalCalls, 0)
   const assumed =
     workload && usage(workload.input, workload.cached, workload.output, null)
   const projected = (u) =>
     u && u.cachedTokens != null
       ? profiles.reduce(
-          (s, p) => s + cost(p, u) * sessions * calls,
+          (s, p) => s + cost(p, u) * totalCalls,
           computeUsd + contingencyUsd,
         )
       : null
   const ceilingUsd = worst + computeUsd + contingencyUsd
   return {
     profiles,
-    prices,
+    prices: profiles.some((p) => !p.fixture && p.model === candidate)
+      ? currentPrices
+      : prices,
+    ...(profiles.some(
+      (p) => !p.fixture && p.transport === "responses" && p.model === hosted,
+    )
+      ? { unavailable: [hosted] }
+      : {}),
+    ...(openingCalls !== calls ? { openingCalls } : {}),
+    ...(retryCalls ? { retryCalls } : {}),
     calls,
     days,
     qualification,
@@ -121,15 +142,24 @@ export function estimate(plan) {
 
 // Reserve every future session before the first dispatch. Mutations are
 // synchronous under the single director lock, including while peers await I/O.
+export function callLimit(budget, day) {
+  return day === 1 ? (budget.openingCalls ?? budget.calls) : budget.calls
+}
 export function reserve(season, team, p) {
   const { budget } = season.s.authors
   assert(budget.admit && budget.ceilingUsd < 100)
   assert.deepEqual(p, budget.profiles[season.teams.indexOf(team)])
-  assert(season.s.stage === "open" && season.day <= budget.days)
+  assert(
+    season.s.stage === "open" &&
+      season.day <= budget.days + (season.config?.edition ? budget.cup : 0),
+  )
   const turn = season.current[team]
   season.writable(turn)
   const calls = turn.usage.filter((u) => u.provider)
-  assert(calls.length < budget.calls, "Call allowance exhausted")
+  assert(
+    calls.length < callLimit(budget, season.day),
+    "Call allowance exhausted",
+  )
   const row = {
     at: season.clock(),
     provider: p.transport,
@@ -165,6 +195,8 @@ export async function connect(p, signal, double) {
   assert.equal(p.fixture, !!double)
   const request = double ?? globalThis.fetch
   if (!double) {
+    if (p.transport === "responses")
+      assert.equal(p.model, candidate, "Retired hosted snapshot")
     assert(
       process.env.CG_AUTHORIZED_MODEL?.split(",").includes(p.model),
       "Explicit live model authorization required",

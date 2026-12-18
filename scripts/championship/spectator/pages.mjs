@@ -55,7 +55,7 @@ export const file = (g) => "match-" + g.key + ".html"
 export const link = (g, n = 0, view = "spectator") =>
   file(g) + "#match-no-1-board@" + n + "@" + view
 
-export function matchPage(g, replay, next, edition) {
+export function matchPage(g, replay, next, edition, rehearsal = true) {
   const { opening, packed, events } = replay
   const data = {
     study: "league",
@@ -104,7 +104,10 @@ export function matchPage(g, replay, next, edition) {
       () =>
         `<strong id="fixture-name">${escape(label)}</strong><select id="match" tabindex="-1"`,
     )
-    .replace("ARENA STUDY · V2.2", "LOCAL REHEARSAL")
+    .replace(
+      "ARENA STUDY · V2.2",
+      rehearsal ? "LOCAL REHEARSAL" : "LOCAL CHAMPIONSHIP",
+    )
     .replace(/\/\*DATA\*\/\s*null/, () => `{...${json(data)},sprites:costumes}`)
   for (const [marker, value] of Object.entries(inserts)) {
     assert(html.includes(marker), "Missing player integration point")

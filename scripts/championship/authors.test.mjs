@@ -319,3 +319,28 @@ test("an optional public statement travels with the lock while the notebook stay
     /private field notes|sourceHash|notebook|workspace/,
   )
 })
+
+test("edition holds longer openings and retry headroom, denies the retired snapshot", async () => {
+  const { candidate, callLimit } = await import("./authors/providers.mjs")
+  await assert.rejects(connect(profile(remote), null), /Retired/)
+  assert.deepEqual(estimate(plan).unavailable, [hosted])
+  const revised = {
+    ...plan,
+    days: 12,
+    entries: [{ ...remote, model: candidate }, local],
+    calls: 32,
+    openingCalls: 64,
+    retryCalls: 32,
+    computeUsd: 20,
+    contingencyUsd: 15,
+    workload: { input: 5000, cached: 2000, output: 1200 },
+  }
+  const b = estimate(revised)
+  assert.equal(callLimit(b, 1), 64)
+  assert.equal(callLimit(b, 2), 32)
+  assert.equal(b.ceilingUsd, 35 + 608 * 0.043008)
+  assert.equal(b.cacheMissUsd, 35 + 608 * 0.00915)
+  assert.equal(b.expectedUsd, 35 + 608 * 0.0078)
+  assert(!estimate({ ...revised, contingencyUsd: 55 }).admit)
+  assert.throws(() => estimate({ ...revised, openingCalls: 0 }))
+})

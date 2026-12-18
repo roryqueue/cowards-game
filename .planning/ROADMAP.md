@@ -180,11 +180,11 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.4 · The Spectator Experience
 
-[Session 4](championship/v3.4.md) is implemented for closed disposable rehearsals. The [spectator guide](../docs/championship-spectator.md) covers curation, spoiler controls, offline archives, public evidence and explicit disclosure of exact fielded programs. Connect the Cup director’s verified segment locks and closure in v3.5.
+[Session 4](championship/v3.4.md) is implemented for closed disposable rehearsals. The [spectator guide](../docs/championship-spectator.md) covers curation, spoiler controls, offline archives, public evidence and explicit disclosure of exact fielded programs.
 
 ### v3.5 · The Inaugural Championship
 
-[Session 5](championship/v3.5.md) adds the separate Coward’s Cup, including one grand-final revision after three boards. Rehearse privately, check the under-$100 incremental budget and propose a field. Stop before real competition or publication.
+[Session 5](championship/v3.5.md) is implemented and rehearsed privately. The [edition director](../docs/championship-edition.md) connects league decisions, seeded ties, the two final locks and post-Cup verification. Review the [field and capacity estimates](../docs/championship-readiness.md) before considering [separate execution approval](championship/v3.5-execution.md). Live qualification, competition and publication remain pending.
 
 ### Later research
 

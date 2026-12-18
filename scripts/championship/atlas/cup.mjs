@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { matrix } from "../format.mjs"
 import { allocation, verifyOpening } from "./commit.mjs"
 
-// Trusted adapter for the future Cup director. The caller supplies the
+// Trusted adapter for the Cup director. The caller supplies the
 // locked ties and looks up verified conditions from private evidence.
 // No per-tie author reads. Return one batch only after every check passes.
 export function cupBatch(atlas, stage, ties, evidence) {
@@ -28,7 +28,10 @@ export function cupBatch(atlas, stage, ties, evidence) {
   assert(ties.flat().every((id) => roster.some((t) => t.id === id)))
   assert.deepEqual(
     atlas.openings.map((o) => o.slot),
-    allocation(atlas.commitment.settings.days),
+    allocation(
+      atlas.commitment.settings.days,
+      atlas.commitment.settings.edition,
+    ),
   )
   const boards = atlas.openings.filter((o) =>
     reserve ? o.slot === stage : o.slot.startsWith(stage + "/"),

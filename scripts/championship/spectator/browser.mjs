@@ -114,6 +114,50 @@ try {
     assert.deepEqual(a.terrain, setup.terrainStones)
     assert.deepEqual(a.bounds, setup.initialBounds)
   }
+  for (const o of season.config.atlas?.openings ?? []) {
+    if (!games.some((g) => g.arena === o.board.id)) {
+      assert(!JSON.stringify(data).includes(o.board.id))
+      assert(!JSON.stringify(data).includes(o.salt))
+    }
+  }
+  if (data.cup) {
+    const finals = games.filter(
+      (g) => g.stage === "final-a" || g.stage === "final-b",
+    )
+    assert.equal(finals.length, 28)
+    const revisions = (t) =>
+      new Set(
+        finals.flatMap((g) =>
+          g.programs.filter((p) => p.team === t).map((p) => p.id),
+        ),
+      ).size
+    assert.deepEqual(
+      finals[0].programs.map((p) => revisions(p.team)).sort(),
+      [1, 2],
+    )
+    for (const batch of data.cup) {
+      for (const tie of batch.ties) {
+        const stages = batch.stage.startsWith("final")
+          ? ["final-a", "final-b"]
+          : [batch.stage]
+        const arenas = data.cup
+          .slice(0, data.cup.indexOf(batch) + 1)
+          .filter((b) => stages.includes(b.stage))
+          .flatMap((b) => b.arenas)
+        const played = games.filter(
+          (g) => arenas.includes(g.arena) && tie.teams.includes(g.bottom),
+        )
+        assert.deepEqual(
+          tie.score,
+          tie.teams.map(
+            (t) =>
+              3 * played.filter((g) => g.winner === t).length +
+              played.filter((g) => g.winner === null).length,
+          ),
+        )
+      }
+    }
+  }
   const pick = games.find((g) => g.key === data.picks[0])
   const csv = readFileSync(dir + "/scores.csv", "utf8")
     .trim()
@@ -157,6 +201,13 @@ try {
       path: output + "/home-" + width + ".png",
       fullPage: true,
     })
+    if (data.cup) {
+      assert(await page.isVisible("#cup"))
+      await page.click("#knockout")
+      await page.waitForSelector("#gate", { state: "visible" })
+      assert(!(await page.isVisible("#fixture")))
+      await page.goto(local + "index.html")
+    }
     await page.click("#full")
     await page.waitForSelector('#full[aria-pressed="true"]')
     assert.match(await page.locator("#list").innerText(), /won|Draw/)
@@ -192,7 +243,10 @@ try {
       assert.equal(g.matchId, row.matchId)
       if (width === 390 && boards.has(g.arena)) continue
       await page.goto(local + g.file)
-      if (await page.locator("#gate").count()) await page.click("#enter")
+      if (await page.locator("#gate").count()) {
+        assert(!(await page.locator(".program").first().isVisible()))
+        await page.click("#enter")
+      }
       await fits(page, width)
       assert.equal(
         await page.locator("#event").textContent(),
@@ -224,6 +278,8 @@ try {
               "/" +
               g.stage +
               g.day +
+              "-" +
+              g.arenaName +
               "-" +
               width +
               "-" +
@@ -295,6 +351,35 @@ try {
     assert(!(await page.isVisible("#results")))
     await page.locator("#reveal").press("Enter")
     await fits(page, width)
+    if (data.cup) {
+      const scored = page.locator(".ties tbody tr")
+      assert.equal(
+        await scored.count(),
+        data.cup.reduce(
+          (n, batch) =>
+            n +
+            batch.ties.filter((t) =>
+              games.some(
+                (g) =>
+                  batch.arenas.includes(g.arena) && t.teams.includes(g.bottom),
+              ),
+            ).length,
+          0,
+        ),
+      )
+      if (width === 390)
+        assert.equal(
+          await scored.first().evaluate((row) => getComputedStyle(row).display),
+          "grid",
+        )
+      await page.locator("#bracket").evaluate((node) => node.scrollIntoView())
+      await page.screenshot({ path: output + "/cup-" + width + ".png" })
+      assert(
+        (await page.innerText("#bracket"))
+          .toLowerCase()
+          .includes(data.cup.at(-1).champion),
+      )
+    }
     const links = await page
       .locator("#results a")
       .evaluateAll((as) => as.map((a) => a.getAttribute("href")))

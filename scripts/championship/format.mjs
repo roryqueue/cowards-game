@@ -106,7 +106,23 @@ export function configuration(input) {
       openingMinutes >= 25 &&
       openingMinutes <= 30,
   )
-  assert(Number.isInteger(cutoff) && cutoff >= 1 && cutoff < teams.length)
+  const { edition } = input
+  if (edition !== undefined) {
+    assert(
+      input.atlas &&
+        edition &&
+        Number.isSafeInteger(edition.year) &&
+        edition.year >= 2026 &&
+        edition.year <= 9999 &&
+        Number.isSafeInteger(edition.number) &&
+        edition.number > 0,
+    )
+    assert.deepEqual(Object.keys(edition).sort(), ["number", "year"])
+    assert([4, 8].includes(cutoff) && cutoff <= teams.length)
+    if (!rehearsal && [8, 12, 16].includes(teams.length))
+      assert.equal(cutoff, teams.length === 8 ? 4 : 8)
+  } else
+    assert(Number.isInteger(cutoff) && cutoff >= 1 && cutoff < teams.length)
   const roster = teams.map(({ id, model }) => {
     assert(
       slug(id) &&
@@ -132,6 +148,7 @@ export function configuration(input) {
       openingMinutes,
       cutoff,
       rehearsal,
+      ...(edition ? { edition } : {}),
       practice,
     }
     return { ...config, ...atlasCatalog(input.atlas, config) }

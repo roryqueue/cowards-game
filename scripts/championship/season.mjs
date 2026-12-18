@@ -1,4 +1,5 @@
-import { releaseProof } from "./atlas/commit.mjs"
+import { cupRelease, cupSchedule, nextCup, participants } from "./cup.mjs"
+import { releaseProof, verifyOpening } from "./atlas/commit.mjs"
 import { URL } from "node:url"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
@@ -90,6 +91,7 @@ export class Season {
           openingMinutes,
           cutoff,
           rehearsal,
+          edition: this.config.edition,
         }),
         this.config,
       )
@@ -106,11 +108,17 @@ export class Season {
   get current() {
     return this.s.days.at(-1)
   }
+  get active() {
+    return Object.keys(this.current)
+  }
   get boards() {
     return [
       this.config.practice,
       ...this.config.regular,
       ...this.config.reserves,
+      ...(this.config.atlas?.openings
+        .slice(this.config.days + 2)
+        .map((o) => o.board) ?? []),
     ]
   }
   blob(value) {
@@ -133,9 +141,10 @@ export class Season {
       day: this.day,
       releases: releases.map((r) => r.id),
       decision: this.latest()?.decision,
+      cup: this.latest()?.cup,
       seats:
         this.current &&
-        this.teams.map((team) => {
+        this.active.map((team) => {
           const t = this.current[team]
           return {
             team,
@@ -156,17 +165,35 @@ export class Season {
       "Release required",
     )
     for (const ref of this.s.releases) this.checkRelease(ref)
+    this.#openSeats()
+  }
+  cup() {
+    assert.equal(this.s.stage, "released")
+    const previous = this.latest()
+    const plan = nextCup(this.config, previous)
+    for (const ref of this.s.releases) this.checkRelease(ref)
+    if (!plan.reserve) return this.#openSeats(participants(plan))
+    const { id, rows } = cupSchedule(this.config, plan, this.day)
+    this.lockBatch(id, rows, this.entries())
+  }
+  entries() {
+    return Object.fromEntries(
+      this.active.map((team) => [team, this.current[team].selected]),
+    )
+  }
+  #openSeats(seats) {
     const prior = this.current
     const day = this.day + 1
     const empty = this.blob("{}")
     this.s.days.push(
       Object.fromEntries(
-        this.teams.map((team) => {
+        (seats ? Object.keys(seats) : this.teams).map((team) => {
           const old = prior?.[team]
           return [
             team,
             {
               day,
+              ...(seats ? { cup: seats[team] } : {}),
               session: randomUUID(),
               workspace: old?.workspace ?? empty,
               notebook: old?.notebook ?? "",
@@ -191,7 +218,7 @@ export class Season {
   }
   candidates(team) {
     return this.s.days.flatMap((d) =>
-      d[team].submissions
+      (d[team]?.submissions ?? [])
         .filter((x) => x.status === "valid")
         .map((x) => x.revision),
     )
@@ -215,7 +242,7 @@ export class Season {
   }
   author(team, day, action, args = {}) {
     assert(
-      this.s.stage === "open" && this.day === day && this.teams.includes(team),
+      this.s.stage === "open" && this.day === day && this.active.includes(team),
       "Closed session",
     )
     const t = this.current[team]
@@ -265,7 +292,11 @@ export class Season {
   }
   // Resolve from a committed release, never a mutable seat or a caller's revision ID.
   rival(team, request) {
-    assert(this.s.authors?.policy === "C" && request.team !== team)
+    assert(
+      !this.config.edition &&
+        this.s.authors?.policy === "C" &&
+        request.team !== team,
+    )
     const row = this.releasedRow(request.matchId)
     assert(row.day < this.day && row.stage === "league")
     assert([row.bottom, row.top].includes(request.team))
@@ -277,6 +308,7 @@ export class Season {
       case "status":
         return {
           session: t.session,
+          ...(t.cup ? { cup: t.cup } : {}),
           started: t.started,
           deadline: t.deadline,
           practiceBoard: this.config.practice,
@@ -441,7 +473,7 @@ export class Season {
   }
   // A crash during a private launch must not grant extra practice after expiry.
   reconcile(team) {
-    assert(this.s.stage === "open" && this.teams.includes(team))
+    assert(this.s.stage === "open" && this.active.includes(team))
     const t = this.current[team]
     for (const p of t.practice.filter((p) => p.status === "running")) {
       if (existsSync(this.dir + "/matches/" + p.row.key + ".gz")) {
@@ -464,7 +496,7 @@ export class Season {
     this.intervene("restart")
   }
   remedy(team, ms) {
-    assert(this.s.stage === "open" && this.teams.includes(team))
+    assert(this.s.stage === "open" && this.active.includes(team))
     const t = this.current[team]
     const fault = t.launches?.find((l) => l.status === "fault" && !l.remedy)
     assert(
@@ -529,10 +561,22 @@ export class Season {
   }
   freeze() {
     assert.equal(this.s.stage, "open")
+    if (this.config.edition && !this.config.rehearsal)
+      assert(
+        this.s.authors?.policy === "A" &&
+          this.active.every((team) => this.current[team].launches?.length),
+        "Managed authors required",
+      )
     const now = this.clock()
-    for (const team of this.teams) {
+    for (const team of this.active) {
       const t = this.current[team]
       assert(t.locked !== undefined || now >= t.deadline, "Open window")
+      if (this.config.edition)
+        assert(
+          !t.launches?.some((l) => !l.ended) &&
+            !t.usage.some((u) => u.status === "outstanding"),
+          "Reconcile interrupted author work first",
+        )
       assert(
         !t.practice.some((p) => p.status === "running") &&
           !t.submissions.some((c) => c.status === "pending"),
@@ -544,7 +588,7 @@ export class Season {
       this.load(t.workspace)
     }
     const entries = {}
-    for (const team of this.teams) {
+    for (const team of this.active) {
       const t = this.current[team]
       t.locked ??= t.deadline
       entries[team] = t.selected
@@ -552,6 +596,12 @@ export class Season {
         this.dir + "/fielded/" + this.day + "-" + team + ".ts",
         this.load(t.selected.sourceHash),
       )
+    }
+    if (this.day > this.config.days) {
+      const plan = nextCup(this.config, this.latest())
+      assert(!plan.reserve)
+      const { id, rows } = cupSchedule(this.config, plan, this.day)
+      return this.lockBatch(id, rows, entries)
     }
     const rows = this.plan.schedule[this.day]
     this.lockBatch(
@@ -584,12 +634,17 @@ export class Season {
   }
   checkBatch() {
     const { id, jobs } = this.s.batch
-    const entries = Object.fromEntries(
-      this.teams.map((team) => [team, this.current[team].selected]),
-    )
+    const entries = this.entries()
     const index = this.s.releases.length - this.config.days
     let expected
-    if (index < 0) {
+    if (this.day > this.config.days) {
+      const previous = this.latest()
+      const plan = nextCup(this.config, previous)
+      assert.equal(this.day, previous.day + Number(!plan.reserve))
+      const batch = cupSchedule(this.config, plan, this.day)
+      assert.equal(id, batch.id)
+      expected = batch.rows
+    } else if (index < 0) {
       assert.equal(id, "day-" + this.day)
       expected =
         this.day === 1
@@ -623,7 +678,11 @@ export class Season {
   releaseData(ref) {
     const data = read(this.dir + "/releases/" + ref.id + ".json")
     assert.equal(digest(data), ref.hash)
-    if (this.config.atlas)
+    if (ref.id.startsWith("cup-")) {
+      const atlas = this.config.atlas
+      for (const proof of data.openings)
+        verifyOpening(atlas.root, atlas.commitment, proof)
+    } else if (this.config.atlas)
       assert.deepEqual(data.opening, releaseProof(this.config.atlas, ref.id))
     return data
   }
@@ -664,10 +723,10 @@ export class Season {
       return this.latest()
     }
     assert.equal(this.s.stage, "verified", "Incomplete batch")
-    const { id, jobs, locked } = this.s.batch
+    const { id, jobs } = this.s.batch
     this.checkBatch()
     const games = jobs.map((row) => this.backend.evidence(this.dir, row))
-    for (const team of this.teams) {
+    for (const team of this.active) {
       const t = this.current[team]
       assert.equal(
         hash(
@@ -677,6 +736,16 @@ export class Season {
       )
       this.load(t.selected.sourceHash)
       this.load(t.workspace)
+    }
+    if (this.day > this.config.days) {
+      const { data } = cupRelease(
+        this,
+        this.latest(),
+        this.s.batch,
+        games,
+        this.day,
+      )
+      return this.commitRelease(data)
     }
     const prior = this.s.releases.map((ref) => this.releaseData(ref))
     const all = [...prior.flatMap((d) => d.games), ...games]
@@ -713,6 +782,10 @@ export class Season {
       table,
       decision,
     }
+    return this.commitRelease(data)
+  }
+  commitRelease(data) {
+    const { id, jobs, locked } = this.s.batch
     write(this.dir + "/releases/" + id + ".json", data)
     this.s.releases.push({
       id,
@@ -736,9 +809,7 @@ export class Season {
       "No available consequential tiebreak",
     )
     const index = this.s.releases.length - this.config.days
-    const entries = Object.fromEntries(
-      this.teams.map((team) => [team, this.current[team].selected]),
-    )
+    const entries = this.entries()
     this.lockBatch(
       "tie-" + (index + 1),
       matrix(
@@ -769,7 +840,7 @@ export class Season {
       interventions: this.s.interventions,
       authors: this.s.authors,
       rounds: this.s.days.flatMap((day, i) =>
-        this.teams.map((team) => {
+        Object.keys(day).map((team) => {
           const t = day[team]
           this.load(t.workspace)
           for (const submission of t.submissions)
@@ -777,7 +848,7 @@ export class Season {
           for (const p of t.practice)
             if (p.status === "verified")
               assert.deepEqual(p.result, this.backend.evidence(this.dir, p.row))
-          if (t.selected && i < this.s.releases.length)
+          if (t.selected && releases.some((r) => r.day === i + 1))
             assert.equal(
               hash(
                 readFileSync(
@@ -808,6 +879,7 @@ export class Season {
             team,
             day: i + 1,
             choice: t.choice,
+            cup: t.cup,
             selected: t.selected,
             retained: !!t.selected && t.selected.id === t.incumbent?.id,
             previous: t.incumbent,

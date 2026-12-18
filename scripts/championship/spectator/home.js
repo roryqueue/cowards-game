@@ -113,6 +113,17 @@ function stadium(g) {
     paint(ctx, team, side, x, 43, 5, d)
   }
 }
+if (fixtures.championship) {
+  const { year, number } = fixtures.championship
+  el("edition").textContent =
+    "Coward’s Game Championship " + year + " · Edition " + number
+  el("cup").hidden = false
+  el("knockout").href = fixtures.knockout
+  if (!fixtures.rehearsal) {
+    el("kind").textContent = "Model League & Coward’s Cup · Unranked"
+    el("scripted").hidden = true
+  }
+}
 const feature = byKey.get(picks[0])
 stadium(feature)
 el("tag").textContent =

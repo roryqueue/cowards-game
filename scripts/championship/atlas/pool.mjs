@@ -72,7 +72,7 @@ export async function calibrate(dir, pool) {
 export function freezeInput(
   dir,
   pool,
-  { teams, days, cutoff, openingMinutes = 30 },
+  { teams, days, cutoff, edition, openingMinutes = 30 },
 ) {
   validate(pool)
   const rehearsal = days === 2
@@ -93,7 +93,15 @@ export function freezeInput(
     ? boards.slice(39)
     : [...boards.slice(0, days), ...boards.slice(12, 35)]
   const atlas = seal(
-    settings({ rules, practice, roster: teams, days, openingMinutes, cutoff }),
+    settings({
+      rules,
+      practice,
+      roster: teams,
+      days,
+      openingMinutes,
+      cutoff,
+      edition,
+    }),
     selected,
   )
   const input = {
@@ -103,6 +111,7 @@ export function freezeInput(
     cutoff,
     days,
     openingMinutes,
+    ...(edition ? { edition } : {}),
     atlas,
   }
   configuration(input)

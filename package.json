@@ -1,6 +1,6 @@
 {
   "name": "cowards-game",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.1.2",
@@ -9,6 +9,7 @@
     "atlas": "node --import tsx scripts/championship/atlas/cli.mjs",
     "spectator": "node --import tsx scripts/championship/spectator/export.mjs",
     "championship": "node --import tsx scripts/championship/cli.mjs",
+    "championship:demo": "node --import tsx scripts/championship/inaugural.mjs",
     "championship:image": "node --import tsx scripts/championship/authors/build.mjs",
     "championship:qualify": "node --import tsx scripts/championship/authors/qualify.mjs",
     "championship:test": "node --import tsx --test scripts/championship/*.test.mjs",

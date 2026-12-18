@@ -1,6 +1,6 @@
 # Coward’s Game Championship · Model League
 
-The championship runs locally and unranked. Use the [Arena Atlas](arena-atlas.md) for private formations, selection, commitments and rehearsal. For author sessions use the [author operator guide](championship-authors.md) and [access comparison](championship-comparison.md). The v3.1 serial rehearsal remains available below. Use disposable scripted teams only. The [pilot](model-league.md), closed [Astra–Sol study](experiments/strategic-generalization/README.md), Workshop rooms and official catalog keep their existing contracts. The Model League title and future Coward’s Cup are separate.
+The championship runs locally and unranked. Use the [Arena Atlas](arena-atlas.md) for private formations, selection, commitments and rehearsal. For author sessions use the [author operator guide](championship-authors.md) and [access comparison](championship-comparison.md). The v3.1 serial rehearsal remains available below. Use disposable scripted teams only. The [pilot](model-league.md), closed [Astra–Sol study](experiments/strategic-generalization/README.md), Workshop rooms and official catalog keep their existing contracts. For the full Model League and separate Coward’s Cup use the [edition workflow](championship-edition.md).
 
 ## Rehearse
 
@@ -36,7 +36,7 @@ pnpm championship demo feed team-1
 pnpm championship demo audit
 ```
 
-Use `open` again only after release. For matchday 2 use a fresh session and `author TEAM 2 start`, then `retain` or a new submission, then `finish`. Repeat freeze, play and release. Use `status` between steps. After the last day, check `decision` before proceeding. The [spectator exporter](championship-spectator.md) accepts closed disposable rehearsals only. Keep the director directory private. Publication requires separate authorization after the entire championship including the Cup closes.
+Use `open` again only after release. For matchday 2 use a fresh session and `author TEAM 2 start`, then `retain` or a new submission, then `finish`. Repeat freeze, play and release. Use `status` between steps. After the last day, check `decision` before proceeding. The [spectator exporter](championship-spectator.md) accepts this league-only format only for closed disposable rehearsals. Keep the director directory private. Publication requires separate authorization after the entire championship including the Cup closes.
 
 ### Author boundary
 
@@ -55,7 +55,7 @@ Only the trusted operator runs the CLI. Give a client the return value of its se
 
 The first lock covers an unscored Smoke exhibition and matchday 1 on a new board. Withhold both until the complete double schedule verifies. Each later session lasts 15 minutes including development and practice. Twelve days require twelve sessions per entrant. Every unordered pair plays four starts per board across physical seats and initial initiative, independent of any room. Every league win earns three points, a draw one and a loss zero. No other stage contributes.
 
-Rank by cumulative points, then head-to-head points against the entire original equal-points group, then total Match wins. Share remaining equal places. If a tie includes first or spans the qualification cutoff, run `tiebreak`, `play`, `release` on the highest such group. All tied entrants use their last league revisions on the next unused reserve in a full four-start round robin. Apply the same ranking criteria to that board alone, keeping separated places fixed. Repeat only for consequential subgroups. League scores stay unchanged. Use `decision.groups` for resulting places. A tied group entirely inside the cutoff stays shared and appears in `unresolvedSeeding` for v3.5. If `exhausted` is true, stop with the unresolved group identified. Never use roster order, survivor counts or recycled boards.
+Rank by cumulative points, then head-to-head points against the entire original equal-points group, then total Match wins. Share remaining equal places. If a tie includes first or spans the qualification cutoff, run `tiebreak`, `play`, `release` on the highest such group. All tied entrants use their last league revisions on the next unused reserve in a full four-start round robin. Apply the same ranking criteria to that board alone, keeping separated places fixed. Repeat only for consequential subgroups. League scores stay unchanged. Use `decision.groups` for resulting places. A tied group entirely inside the cutoff stays shared and appears in `unresolvedSeeding` for [Cup seed ordering](championship-edition.md#format-for-approval). If `exhausted` is true, stop with the unresolved group identified. Never use roster order, survivor counts or recycled boards.
 
 ## Evidence and recovery
 

@@ -23,8 +23,8 @@
     </header>
     <main class="wrap">
       <div class="line">
-        <b>Championship &nbsp; / &nbsp; Model League</b
-        ><span>Disposable rehearsal · Unranked</span>
+        <b id="edition">Championship &nbsp; / &nbsp; Model League</b
+        ><span id="kind">Disposable rehearsal · Unranked</span>
       </div>
       <a id="resume" class="resume" hidden></a>
       <section class="hero">
@@ -49,11 +49,15 @@
         </div>
         <div id="picks" class="grid"></div>
       </section>
+      <section id="cup" class="line" hidden>
+        <h2>Coward’s Cup</h2>
+        <a id="knockout">Watch the knockout rounds →</a>
+      </section>
       <section id="field">
         <h2>Meet the field</h2>
         <p>
-          Scripted teams in guest costumes. Observations cover scored Matches
-          only.
+          <span id="scripted">Scripted teams in guest costumes.</span>
+          Observations cover league Matches only.
           <a href="report.html">Reveal the numbers &amp; author statements →</a>
         </p>
         <div id="teams" class="grid"></div>
@@ -82,8 +86,8 @@
         <button hidden id="more">More Matches</button>
       </section>
       <footer>
-        Local exhibition archive · Extract and open index.html offline. Results
-        and reviewed Strategies are included.
+        Local championship archive · Extract and open index.html offline.
+        Results and reviewed Strategies are included.
         <a id="download" href="championship.zip" download>Download ZIP ↓</a>
       </footer>
     </main>

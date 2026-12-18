@@ -212,3 +212,33 @@ export function validate(pool) {
   )
   return info
 }
+
+// A separate draw domain for a complete two-day rehearsal with a Cup.
+// Exclude private pool shapes locally. No selected board or seed is copied.
+export function disposableBoards(
+  count,
+  exclusions = [],
+  seed = randomBytes(32).toString("hex"),
+) {
+  const seen = released()
+  for (const b of [...practice, ...exclusions]) seen.add(shape(b.terrainStones))
+  return Array.from({ length: count }, (_, i) => {
+    for (let attempt = 0; attempt < 64; attempt++) {
+      try {
+        const b = draw("demo-" + seed, 48 + i, attempt, i % 4 === 1)
+        const key = shape(b.terrainStones)
+        if (seen.has(key)) continue
+        screen(b)
+        seen.add(key)
+        return { ...b, name: "Trial " + (i + 1) }
+      } catch (e) {
+        if (
+          e.code !== "ERR_ASSERTION" &&
+          !e.message.startsWith("Invalid Atlas")
+        )
+          throw e
+      }
+    }
+    throw Error("No eligible disposable board")
+  })
+}

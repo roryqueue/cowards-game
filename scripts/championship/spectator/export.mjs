@@ -30,7 +30,7 @@ export function publish(season, grant, target) {
     const order = season.s.releases.flatMap((r) => r.jobs)
     const arenas = new Map()
     let index = 0
-    const { games, codes, sessions, decision } = collect(
+    const { games, codes, sessions, decision, cup } = collect(
       season,
       grant,
       (g, replay) => {
@@ -52,7 +52,10 @@ export function publish(season, grant, target) {
         const events = json(replay.events)
         g.eventsHash = hash(events)
         put(g.events, events)
-        put(g.file, matchPage(g, replay, order[index], edition))
+        put(
+          g.file,
+          matchPage(g, replay, order[index], edition, season.config.rehearsal),
+        )
       },
     )
     for (const c of codes.values()) put(c.file, codePage(c))
@@ -60,7 +63,8 @@ export function publish(season, grant, target) {
     const data = {
       format: "championship-spectator-v1",
       edition,
-      rehearsal: true,
+      rehearsal: season.config.rehearsal,
+      ...(cup.length ? { championship: season.config.edition, cup } : {}),
       rules,
       cutoff,
       arenas: [...arenas.values()],
@@ -98,6 +102,11 @@ export function publish(season, grant, target) {
     put("dataset.json", data)
     put("scores.csv", scoreSheet(games))
     put("report.html", report(data))
+    if (!data.rehearsal)
+      assert(
+        season.teams.every((t) => grant.art?.[t]),
+        "Review every team costume",
+      )
     put("art.js", "const costumes=" + json(artwork(season.teams, grant.art)))
     put("fixtures.js", "const fixtures=" + json(fixtures(data)))
     for (const name of ["index.html", "site.css", "home.js", "match.css"])
