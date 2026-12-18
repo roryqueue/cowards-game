@@ -166,18 +166,26 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Implemented and measured locally](v3.0.12.md). Arcade and new offline viewers show open Activations, last-chance escapes and failure to Advance.
 
-### v3.1 · The Metagame
+### v3.1 · Strategic Evolution
 
-The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
+[Session 1](championship/v3.1.md) builds the championship format. Use the same opening entries for an unscored exhibition and the first unseen board. Score twelve equally weighted live round robins, or ten if necessary. Preserve evidence for later research. Keep frozen opponents out of the competition.
 
-### v3.2 · The Cup
+### v3.2 · Cross-family competition
 
-Offer a separate knockout trophy for opponent-specific preparation. Give both teams a fresh development window against a named rival and lock simultaneously. Try a top-four bracket in a six-team season.
+[Session 2](championship/v3.2.md) standardizes the agent interface, isolated persistent workspaces, simulation SDK, resource accounting and qualification. Test black-box access to rivals’ previous entries against replay-only scouting.
 
-### v3.3 · Generalization
+### v3.3 · The Arena Atlas
 
-Freeze entries before testing fresh opponents and genuinely unseen arenas. Keep this evaluation separate from development and the league table. The [December 17 trial](../docs/experiments/strategic-generalization/README.md) tested unseen boards against a live rival and a familiar panel. Testing against unseen opponents remains open.
+[Session 3](championship/v3.3.md) generates and curates strategically diverse environments. Commit the private schedule before play. Keep practice, rehearsal, championship and withheld research boards separate. See the [December 17 trial](../docs/experiments/strategic-generalization/README.md).
 
-### v3.4 · The Bitter Lesson
+### v3.4 · The Spectator Experience
 
-Compare independent runs with minimal examples, supplied tactical knowledge and budget-matched automated experimentation. Separate author contexts, repeat samples and distinguish equal-time from equal-cost comparisons. Giving authors existing Strategies tests knowledge transfer during development.
+[Session 4](championship/v3.4.md) helps spectators find the most interesting Matches in a spoiler-free static site and offline archive. Link each contestant to the exact fielded Strategy in the post-event edition.
+
+### v3.5 · The Inaugural Championship
+
+[Session 5](championship/v3.5.md) adds the separate Coward’s Cup, including one grand-final revision after three boards. Rehearse privately, check the under-$100 incremental budget and propose a field. Stop before real competition or publication.
+
+### Later research
+
+Keep independent replication, unseen opponent studies, rejected candidate comparisons and The Bitter Lesson experiment separate from the inaugural championship. Compare minimal examples, supplied tactical knowledge and budget-matched automated experimentation. Distinguish equal time from equal cost.
