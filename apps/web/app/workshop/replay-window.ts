@@ -13,6 +13,7 @@ export function replayWindow(
   data: ReplayReadyDto,
   sequence: number,
   perspective: Perspective = "spectator",
+  options: { recover?: boolean; through?: number } = {},
 ) {
   if (data.mode !== "public" || data.projection.viewer.access !== "public")
     return null
@@ -20,15 +21,33 @@ export function replayWindow(
   const story = matchStory(data)
   if (!story) return null
   const { timeline, states, metadata } = data
-  const index = timeline.findIndex((e) => e.sequence === sequence)
-  if (index < 0 || timeline[index]?.privacy !== "public") return null
+  const requested = sequence
+  const { through } = options
+  const visible = timeline.flatMap((e, i) =>
+    e.privacy === "public" ? [i] : [],
+  )
+  const last = visible.at(-1)
+  if (last === undefined || sequence < 0) return null
+  const position = visible.findIndex((i) => timeline[i]!.sequence >= sequence)
+  const cursor = position < 0 ? visible.length - 1 : position
+  const index = visible[cursor]!
+  sequence = timeline[index]!.sequence
+  if (sequence !== requested && !options.recover) return null
+  if (through !== undefined && (sequence < requested || sequence > through))
+    return null
+  const adjacent = (at: number) =>
+    visible[at] === undefined ? null : timeline[visible[at]]!.sequence
   const events = []
   let nextSequence = null
   for (let i = index; i < timeline.length; i++) {
     const event = timeline[i]!
+    if (through !== undefined && event.sequence > through) break
     if (
       event.privacy !== "public" ||
-      (i !== index && !story.visible.has(i) && event.type !== "ACTION_EMITTED")
+      (through === undefined &&
+        i !== index &&
+        !story.visible.has(i) &&
+        event.type !== "ACTION_EMITTED")
     )
       continue
     if (events.length === 24) {
@@ -79,6 +98,13 @@ export function replayWindow(
       firstSequence: timeline[story.events[name][0]?.index ?? -1]?.sequence,
     })),
     sequence,
+    navigation: {
+      requested,
+      first: timeline[visible[0]!]!.sequence,
+      last: timeline[last]!.sequence,
+      previous: adjacent(cursor - 1),
+      following: adjacent(cursor + 1),
+    },
     before: states[index - 1]?.board ?? null,
     after: states[index]!.board,
     events,

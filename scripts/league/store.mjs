@@ -15,6 +15,7 @@ import {
 import { resolve } from "node:path"
 import { Workshop, Problem } from "../../apps/mcp/workshop.ts"
 import { guide } from "../../apps/mcp/contracts.ts"
+import { metrics } from "./metrics.mjs"
 import { roster } from "../../apps/mcp/league.mjs"
 
 export const seats = ["a", "b", "c", "d"]
@@ -38,8 +39,7 @@ export function directory(id) {
   return resolve(".strategy-lab/model-league", id)
 }
 export async function locked(path, action, waitForRead = false) {
-  // Simultaneous replay reads still serialize review bookkeeping. Only
-  // contend for the lock, never re-run a dispatched operation or steal a lock.
+  // Wait only for acquisition. Never re-run a dispatched operation or steal a lock.
   for (let attempt = 0; ; attempt++) {
     try {
       writeFileSync(path + ".lock", String(process.pid), { flag: "wx" })
@@ -47,7 +47,10 @@ export async function locked(path, action, waitForRead = false) {
     } catch (e) {
       if (e.code !== "EEXIST") throw e
       if (!waitForRead || attempt >= 60)
-        throw new Problem("Busy. Check status before retrying.")
+        throw new Problem(
+          "Seat busy. Check status. This lock attempt did not run.",
+          { code: "contention" },
+        )
       await wait(50)
     }
   }
@@ -169,9 +172,16 @@ export function prepare(
       .replace(
         /A win earns 1,.*$/m,
         "A win earns 3 points, a draw 1 and a loss 0.",
+      )
+      .replace(
+        "See the attached declarations and complete example.",
+        "Read the interface section. Source limit is 65,536 UTF-8 bytes.",
       ) +
-    details.slice(details.indexOf("## Input details")) +
-    "\n\n## Optional playground\n\nUse playground with TypeScript source or your own revisionId and setup containing method selectActivations or soldierBrain. Omit board fields for Smoke. Preview with preview:true. Positions are physical. Delivered objectives and synthetic cell edits are in your callback frame. Clock runs throughout. After setup checks each evaluation request costs one even on failure. Previews cost none. See status.playground for your separate allowance.\n" +
+    details
+      .slice(details.indexOf("## Input details"))
+      .replace(/ Use `input.startingSide.*$/m, "")
+      .replace("The example illustrates the contract. ", "") +
+    "\n\n## Optional playground\n\nOmit board fields for Smoke. Preview with preview:true. Positions are physical. Delivered objectives and synthetic cell edits are in your callback frame. Clock runs throughout. After setup checks each evaluation request costs one even on failure.\n" +
     "\n\n## Optional editable geometry\n\n" +
     geometry
   assert(!brief.includes("Cautious, then"))
@@ -183,7 +193,7 @@ export function prepare(
         `\nfinish (day 1 only)
 finish '{"weakness":"...","test":"...","decision":"...","keepPrevious":false}' (days 2–6 only, use true to restore yesterday's entry)
 
-Follow the Compete for the title section from start. Days 2–6 require prior standings, replay of two distinct own Matches from yesterday, a completed practice with changed source and the private finish review. Use yesterday's actual day number in scout and standings. If finish fails, address the missing requirement before your deadline.\n`,
+Follow Compete for the title in reference. Days 2–6 require prior standings, replay of two distinct own Matches from yesterday, a completed practice with changed source and the private finish review. Use yesterday's actual day number in scout and standings. If finish fails, address the missing requirement before your deadline.\n`,
       )
     write(dir + "/brief/assignment.txt", assignment)
   }
@@ -200,11 +210,11 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
     const id = dir.split("/").at(-1)
     const instructions = readFileSync("scripts/league/author-turn.txt", "utf8")
       .replaceAll("pilot", id)
-      .replace("600 seconds", "900 seconds")
       .replace(
-        "standard-cross or reckless",
-        "standard-cross, and any of the seven practice names in start",
+        "600 seconds",
+        "900 seconds excluding isolated practice execution",
       )
+      .replaceAll("public statement", "")
       .replace(
         "\nfinish\n",
         `\nfinish (day 1)\nfinish '{"weakness":"...","test":"...","decision":"...","keepPrevious":false}' (days 2–6)\n`,
@@ -219,10 +229,13 @@ Follow the Compete for the title section from start. Days 2–6 require prior st
           "including reads, validation, practice and submission",
           "excluding isolated practice time",
         )
-        .replace("Cautious or Reckless", "the seven listed opponents")
         .replace(
-          /With each submission,.*$/m,
-          "With each submission include an empty public statement and a private notebook (4,000 characters).",
+          "opponent cautious or reckless",
+          "an opponent from start.opponents",
+        )
+        .replace(
+          /Include a public statement.*$/m,
+          "Include an empty public statement and a private notebook (4,000 characters).",
         ) +
         "\n" +
         readFileSync("docs/league-strategy.md", "utf8"),
@@ -400,7 +413,7 @@ export function summary(dir) {
           carried: t.entry?.carried ?? false,
           locked: !!t.finished,
           practice: t.practice.length,
-          calls: t.calls,
+          calls: metrics(turnPath(dir, st.day, s))?.calls ?? t.calls,
         }
       })
     : []

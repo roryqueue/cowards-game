@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { directory } from "./store.mjs"
+import { clientError } from "../../apps/mcp/league.mjs"
 import { author, practice } from "./actions.mjs"
 process.umask(0o077)
 const [id, s, n, action, ...args] = process.argv.slice(2)
@@ -58,8 +59,22 @@ try {
         preview: true,
       })
   }
-  console.log(JSON.stringify(result, null, 2))
+  console.log(JSON.stringify(result))
 } catch (e) {
-  console.error(e.message, e.details ?? "")
+  console.error(
+    JSON.stringify(
+      e instanceof SyntaxError
+        ? {
+            code: "invalid_request",
+            error: "Pass valid JSON in a single argument.",
+          }
+        : e.code === "ENOENT"
+          ? {
+              code: "invalid_request",
+              error: "Check the season and draft file.",
+            }
+          : clientError(e),
+    ),
+  )
   process.exitCode = 1
 }

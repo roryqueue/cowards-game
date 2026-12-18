@@ -31,6 +31,7 @@ import {
   inspectActivation,
   practiceSetup,
 } from "../../apps/web/app/workshop/activation-inspection.ts"
+import { Problem } from "../../apps/mcp/workshop.ts"
 import { scout } from "../../apps/mcp/league.mjs"
 import { pool } from "./pool.mjs"
 
@@ -106,17 +107,17 @@ export function trial(
   )
   return { matchId, chronicle, opponentRevisionId: rival.id }
 }
-function windowFor(matchId, chronicle, sequence, perspective) {
+function windowFor(matchId, chronicle, sequence, perspective, options) {
   const data = buildReadyReplayFromStoredChronicle(
     parsePracticeChronicle(matchId, chronicle),
     { mode: "public" },
   )
   assert.equal(data.status, "ready")
-  const page = replayWindow(data, sequence, perspective)
-  assert(
-    page,
-    "Choose a public sequence from query_replay, nextSequence or the opening at 0.",
-  )
+  const page = replayWindow(data, sequence, perspective, options)
+  if (!page)
+    throw new Problem(
+      "No public event here. Omit through and exact to locate a nearby public sequence.",
+    )
   return scout.parse({ ...page, scouting: scouting(data) })
 }
 const path = (dir, id) => dir + "/private/" + id.split(":").at(-2) + ".json.gz"
@@ -137,12 +138,13 @@ export function runSolo(dir, entry, slot, personal) {
   })
   return windowFor(matchId, chronicle, 0)
 }
-export function soloWindow(dir, matchId, sequence, perspective) {
+export function soloWindow(dir, matchId, sequence, perspective, options) {
   return windowFor(
     matchId,
     JSON.parse(gunzipSync(readFileSync(path(dir, matchId)))),
     sequence,
     perspective,
+    options,
   )
 }
 

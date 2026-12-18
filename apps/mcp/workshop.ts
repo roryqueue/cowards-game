@@ -63,6 +63,7 @@ export class Workshop {
     } catch {
       throw new Problem(
         "Cannot reach the local friends server. Check pnpm serve:friends. Check history before repeating a write.",
+        { code: "infrastructure" },
       )
     }
     if (!response.ok) {
@@ -73,7 +74,7 @@ export class Workshop {
         path.includes("&sequence=")
       )
         throw new Problem(
-          "Match or public sequence unavailable. Use sequence 0, nextSequence or a query_replay hit. Sequence numbers may skip private events.",
+          "Match or public sequence unavailable. Use sequence 0, nextSequence or a query_replay hit. Sequence numbers may skip private events. Clear range limits and exact mode if set.",
           { status },
         )
       if (status === 401) this.session = undefined

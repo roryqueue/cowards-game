@@ -158,9 +158,13 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Watch a complete Match](../docs/local-alpha.md#watch-a-match) in the web player or a newly generated league or study viewer. [Timing](../docs/replay-art.md#cinematic-timing) and [verification](STATE.md) cover board changes, precise inspection and historical recordings.
 
-### v3.0.11 and v3.0.12 · Proposed patches
+### v3.0.11 · Frictionless Strategy authoring
 
-[Separate session handoffs](v3.0.11-12-handoffs.md) cover Strategy authoring friction and showing failure to Advance in replay. Both are proposals following the [unseen-board tournament](../docs/experiments/strategic-generalization/README.md).
+[Implemented and measured locally](v3.0.11.md) after the [unseen-board tournament](../docs/experiments/strategic-generalization/README.md). The next competition can use fresh packets and the restricted seat clients. No event is scheduled.
+
+### v3.0.12 · The Last Chance
+
+[Proposed replay handoff](v3.0.11-12-handoffs.md) for showing failure to Advance.
 
 ### v3.1 · The Metagame
 

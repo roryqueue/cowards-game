@@ -1,14 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.10
-milestone_name: Cinematic replay
+milestone: v3.0.11
+milestone_name: Frictionless Strategy authoring
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
 
-**[Strategic Generalization Tournament](../docs/experiments/strategic-generalization/README.md) · December 17, 2026.** Complete and unranked on v3.0.10. Astra won 780–642 across eight unseen boards. Sol led the panel 110 wins to 108. The report separates the earlier Crossing and Divide series. The experiment is closed. Keep the runner and replay archives local. [Two proposed patch sessions](v3.0.11-12-handoffs.md) cover author tooling and failure to Advance. Neither patch has shipped.
+**[v3.0.11 · Frictionless Strategy authoring](v3.0.11.md) · December 18, 2026.** Implemented locally. Rebuild the Workshop, restart restricted MCP clients and prepare fresh [league packets](../docs/model-league.md#frictionless-strategy-authoring). Use start, then read_packet with reference and optionally entry. Practice and field exact owned IDs. Clocks, review rules, scoring and budgets stay format-specific. No new competition or release.
+
+**[Strategic Generalization Tournament](../docs/experiments/strategic-generalization/README.md) · December 17, 2026.** Complete and unranked on v3.0.10. Astra won 780–642 across eight unseen boards. Sol led the panel 110 wins to 108. The report separates the earlier Crossing and Divide series. The experiment is closed. Keep the runner and replay archives local. The [failure to Advance proposal](v3.0.11-12-handoffs.md) remains open.
 
 **[v3.0.10 · Cinematic replay](../docs/local-alpha.md#watch-a-match) · December 17, 2026.** Rebuild the web viewer or generate a new [league](../docs/model-league.md#offline-replays) or [study](../docs/replay-art.md#offline-arena-viewer) HTML file from saved evidence. Previously exported HTML is self-contained. Chronicle sequences, gameplay, results and artwork stay intact. No tournament work or release.
 

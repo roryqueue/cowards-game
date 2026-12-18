@@ -30,7 +30,11 @@ try {
     if (r.isError) throw Error(r.content[0].text)
     return r.structuredContent
   }
-  assert.equal((await call("start")).notebook, "private fixture")
+  assert.equal((await call("start")).notebook, undefined)
+  assert.equal(
+    (await call("read_packet", { section: "notebook" })).text,
+    "private fixture",
+  )
   await assert.rejects(call("standings", { day: 2 }))
   await assert.rejects(call("get_source"))
   const report = await call("standings", { day: 1 })

@@ -225,6 +225,15 @@ export const replay = z.object({
     )
     .max(24),
   nextSequence: count.nullable(),
+  navigation: z
+    .object({
+      requested: count,
+      first: count,
+      last: count,
+      previous: count.nullable(),
+      following: count.nullable(),
+    })
+    .optional(),
 })
 const choice = z.object({
   sequence: count,

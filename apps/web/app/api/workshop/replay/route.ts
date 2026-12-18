@@ -46,7 +46,16 @@ export async function GET(request: Request) {
       params.get("perspective") ?? "spectator",
     )
     if (!view.success) return missing()
-    const result = replayWindow(data, Number(sequence), view.data)
+    const through = params.get("through")
+    if (
+      through !== null &&
+      (!/^\d{1,9}$/.test(through) || Number(through) < Number(sequence))
+    )
+      return missing()
+    const result = replayWindow(data, Number(sequence), view.data, {
+      recover: params.get("recover") === "1",
+      ...(through !== null && { through: Number(through) }),
+    })
     if (!result) return missing()
     const choices = await readMatchSprites(id).catch(() => null)
     const sprites = choices

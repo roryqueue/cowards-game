@@ -36,7 +36,7 @@ function fixture(t, challenge = false, training = false) {
 test("start delivers the memory contract in every author format", async (t) => {
   for (const mode of ["pilot", "challenge", "training"]) {
     const dir = fixture(t, mode !== "pilot", mode === "training")
-    const packet = await author(dir, "a", 1)("start")
+    const packet = await author(dir, "a", 1)("start", { full: true })
     assert.match(
       packet.brief,
       /null StrategyMemory per player and null SoldierMemory per Soldier/,
@@ -153,7 +153,10 @@ test("challenge revisions require two own prior Matches and a completed trial, t
     },
   }
   const first = author(dir, "a", 1, api)
-  assert.match((await first("start")).brief, /Compete for the title/)
+  assert.match(
+    (await first("start", { full: true })).brief,
+    /Compete for the title/,
+  )
   await first("submit", sub)
   await first("finish")
   const games = ["a", "a", "c"].map((blue, i) => ({
@@ -220,12 +223,15 @@ test("bounded seat, clock survives reconnect, stale clients and cross-seat reads
   assert.throws(() => author(dir, "../b", 1))
   await assert.rejects(call("submit", sub), /start/)
   await assert.rejects(call("start", { seat: "b" }))
-  const packet = await call("start")
+  const packet = await call("start", { full: true })
   assert.equal(packet.secondsLeft, 600)
   assert(!/A win earns 1|8,000|Scout|Pincer/.test(packet.brief))
   assert(packet.interface.includes("hasAdvancedThisActivation"))
   await call("submit", sub)
-  assert.equal((await author(dir, "b", 1, api)("start")).source, null)
+  assert.equal(
+    (await author(dir, "b", 1, api)("start", { full: true })).source,
+    null,
+  )
   await assert.rejects(call("standings", { day: 1 }), /released/)
   await assert.rejects(
     call("replay", { matchId: "match:match-set:workshop:practice:bad:0" }),
@@ -264,7 +270,7 @@ test("missed opener fails closed, late validation never displaces valid entry", 
   await author(dir, "b", 1, {}, () => 1)("start")
   await assert.rejects(freeze(dir), /No valid opening/)
 })
-test("practice reserves at most four launches even with uncertain writes", async (t) => {
+test("an uncertain launch stays reserved and prevents accidental re-dispatch", async (t) => {
   const dir = fixture(t)
   let times = 0
   const call = author(dir, "c", 1, {
@@ -279,13 +285,10 @@ test("practice reserves at most four launches even with uncertain writes", async
   for (let i = 0; i < 4; i++)
     await assert.rejects(
       call("practice", { arena: "smoke", opponent: "reckless" }),
-      /lost response/,
+      (e) => e.details.code === "ambiguous_write",
     )
-  await assert.rejects(
-    call("practice", { arena: "smoke", opponent: "cautious" }),
-    /Four practice/,
-  )
-  assert.equal(times, 4)
+  assert.equal(times, 1)
+  assert.equal((await call("status")).slots[0].status, "unconfirmed")
 })
 test("locked day releases common scouting, preserves only own private materials and defaults to the previous entry", async (t) => {
   const dir = fixture(t)
@@ -314,7 +317,7 @@ test("locked day releases common scouting, preserves only own private materials 
   await assert.rejects(author(dir, "a", 1)("start"), /closed/)
   for (const s of seats) {
     const call = author(dir, s, 2, {}, () => 1000)
-    const data = await call("start")
+    const data = await call("start", { full: true })
     assert.equal(data.source, sub.source + s)
     assert.equal(data.notebook, sub.notebook)
     assert.equal((await call("standings", { day: 1 })).statements.length, 1)
@@ -479,7 +482,7 @@ test("extend only a completed season and retain the frozen lineup and all earlie
     assert.equal(summary(dir).day, day)
     for (const s of seats) {
       const call = author(dir, s, day, {})
-      const packet = await call("start")
+      const packet = await call("start", { full: true })
       assert.match(packet.brief, /six matchdays/)
       assert.equal(packet.source, s + "3")
       assert.equal(packet.notebook, sub.notebook)
@@ -519,7 +522,7 @@ test("training allows free practice choices and restricts rival information to p
     },
   }
   const call = author(dir, "a", 1, api, () => clock)
-  const packet = await call("start")
+  const packet = await call("start", { full: true })
   assert.equal(packet.secondsLeft, 900)
   assert.match(packet.brief, /four optional private/)
   await call("submit", sub)
@@ -599,7 +602,7 @@ test("same-seat submissions survive replacement and carry, with one ordinary slo
   write(path, first)
   await own("submit", { ...sub, source: "b" })
   await own("submit", { ...sub, source: "d" })
-  assert.deepEqual((await own("status")).revisionIds, [
+  assert.deepEqual((await own("status", { history: true })).revisionIds, [
     id("a"),
     id("b"),
     id("d"),
@@ -611,7 +614,9 @@ test("same-seat submissions survive replacement and carry, with one ordinary slo
     initialInitiative: "second",
     opponent: id("a"),
   }
-  assert.deepEqual((await other("status")).revisionIds, [id("c")])
+  assert.deepEqual((await other("status", { history: true })).revisionIds, [
+    id("c"),
+  ])
   await assert.rejects(other("practice", args), /unavailable/)
   await assert.rejects(own("practice", { ...args, initialInitiative: "last" }))
   await assert.rejects(own("practice", { ...args, opponent: "vice" }))
@@ -634,7 +639,8 @@ test("same-seat submissions survive replacement and carry, with one ordinary slo
   write(statePath(dir), { ...state(dir), stage: "released" })
   open(dir)
   const next = author(dir, "a", 2, api)
-  assert.deepEqual((await next("start")).revisionIds, [
+  await next("start")
+  assert.deepEqual((await next("status", { history: true })).revisionIds, [
     id("a"),
     id("b"),
     id("d"),
@@ -816,14 +822,33 @@ test("a named candidate can reclaim its tested seat without another start or com
     label: "B",
   })
   assert.equal(b.revisionId, id(1))
-  const args = b.candidates[0].starts[0].repeat
-  await own("practice", { ...args, revisionId: id(2) })
+  assert.equal(b.acceptedRevisionId, id(2))
+  const index = (await own("status", { index: true })).index
+  assert.deepEqual(
+    index.map((row) => [row.label, row.tests]),
+    [
+      ["A", 1],
+      ["B", 0],
+    ],
+  )
+  assert.equal(
+    (await own("read_packet", { section: "source", revisionId: id(2) })).text,
+    "second",
+  )
+  const args = (await own("status", { revisionId: id(1) })).candidates[0]
+    .starts[0].repeat
+  await own("practice", { repeatSlot: 1, expectedSlot: 2, revisionId: id(2) })
+  await assert.rejects(
+    own("practice", { repeatSlot: 1, expectedSlot: 2 }),
+    /Stale/,
+  )
+  assert.deepEqual(launches[1], { ...launches[0], revisionId: id(2) })
   await own("result", { slot: 2 })
   await own("select_candidate", { revisionId: id(2) })
   await own("save_candidate", { ...sub, label: "A" })
   const again = connect("a")
   await again("name_candidate", { revisionId: id(1), label: "return" })
-  const status = await again("status", { draft: "second" })
+  const status = await again("status", { draft: "second", history: true })
   assert.equal(status.selectedTested, true)
   assert.equal(status.candidates[0].draftMatches, false)
   assert.equal(status.candidates[1].draftMatches, true)
@@ -831,7 +856,7 @@ test("a named candidate can reclaim its tested seat without another start or com
   assert.deepEqual(status.candidates[2].sameSourceIds, [id(1)])
   assert.deepEqual(status.candidates[1].starts[0].repeat, args)
   assert.equal(status.candidates[0].label, "return")
-  assert.deepEqual((await rival("status")).candidates, [])
+  assert.deepEqual((await rival("status", { history: true })).candidates, [])
   for (const action of ["name_candidate", "select_candidate", "practice"]) {
     await assert.rejects(
       rival(action, {
@@ -853,8 +878,14 @@ test("a named candidate can reclaim its tested seat without another start or com
   await assert.rejects(again("select_candidate", { revisionId: id(9) }))
   await again("practice", { ...args, revisionId: id(3) })
   await assert.rejects(again("result", { slot: 3 }), /mismatched/)
-  assert.equal((await again("status")).candidates[2].tested, false)
-  assert.equal((await again("status")).candidates[2].missingEvidence, true)
+  assert.equal(
+    (await again("status", { history: true })).candidates[2].tested,
+    false,
+  )
+  assert.equal(
+    (await again("status", { history: true })).candidates[2].missingEvidence,
+    true,
+  )
   await again("finish")
   await assert.rejects(
     again("select_candidate", { revisionId: id(2) }),
@@ -930,7 +961,7 @@ test("a packet prepared before the playground keeps its original example and too
   const original = readFileSync("scripts/league/example.txt", "utf8")
   write(dir + "/brief/example.ts", original)
   const a = author(dir, "a", 1)
-  const packet = await a("start")
+  const packet = await a("start", { full: true })
   assert.equal(packet.example, original)
   assert(!("examples" in packet))
   await assert.rejects(a("get_example", { id: "minimal" }), /this packet/)
@@ -960,7 +991,7 @@ test("an interrupted dispatch stays charged and cannot change a saved entry or t
       source: "trial",
       setup: { method: "selectActivations" },
     }),
-    /interrupted/,
+    /outcome unknown/,
   )
   const status = await author(dir, "a", 1, api, () => now)("status")
   assert.equal(status.playground.used, 1)
@@ -976,12 +1007,16 @@ test("packet recovery is paged, seat-local and preserves the clock", async (t) =
   const dir = fixture(t)
   const a = author(dir, "a", 1)
   await assert.rejects(a("read_packet", { section: "brief" }), /start/)
-  const packet = await a("start")
+  const packet = await a("start", { full: true })
   const opened = read(turnPath(dir, 1, "a")).started
   let text = "",
     offset = 0
   do {
-    const part = await a("read_packet", { section: "brief", offset })
+    const part = await a("read_packet", {
+      section: "brief",
+      offset,
+      limit: 4000,
+    })
     assert(part.text.length <= 4000)
     text += part.text
     offset = part.nextOffset
@@ -990,7 +1025,7 @@ test("packet recovery is paged, seat-local and preserves the clock", async (t) =
   assert.equal(read(turnPath(dir, 1, "a")).started, opened)
   await assert.rejects(a("read_packet", { section: "../private/a" }))
 })
-test("parallel replay reads serialize without dropping review evidence", async (t) => {
+test("parallel replay reads merge without dropping review evidence", async (t) => {
   const dir = fixture(t, true)
   const ids = [
     "match:match-set:workshop:practice:one:0",
@@ -1001,9 +1036,13 @@ test("parallel replay reads serialize without dropping review evidence", async (
   })
   write(statePath(dir), { ...state(dir), stage: "released" })
   open(dir)
+  let active = 0,
+    peak = 0
   const a = author(dir, "a", 2, {
     async requestData(url) {
+      peak = Math.max(peak, ++active)
       await new Promise((resolve) => setTimeout(resolve, 75))
+      active--
       return {
         matchId: new URL(url, "http://localhost").searchParams.get("match"),
         sequence: 0,
@@ -1011,7 +1050,14 @@ test("parallel replay reads serialize without dropping review evidence", async (
     },
   })
   await a("start")
-  await Promise.all(ids.map((matchId) => a("replay", { matchId })))
+  const list = await a("scout", { day: 1, team: "a", index: true })
+  assert.deepEqual(
+    list.games.map((g) => g.id),
+    ids,
+  )
+  await Promise.all([...ids, ids[0]].map((matchId) => a("replay", { matchId })))
+  assert.equal(peak, 3)
+  assert.equal((await a("status")).review.replaysRemaining, 0)
   assert.deepEqual(
     read(turnPath(dir, 2, "a"))
       .reviewed.map((r) => r.matchId)
@@ -1053,4 +1099,240 @@ test("model sprites follow the model across seats, respect explicit defaults and
     ).size,
     4,
   )
+})
+
+test("two live seats read through an outstanding write, preserve selection and log only aggregate evidence", async (t) => {
+  const dir = fixture(t, true)
+  const { usage } = await import("./usage.mjs")
+  const ids = ["a", "b"].map(
+    (x) => "strategy-revision:workshop:typescript:" + x.repeat(64),
+  )
+  const { promise, resolve } = Promise.withResolvers()
+  let dispatches = 0
+  const calls = ids.map((id, i) =>
+    author(dir, seats[i], 1, {
+      async requestData() {
+        dispatches++
+        if (dispatches > 2) await promise
+        return { ...saved, revision: { ...saved.revision, id } }
+      },
+    }),
+  )
+  const [a, b] = calls
+  await Promise.all(
+    calls.map(async (call, i) => {
+      const opened = await call("start")
+      assert(
+        !opened.brief &&
+          !opened.candidates &&
+          opened.sections.includes("entry"),
+      )
+      assert.equal(
+        (await call("read_packet", { section: "reference" })).nextOffset,
+        null,
+      )
+      await call("submit", { ...sub, source: sub.source + i })
+    }),
+  )
+  const outstanding = a("submit", {
+    ...sub,
+    source: sub.source + "0",
+    notebook: "replaced",
+  })
+  try {
+    await assert.rejects(
+      a("submit", sub),
+      (e) => e.details.code === "contention",
+    )
+    const [status, page, other] = await Promise.all([
+      a("status"),
+      a("read_packet", { section: "entry" }),
+      b("read_packet", { section: "source" }),
+    ])
+    assert.equal(status.revisionId, ids[0])
+    assert.equal(JSON.parse(page.text).notebook, sub.notebook)
+    assert.equal(other.text, sub.source + "1")
+    await assert.rejects(
+      b("read_packet", { section: "source", revisionId: ids[0] }),
+    )
+    await assert.rejects(a("read_packet", { section: "brief", offset: 999999 }))
+    assert.equal(dispatches, 3)
+  } finally {
+    resolve()
+    await outstanding
+  }
+  assert.equal(
+    (await a("read_packet", { section: "notebook" })).text,
+    "replaced",
+  )
+  const report = usage(dir)[0]
+  assert.equal(report.failures.contention, 1)
+  assert.equal(report.failures.invalid_request, 1)
+  assert(report.tools.start.bytes > 0)
+  assert.doesNotMatch(
+    readFileSync(turnPath(dir, 1, "a") + ".usage", "utf8"),
+    /secret|private source|replaced|strategy-revision/,
+  )
+})
+
+test("one comparison uses identical inputs, validates both revisions, and rechecks the clock before each dispatch", async (t) => {
+  const dir = fixture(t)
+  const ids = ["a", "b", "c"].map(
+    (x) => "strategy-revision:workshop:typescript:" + x.repeat(64),
+  )
+  let clock = 100,
+    delay = 0
+  const bodies = []
+  const a = author(
+    dir,
+    "a",
+    1,
+    {
+      async requestData(route, schema, body) {
+        if (route === "workshop/revisions")
+          return {
+            ...saved,
+            revision: { ...saved.revision, id: ids[Number(body.source)] },
+          }
+        bodies.push(body)
+        clock += delay
+        return { status: "valid" }
+      },
+    },
+    () => clock,
+  )
+  await a("start")
+  await a("submit", { ...sub, source: "0" })
+  await a("save_candidate", { ...sub, source: "1", label: "alternate" })
+  const input = {
+    revisionId: ids[0],
+    compareRevisionId: ids[1],
+    setup: { method: "selectActivations" },
+  }
+  await assert.rejects(a("playground", { ...input, compareRevisionId: ids[2] }))
+  await assert.rejects(a("playground", { ...input, preview: true }))
+  const pair = await a("playground", input)
+  assert.equal(pair.playground.used, 2)
+  assert.deepEqual(
+    bodies.map((b) => b.draft.source),
+    ["0", "1"],
+  )
+  assert.deepEqual(bodies[0].setup, bodies[1].setup)
+  delay = 600001
+  await assert.rejects(
+    a("playground", input),
+    (e) => e.details.code === "expired",
+  )
+  assert.equal(bodies.length, 3)
+  assert.equal((await a("status")).playground.used, 3)
+  assert.equal((await a("status")).revisionId, ids[0])
+})
+
+test("an interrupted submission is never replayed, and a read cannot credit an expired turn", async (t) => {
+  const dir = fixture(t, true)
+  const matchId = "match:match-set:workshop:practice:public:0"
+  const { promise, resolve } = Promise.withResolvers()
+  let writes = 0
+  const api = {
+    async requestData(path) {
+      if (path === "workshop/revisions") {
+        if (writes++) throw Error("transport private detail")
+        return saved
+      }
+      await promise
+      return { matchId, sequence: 0 }
+    },
+  }
+  const first = author(dir, "a", 1, api)
+  await first("start")
+  await first("submit", sub)
+  await assert.rejects(
+    first("submit", sub),
+    (e) =>
+      e.details.code === "ambiguous_write" && !e.message.includes("private"),
+  )
+  assert.equal(writes, 2)
+  await first("finish")
+  write(releasePath(dir, 1), {
+    games: [{ id: matchId, blue: "a", orange: "b" }],
+  })
+  write(statePath(dir), { ...state(dir), stage: "released" })
+  open(dir)
+  let clock = 1
+  const next = author(dir, "a", 2, api, () => clock)
+  await next("start")
+  const slow = next("replay", { matchId })
+  clock += 600001
+  resolve()
+  await assert.rejects(slow, (e) => e.details.code === "expired")
+  assert.equal((await next("status")).review.replaysRemaining, 2)
+})
+
+test("four consecutive starts share the original budget including changed conditions", async (t) => {
+  const dir = fixture(t)
+  const launches = []
+  const api = {
+    async requestData(path, schema, body) {
+      if (path === "workshop/revisions") return saved
+      if (path === "workshop/tests") {
+        launches.push(body)
+        return {
+          matchSetId: "match-set:workshop:practice:trial-" + launches.length,
+          opponentRevisionId: "preset",
+        }
+      }
+      if (path.startsWith("workshop/tests/")) {
+        const last = launches.at(-1)
+        const matchSetId = decodeURIComponent(path.split("/").at(-1))
+        const { soloPracticeCondition } = await import("@cowards/spec")
+        return {
+          matchSetId,
+          revisionId: last.revisionId,
+          matchCount: 1,
+          opponentRevisionId: "preset",
+          startingSide: last.startingSide,
+          initialInitiative: last.initialInitiative,
+          seed: soloPracticeCondition(last.startingSide, last.initialInitiative)
+            .seed,
+          arenaVariantId:
+            last.presetId === "smoke-v1"
+              ? "arena:smoke:v1"
+              : "arena:standard-cross:v1",
+          status: "complete",
+          scoring: { complete: true },
+          matches: [
+            {
+              matchId: "match:" + matchSetId + ":0",
+              status: "complete",
+              outcome: { type: "DRAW" },
+            },
+          ],
+        }
+      }
+      if (path.startsWith("workshop/replay?"))
+        return {
+          matchId: new URL(path, "http://localhost").searchParams.get("match"),
+          sequence: 0,
+          result: "Draw",
+        }
+      throw Error("no diagnostics fixture")
+    },
+  }
+  const call = author(dir, "a", 1, api)
+  await call("start")
+  await call("submit", sub)
+  const conditions = [
+    { arena: "smoke", opponent: "cautious" },
+    { repeatSlot: 1, arena: "standard-cross" },
+    { repeatSlot: 1, startingSide: "top", initialInitiative: "second" },
+    { repeatSlot: 1 },
+  ]
+  for (const [i, args] of conditions.entries()) {
+    await call("practice", args)
+    const result = await call("result", { slot: i + 1 })
+    if (i) assert.equal(result.matched, i === 3)
+  }
+  assert.equal((await call("status")).practiceRemaining, 0)
+  await assert.rejects(call("practice", { repeatSlot: 1 }), /Four practice/)
+  assert.equal(launches.length, 4)
 })
