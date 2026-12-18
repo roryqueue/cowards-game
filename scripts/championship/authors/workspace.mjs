@@ -17,7 +17,7 @@ export async function imageId() {
     "image",
     "inspect",
     "--format={{.Id}}",
-    "cowards-author:3.2",
+    "cowards-author:3.3",
   )
   assert(/^sha256:[a-f0-9]{64}$/.test(stdout.trim()))
   return stdout.trim()

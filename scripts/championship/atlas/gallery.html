@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Arena Atlas · Coward’s Game</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0d171e;
+        color: #f3efdf;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1080px;
+        margin: auto;
+        padding: 28px 4vw;
+      }
+      header,
+      .tools,
+      aside > div:first-child {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid #486064;
+        padding-bottom: 14px;
+        font: 600 13px monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #9ce1bf;
+      }
+      h1 {
+        font:
+          500 clamp(34px, 5vw, 58px) Georgia,
+          serif;
+        margin: 20px 0 6px;
+        letter-spacing: -0.04em;
+      }
+      p {
+        margin: 6px 0 12px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px;
+      }
+      article {
+        min-width: 0;
+      }
+      select {
+        font: inherit;
+        color: inherit;
+        background: #1b303a;
+        border: 1px solid #496169;
+        border-radius: 6px;
+        padding: 8px;
+        max-width: 100%;
+      }
+      article select {
+        width: 100%;
+        margin-bottom: 12px;
+        font-weight: 650;
+      }
+      .tools {
+        margin: 12px 0 22px;
+      }
+      #pending {
+        width: 100%;
+        color: #ffd39c;
+      }
+      small,
+      summary,
+      label {
+        color: #bbcdc9;
+      }
+      input {
+        accent-color: #9ce1bf;
+        vertical-align: middle;
+        width: 130px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 2px;
+        background: #112029;
+        padding: 6px;
+        border: 1px solid #40565b;
+        border-radius: 6px;
+      }
+      .grid span {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        border-radius: 3px;
+        background: #243842;
+        position: relative;
+        font: bold 14px monospace;
+      }
+      .grid span.alt {
+        background: #2a414a;
+      }
+      .grid span.home {
+        box-shadow: inset 0 0 0 1px #a9f5c9;
+      }
+      .grid span.rock {
+        background: #afa995;
+        border: 3px outset #cfcabc;
+      }
+      .grid span.blue,
+      .grid span.orange {
+        border-radius: 50%;
+        background: #62bafa;
+        color: #071d2d;
+      }
+      .grid span.orange {
+        background: #ffa662;
+      }
+      .blue:after,
+      .orange:after {
+        content: "";
+        position: absolute;
+        width: 30%;
+        height: 15%;
+        background: #0d171e;
+        clip-path: polygon(0 100%, 50% 0, 100% 100%);
+      }
+      .up:after {
+        top: 4%;
+      }
+      .down:after {
+        bottom: 4%;
+        transform: rotate(180deg);
+      }
+      .grid span.out {
+        opacity: 0.24;
+      }
+      aside > div:first-child {
+        margin-bottom: 10px;
+      }
+      b {
+        font: 600 13px monospace;
+        color: #9ce1bf;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #172730;
+        padding: 12px;
+        max-height: 210px;
+        overflow: auto;
+      }
+      summary {
+        cursor: pointer;
+      }
+      @media (max-width: 720px) {
+        section {
+          grid-template-columns: 1fr;
+        }
+        .grid span {
+          font-size: 12px;
+        }
+        .tools {
+          align-items: start;
+        }
+        main {
+          padding-top: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span>Coward’s Game</span><span>Public practice</span></header>
+      <h1>The Arena Atlas</h1>
+      <p>
+        Compare starting positions. Blue faces up and Orange faces down in
+        Spectator. The outline marks the last four squares.
+      </p>
+      <div class="tools">
+        <select id="camera" aria-label="Perspective">
+          <option value="spectator">Spectator</option>
+          <option value="bottom">Blue</option>
+          <option value="top">Orange</option>
+        </select>
+        <label
+          >Contractions <input type="range" min="0" max="5" value="0" /><output
+            >0</output
+          ></label
+        >
+        <small
+          >Dimmed cells leave the board. Soldiers stay at their starts.</small
+        >
+      </div>
+      <section></section>
+    </main>
+    <script>
+      const items = /*BOARDS*/ []
+      const el = (tag, text) => {
+        const node = document.createElement(tag)
+        if (text !== undefined) node.textContent = text
+        return node
+      }
+      const camera = document.querySelector("#camera"),
+        ring = document.querySelector("input")
+      const draw = [0, 1].map((index) => {
+        const card = el("article"),
+          picker = el("select"),
+          body = el("aside")
+        picker.setAttribute("aria-label", index ? "Right board" : "Left board")
+        items.forEach((item, i) => picker.add(new Option(item.label, i)))
+        picker.value = String(
+          index
+            ? items.findIndex(
+                (v, i) =>
+                  i &&
+                  v.label.split(" · ")[0] !== items[0].label.split(" · ")[0],
+              )
+            : 0,
+        )
+        card.append(picker, body)
+        document.querySelector("section").append(card)
+        return (picker.onchange = () => {
+          const {
+            board,
+            note,
+            edit,
+            report,
+            review,
+            stones,
+            symmetric,
+            routes,
+            frontGap,
+          } = items[picker.value]
+          const grid = el("div"),
+            meta = el("div")
+          meta.append(
+            el("b", symmetric ? "HALF-TURN SYMMETRY" : "ASYMMETRIC"),
+            el(
+              "small",
+              stones + " stones · " + board.formation.replaceAll("-", " "),
+            ),
+          )
+          grid.className = "grid"
+          const flip = camera.value === "top"
+          for (let j = 0; j < 144; j++) {
+            const n = flip ? 143 - j : j,
+              x = n % 12,
+              y = Math.floor(n / 12)
+            const at = (p) => p.x === x && p.y === y
+            const i = board.atlasStarts.findIndex(at),
+              rock = board.terrainStones.some(at)
+            const cell = el("span", i < 0 ? "" : String((i % 8) + 1))
+            cell.className =
+              i >= 0
+                ? (i < 8 ? "blue" : "orange") +
+                  (i < 8 !== flip ? " up" : " down")
+                : rock
+                  ? "rock"
+                  : (x + y) % 2
+                    ? "alt"
+                    : ""
+            const depth = Math.min(x, y, 11 - x, 11 - y)
+            if (depth === 5) cell.classList.add("home")
+            if (depth < Number(ring.value)) cell.classList.add("out")
+            cell.title =
+              (i >= 0
+                ? (i < 8 ? "Blue " : "Orange ") + ((i % 8) + 1)
+                : rock
+                  ? "Terrain"
+                  : "Empty") +
+              " · (" +
+              (j % 12) +
+              ", " +
+              Math.floor(j / 12) +
+              ")"
+            cell.setAttribute("aria-label", cell.title)
+            grid.append(cell)
+          }
+          body.replaceChildren(
+            meta,
+            grid,
+            el("p", note),
+            el(
+              "small",
+              "Closest opponents · " +
+                frontGap +
+                (frontGap === 1 ? " step" : " steps") +
+                "   /   Middle crossings · " +
+                routes[ring.value],
+            ),
+          )
+          if (edit) body.append(el("p", "Last edit · " + edit))
+          if (report) {
+            body.append(
+              el(
+                "p",
+                "Contact " +
+                  report.contacts +
+                  "/8 · Sealed " +
+                  report.seals +
+                  "/8 · Contraction losses " +
+                  report.contraction,
+              ),
+              el(
+                "p",
+                "Blue wins " +
+                  report.bottom +
+                  " · Orange wins " +
+                  report.top +
+                  " · First wins " +
+                  report.first +
+                  " · Changed winner by approach " +
+                  report.approachChanges +
+                  "/4 · By ID " +
+                  report.idChanges +
+                  "/4",
+              ),
+              el(
+                "b",
+                report.warnings.length
+                  ? (review ? "Reviewed · " : "Review · ") +
+                      report.warnings.join(", ")
+                  : "No review flags",
+              ),
+              el(
+                "p",
+                review ||
+                  "Eight scripted starts and four ID checks. Other approaches may differ.",
+              ),
+            )
+          }
+          const details = el("details")
+          details.append(
+            el("summary", "Starting coordinates in Soldier ID order"),
+            el(
+              "pre",
+              JSON.stringify(
+                {
+                  name: board.name,
+                  atlasStarts: board.atlasStarts,
+                  terrainStones: board.terrainStones,
+                },
+                null,
+                2,
+              ),
+            ),
+          )
+          body.append(details)
+        })
+      })
+      const waiting = items.filter(
+        (item) => item.report?.warnings.length && !item.review,
+      )
+      if (waiting.length) {
+        const pending = el("select")
+        pending.id = "pending"
+        pending.setAttribute("aria-label", "Compare flagged boards")
+        pending.add(new Option("Awaiting review · " + waiting.length, ""))
+        for (const item of waiting)
+          pending.add(
+            new Option(
+              item.slot +
+                " · " +
+                item.board.name +
+                " · " +
+                item.report.warnings.join(", "),
+              items.indexOf(item),
+            ),
+          )
+        pending.onchange = () => {
+          if (!pending.value) return
+          const first = Number(pending.value)
+          const [left, right] = document.querySelectorAll("article select")
+          left.selectedIndex = first
+          if (items[first + 1]?.slot === items[first].slot)
+            right.selectedIndex = first + 1
+          pending.value = ""
+          update()
+        }
+        document.querySelector(".tools").append(pending)
+      }
+      function update() {
+        document.querySelector("output").value = ring.value
+        draw.forEach((fn) => fn())
+      }
+      camera.onchange = ring.oninput = update
+      update()
+    </script>
+  </body>
+</html>

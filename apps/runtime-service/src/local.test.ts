@@ -476,6 +476,12 @@ def soldier_brain(data):
     for (const change of [
       { matchId: "counted" },
       { seed: "another-seed" },
+      {
+        arenaVariant: {
+          ...match.arenaVariant,
+          atlasStarts: Array.from({ length: 16 }, () => ({ x: 0, y: 0 })),
+        },
+      },
       { maxPhases: 1 },
       {
         arenaVariant: {

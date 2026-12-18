@@ -1,18 +1,24 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.2
-milestone_name: Cross-family competition
+milestone: v3.3
+milestone_name: The Arena Atlas
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
 
+**[v3.3 · The Arena Atlas](championship/v3.3.md) · December 18, 2026.** [Selection, verification and recovery](../docs/arena-atlas.md). Rebuild the author image with `pnpm championship:image`. Use `pnpm atlas gallery` for the two public practice examples. The operator’s local `field-33` pool remains unfrozen. Keep it outside author workspaces and exports.
+
+Screened 2,752 draws and kept 129 candidates. All 35 championship slots completed 12 scripted starts each. Restart reused all 420 results. Open `.strategy-lab/atlas/field-33/preview.html` and use **Awaiting review** to inspect 17 flagged boards. Low contact, blocked routes and physical side dominance warrant inspection. These scripts cannot establish expert balance.
+
+The disposable `atlas-33` rehearsal completed a private practice, four Smoke exhibitions and eight scored Matches, including restart and duplicate release. The isolated SDK matched the event types, Actions and outcomes over 3,566 events across both four-start groups. Chromium reconstructed all 12 public recordings and checked full starts from Spectator and both players at desktop and 390px emulation. Open `.strategy-lab/championship/atlas-33/openings.html` for the symmetric and asymmetric examples. No physical phone check, live author, paid inference, real championship or release.
+
+Next is [v3.4 · The Spectator Experience](championship/v3.4.md) by separate request. Review flagged boards and confirm the field, settings and reserve policy before a real commitment. Cup orchestration, live qualification, spend and publication remain open.
+
 **[v3.2 · Cross-family competition](championship/v3.2.md) · December 18, 2026.** Implemented and verified with local fixtures. [Operator guide and recovery](../docs/championship-authors.md) · [Matched comparison](../docs/championship-comparison.md). Keep replay-only A for the whole field pending separately authorized live qualification. The shared author loop uses isolated Linux workspaces, a local simulation SDK, release-bound tools, durable deadlines and a preflight spend reserve.
 
 The disposable `field-32` run used simultaneous opening authors and staggered revisions. The SDK matched the event types and emitted Actions across all 516 events of a verified practice. Both access arms produced matching traces on one familiar and four fresh starts. The C branch reconstructed all 12 released recordings and passed full-start and playback checks at desktop and 390px emulation. No live inference, paid usage, real event, physical phone test, family ranking or release.
-
-Next is [v3.3 · The Arena Atlas](championship/v3.3.md) by separate request. Live qualification, actual spend and field decisions, Cup seeding and publication remain open.
 
 **[v3.1 · Strategic Evolution](championship/v3.1.md) · December 18, 2026.** Implemented locally. [Operator guide and recovery](../docs/championship.md) · [Fixture contracts](../docs/championship-v1.json). The regular season uses a single opening lock for Smoke and the first new board, then fresh timed sessions with private workspace snapshots. Separate reserve series resolve consequential ties. Keep the Cup, withheld research and audience publication separate.
 

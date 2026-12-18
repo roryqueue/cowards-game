@@ -2251,6 +2251,7 @@ export const PublicStrategyPageServiceDtoSchema =
   })
 
 export const ArenaVariantSchema = z.object({
+  atlasStarts: z.array(PositionSchema.strict()).length(16).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   initialBounds: BoardBoundsSchema,

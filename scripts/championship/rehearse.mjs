@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import process from "node:process"
 import { fixture, slug } from "./format.mjs"
-import { build, read } from "./runner.mjs"
+import { freezeInput } from "./atlas/pool.mjs"
+import { build, read, write } from "./runner.mjs"
 import { prepare, Season } from "./season.mjs"
 
 const name = process.argv[2]
@@ -13,9 +14,21 @@ const root = resolve(".strategy-lab/championship")
 mkdirSync(root, { recursive: true, mode: 0o700 })
 const dir = root + "/" + name
 const fresh = () => new Season(dir)
-const opening =
-  'export default {selectActivations(){return {activationOrders:[],strategyMemory:null}},soldierBrain(){return {action:{type:"TURN_TO_STONE"},soldierMemory:null}}}'
-prepare(dir, fixture(2, 2))
+const opening = process.argv[3]
+  ? 'export default {selectActivations(i){return {activationOrders:i.mySoldiers.filter(s=>s.status==="ACTIVE").slice(0,i.activationCount).map(s=>({soldierId:s.id})),strategyMemory:null}},soldierBrain(i){return {action:i.cycleIndex===0?{type:"MOVE",direction:"UP"}:{type:"TURN_TO_STONE"},soldierMemory:null}}}'
+  : 'export default {selectActivations(){return {activationOrders:[],strategyMemory:null}},soldierBrain(){return {action:{type:"TURN_TO_STONE"},soldierMemory:null}}}'
+const poolId = process.argv[3]
+let input = fixture(2, 2)
+if (poolId) {
+  assert(slug(poolId))
+  const folder = resolve(".strategy-lab/atlas", poolId)
+  input = freezeInput(folder, read(folder + "/pool.json"), input)
+}
+prepare(dir, input)
+if (poolId) {
+  const { root, commitment } = input.atlas
+  write(dir + "/commitment.json", { root, commitment })
+}
 build(dir)
 let season = fresh()
 for (let day = 1; day <= 2; day++) {

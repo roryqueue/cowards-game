@@ -1,3 +1,4 @@
+import { releaseProof } from "./atlas/commit.mjs"
 import { URL } from "node:url"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
@@ -71,6 +72,29 @@ export class Season {
     assert.equal(digest(this.plan), this.s.plan)
     this.config = this.plan.config
     assert.deepEqual(this.config.rules, rules)
+    if (this.config.atlas) {
+      const {
+        roster: teams,
+        atlas,
+        days,
+        openingMinutes,
+        cutoff,
+        rehearsal,
+      } = this.config
+      assert.deepEqual(
+        configuration({
+          format,
+          teams,
+          atlas,
+          days,
+          openingMinutes,
+          cutoff,
+          rehearsal,
+        }),
+        this.config,
+      )
+      assert.deepEqual(schedule(this.config), this.plan.schedule)
+    }
     this.teams = this.config.roster.map((t) => t.id)
   }
   save() {
@@ -599,6 +623,8 @@ export class Season {
   releaseData(ref) {
     const data = read(this.dir + "/releases/" + ref.id + ".json")
     assert.equal(digest(data), ref.hash)
+    if (this.config.atlas)
+      assert.deepEqual(data.opening, releaseProof(this.config.atlas, ref.id))
     return data
   }
   latest() {
@@ -681,6 +707,9 @@ export class Season {
       day: this.day,
       games,
       statements,
+      ...(this.config.atlas
+        ? { opening: releaseProof(this.config.atlas, id) }
+        : {}),
       table,
       decision,
     }

@@ -175,6 +175,10 @@ export function admitPractice(raw: unknown) {
   if (
     !arena ||
     geometry.name !== arena.name ||
+    !isDeepStrictEqual(
+      geometry.atlasStarts,
+      "atlasStarts" in arena ? arena.atlasStarts : undefined,
+    ) ||
     !isDeepStrictEqual(geometry.initialBounds, arena.initialBounds) ||
     !isDeepStrictEqual(geometry.terrainStones, arena.terrainStones)
   )

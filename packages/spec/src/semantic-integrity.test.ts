@@ -259,8 +259,16 @@ describe("semantic integrity shared vectors", () => {
           true,
         )
       } else if (vector.scope === "state") {
+        // The shared Go corpus predates explicit initial initiative. Use
+        // the unmutated opening for that field only at the v1.19 boundary.
+        // The semantic checks below still consume the original vectors.
+        const opening = corpus.valid.state as CanonicalSemanticGameState
+        const state = {
+          initialInitiativePlayerId: opening.initiativePlayerId,
+          ...(value as CanonicalSemanticGameState),
+        }
         expect(
-          RuntimeExecutionFinalStateSchema.safeParse(value).success,
+          RuntimeExecutionFinalStateSchema.safeParse(state).success,
           vector.id,
         ).toBe(true)
       } else {

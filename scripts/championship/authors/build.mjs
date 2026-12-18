@@ -31,6 +31,7 @@ try {
       readFileSync("CowardsGameSpec_CycleInterleaved_v1.4.md", "utf8"),
   )
   copy(import.meta.dirname + "/sdk.md", game + "/sdk.md")
+  copy(import.meta.dirname + "/../atlas/practice.json", game + "/practice.json")
   execFileSync(
     "node_modules/.bin/esbuild",
     [
@@ -42,7 +43,7 @@ try {
     ],
     { stdio: "inherit" },
   )
-  execFileSync("docker", ["build", "--tag", "cowards-author:3.2", dir], {
+  execFileSync("docker", ["build", "--tag", "cowards-author:3.3", dir], {
     stdio: "inherit",
   })
 } finally {

@@ -4,7 +4,12 @@ import { randomUUID } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs"
 import { resolve } from "node:path"
 import { gzipSync, gunzipSync } from "node:zlib"
-import { duelSlot, ChronicleSchema } from "@cowards/spec"
+import {
+  duelSlot,
+  ChronicleSchema,
+  arenaStarts,
+  validAtlasSetup,
+} from "@cowards/spec"
 import { createReplay, projectPublicChronicle } from "@cowards/replay"
 import { checkOpening } from "../../apps/runtime-service/src/local.ts"
 import { checkPracticeProvider } from "../../apps/runtime-service/src/local-provider.ts"
@@ -49,14 +54,23 @@ export function build(dir) {
 }
 
 function request(row, board) {
-  const { id, name, initialBounds, terrainStones } = board
+  const { id, name, initialBounds, terrainStones, atlasStarts } = board
+  assert(validAtlasSetup(board))
+  if (atlasStarts)
+    assert.equal(id, "arena:atlas-" + row.geometry.slice(7) + ":v1")
   const { bottomPlayerId, topPlayerId, seed } = duelSlot(row.ordinal)
   return {
     matchId: row.matchId,
     seed,
     bottomPlayerId,
     topPlayerId,
-    arenaVariant: { id, name, initialBounds, terrainStones },
+    arenaVariant: {
+      id,
+      name,
+      initialBounds,
+      terrainStones,
+      ...(atlasStarts ? { atlasStarts } : {}),
+    },
     bottomStrategyRevisionId: row.bottomRevision.id,
     topStrategyRevisionId: row.topRevision.id,
   }
@@ -104,10 +118,26 @@ export function verify(row, board, bytes) {
       outcome: state.outcome,
     }),
   )
-  // Fixture boards have the same canonical start as Smoke. Check terrain separately.
-  assert.equal(replayBoardRealismError(states, "arena:smoke:v1"), null)
+  assert.equal(
+    replayBoardRealismError(
+      states,
+      board.atlasStarts ? board.id : "arena:smoke:v1",
+    ),
+    null,
+  )
   const opening = states[0].board
   assert.deepEqual(opening.bounds, board.initialBounds)
+  assert.equal(opening.soldiers.length, 16)
+  for (const [side, positions] of Object.entries(arenaStarts(board))) {
+    for (const [i, p] of positions.entries()) {
+      const soldier = opening.soldiers.find(
+        (s) => s.id === side + "-soldier-" + (i + 1),
+      )
+      assert.equal(soldier.status, "ACTIVE")
+      assert.equal(soldier.facing, side === "bottom" ? "UP" : "DOWN")
+      assert.deepEqual(soldier.position, p)
+    }
+  }
   for (const s of opening.soldiers)
     assert.equal(
       s.ownerPlayerId,

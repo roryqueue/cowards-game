@@ -447,7 +447,12 @@ func validateGoCanonicalArena(arena map[string]any) semanticIntegrityResult {
 
 func collectGoArenaIssues(arena map[string]any, includeStarts bool) []semanticIntegrityIssue {
 	issues := []semanticIntegrityIssue{}
-	if !semanticExactKeys(arena, "id", "name", "initialBounds", "terrainStones") {
+	bottom, top, valid := arenaStarts(arena)
+	keys := []string{"id", "name", "initialBounds", "terrainStones"}
+	if _, ok := arena["atlasStarts"]; ok {
+		keys = append(keys, "atlasStarts")
+	}
+	if !valid || !semanticExactKeys(arena, keys...) {
 		return append(issues, semanticIssue("ARENA_SHAPE_INVALID", []any{}, nil))
 	}
 	if _, ok := semanticString(arena["id"]); !ok {
@@ -494,10 +499,10 @@ func collectGoArenaIssues(arena map[string]any, includeStarts bool) []semanticIn
 	}
 	if includeStarts && bounds.MinX < bounds.MaxX && bounds.MinY < bounds.MaxY {
 		starts := map[string]string{}
-		for _, position := range semanticBottomStarts {
+		for _, position := range bottom {
 			starts[semanticPositionKey(position)] = "bottom"
 		}
-		for _, position := range semanticTopStarts {
+		for _, position := range top {
 			starts[semanticPositionKey(position)] = "top"
 		}
 		for index, position := range positions {
@@ -505,7 +510,7 @@ func collectGoArenaIssues(arena map[string]any, includeStarts bool) []semanticIn
 				issues = append(issues, semanticIssue("ARENA_TERRAIN_START_OVERLAP", []any{"terrainStones", index}, map[string]any{"side": side}))
 			}
 		}
-		for side, sideStarts := range map[string][]semanticPosition{"bottom": semanticBottomStarts, "top": semanticTopStarts} {
+		for side, sideStarts := range map[string][]semanticPosition{"bottom": bottom, "top": top} {
 			for _, position := range sideStarts {
 				if !semanticWithinBounds(position, bounds) {
 					issues = append(issues, semanticIssue("ARENA_START_NONCANONICAL", []any{"initialBounds"}, map[string]any{"side": side}))
@@ -569,10 +574,17 @@ func validateGoCanonicalInitialGameState(state map[string]any) semanticIntegrity
 			playersBySide[stringValue(player, "side")] = stringValue(player, "id")
 		}
 	}
-	for side, starts := range map[string][]semanticPosition{"bottom": semanticBottomStarts, "top": semanticTopStarts} {
-		expected := map[string]bool{}
-		for _, position := range starts {
-			expected[semanticPositionKey(position)] = true
+	arena := mapValue(state, "arenaVariant")
+	bottom, top, _ := arenaStarts(arena)
+	_, custom := arena["atlasStarts"]
+	for side, starts := range map[string][]semanticPosition{"bottom": bottom, "top": top} {
+		expected := map[semanticPosition]string{}
+		for i, position := range starts {
+			expected[position] = fmt.Sprintf("%s-soldier-%d", side, i+1)
+		}
+		facing := "UP"
+		if side == "top" {
+			facing = "DOWN"
 		}
 		count := 0
 		positions := map[string]bool{}
@@ -584,7 +596,9 @@ func validateGoCanonicalInitialGameState(state map[string]any) semanticIntegrity
 			}
 			count++
 			position, positionOK := semanticPositionValue(soldier["position"])
-			if stringValue(soldier, "status") != "ACTIVE" || !positionOK || !expected[semanticPositionKey(position)] {
+			id, found := expected[position]
+			wrongStart := custom && (stringValue(soldier, "id") != id || stringValue(soldier, "facing") != facing)
+			if stringValue(soldier, "status") != "ACTIVE" || !positionOK || !found || wrongStart {
 				if invalidIndex < 0 {
 					invalidIndex = index
 				}

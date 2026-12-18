@@ -316,11 +316,11 @@
           <select id="moments"></select>
         </div>
         <p>
-          Blue starts at the bottom. Arrows show ACTIVE Soldiers’ facing. Grey
-          statues are STONE and keep their last facing. Number colours show
-          teams. Square blocks are terrain. The gold frame marks the affected
-          Soldier. Each activated Soldier must Advance once. Turns and blocks
-          spend a chance. Being pushed earns no credit.
+          <span id="near-side">Blue</span> starts on the lower half. Arrows show
+          ACTIVE Soldiers’ facing. Grey statues are STONE and keep their last
+          facing. Number colours show teams. Square blocks are terrain. The gold
+          frame marks the affected Soldier. Each activated Soldier must Advance
+          once. Turns and blocks spend a chance. Being pushed earns no credit.
         </p>
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
@@ -499,6 +499,7 @@
       }
       reduced.onchange = settle
       function show(i, auto = false) {
+        el("near-side").textContent = flip() ? "Orange" : "Blue"
         cancelAnimationFrame(animation)
         animation = undefined
         index = Math.max(0, Math.min(frames.length - 1, i))

@@ -57,6 +57,7 @@ export interface TerrainStone {
 }
 
 export interface ArenaVariant {
+  atlasStarts?: Position[] | undefined
   id: ArenaVariantId
   name: string
   initialBounds: BoardBounds

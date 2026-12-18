@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 )
 
 type practiceResult struct {
@@ -93,10 +94,17 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 		return false
 	}
 	expected := map[semanticPosition]string{}
-	for _, p := range semanticBottomStarts {
+	bottom, top, valid := arenaStarts(m.ArenaVariant)
+	if !valid {
+		return false
+	}
+	ids := map[semanticPosition]string{}
+	for i, p := range bottom {
+		ids[p] = fmt.Sprintf("bottom-soldier-%d", i+1)
 		expected[p] = m.BottomPlayerID
 	}
-	for _, p := range semanticTopStarts {
+	for i, p := range top {
+		ids[p] = fmt.Sprintf("top-soldier-%d", i+1)
 		expected[p] = m.TopPlayerID
 	}
 	soldiers := sliceValue(board, "soldiers")
@@ -122,7 +130,7 @@ func validPracticeBoard(m runtimeServiceMatch, board map[string]any, initial boo
 			if owner == m.TopPlayerID {
 				facing = "DOWN"
 			}
-			if owner == "" || owner != stringValue(s, "ownerPlayerId") || stringValue(s, "facing") != facing || stringValue(s, "status") != "ACTIVE" || s["lastSuccessfulMoveDirection"] != nil {
+			if ids[p] != stringValue(s, "id") || owner == "" || owner != stringValue(s, "ownerPlayerId") || stringValue(s, "facing") != facing || stringValue(s, "status") != "ACTIVE" || s["lastSuccessfulMoveDirection"] != nil {
 				return false
 			}
 		}

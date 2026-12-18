@@ -1,3 +1,4 @@
+import { catalog as atlasCatalog } from "./atlas/commit.mjs"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import {
@@ -121,6 +122,20 @@ export function configuration(input) {
       teams.length,
       "Duplicate entrant",
     )
+  if (input.atlas) {
+    assert(!regular && !reserves)
+    const config = {
+      format,
+      rules,
+      roster,
+      days,
+      openingMinutes,
+      cutoff,
+      rehearsal,
+      practice,
+    }
+    return { ...config, ...atlasCatalog(input.atlas, config) }
+  }
   assert(
     Array.isArray(regular) &&
       regular.length === days &&

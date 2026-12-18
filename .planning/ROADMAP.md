@@ -176,7 +176,7 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.3 · The Arena Atlas
 
-[Session 3](championship/v3.3.md) generates and curates strategically diverse environments. Commit the private schedule before play. Keep practice, rehearsal, championship and withheld research boards separate. See the [December 17 trial](../docs/experiments/strategic-generalization/README.md).
+[Session 3](championship/v3.3.md) is implemented. The [Arena Atlas](../docs/arena-atlas.md) separates practice, rehearsal, championship and research boards. Review the private calibration warnings before committing a 10- or 12-board schedule. The disposable rehearsal opened individual proofs with each verified release. The operator retains the real freeze.
 
 ### v3.4 · The Spectator Experience
 

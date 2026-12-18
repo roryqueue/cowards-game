@@ -6,11 +6,8 @@ import type {
   PlayerId,
   Soldier,
 } from "./types.js"
-import {
-  BOTTOM_STARTING_POSITIONS,
-  ROUND_ACTIVATION_COUNTS,
-  TOP_STARTING_POSITIONS,
-} from "./constants.js"
+import { ROUND_ACTIVATION_COUNTS } from "./constants.js"
+import { arenaStarts, validAtlasSetup } from "./atlas.js"
 import { COMPATIBILITY_VERSIONS } from "./versions.js"
 import { ChronicleEventTypeSchema } from "./schemas.js"
 import {
@@ -569,6 +566,9 @@ const collectArenaIssues = (
     }
   }
 
+  if (!validAtlasSetup(arena))
+    issues.push(issue("ARENA_SHAPE_INVALID", ["atlasStarts"]))
+  const starts = arenaStarts(arena)
   const seenTerrain = new Set<string>()
   arena.terrainStones.forEach((position, index) => {
     const key = positionKey(position)
@@ -589,12 +589,10 @@ const collectArenaIssues = (
     boundsAreNondegenerate(arena.initialBounds)
   ) {
     const startingSide = new Map<string, "bottom" | "top">([
-      ...BOTTOM_STARTING_POSITIONS.map(
+      ...starts.bottom.map(
         (position) => [positionKey(position), "bottom"] as const,
       ),
-      ...TOP_STARTING_POSITIONS.map(
-        (position) => [positionKey(position), "top"] as const,
-      ),
+      ...starts.top.map((position) => [positionKey(position), "top"] as const),
     ])
     arena.terrainStones.forEach((position, index) => {
       const side = startingSide.get(positionKey(position))
@@ -607,12 +605,10 @@ const collectArenaIssues = (
       }
     })
     const admitted = [
-      ...BOTTOM_STARTING_POSITIONS.map(
+      ...starts.bottom.map(
         (position) => ({ position, side: "bottom" }) as const,
       ),
-      ...TOP_STARTING_POSITIONS.map(
-        (position) => ({ position, side: "top" }) as const,
-      ),
+      ...starts.top.map((position) => ({ position, side: "top" }) as const),
     ]
     const missing = admitted.find(
       ({ position }) => !isWithinBounds(position, arena.initialBounds),
@@ -847,9 +843,10 @@ export const validateCanonicalInitialGameState = (
   const playersBySide = new Map(
     state.players.map((player) => [player.side, player.id]),
   )
+  const starts = arenaStarts(state.arenaVariant)
   const expectedBySide = {
-    bottom: new Set(BOTTOM_STARTING_POSITIONS.map(positionKey)),
-    top: new Set(TOP_STARTING_POSITIONS.map(positionKey)),
+    bottom: new Set(starts.bottom.map(positionKey)),
+    top: new Set(starts.top.map(positionKey)),
   }
   for (const side of ["bottom", "top"] as const) {
     const ownerPlayerId = playersBySide.get(side)
@@ -865,6 +862,13 @@ export const validateCanonicalInitialGameState = (
       ({ soldier }) =>
         soldier.status !== "ACTIVE" ||
         soldier.position === null ||
+        (state.arenaVariant.atlasStarts !== undefined &&
+          (soldier.facing !== (side === "bottom" ? "UP" : "DOWN") ||
+            !starts[side].some(
+              (p, i) =>
+                soldier.id === side + "-soldier-" + (i + 1) &&
+                positionKey(p) === positionKey(soldier.position!),
+            ))) ||
         !expectedBySide[side].has(positionKey(soldier.position)),
     )
     if (

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { runUnrankedMatchV119 } from "@cowards/engine/unranked-match"
 import {
+  atlasGeometry,
   duelSlot,
   INITIAL_BOUNDS,
   localRevisionModifiers,
@@ -11,11 +12,25 @@ import {
   deriveArenaSemanticGeometryHashV137,
 } from "@cowards/spec"
 
-export function board(stones = []) {
+export function board(stones = [], starts) {
   const terrainStones = stones
     .map(({ x, y }) => ({ x, y }))
     .sort((a, b) => a.y - b.y || a.x - b.x)
   const initialBounds = { ...INITIAL_BOUNDS }
+  if (starts !== undefined) {
+    const atlasStarts = starts.map((p) => {
+      assert(Object.keys(p).length === 2)
+      return { x: p.x, y: p.y }
+    })
+    const hash = atlasGeometry(atlasStarts, terrainStones)
+    return {
+      id: "arena:atlas-" + hash + ":v1",
+      name: "Training",
+      initialBounds,
+      terrainStones,
+      atlasStarts,
+    }
+  }
   const hash = deriveArenaSemanticGeometryHashV137({
     initialBounds,
     terrainStones,
@@ -38,7 +53,7 @@ const prefix =
     "relative-v1",
     "author-v1",
   )
-export function simulate(a, b, { ordinal = 0, stones = [] } = {}) {
+export function simulate(a, b, { ordinal = 0, stones = [], starts } = {}) {
   assert(Number.isInteger(ordinal) && ordinal >= 0 && ordinal < 4)
   const slot = duelSlot(ordinal)
   const agents = new Map([
@@ -82,7 +97,7 @@ export function simulate(a, b, { ordinal = 0, stones = [] } = {}) {
   const result = runUnrankedMatchV119({
     ...slot,
     matchId: "development",
-    arenaVariant: board(stones),
+    arenaVariant: board(stones, starts),
     bottomStrategyRevisionId: prefix + "a".repeat(64),
     topStrategyRevisionId: prefix + "b".repeat(64),
     recordPracticeSelection: true,

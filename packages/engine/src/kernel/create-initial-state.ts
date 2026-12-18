@@ -1,9 +1,8 @@
 import {
   ArenaVariantSchema,
-  BOTTOM_STARTING_POSITIONS,
+  arenaStarts,
   COMPATIBILITY_VERSIONS,
   ROUND_ACTIVATION_COUNTS,
-  TOP_STARTING_POSITIONS,
   semanticIntegrityShapeFailure,
   validateCanonicalArena,
   validateCanonicalInitialGameState,
@@ -70,6 +69,9 @@ const cloneArena = (arena: ArenaVariant): ArenaVariant => ({
   name: arena.name,
   initialBounds: cloneBounds(arena.initialBounds),
   terrainStones: arena.terrainStones.map(clonePosition),
+  ...(arena.atlasStarts
+    ? { atlasStarts: arena.atlasStarts.map(clonePosition) }
+    : {}),
 })
 
 const createPlayer = (
@@ -140,6 +142,7 @@ const createInitialState = (
     input.topStrategyRevisionId,
   )
 
+  const starts = arenaStarts(arenaVariant)
   const state: GameState = {
     matchId: input.matchId,
     seed: input.seed,
@@ -159,15 +162,10 @@ const createInitialState = (
       ...createStartingSoldiers(
         input.bottomPlayerId,
         "bottom",
-        BOTTOM_STARTING_POSITIONS,
+        starts.bottom,
         "UP",
       ),
-      ...createStartingSoldiers(
-        input.topPlayerId,
-        "top",
-        TOP_STARTING_POSITIONS,
-        "DOWN",
-      ),
+      ...createStartingSoldiers(input.topPlayerId, "top", starts.top, "DOWN"),
     ],
     terrainStones: arenaVariant.terrainStones.map(clonePosition),
   }
