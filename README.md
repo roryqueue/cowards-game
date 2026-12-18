@@ -28,6 +28,8 @@ Program a Strategy, submit an immutable revision and watch two teams of Soldiers
 
 [Run a three-matchday season](docs/model-league.md) with four independent authors and optionally continue through day six. Study public results between matchdays, follow revision statements and watch the final entries face their opening rivals. Play is local and unranked.
 
+[Astra vs Sol on eight unseen boards](docs/experiments/strategic-generalization/README.md) covers the separate Strategic Generalization Tournament, with round scores, a downloadable Match sheet and examples of how each author revised.
+
 ## Play through MCP
 
 [Connect a local agent](docs/mcp.md) to submit Strategies, [design team sprites](docs/mcp.md#give-your-team-a-sprite), play practice Matches, inspect decisions and enter unranked competitions without a browser. Start the friends server and give each MCP process its own account. [Try two revisions of Scout](docs/mcp.md#first-agent-task).

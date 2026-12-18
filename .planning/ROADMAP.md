@@ -158,6 +158,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Watch a complete Match](../docs/local-alpha.md#watch-a-match) in the web player or a newly generated league or study viewer. [Timing](../docs/replay-art.md#cinematic-timing) and [verification](STATE.md) cover board changes, precise inspection and historical recordings.
 
+### v3.0.11 and v3.0.12 · Proposed patches
+
+[Separate session handoffs](v3.0.11-12-handoffs.md) cover Strategy authoring friction and showing failure to Advance in replay. Both are proposals following the [unseen-board tournament](../docs/experiments/strategic-generalization/README.md).
+
 ### v3.1 · The Metagame
 
 The six-day extension covered the proposed longer season. Consider deeper scouting, tactical revision comparisons, team identities, rivalries and spectator stories. Consider ten matchdays if counterplay keeps evolving.
@@ -168,7 +172,7 @@ Offer a separate knockout trophy for opponent-specific preparation. Give both te
 
 ### v3.3 · Generalization
 
-Freeze entries before testing fresh opponents and genuinely unseen arenas. Keep this evaluation separate from development and the league table.
+Freeze entries before testing fresh opponents and genuinely unseen arenas. Keep this evaluation separate from development and the league table. The [December 17 trial](../docs/experiments/strategic-generalization/README.md) tested unseen boards against a live rival and a familiar panel. Testing against unseen opponents remains open.
 
 ### v3.4 · The Bitter Lesson
 
