@@ -79,7 +79,7 @@ func newLocalWorkshop(ctx context.Context) (*localWorkshop, error) {
 	}, nil
 }
 
-func main() {
+func serveLocalWorkshop() {
 	ctx := context.Background()
 	w, err := newLocalWorkshop(ctx)
 	if err != nil {

@@ -1,0 +1,229 @@
+{
+  "format": "championship-v1",
+  "scope": "Two scripted teams, disposable boards, no Cup",
+  "input": {
+    "generator": ["fixture", "2", "2"],
+    "actions": [
+      {
+        "action": "workspace",
+        "args": {
+          "files": {
+            "notes.txt": "Check both initiatives"
+          }
+        }
+      },
+      {
+        "action": "notes",
+        "args": {
+          "statement": "Scripted rehearsal"
+        }
+      },
+      {
+        "action": "retain",
+        "args": {}
+      }
+    ]
+  },
+  "regularBoard": {
+    "name": "Fixture 2",
+    "terrain": "posts",
+    "formation": "line",
+    "terrainStones": [
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 3,
+        "y": 3
+      },
+      {
+        "x": 7,
+        "y": 4
+      },
+      {
+        "x": 4,
+        "y": 7
+      },
+      {
+        "x": 8,
+        "y": 8
+      },
+      {
+        "x": 9,
+        "y": 10
+      }
+    ]
+  },
+  "release": {
+    "format": "championship-v1",
+    "id": "day-2",
+    "day": 2,
+    "games": [
+      {
+        "matchId": "match:match-set:workshop:practice:duel-v1:b2d2ac70-6634-aa28-27f1-19f74716ff0d:0",
+        "bottom": "team-1",
+        "top": "team-2",
+        "first": "team-1",
+        "stage": "league",
+        "day": 2,
+        "arena": "arena:fixture-2:v1",
+        "ordinal": 0,
+        "seed": "seed:smoke:001:practice",
+        "terrain": "posts",
+        "stones": 6,
+        "formation": "line",
+        "winner": "team-1",
+        "violations": 0,
+        "replay": "d8a223e3d2a961c6a80a82314e55dfe6339add2c80cf75456da5d191732e83eb"
+      },
+      {
+        "matchId": "match:match-set:workshop:practice:duel-v1:819b38e5-616a-2341-d79a-2b0655505e0e:1",
+        "bottom": "team-1",
+        "top": "team-2",
+        "first": "team-2",
+        "stage": "league",
+        "day": 2,
+        "arena": "arena:fixture-2:v1",
+        "ordinal": 1,
+        "seed": "seed:smoke:001:practice1",
+        "terrain": "posts",
+        "stones": 6,
+        "formation": "line",
+        "winner": "team-1",
+        "violations": 0,
+        "replay": "6136bcdbdc082f886250ce5f70f61b03f33ac3a79a8ab15f83f2165729fc1ea5"
+      },
+      {
+        "matchId": "match:match-set:workshop:practice:duel-v1:3f8679cc-e899-d2b9-c382-645de692a1bf:2",
+        "bottom": "team-2",
+        "top": "team-1",
+        "first": "team-1",
+        "stage": "league",
+        "day": 2,
+        "arena": "arena:fixture-2:v1",
+        "ordinal": 2,
+        "seed": "seed:smoke:001:practice1",
+        "terrain": "posts",
+        "stones": 6,
+        "formation": "line",
+        "winner": "team-1",
+        "violations": 0,
+        "replay": "8f2901262f8d65f1e805404751a65dd502588d20817650fe92dd89226ac4a485"
+      },
+      {
+        "matchId": "match:match-set:workshop:practice:duel-v1:e2faa1d0-ae42-04ea-0a90-0d9795badd3e:3",
+        "bottom": "team-2",
+        "top": "team-1",
+        "first": "team-2",
+        "stage": "league",
+        "day": 2,
+        "arena": "arena:fixture-2:v1",
+        "ordinal": 3,
+        "seed": "seed:smoke:001:practice",
+        "terrain": "posts",
+        "stones": 6,
+        "formation": "line",
+        "winner": "team-1",
+        "violations": 0,
+        "replay": "5d611f4bfd28f5345af682478eecbac9cbad96be3b0f370d36a958cb006bc16a"
+      }
+    ],
+    "statements": {
+      "team-1": "Scripted rehearsal",
+      "team-2": "Scripted rehearsal"
+    },
+    "table": [
+      {
+        "team": "team-1",
+        "points": 18,
+        "wins": 6,
+        "draws": 0,
+        "losses": 2,
+        "head": 0,
+        "place": 1
+      },
+      {
+        "team": "team-2",
+        "points": 6,
+        "wins": 2,
+        "draws": 0,
+        "losses": 6,
+        "head": 0,
+        "place": 2
+      }
+    ],
+    "decision": {
+      "groups": [
+        {
+          "place": 1,
+          "teams": ["team-1"]
+        },
+        {
+          "place": 2,
+          "teams": ["team-2"]
+        }
+      ],
+      "next": null,
+      "exhausted": false,
+      "unresolvedSeeding": []
+    }
+  },
+  "publicReplayExcerpt": {
+    "opening": {
+      "key": "board",
+      "name": "Fixture 2",
+      "terrain": [
+        {
+          "x": 2,
+          "y": 1
+        },
+        {
+          "x": 3,
+          "y": 3
+        },
+        {
+          "x": 7,
+          "y": 4
+        },
+        {
+          "x": 4,
+          "y": 7
+        },
+        {
+          "x": 8,
+          "y": 8
+        },
+        {
+          "x": 9,
+          "y": 10
+        }
+      ],
+      "pieces": [
+        670, 675, 680, 685, 690, 695, 700, 705, 12, 17, 22, 27, 32, 37, 42, 47
+      ]
+    },
+    "first": {
+      "type": "MATCH_STARTED",
+      "sequence": 0,
+      "context": {},
+      "payload": {
+        "matchId": "match:match-set:workshop:practice:duel-v1:b2d2ac70-6634-aa28-27f1-19f74716ff0d:0",
+        "seed": "seed:smoke:001:practice",
+        "activationRule": "required-v1"
+      }
+    },
+    "last": {
+      "type": "MATCH_ENDED",
+      "sequence": 520,
+      "context": {
+        "phaseNumber": 1,
+        "roundNumber": 4
+      },
+      "payload": {
+        "type": "WIN",
+        "winnerPlayerId": "player:duel:a"
+      }
+    }
+  }
+}

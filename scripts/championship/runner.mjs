@@ -1,0 +1,274 @@
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs"
+import { resolve } from "node:path"
+import { gzipSync, gunzipSync } from "node:zlib"
+import { duelSlot, ChronicleSchema } from "@cowards/spec"
+import { createReplay, projectPublicChronicle } from "@cowards/replay"
+import { checkOpening } from "../../apps/runtime-service/src/local.ts"
+import { checkPracticeProvider } from "../../apps/runtime-service/src/local-provider.ts"
+import { replayBoardRealismError } from "../../apps/web/app/matches/replay-ready.ts"
+import { game } from "../balance/arenas/frames.mjs"
+import { studySprites } from "../balance/arenas/sprites.mjs"
+import { hash, digest, format, rules } from "./format.mjs"
+
+export const read = (file) => JSON.parse(readFileSync(file, "utf8"))
+export function write(file, data) {
+  const tmp = file + "." + randomUUID()
+  writeFileSync(
+    tmp,
+    typeof data === "string" || data instanceof Uint8Array
+      ? data
+      : JSON.stringify(data),
+    { flag: "wx", mode: 0o600, flush: true },
+  )
+  renameSync(tmp, file)
+}
+export function validate(source) {
+  const checked = checkPracticeProvider("typescript", source)
+  return (
+    checked.ok &&
+    !checkOpening(
+      checked.revision,
+      "structured-v1",
+      "stone-cover-v1",
+      "relative-v1",
+      "author-v1",
+    )
+  )
+}
+export function build(dir) {
+  const path = resolve(dir, "runner-" + randomUUID())
+  execFileSync(
+    "go",
+    ["build", "-tags", "localworkshop,championship", "-o", path, "."],
+    { cwd: "apps/go-backend" },
+  )
+  renameSync(path, dir + "/runner")
+}
+
+function request(row, board) {
+  const { id, name, initialBounds, terrainStones } = board
+  const { bottomPlayerId, topPlayerId, seed } = duelSlot(row.ordinal)
+  return {
+    matchId: row.matchId,
+    seed,
+    bottomPlayerId,
+    topPlayerId,
+    arenaVariant: { id, name, initialBounds, terrainStones },
+    bottomStrategyRevisionId: row.bottomRevision.id,
+    topStrategyRevisionId: row.topRevision.id,
+  }
+}
+export function verify(row, board, bytes) {
+  const record = JSON.parse(gunzipSync(bytes))
+  assert.equal(record.ok, true)
+  assert.equal(record.requestId, row.key)
+  const match = request(row, board)
+  const slot = duelSlot(row.ordinal)
+  const authority = record.candidateReproducibility.match
+  const c = ChronicleSchema.parse(record.chronicle)
+  const r = c.reproducibility
+  assert.deepEqual(record.finalState.arenaVariant, match.arenaVariant)
+  assert.equal(authority.arenaSemanticGeometryHash, row.geometry)
+  assert.equal(authority.conditionOrdinal, row.ordinal)
+  assert.equal(
+    authority.initialInitiativePlayerId,
+    slot.initialInitiativePlayerId,
+  )
+  assert.equal(
+    row.first,
+    slot.initialInitiativePlayerId === slot.bottomPlayerId
+      ? row.bottom
+      : row.top,
+  )
+  assert.equal(r.matchId, row.matchId)
+  assert.equal(r.seed, row.seed)
+  assert.equal(r.arenaVariantId, row.arena)
+  assert.equal(r.versions.spec, rules.rules)
+  assert.equal(r.versions.engine, rules.engine)
+  assert.equal(r.versions.chronicle, rules.chronicle)
+  assert.equal(c.events[0].payload.activationRule, rules.activation)
+  assert.deepEqual(r.strategyRevisionIds, [
+    row.bottomRevision.id,
+    row.topRevision.id,
+  ])
+  const reconstructed = createReplay(c)
+  assert(reconstructed.ok, "Invalid Chronicle")
+  const projection = projectPublicChronicle(c)
+  const states = [...reconstructed.replay.iterateReplay()].map(
+    ({ state, sequence }) => ({
+      sequence,
+      board: state.board,
+      outcome: state.outcome,
+    }),
+  )
+  // Fixture boards have the same canonical start as Smoke. Check terrain separately.
+  assert.equal(replayBoardRealismError(states, "arena:smoke:v1"), null)
+  const opening = states[0].board
+  assert.deepEqual(opening.bounds, board.initialBounds)
+  for (const s of opening.soldiers)
+    assert.equal(
+      s.ownerPlayerId,
+      s.id.startsWith("bottom-") ? slot.bottomPlayerId : slot.topPlayerId,
+    )
+  for (const snapshot of c.snapshots)
+    assert.deepEqual(states[snapshot.sequence].board, snapshot.board)
+  const end = states.at(-1).outcome
+  assert.equal(c.events.at(-1).type, "MATCH_ENDED")
+  assert.deepEqual(end, record.finalState.outcome)
+  assert.deepEqual(end, c.events.at(-1).payload)
+  assert(
+    end.type === "DRAW" ||
+      (end.type === "WIN" &&
+        [slot.bottomPlayerId, slot.topPlayerId].includes(end.winnerPlayerId)),
+  )
+  const winner =
+    end.type === "DRAW"
+      ? null
+      : end.winnerPlayerId === slot.bottomPlayerId
+        ? row.bottom
+        : row.top
+  const setup = {
+    soldiers: opening.soldiers.toSorted((a, b) => a.id.localeCompare(b.id)),
+    terrainStones: board.terrainStones,
+  }
+  const { matchId, bottom, top, first, stage, day, arena, ordinal, seed } = row
+  const packed = game(
+    { key: "match-no-1-board", slot, setup, match, bottom, top },
+    { projection, states },
+  )
+  const replay = {
+    format,
+    events: projection.events,
+    packed,
+    opening: {
+      key: "board",
+      name: board.name,
+      terrain: board.terrainStones,
+      pieces: packed.frames[0][6],
+    },
+  }
+  assert.doesNotMatch(
+    JSON.stringify(replay),
+    /"(objectivePayload|objective|strategyMemory|activationMemory|soldierMemory|source|awarenessGrid|privateRef|ownerPrivate|UNKNOWN)"/,
+  )
+  return {
+    replay,
+    result: {
+      matchId,
+      bottom,
+      top,
+      first,
+      stage,
+      day,
+      arena,
+      ordinal,
+      seed,
+      terrain: board.terrain,
+      stones: board.terrainStones.length,
+      formation: board.formation,
+      winner,
+      violations: c.events.filter((e) => e.type === "RUNTIME_VIOLATION").length,
+    },
+  }
+}
+
+export function viewer({ opening, packed }) {
+  const data = {
+    study: "league",
+    openings: [opening],
+    games: [{ ...packed, art: ["rook", "fox"] }],
+    sprites: studySprites(),
+  }
+  return readFileSync(
+    new URL("../balance/arenas/viewer.html", import.meta.url),
+    "utf8",
+  )
+    .replace("Arena study", "Model League")
+    .replace("ARENA STUDY · V2.2", "MODEL LEAGUE · LOCAL")
+    .replace(/\/\*DATA\*\/\s*null/, () =>
+      JSON.stringify(data).replaceAll("<", "\\u003c"),
+    )
+}
+
+export function evidence(dir, row) {
+  const stem = dir + "/matches/" + row.key
+  const log = read(stem + ".json")
+  assert.deepEqual(log.row, row)
+  assert(
+    log.verified && hash(readFileSync(stem + ".gz")) === log.recording,
+    "Missing or altered recording",
+  )
+  const bytes = readFileSync(stem + ".public.gz")
+  assert.equal(hash(bytes), log.result.replay)
+  assert.equal(digest([log.row, log.recording, log.result]), log.verified)
+  return log.result
+}
+export function publicReplay(dir, row) {
+  evidence(dir, row)
+  return JSON.parse(
+    gunzipSync(readFileSync(dir + "/matches/" + row.key + ".public.gz")),
+  )
+}
+
+export function execute(dir, row, board, sources, clock = Date.now) {
+  assert.equal(hash(sources.bottom), row.bottomRevision.sourceHash)
+  assert.equal(hash(sources.top), row.topRevision.sourceHash)
+  const stem = dir + "/matches/" + row.key
+  const path = stem + ".json"
+  const log = existsSync(path) ? read(path) : { row, attempts: [] }
+  assert.deepEqual(log.row, row)
+  if (log.verified) return evidence(dir, row)
+  if (!existsSync(stem + ".gz")) {
+    const attempt = { started: clock(), status: "running" }
+    if (log.attempts.at(-1)?.status === "running")
+      log.attempts.at(-1).status = "interrupted"
+    log.attempts.push(attempt)
+    write(path, log)
+    try {
+      execFileSync(dir + "/runner", [stem + ".gz"], {
+        input: JSON.stringify({
+          requestId: row.key,
+          match: request(row, board),
+          sources,
+        }),
+        stdio: ["pipe", "ignore", "pipe"],
+      })
+    } catch {
+      attempt.status = "technical"
+      attempt.error = "dispatch-or-go-verification"
+      attempt.ended = clock()
+      write(path, log)
+      throw Error(
+        "Technical dispatch or Go verification failure. Inspect runner and retry play.",
+      )
+    }
+  }
+  // A durable Go response takes precedence over an interrupted attempt.
+  const bytes = readFileSync(stem + ".gz")
+  const attempt = log.attempts.at(-1)
+  assert(attempt, "Restore missing attempt log")
+  let verified
+  try {
+    verified = verify(row, board, bytes)
+  } catch (error) {
+    Object.assign(attempt, {
+      status: "technical",
+      error: "reconstruction",
+      ended: clock(),
+    })
+    write(path, log)
+    throw error
+  }
+  const { replay, result } = verified
+  const projected = gzipSync(JSON.stringify(replay))
+  write(stem + ".public.gz", projected)
+  log.recording = hash(bytes)
+  log.result = { ...result, replay: hash(projected) }
+  log.verified = digest([row, log.recording, log.result])
+  Object.assign(log.attempts.at(-1), { status: "verified", ended: clock() })
+  write(path, log)
+  return log.result
+}

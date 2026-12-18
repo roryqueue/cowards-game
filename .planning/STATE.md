@@ -1,12 +1,18 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.12
-milestone_name: The Last Chance
+milestone: v3.1
+milestone_name: Strategic Evolution
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
+
+**[v3.1 · Strategic Evolution](championship/v3.1.md) · December 18, 2026.** Implemented locally. [Operator guide and recovery](../docs/championship.md) · [Fixture contracts](../docs/championship-v1.json). The regular season uses a single opening lock for Smoke and the first new board, then fresh timed sessions with private workspace snapshots. Separate reserve series resolve consequential ties. Keep the Cup, withheld research and audience publication separate.
+
+The disposable `rehearsal-31` run completed one private practice, four exhibitions and eight scored Matches. The scripted revision finished 18–6 against the retained entry. All 12 released recordings reconstructed. Chromium confirmed full starts and playback on Smoke and both fixtures at desktop and 390px emulation. A separate fault check recovered a Match with seven Strategy violations after a technical failure without a second successful dispatch. The 8, 12 and 16 entrant checks for 10 and 12 matchdays used generated outcomes. No live entrants, learning claim, physical phone check, real season or release.
+
+Next is [v3.2](championship/v3.2.md) by separate request. The director is serial and operator-only. Resource-isolated author workspaces, model adapters, live qualification, Atlas boards and a seeding decision for tied qualifiers remain ahead.
 
 **[v3.0.12 · The Last Chance](v3.0.12.md) · December 18, 2026.** Implemented locally. Rebuild the web viewer or export new [offline replays](../docs/model-league.md#offline-replays) for the Advance countdown. [Watch Blue 8 and Orange 4](../docs/replay-art.md#the-last-chance). Archived viewers remain self-contained. No changes to rules, results or recorded evidence. No release.
 

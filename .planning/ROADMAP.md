@@ -168,7 +168,7 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.1 · Strategic Evolution
 
-[Session 1](championship/v3.1.md) builds the championship format. Use the same opening entries for an unscored exhibition and the first unseen board. Score twelve equally weighted live round robins, or ten if necessary. Preserve evidence for later research. Keep frozen opponents out of the competition.
+[Session 1](championship/v3.1.md) is implemented and rehearsed locally. The [championship director](../docs/championship.md) uses a shared opening lock, 12 or 10 equally weighted live round robins, separate reserve tiebreaks and verified competitor releases. [Example contracts](../docs/championship-v1.json) cover the handoff. No championship is scheduled.
 
 ### v3.2 · Cross-family competition
 

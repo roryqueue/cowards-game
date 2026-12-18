@@ -1,11 +1,13 @@
 {
   "name": "cowards-game",
-  "version": "3.0.12",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.1.2",
   "scripts": {
     "dev": "pnpm dev:full",
+    "championship": "node --import tsx scripts/championship/cli.mjs",
+    "championship:test": "node --import tsx --test scripts/championship/*.test.mjs",
     "league": "node --import tsx scripts/league/cli.mjs",
     "league:serve": "bash scripts/league/serve.sh",
     "league:test": "node --import tsx --test scripts/league/*.test.mjs",

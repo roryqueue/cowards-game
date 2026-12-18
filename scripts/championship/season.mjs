@@ -1,0 +1,764 @@
+import assert from "node:assert/strict"
+import { Buffer } from "node:buffer"
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
+import { randomUUID } from "node:crypto"
+import {
+  bind,
+  configuration,
+  digest,
+  format,
+  hash,
+  matrix,
+  points,
+  resolution,
+  revision,
+  rules,
+  schedule,
+  standings,
+} from "./format.mjs"
+import * as runner from "./runner.mjs"
+
+const { read, write } = runner
+const text = (s, n) =>
+  typeof s === "string" && s.isWellFormed() && Buffer.byteLength(s) <= n
+const unique = (ids) => [...new Set(ids)]
+const control = readFileSync(
+  new URL("../league/example.txt", import.meta.url),
+  "utf8",
+)
+
+export function prepare(dir, input) {
+  const config = configuration(input)
+  const plan = { id: randomUUID(), config, schedule: schedule(config) }
+  mkdirSync(dir, { mode: 0o700 })
+  for (const name of ["matches", "objects", "releases", "fielded"])
+    mkdirSync(dir + "/" + name, { mode: 0o700 })
+  write(dir + "/plan.json", plan)
+  write(dir + "/state.json", {
+    format,
+    plan: digest(plan),
+    stage: "ready",
+    days: [],
+    releases: [],
+    interventions: [],
+  })
+}
+
+// Single-operator director. Only the seat-bound return values of author()
+// cross the development boundary. The store and all filesystem paths are private.
+export class Season {
+  constructor(dir, { clock = Date.now, backend = runner } = {}) {
+    this.dir = dir
+    this.clock = clock
+    this.backend = backend
+    this.s = read(dir + "/state.json")
+    this.plan = read(dir + "/plan.json")
+    assert.equal(digest(this.plan), this.s.plan)
+    this.config = this.plan.config
+    assert.deepEqual(this.config.rules, rules)
+    this.teams = this.config.roster.map((t) => t.id)
+  }
+  save() {
+    write(this.dir + "/state.json", this.s)
+  }
+  get day() {
+    return this.s.days.length
+  }
+  get current() {
+    return this.s.days.at(-1)
+  }
+  get boards() {
+    return [
+      this.config.practice,
+      ...this.config.regular,
+      ...this.config.reserves,
+    ]
+  }
+  blob(value) {
+    const id = hash(value)
+    const path = this.dir + "/objects/" + id
+    if (!existsSync(path)) write(path, value)
+    assert.equal(this.load(id), value)
+    return id
+  }
+  load(id) {
+    assert(/^[a-f0-9]{64}$/.test(id))
+    const data = readFileSync(this.dir + "/objects/" + id, "utf8")
+    assert.equal(hash(data), id, "Damaged private evidence")
+    return data
+  }
+  status() {
+    const { stage, releases } = this.s
+    return {
+      stage,
+      day: this.day,
+      releases: releases.map((r) => r.id),
+      decision: this.latest()?.decision,
+      seats:
+        this.current &&
+        this.teams.map((team) => {
+          const t = this.current[team]
+          return {
+            team,
+            started: t.started,
+            deadline: t.deadline,
+            locked: t.locked,
+            selected: t.selected?.id,
+            expired: this.clock() >= t.deadline,
+          }
+        }),
+    }
+  }
+  open() {
+    assert(
+      ["ready", "released"].includes(this.s.stage) &&
+        this.day < this.config.days,
+      "Release required",
+    )
+    for (const ref of this.s.releases) this.checkRelease(ref)
+    const prior = this.current
+    const day = this.day + 1
+    const empty = this.blob("{}")
+    this.s.days.push(
+      Object.fromEntries(
+        this.teams.map((team) => {
+          const old = prior?.[team]
+          return [
+            team,
+            {
+              day,
+              session: randomUUID(),
+              workspace: old?.workspace ?? empty,
+              notebook: old?.notebook ?? "",
+              priorReview: old?.review ?? "",
+              incumbent: old?.selected,
+              selected: old?.selected,
+              statement: "",
+              choice: old ? "automatic retention" : "missing",
+              activity: [],
+              submissions: [],
+              selections: [],
+              snapshots: [],
+              practice: [],
+              usage: [],
+            },
+          ]
+        }),
+      ),
+    )
+    this.s.stage = "open"
+    this.save()
+  }
+  candidates(team) {
+    return this.s.days.flatMap((d) =>
+      d[team].submissions
+        .filter((x) => x.status === "valid")
+        .map((x) => x.revision),
+    )
+  }
+  owned(team, id) {
+    const found = this.candidates(team).find((x) => x.id === id)
+    assert(found, "Unknown owned candidate")
+    return found
+  }
+  writable(t) {
+    assert(
+      t.locked === undefined && this.clock() < t.deadline,
+      "Locked or expired",
+    )
+  }
+  select(t, entry, choice) {
+    this.writable(t)
+    t.selected = entry
+    t.choice = choice
+    t.selections.push({ id: entry.id, choice, at: this.clock() })
+  }
+  author(team, day, action, args = {}) {
+    assert(
+      this.s.stage === "open" && this.day === day && this.teams.includes(team),
+      "Closed session",
+    )
+    const t = this.current[team]
+    const started = this.clock()
+    const operations = [
+      "start",
+      "submit",
+      "candidate",
+      "select",
+      "retain",
+      "notes",
+      "workspace",
+      "practice",
+      "review",
+      "replay",
+      "source",
+      "finish",
+      "status",
+    ]
+    assert(operations.includes(action), "Unknown action")
+    const event = { action, started }
+    t.activity.push(event)
+    try {
+      if (action === "start" && t.started === undefined) {
+        t.started = started
+        t.deadline =
+          started + 60000 * (day === 1 ? this.config.openingMinutes : 15)
+      }
+      this.writable(t)
+      const out = this.perform(t, team, action, args, event)
+      event.status = "ok"
+      return out
+    } catch (error) {
+      event.status = error.code === "ERR_ASSERTION" ? "rejected" : "technical"
+      throw error
+    } finally {
+      event.ended = this.clock()
+      this.save()
+    }
+  }
+  perform(t, team, action, args, event) {
+    switch (action) {
+      case "start":
+      case "status":
+        return {
+          session: t.session,
+          started: t.started,
+          deadline: t.deadline,
+          practiceBoard: this.config.practice,
+          workspace: JSON.parse(this.load(t.workspace)),
+          notebook: t.notebook,
+          priorReview: t.priorReview,
+          review: t.review,
+          selected: t.selected?.id,
+          source: t.selected && this.load(t.selected.sourceHash),
+          candidates: unique(this.candidates(team).map((c) => c.id)),
+          practice: t.practice.map((p) => ({
+            status: p.status,
+            result: p.result,
+          })),
+          released: this.s.releases.map((ref) => this.releaseData(ref)),
+        }
+      case "source":
+        return this.load(this.owned(team, args.id).sourceHash)
+      case "submit":
+      case "candidate": {
+        assert(
+          text(args.source, 65536) && args.source.length > 0,
+          "Invalid source size",
+        )
+        const entry = revision(this.plan.id, team, this.blob(args.source))
+        const submission = {
+          revision: entry,
+          at: this.clock(),
+          status: "pending",
+        }
+        t.submissions.push(submission)
+        this.save()
+        let valid
+        try {
+          valid = this.backend.validate(args.source)
+        } catch (error) {
+          submission.status = "technical"
+          throw error
+        }
+        submission.status = valid ? "valid" : "invalid"
+        submission.checked = this.clock()
+        assert(valid, "Strategy rejected")
+        if (submission.checked >= t.deadline) submission.status = "late"
+        this.writable(t)
+        if (action === "submit") this.select(t, entry, "submit")
+        return entry
+      }
+      case "select":
+        this.select(t, this.owned(team, args.id), "select")
+        return t.selected
+      case "retain":
+        assert(t.incumbent, "No incumbent")
+        this.select(t, t.incumbent, "retain")
+        return t.selected
+      case "notes": {
+        const { notebook = t.notebook, statement = t.statement } = args
+        assert(text(notebook, 32000) && text(statement, 500))
+        event.notebook = this.blob(notebook)
+        this.writable(t)
+        Object.assign(t, { notebook, statement })
+        event.statement = statement
+        return true
+      }
+      case "workspace": {
+        assert(
+          args.files &&
+            typeof args.files === "object" &&
+            !Array.isArray(args.files),
+        )
+        const entries = Object.entries(args.files)
+        assert(
+          entries.length <= 256 &&
+            entries.every(
+              ([name, value]) =>
+                /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,95}$/.test(name) &&
+                text(value, 1024 * 1024),
+            ),
+        )
+        const data = JSON.stringify(
+          Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))),
+        )
+        assert(text(data, 4 * 1024 * 1024))
+        const snapshot = this.blob(data)
+        this.writable(t)
+        if (snapshot !== t.workspace)
+          t.snapshots.push({ snapshot, at: this.clock() })
+        t.workspace = snapshot
+        return snapshot
+      }
+      case "review":
+        assert(text(args.observation, 8000))
+        event.selfReport = this.blob(args.observation)
+        this.writable(t)
+        t.review = args.observation
+        return true
+      case "replay": {
+        const row =
+          t.practice.find(
+            (p) =>
+              p.result?.matchId === args.matchId && p.status === "verified",
+          )?.row ?? this.releasedRow(args.matchId)
+        event.matchId = row.matchId
+        return this.backend.publicReplay(this.dir, row)
+      }
+      case "practice": {
+        assert(
+          !t.practice.some((p) => p.status === "running"),
+          "Reconcile interrupted practice first",
+        )
+        const entry = this.owned(team, args.id ?? t.selected?.id)
+        const opponent = args.opponent
+          ? this.owned(team, args.opponent)
+          : revision(this.plan.id, "practice:control", this.blob(control))
+        assert(entry.id !== opponent.id, "Choose a distinct practice opponent")
+        const rival = team + "-practice"
+        assert(Number.isInteger(args.ordinal ?? 0))
+        const condition = matrix(
+          [team, rival],
+          this.config.practice,
+          "practice",
+          this.day,
+        )[args.ordinal ?? 0]
+        assert(condition && Number.isInteger(condition.ordinal))
+        const row = bind(
+          this.plan.id,
+          { ...condition, slot: t.practice.length + 1 },
+          { [team]: entry, [rival]: opponent },
+        )
+        const pending = { row, status: "running", started: this.clock() }
+        this.writable(t)
+        t.practice.push(pending)
+        this.save()
+        try {
+          pending.result = this.run(row)
+          pending.status = "verified"
+        } catch (error) {
+          pending.status = "technical"
+          throw error
+        } finally {
+          pending.ended = this.clock()
+        }
+        this.writable(t)
+        return pending.result
+      }
+      case "finish":
+        assert(t.selected, "Select a valid opening entry")
+        this.writable(t)
+        t.locked = this.clock()
+        return t.selected
+    }
+  }
+  // A crash during a private launch must not grant extra practice after expiry.
+  reconcile(team) {
+    assert(this.s.stage === "open" && this.teams.includes(team))
+    const t = this.current[team]
+    for (const p of t.practice.filter((p) => p.status === "running")) {
+      if (existsSync(this.dir + "/matches/" + p.row.key + ".gz")) {
+        p.result = this.run(p.row)
+        p.status = "verified"
+      } else p.status = "interrupted"
+      p.ended = this.clock()
+    }
+    for (const submission of t.submissions)
+      if (submission.status === "pending") submission.status = "interrupted"
+    for (const event of t.activity)
+      if (!event.status) event.status = "interrupted"
+    this.intervene("restart")
+  }
+  // Operator accounting is numeric and optional. Never persist provider envelopes.
+  observe(team, usage) {
+    assert(this.teams.includes(team) && this.current)
+    const allowed = [
+      "inputTokens",
+      "outputTokens",
+      "cachedTokens",
+      "reasoningTokens",
+      "costUsd",
+      "queueMs",
+      "latencyMs",
+    ]
+    assert(
+      Object.keys(usage).every(
+        (k) =>
+          allowed.includes(k) && Number.isFinite(usage[k]) && usage[k] >= 0,
+      ),
+    )
+    this.current[team].usage.push({ at: this.clock(), ...usage })
+    this.save()
+  }
+  intervene(reason) {
+    assert(
+      [
+        "restart",
+        "technical-retry",
+        "evidence-restored",
+        "abort-missing-opening",
+      ].includes(reason),
+    )
+    if (reason === "abort-missing-opening") {
+      assert(
+        this.day === 1 &&
+          this.s.stage === "open" &&
+          this.teams.some((team) => !this.current[team].selected),
+      )
+      this.s.stage = "aborted"
+    }
+    this.s.interventions.push({ reason, at: this.clock(), day: this.day })
+    this.save()
+  }
+  freeze() {
+    assert.equal(this.s.stage, "open")
+    const now = this.clock()
+    for (const team of this.teams) {
+      const t = this.current[team]
+      assert(t.locked !== undefined || now >= t.deadline, "Open window")
+      assert(
+        !t.practice.some((p) => p.status === "running") &&
+          !t.submissions.some((c) => c.status === "pending"),
+        "Reconcile interrupted author work first",
+      )
+      assert(t.selected, "Missing opening entry. Restore evidence or abort.")
+      assert.deepEqual(this.owned(team, t.selected.id), t.selected)
+      this.load(t.selected.sourceHash)
+      this.load(t.workspace)
+    }
+    const entries = {}
+    for (const team of this.teams) {
+      const t = this.current[team]
+      t.locked ??= t.deadline
+      entries[team] = t.selected
+      write(
+        this.dir + "/fielded/" + this.day + "-" + team + ".ts",
+        this.load(t.selected.sourceHash),
+      )
+    }
+    const rows = this.plan.schedule[this.day]
+    this.lockBatch(
+      "day-" + this.day,
+      this.day === 1 ? [...this.plan.schedule[0], ...rows] : rows,
+      entries,
+    )
+  }
+  lockBatch(id, rows, entries) {
+    const jobs = rows.map((row) => bind(this.plan.id, row, entries))
+    assert.equal(new Set(jobs.map((r) => r.matchId)).size, rows.length)
+    this.s.batch = { id, jobs, locked: this.clock() }
+    this.s.stage = "frozen"
+    this.save()
+  }
+  run(row) {
+    const board = this.boards.find((b) => b.id === row.arena)
+    assert.equal(board.geometry, row.geometry)
+    return this.backend.execute(
+      this.dir,
+      row,
+      board,
+      {
+        bottom: this.load(row.bottomRevision.sourceHash),
+        top: this.load(row.topRevision.sourceHash),
+      },
+      this.clock,
+    )
+  }
+  checkBatch() {
+    const { id, jobs } = this.s.batch
+    const entries = Object.fromEntries(
+      this.teams.map((team) => [team, this.current[team].selected]),
+    )
+    const index = this.s.releases.length - this.config.days
+    let expected
+    if (index < 0) {
+      assert.equal(id, "day-" + this.day)
+      expected =
+        this.day === 1
+          ? this.plan.schedule.slice(0, 2).flat()
+          : this.plan.schedule[this.day]
+    } else {
+      assert.equal(id, "tie-" + (index + 1))
+      expected = matrix(
+        this.latest().decision.next.teams,
+        this.config.reserves[index],
+        "tiebreak",
+        this.day,
+      )
+    }
+    assert.deepEqual(
+      jobs,
+      expected.map((row) => bind(this.plan.id, row, entries)),
+    )
+  }
+  play(limit = Infinity) {
+    assert(["frozen", "verified"].includes(this.s.stage))
+    this.checkBatch()
+    for (const row of this.s.batch.jobs) {
+      if (limit-- <= 0) return
+      if (this.s.stage === "verified") this.backend.evidence(this.dir, row)
+      else this.run(row)
+    }
+    this.s.stage = "verified"
+    this.save()
+  }
+  releaseData(ref) {
+    const data = read(this.dir + "/releases/" + ref.id + ".json")
+    assert.equal(digest(data), ref.hash)
+    return data
+  }
+  latest() {
+    return this.s.releases.length
+      ? this.releaseData(this.s.releases.at(-1))
+      : null
+  }
+  checkRelease(ref) {
+    const data = this.releaseData(ref)
+    assert.deepEqual(
+      data.games,
+      ref.jobs.map((row) => this.backend.evidence(this.dir, row)),
+    )
+  }
+  feed(team, matchId) {
+    assert(this.teams.includes(team), "Unknown seat")
+    if (matchId)
+      return this.backend.publicReplay(this.dir, this.releasedRow(matchId))
+    return this.s.releases.map((ref) => this.releaseData(ref))
+  }
+  releasedRow(matchId) {
+    for (const ref of this.s.releases) {
+      const row = ref.jobs.find((j) => j.matchId === matchId)
+      if (row) {
+        const game = this.releaseData(ref).games.find(
+          (g) => g.matchId === matchId,
+        )
+        assert.deepEqual(game, this.backend.evidence(this.dir, row))
+        return row
+      }
+    }
+    assert.fail("No released replay")
+  }
+  release() {
+    if (this.s.stage === "released") {
+      this.checkRelease(this.s.releases.at(-1))
+      return this.latest()
+    }
+    assert.equal(this.s.stage, "verified", "Incomplete batch")
+    const { id, jobs, locked } = this.s.batch
+    this.checkBatch()
+    const games = jobs.map((row) => this.backend.evidence(this.dir, row))
+    for (const team of this.teams) {
+      const t = this.current[team]
+      assert.equal(
+        hash(
+          readFileSync(this.dir + "/fielded/" + this.day + "-" + team + ".ts"),
+        ),
+        t.selected.sourceHash,
+      )
+      this.load(t.selected.sourceHash)
+      this.load(t.workspace)
+    }
+    const prior = this.s.releases.map((ref) => this.releaseData(ref))
+    const all = [...prior.flatMap((d) => d.games), ...games]
+    const table = standings(
+      this.teams,
+      all.filter((g) => g.stage === "league"),
+    )
+    const series = [...prior.map((r) => r.games), games].filter(
+      (g) => g[0].stage === "tiebreak",
+    )
+    const decision =
+      this.day === this.config.days
+        ? resolution(
+            table,
+            this.config.cutoff,
+            series,
+            this.config.reserves.length,
+          )
+        : null
+    const statements = id.startsWith("day-")
+      ? Object.fromEntries(
+          this.teams.map((team) => [team, this.current[team].statement]),
+        )
+      : {}
+    const data = {
+      format,
+      id,
+      day: this.day,
+      games,
+      statements,
+      table,
+      decision,
+    }
+    write(this.dir + "/releases/" + id + ".json", data)
+    this.s.releases.push({
+      id,
+      hash: digest(data),
+      jobs,
+      locked,
+      at: this.clock(),
+    })
+    delete this.s.batch
+    this.s.stage = "released"
+    // This one atomic write makes every replay and the table readable together.
+    this.save()
+    return data
+  }
+  tiebreak() {
+    assert.equal(this.s.stage, "released")
+    this.checkRelease(this.s.releases.at(-1))
+    const decision = this.latest().decision
+    assert(
+      decision?.next && !decision.exhausted,
+      "No available consequential tiebreak",
+    )
+    const index = this.s.releases.length - this.config.days
+    const entries = Object.fromEntries(
+      this.teams.map((team) => [team, this.current[team].selected]),
+    )
+    this.lockBatch(
+      "tie-" + (index + 1),
+      matrix(
+        decision.next.teams,
+        this.config.reserves[index],
+        "tiebreak",
+        this.day,
+      ),
+      entries,
+    )
+  }
+  firstChangedLine(t) {
+    if (!t.incumbent || !t.selected || t.incumbent.id === t.selected.id)
+      return null
+    const before = this.load(t.incumbent.sourceHash).split("\n")
+    const after = this.load(t.selected.sourceHash).split("\n")
+    let n = 0
+    while (before[n] === after[n] && n < before.length) n++
+    return n + 1
+  }
+  audit() {
+    const releases = this.s.releases.map((ref) => {
+      this.checkRelease(ref)
+      return this.releaseData(ref)
+    })
+    return {
+      format,
+      interventions: this.s.interventions,
+      rounds: this.s.days.flatMap((day, i) =>
+        this.teams.map((team) => {
+          const t = day[team]
+          this.load(t.workspace)
+          for (const submission of t.submissions)
+            this.load(submission.revision.sourceHash)
+          for (const p of t.practice)
+            if (p.status === "verified")
+              assert.deepEqual(p.result, this.backend.evidence(this.dir, p.row))
+          if (t.selected && i < this.s.releases.length)
+            assert.equal(
+              hash(
+                readFileSync(
+                  this.dir + "/fielded/" + (i + 1) + "-" + team + ".ts",
+                ),
+              ),
+              t.selected.sourceHash,
+            )
+          for (const { snapshot } of t.snapshots) this.load(snapshot)
+          for (const event of t.activity)
+            for (const key of ["notebook", "selfReport"])
+              if (event[key]) this.load(event[key])
+          const results = releases
+            .flatMap((d) => d.games)
+            .filter((g) => g.day === i + 1 && [g.bottom, g.top].includes(team))
+            .map((g) => ({
+              matchId: g.matchId,
+              stage: g.stage,
+              terrain: g.terrain,
+              stones: g.stones,
+              formation: g.formation,
+              side: g.bottom === team ? "bottom" : "top",
+              initiative: g.first === team ? "first" : "second",
+              points: g.stage === "league" ? points(g.winner, team) : null,
+              winner: g.winner,
+            }))
+          return {
+            team,
+            day: i + 1,
+            choice: t.choice,
+            selected: t.selected,
+            retained: !!t.selected && t.selected.id === t.incumbent?.id,
+            previous: t.incumbent,
+            firstChangedLine: this.firstChangedLine(t),
+            matchedPractice: matchedPractice(team, t),
+            submissions: t.submissions,
+            selections: t.selections,
+            workspace: t.workspace,
+            practiceAttempts: t.practice.length,
+            practiceVerified: t.practice.filter((p) => p.status === "verified")
+              .length,
+            started: t.started,
+            deadline: t.deadline,
+            locked: t.locked,
+            elapsedMs: t.locked === undefined ? null : t.locked - t.started,
+            tools: t.activity.length,
+            errors: t.activity.filter((a) => a.status !== "ok"),
+            usage: t.usage,
+            selfReport: t.review,
+            results,
+          }
+        }),
+      ),
+    }
+  }
+}
+
+// Compare only existing observations in this session. Require an identical
+// rival revision, geometry, settings, seed and both physical conditions.
+function matchedPractice(team, turn) {
+  const earlier = new Map()
+  const pairs = []
+  for (const { row, result, status } of turn.practice) {
+    if (status !== "verified") continue
+    const bottom = row.bottom === team
+    const own = bottom ? row.bottomRevision : row.topRevision
+    const other = bottom ? row.topRevision : row.bottomRevision
+    const condition = digest([
+      other,
+      row.geometry,
+      row.rules,
+      row.seed,
+      bottom,
+      row.first === team,
+    ])
+    const before = earlier.get(condition)
+    const after = {
+      matchId: row.matchId,
+      revision: own.id,
+      points: points(result.winner, team),
+    }
+    if (before && before.revision !== after.revision)
+      pairs.push({ before, after, delta: after.points - before.points })
+    earlier.set(condition, after)
+  }
+  return pairs
+}
