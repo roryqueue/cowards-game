@@ -36,7 +36,7 @@ pnpm championship demo feed team-1
 pnpm championship demo audit
 ```
 
-Use `open` again only after release. For matchday 2 use a fresh session and `author TEAM 2 start`, then `retain` or a new submission, then `finish`. Repeat freeze, play and release. Use `status` between steps. After the last day, check `decision` before proceeding. No audience publishing command exists. Keep the whole directory private until the championship including the Cup closes and publication is separately authorized.
+Use `open` again only after release. For matchday 2 use a fresh session and `author TEAM 2 start`, then `retain` or a new submission, then `finish`. Repeat freeze, play and release. Use `status` between steps. After the last day, check `decision` before proceeding. The [spectator exporter](championship-spectator.md) accepts closed disposable rehearsals only. Keep the director directory private. Publication requires separate authorization after the entire championship including the Cup closes.
 
 ### Author boundary
 

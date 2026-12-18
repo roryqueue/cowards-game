@@ -10,7 +10,7 @@ shell {command} in /work. Up to 256 top-level UTF-8 files with simple names, 1 M
 status for your entry, candidates and practice. feed {day,offset} for released standings and games. replay {matchId,offset} for public events. source {id,offset} for own accepted source. Offset counts characters, starts at zero.
 submit {file} checks and selects one self-contained .ts file (65536 bytes). candidate {file} checks without selecting. select {id} or retain the incumbent.
 practice {ordinal,id?,opponent?} starts one asynchronous verified Smoke Match using selected or owned id against control or owned opponent ID. Ordinals 0 to 3 are bottom first, bottom second, top first, top second. Analyze during practice. Use wait to collect it. No parallel practices.
-read {section,offset} reads notebook, priorReview, review or candidates. notes {notebook} saves private notes. review {observation} records your evidence. finish locks selection early. Expiry keeps latest valid selection. No default opening. Recover after errors with status and files.`
+read {section,offset} reads notebook, priorReview, review or candidates. notes {notebook?,statement?} saves private notes and an optional public statement (500 UTF-8 bytes) locked with the entry. State a weakness, intended change, prediction, risk and confidence without including code or private evidence. review {observation} records your evidence. finish locks selection early. Expiry keeps latest valid selection. No default opening. Recover after errors with status and files.`
 function page(value, offset = 0) {
   const data = typeof value === "string" ? value : JSON.stringify(value)
   assert(Number.isSafeInteger(offset) && offset >= 0 && offset <= data.length)
@@ -105,7 +105,7 @@ export function seatTools(season, team, workspace, feed) {
         return { id: (await call(tool, { source: files[args.file] })).id }
       }
       case "notes":
-        keys("notebook")
+        keys("notebook", "statement")
         return call(tool, args)
       case "review":
         keys("observation")

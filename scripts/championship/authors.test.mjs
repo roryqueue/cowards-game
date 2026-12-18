@@ -280,3 +280,42 @@ test("reconciliation records uncertain calls, one audited remedy and rejects lat
   assert.equal(turn.submissions.at(-1).status, "late")
   assert.throws(() => s.author(a, 1, "start"), /expired/)
 })
+
+test("an optional public statement travels with the lock while the notebook stays private", async (t) => {
+  const s = setup(t)
+  const [team, rival] = s.teams
+  const call = seatTools(
+    s,
+    team,
+    {
+      signal: new globalThis.AbortController().signal,
+      session: s.current[team].session,
+      snapshot: async () => ({}),
+      stop: async () => {},
+    },
+    [],
+  )
+  const statement =
+    "A weak flank. Shift inward. Expect more space but risk a Push. Low confidence."
+  await assert.rejects(
+    call({ tool: "notes", args: { statement: "🟧".repeat(126) } }),
+  )
+  await call({
+    tool: "notes",
+    args: { notebook: "private field notes", statement },
+  })
+  await call({ tool: "finish" })
+  await assert.rejects(
+    call({ tool: "notes", args: { statement: "replacement" } }),
+  )
+  s.author(rival, 1, "finish")
+  s.freeze()
+  s.play()
+  s.release()
+  const feed = s.feed(rival)
+  assert.equal(feed[0].statements[team], statement)
+  assert.doesNotMatch(
+    JSON.stringify(feed),
+    /private field notes|sourceHash|notebook|workspace/,
+  )
+})

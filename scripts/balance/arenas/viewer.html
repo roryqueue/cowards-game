@@ -241,8 +241,10 @@
         }
       }
     </style>
+    <!-- championship-head -->
   </head>
   <body>
+    <!-- championship-start -->
     <header>
       <strong>Coward’s Game</strong><small>ARENA STUDY · V2.2</small>
     </header>
@@ -325,6 +327,7 @@
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
     </main>
+    <!-- championship-tools -->
     <script>
       const { games, openings, sprites, study } = /*DATA*/ null
       if (study !== "arenas" && study !== "league")
@@ -481,6 +484,7 @@
             opt.dataset.canonical = opt.textContent
             opt.textContent = caption(opt.textContent)
           }
+        // championship-moments
         seek(sequence)
       }
       function seek(n) {
@@ -528,6 +532,7 @@
           note && (cinematic() || warning)
             ? note
             : caption(text) + (escape ? " · Last chance!" : "")
+        // championship-event
         el("range").value = index
         el("jump").value = n
         el("prev").disabled = !index
@@ -865,6 +870,7 @@
           Number(sequence) || 0,
         )
       }
+      // championship-player
       window.onhashchange = () => jump(location.hash.slice(1))
       window.onhashchange()
     </script>

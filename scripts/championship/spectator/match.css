@@ -1,0 +1,74 @@
+body {
+  background: #0a1222;
+  color: #faf6eb;
+}
+header {
+  display: none;
+}
+.strip {
+  margin-bottom: 12px;
+}
+a,
+#link,
+summary {
+  color: #ffd36f;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.tools {
+  margin: 20px 0;
+  border-top: 1px solid #364562;
+}
+.tools .row,
+details {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.program {
+  font-weight: bold;
+  color: #79dfff;
+}
+.program + .program {
+  color: #ffac69;
+}
+pre {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#match {
+  display: none;
+}
+#fixture-name {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+#moments[hidden],
+[hidden] {
+  display: none !important;
+}
+#resume {
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .strip {
+    font-size: 13px;
+  }
+  .tools .row {
+    font-size: 14px;
+  }
+  #fixture-name {
+    width: 100%;
+    font-size: 0.96rem;
+  }
+  #fixture > .row {
+    flex-wrap: wrap;
+  }
+  #perspective {
+    flex: 1;
+  }
+  .team {
+    max-width: 37%;
+  }
+}

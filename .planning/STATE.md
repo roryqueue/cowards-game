@@ -1,20 +1,26 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.3
-milestone_name: The Arena Atlas
+milestone: v3.4
+milestone_name: The Spectator Experience
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
 
+**[v3.4 · The Spectator Experience](championship/v3.4.md) · December 18, 2026.** [Viewing, curation, disclosure and recovery](../docs/championship-spectator.md). Serve only the completed edition. Keep operator stores, unplayed Atlas openings and source clearances private. The exporter requires a closed disposable rehearsal and exact team digest approvals.
+
+The scripted `stands-34` rehearsal completed 12 Smoke exhibitions and 24 league Matches on two disposable Atlas boards. All 84,729 public events reconstructed with zero Strategy violations. The five picks averaged 3.0 changes of ACTIVE lead against 0.2 for five evenly spaced ordinary fixtures. They averaged fewer opposing Pushes (10.0 vs 12.6). Selection uses lead changes, so these figures cannot establish spectator enjoyment.
+
+Open `.strategy-lab/spectator/edition/index.html` or extract its sibling `championship.zip`. Chromium checked every replay, 72 program links, four exact digests, three perspectives on each board, offline playback and loopback resume. See `edition-checks/` for desktop and 390px emulation. The 3,432-result index and Cup segment locks used synthetic fixtures. No live authors, physical phone test, independent spectators or real Cup.
+
+Next is [v3.5 · The Inaugural Championship](championship/v3.5.md) by separate request. Connect verified Cup segment locks and closure before enabling a real edition. Review the Atlas warnings and confirm the field, settings and reserve policy before any real commitment. Live qualification, spending, a real season and publication remain separate decisions.
+
 **[v3.3 · The Arena Atlas](championship/v3.3.md) · December 18, 2026.** [Selection, verification and recovery](../docs/arena-atlas.md). Rebuild the author image with `pnpm championship:image`. Use `pnpm atlas gallery` for the two public practice examples. The operator’s local `field-33` pool remains unfrozen. Keep it outside author workspaces and exports.
 
 Screened 2,752 draws and kept 129 candidates. All 35 championship slots completed 12 scripted starts each. Restart reused all 420 results. Open `.strategy-lab/atlas/field-33/preview.html` and use **Awaiting review** to inspect 17 flagged boards. Low contact, blocked routes and physical side dominance warrant inspection. These scripts cannot establish expert balance.
 
 The disposable `atlas-33` rehearsal completed a private practice, four Smoke exhibitions and eight scored Matches, including restart and duplicate release. The isolated SDK matched the event types, Actions and outcomes over 3,566 events across both four-start groups. Chromium reconstructed all 12 public recordings and checked full starts from Spectator and both players at desktop and 390px emulation. Open `.strategy-lab/championship/atlas-33/openings.html` for the symmetric and asymmetric examples. No physical phone check, live author, paid inference, real championship or release.
-
-Next is [v3.4 · The Spectator Experience](championship/v3.4.md) by separate request. Review flagged boards and confirm the field, settings and reserve policy before a real commitment. Cup orchestration, live qualification, spend and publication remain open.
 
 **[v3.2 · Cross-family competition](championship/v3.2.md) · December 18, 2026.** Implemented and verified with local fixtures. [Operator guide and recovery](../docs/championship-authors.md) · [Matched comparison](../docs/championship-comparison.md). Keep replay-only A for the whole field pending separately authorized live qualification. The shared author loop uses isolated Linux workspaces, a local simulation SDK, release-bound tools, durable deadlines and a preflight spend reserve.
 

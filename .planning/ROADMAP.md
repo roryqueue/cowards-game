@@ -180,7 +180,7 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.4 · The Spectator Experience
 
-[Session 4](championship/v3.4.md) helps spectators find the most interesting Matches in a spoiler-free static site and offline archive. Link each contestant to the exact fielded Strategy in the post-event edition.
+[Session 4](championship/v3.4.md) is implemented for closed disposable rehearsals. The [spectator guide](../docs/championship-spectator.md) covers curation, spoiler controls, offline archives, public evidence and explicit disclosure of exact fielded programs. Connect the Cup director’s verified segment locks and closure in v3.5.
 
 ### v3.5 · The Inaugural Championship
 
