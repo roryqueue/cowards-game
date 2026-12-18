@@ -101,7 +101,25 @@ for (const scenario of [
         name: "Strategy source",
         exact: true,
       })
-      const draft = await editor.inputValue()
+      let draft = await editor.inputValue()
+      if (failure) {
+        await page.getByRole("button", { name: "Validate source" }).click()
+        await expect(
+          page
+            .getByText(/Smoke opening SoldierBrain failed \(THROWN_EXCEPTION\)/)
+            .first(),
+        ).toBeVisible({ timeout: 30000 })
+        await expect(
+          page.getByRole("button", { name: "Submit revision" }),
+        ).toBeDisabled()
+        // The opening check runs Cycle 0. Exercise a later exception in the Match.
+        draft = draft.replace(
+          "soldierBrain() {",
+          `soldierBrain(input) {
+            if (input.cycleIndex === 0)
+              return { action: { type: "MOVE", direction: "UP" }, soldierMemory: null }`,
+        )
+      }
       const source =
         fresh || failure || contact || structured || stone
           ? draft + "\n// " + marker
@@ -293,7 +311,7 @@ test("Practice series survives reload and opens a mirrored Match from the full s
     .getByRole("link", { name: "Replay", exact: true })
     .nth(2)
   expect(await mirrored.getAttribute("href")).toBe(
-    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay",
+    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay?view=player",
   )
   const pop = page.waitForEvent("popup")
   await mirrored.click()
@@ -339,7 +357,7 @@ test("Practice series survives reload and opens a mirrored Match from the full s
     panel.getByRole("link", { name: "Baseline replay" }).nth(2),
   ).toHaveAttribute(
     "href",
-    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay",
+    "/matches/" + encodeURIComponent(matchIds[18]) + "/replay?view=player",
   )
   const newReplay = page.waitForEvent("popup")
   await panel.getByRole("link", { name: "Replay", exact: true }).nth(2).click()

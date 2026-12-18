@@ -452,7 +452,7 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
     ).toBeEditable({ timeout: 30000 })
     await expect(
       page.getByRole("link", { name: "Open replay", exact: true }),
-    ).toHaveAttribute("href", new URL(replay).pathname)
+    ).toHaveAttribute("href", new URL(replay).pathname + "?view=player")
     await practice(mobile, true)
     for (const [width, height] of [
       [1366, 768],
@@ -570,10 +570,11 @@ test("independent accounts practice, enter, score and replay a complete exhibiti
         viewer.getByRole("link", { name: "Back to competition" }),
       ).toHaveAttribute("href", "/competitions?id=" + id)
       await expect(
-        viewer.getByText("Blue · @", { exact: false }),
-      ).toContainText(
-        "@" + match.bottom + " (bottom) / Orange · @" + match.top + " (top)",
-      )
+        viewer.getByText(
+          `Blue · @${match.bottom} (A) / Orange · @${match.top} (B)`,
+          { exact: true },
+        ),
+      ).toBeVisible()
       const html = await result!.text()
       for (const key of [
         a.secret,
@@ -1197,11 +1198,20 @@ test("Full cover keeps the actual board and recorded sight together for the owne
   expect(
     await page.evaluate(() => window.document.body.scrollWidth),
   ).toBeLessThanOrEqual(390)
-  await page
-    .getByRole("link", { name: /Before #/ })
-    .first()
-    .click()
-  await expect(page).toHaveURL(/replay\?view=program&sequence=\d+/)
+  const before = page.getByRole("link", { name: /Before #/ }).first()
+  const sequence = Number((await before.innerText()).split("#")[1])
+  const move = review.actions.find(
+    (action: { sequence: number }) => action.sequence === sequence,
+  )
+  expect(move).toBeDefined()
+  await before.click()
+  await expect(page).toHaveURL(
+    (url) =>
+      decodeURIComponent(url.pathname) === "/matches/" + id + "/replay" &&
+      url.searchParams.get("view") === "program" &&
+      url.searchParams.get("soldier") === move.soldier &&
+      url.searchParams.get("sequence") === String(sequence - 1),
+  )
 })
 
 test("Scout takes a new route after an owner inspects the shadow and edits the signal", async ({
@@ -1847,14 +1857,24 @@ test("compact local navigation and Workshop shortcuts keep destinations reachabl
   await nav.getByRole("link", { name: "Workshop" }).click()
   const editor = page.getByLabel("Strategy source", { exact: true })
   await expect(editor).toBeEditable()
-  await expect(editor).toBeInViewport()
+  await expect(
+    page.getByRole("heading", { name: "Editor", exact: true }),
+  ).toBeInViewport()
+  await expect(
+    page.getByRole("link", { name: "Code", exact: true }),
+  ).toBeInViewport()
+  // Measure the editing and practice area independently of the first Match preview.
   expect(
-    await page.evaluate(() => window.document.documentElement.scrollHeight),
+    await editor.evaluate(
+      (source) =>
+        window.document.documentElement.scrollHeight -
+        (source.getBoundingClientRect().top + window.scrollY),
+    ),
   ).toBeLessThan(2800)
   for (const [link, id] of [
+    ["Code", "strategy-source"],
     ["Setup", "strategy-settings"],
     ["Practice", "practice-match"],
-    ["Code", "strategy-source"],
   ] as const) {
     await page.getByRole("link", { name: link, exact: true }).click()
     await expect(page.locator("#" + id)).toBeFocused()
