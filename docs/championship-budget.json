@@ -1,0 +1,56 @@
+{
+  "policy": "A",
+  "days": 12,
+  "calls": 32,
+  "qualification": 1,
+  "identity": 1,
+  "cup": 3,
+  "computeUsd": 8,
+  "contingencyUsd": 12,
+  "workload": {
+    "input": 5000,
+    "cached": 2000,
+    "output": 1200
+  },
+  "entries": [
+    {
+      "transport": "responses",
+      "model": "gpt-5-mini-2025-08-07"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-2",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-3",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-4",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-5",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-6",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "transport": "ollama",
+      "model": "local-placeholder-7",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

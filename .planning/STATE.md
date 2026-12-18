@@ -1,18 +1,22 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.1
-milestone_name: Strategic Evolution
+milestone: v3.2
+milestone_name: Cross-family competition
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
 
+**[v3.2 · Cross-family competition](championship/v3.2.md) · December 18, 2026.** Implemented and verified with local fixtures. [Operator guide and recovery](../docs/championship-authors.md) · [Matched comparison](../docs/championship-comparison.md). Keep replay-only A for the whole field pending separately authorized live qualification. The shared author loop uses isolated Linux workspaces, a local simulation SDK, release-bound tools, durable deadlines and a preflight spend reserve.
+
+The disposable `field-32` run used simultaneous opening authors and staggered revisions. The SDK matched the event types and emitted Actions across all 516 events of a verified practice. Both access arms produced matching traces on one familiar and four fresh starts. The C branch reconstructed all 12 released recordings and passed full-start and playback checks at desktop and 390px emulation. No live inference, paid usage, real event, physical phone test, family ranking or release.
+
+Next is [v3.3 · The Arena Atlas](championship/v3.3.md) by separate request. Live qualification, actual spend and field decisions, Cup seeding and publication remain open.
+
 **[v3.1 · Strategic Evolution](championship/v3.1.md) · December 18, 2026.** Implemented locally. [Operator guide and recovery](../docs/championship.md) · [Fixture contracts](../docs/championship-v1.json). The regular season uses a single opening lock for Smoke and the first new board, then fresh timed sessions with private workspace snapshots. Separate reserve series resolve consequential ties. Keep the Cup, withheld research and audience publication separate.
 
 The disposable `rehearsal-31` run completed one private practice, four exhibitions and eight scored Matches. The scripted revision finished 18–6 against the retained entry. All 12 released recordings reconstructed. Chromium confirmed full starts and playback on Smoke and both fixtures at desktop and 390px emulation. A separate fault check recovered a Match with seven Strategy violations after a technical failure without a second successful dispatch. The 8, 12 and 16 entrant checks for 10 and 12 matchdays used generated outcomes. No live entrants, learning claim, physical phone check, real season or release.
-
-Next is [v3.2](championship/v3.2.md) by separate request. The director is serial and operator-only. Resource-isolated author workspaces, model adapters, live qualification, Atlas boards and a seeding decision for tied qualifiers remain ahead.
 
 **[v3.0.12 · The Last Chance](v3.0.12.md) · December 18, 2026.** Implemented locally. Rebuild the web viewer or export new [offline replays](../docs/model-league.md#offline-replays) for the Advance countdown. [Watch Blue 8 and Orange 4](../docs/replay-art.md#the-last-chance). Archived viewers remain self-contained. No changes to rules, results or recorded evidence. No release.
 

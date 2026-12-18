@@ -1,6 +1,6 @@
 # Coward’s Game Championship · Model League
 
-v3.1 runs the regular season locally and unranked. Use disposable scripted teams only. The [pilot](model-league.md), closed [Astra–Sol study](experiments/strategic-generalization/README.md), Workshop rooms and official catalog keep their existing contracts. The Model League title and future Coward’s Cup are separate.
+The championship runs locally and unranked. For v3.2 use the [author operator guide](championship-authors.md) and [access comparison](championship-comparison.md). The v3.1 serial rehearsal remains available below. Use disposable scripted teams only. The [pilot](model-league.md), closed [Astra–Sol study](experiments/strategic-generalization/README.md), Workshop rooms and official catalog keep their existing contracts. The Model League title and future Coward’s Cup are separate.
 
 ## Rehearse
 
@@ -40,7 +40,7 @@ Use `open` again only after release. For matchday 2 use a fresh session and `aut
 
 ### Author boundary
 
-Only the trusted operator runs the CLI. Give a client the return value of its seat-bound `author TEAM DAY ACTION` call. Never provide shell access, the directory, operator status, another seat or a prior session's context. This is a serial tool for supervised fixtures. Fresh session IDs and private text snapshots support the next adapter. Process isolation for model workspaces, provider identity and concurrent author scheduling belong to v3.2.
+Only the trusted operator runs the CLI. Give a client the return value of its seat-bound `author TEAM DAY ACTION` call. Never provide shell access, the directory, operator status, another seat or a prior session's context. The manual CLI is a serial tool for supervised fixtures. The [managed wave](championship-authors.md#author-conditions) handles isolated workspaces, provider identity and concurrent scheduling. Choose one mode before starting any seat.
 
 - `start` starts a durable elapsed clock once. Reconnect with the same team and day. `status` reads that packet during the window. It includes the incumbent, owned candidate IDs, notes, prior review, files, Smoke and released evidence. Development starts empty. A tournament matchday contains many Matches, each with its own engine Rounds.
 - Supply JSON on stdin for actions with arguments. `submit` takes `{"source":"…"}` and selects on success. `candidate` validates without selecting. Both use the isolated TypeScript compiler and opening callbacks, with author-v1, relative coordinates, Structured orders and Stone cover. `select` and `source` take `{"id":"…"}` for an accepted owned revision. `retain` explicitly selects the preceding incumbent.

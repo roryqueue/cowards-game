@@ -172,7 +172,7 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.2 · Cross-family competition
 
-[Session 2](championship/v3.2.md) standardizes the agent interface, isolated persistent workspaces, simulation SDK, resource accounting and qualification. Test black-box access to rivals’ previous entries against replay-only scouting.
+[Session 2](championship/v3.2.md) is implemented with [managed author waves](../docs/championship-authors.md), isolated persistent files, simulation, adapter doubles and spend controls. The [scripted comparison](../docs/championship-comparison.md) supports keeping replay-only access pending live qualification.
 
 ### v3.3 · The Arena Atlas
 

@@ -5,6 +5,10 @@ import { json } from "node:stream/consumers"
 import { resolve } from "node:path"
 import { fixture, slug } from "./format.mjs"
 import { build, write, publicReplay, viewer } from "./runner.mjs"
+import { split, compare } from "./authors/comparison.mjs"
+import { wave } from "./authors/loop.mjs"
+import { estimate, balance } from "./authors/providers.mjs"
+import { cleanup } from "./authors/workspace.mjs"
 import { prepare, Season } from "./season.mjs"
 
 const root = resolve(".strategy-lab/championship")
@@ -14,6 +18,7 @@ const dir = root + "/" + id
 const input = () => json(process.stdin)
 process.umask(0o077)
 async function commandLine() {
+  if (command === "estimate") return estimate(await input())
   if (command === "fixture") return fixture(...args.map(Number))
   if (command === "prepare") {
     mkdirSync(root, { recursive: true, mode: 0o700 })
@@ -34,7 +39,20 @@ async function commandLine() {
       case "open":
         season.open()
         break
+      case "split":
+        split(season)
+        break
+      case "compare":
+        return compare(dir)
+      case "wave":
+        return await wave(season, await input(), { width: Number(a ?? 1) })
+      case "balance":
+        return balance(season.s)
+      case "remedy":
+        season.remedy(a, Number(b))
+        break
       case "author":
+        assert(!season.s.authors, "Use wave for this field")
         return season.author(
           a,
           Number(b),
@@ -68,12 +86,15 @@ async function commandLine() {
       case "feed":
         return season.feed(a, b)
       case "reconcile":
+        if (season.s.authors && season.teams.includes(a))
+          await cleanup(season.current[a].session)
         season.reconcile(a)
         break
       case "intervene":
         season.intervene(a)
         break
       case "usage":
+        assert(!season.s.authors)
         season.observe(a, await input())
         break
       case "audit":

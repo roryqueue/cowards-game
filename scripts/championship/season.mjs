@@ -1,3 +1,4 @@
+import { URL } from "node:url"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import { existsSync, mkdirSync, readFileSync } from "node:fs"
@@ -26,6 +27,20 @@ const control = readFileSync(
   new URL("../league/example.txt", import.meta.url),
   "utf8",
 )
+
+// Keep the serial CLI synchronous. Wave workers return promises, but only
+// this director may reserve work and commit results in the private store.
+function settle(work, success, failure) {
+  let value
+  try {
+    value = work()
+  } catch (error) {
+    return failure(error)
+  }
+  return value instanceof Promise
+    ? value.then(success, failure)
+    : success(value)
+}
 
 export function prepare(dir, input) {
   const config = configuration(input)
@@ -110,6 +125,7 @@ export class Season {
     }
   }
   open() {
+    assert(this.s.comparison !== "split", "Use the two pilot branches")
     assert(
       ["ready", "released"].includes(this.s.stage) &&
         this.day < this.config.days,
@@ -198,23 +214,38 @@ export class Season {
     assert(operations.includes(action), "Unknown action")
     const event = { action, started }
     t.activity.push(event)
-    try {
-      if (action === "start" && t.started === undefined) {
-        t.started = started
-        t.deadline =
-          started + 60000 * (day === 1 ? this.config.openingMinutes : 15)
-      }
-      this.writable(t)
-      const out = this.perform(t, team, action, args, event)
-      event.status = "ok"
-      return out
-    } catch (error) {
-      event.status = error.code === "ERR_ASSERTION" ? "rejected" : "technical"
-      throw error
-    } finally {
+    const complete = (status) => {
+      event.status = status
       event.ended = this.clock()
       this.save()
     }
+    return settle(
+      () => {
+        if (action === "start" && t.started === undefined) {
+          t.started = started
+          t.deadline =
+            started + 60000 * (day === 1 ? this.config.openingMinutes : 15)
+        }
+        this.writable(t)
+        return this.perform(t, team, action, args, event)
+      },
+      (value) => {
+        complete("ok")
+        return value
+      },
+      (error) => {
+        complete(error.code === "ERR_ASSERTION" ? "rejected" : "technical")
+        throw error
+      },
+    )
+  }
+  // Resolve from a committed release, never a mutable seat or a caller's revision ID.
+  rival(team, request) {
+    assert(this.s.authors?.policy === "C" && request.team !== team)
+    const row = this.releasedRow(request.matchId)
+    assert(row.day < this.day && row.stage === "league")
+    assert([row.bottom, row.top].includes(request.team))
+    return request.team === row.bottom ? row.bottomRevision : row.topRevision
   }
   perform(t, team, action, args, event) {
     switch (action) {
@@ -254,20 +285,22 @@ export class Season {
         }
         t.submissions.push(submission)
         this.save()
-        let valid
-        try {
-          valid = this.backend.validate(args.source)
-        } catch (error) {
-          submission.status = "technical"
-          throw error
-        }
-        submission.status = valid ? "valid" : "invalid"
-        submission.checked = this.clock()
-        assert(valid, "Strategy rejected")
-        if (submission.checked >= t.deadline) submission.status = "late"
-        this.writable(t)
-        if (action === "submit") this.select(t, entry, "submit")
-        return entry
+        return settle(
+          () => this.backend.validate(args.source, t.session),
+          (valid) => {
+            submission.status = valid ? "valid" : "invalid"
+            submission.checked = this.clock()
+            assert(valid, "Strategy rejected")
+            if (submission.checked >= t.deadline) submission.status = "late"
+            this.writable(t)
+            if (action === "submit") this.select(t, entry, "submit")
+            return entry
+          },
+          (error) => {
+            submission.status = "technical"
+            throw error
+          },
+        )
       }
       case "select":
         this.select(t, this.owned(team, args.id), "select")
@@ -332,9 +365,12 @@ export class Season {
           "Reconcile interrupted practice first",
         )
         const entry = this.owned(team, args.id ?? t.selected?.id)
-        const opponent = args.opponent
-          ? this.owned(team, args.opponent)
-          : revision(this.plan.id, "practice:control", this.blob(control))
+        assert(!(args.rival && args.opponent))
+        const opponent = args.rival
+          ? this.rival(team, args.rival)
+          : args.opponent
+            ? this.owned(team, args.opponent)
+            : revision(this.plan.id, "practice:control", this.blob(control))
         assert(entry.id !== opponent.id, "Choose a distinct practice opponent")
         const rival = team + "-practice"
         assert(Number.isInteger(args.ordinal ?? 0))
@@ -351,20 +387,26 @@ export class Season {
           { [team]: entry, [rival]: opponent },
         )
         const pending = { row, status: "running", started: this.clock() }
+        if (args.rival)
+          pending.rival = { team: args.rival.team, matchId: args.rival.matchId }
         this.writable(t)
         t.practice.push(pending)
         this.save()
-        try {
-          pending.result = this.run(row)
-          pending.status = "verified"
-        } catch (error) {
-          pending.status = "technical"
-          throw error
-        } finally {
-          pending.ended = this.clock()
-        }
-        this.writable(t)
-        return pending.result
+        return settle(
+          () => this.run(row, t.session),
+          (result) => {
+            pending.ended = this.clock()
+            pending.result = result
+            pending.status = "verified"
+            this.writable(t)
+            return result
+          },
+          (error) => {
+            pending.status = "technical"
+            pending.ended = this.clock()
+            throw error
+          },
+        )
       }
       case "finish":
         assert(t.selected, "Select a valid opening entry")
@@ -388,7 +430,37 @@ export class Season {
       if (submission.status === "pending") submission.status = "interrupted"
     for (const event of t.activity)
       if (!event.status) event.status = "interrupted"
+    for (const launch of t.launches ?? [])
+      if (!launch.ended) {
+        launch.status = "fault"
+        launch.ended = this.clock()
+      }
+    for (const row of t.usage)
+      if (row.status === "outstanding") row.status = "uncertain"
     this.intervene("restart")
+  }
+  remedy(team, ms) {
+    assert(this.s.stage === "open" && this.teams.includes(team))
+    const t = this.current[team]
+    const fault = t.launches?.find((l) => l.status === "fault" && !l.remedy)
+    assert(
+      fault &&
+        t.started !== undefined &&
+        !t.locked &&
+        Number.isSafeInteger(ms) &&
+        ms > 0 &&
+        ms <= fault.ended - fault.preparing,
+    )
+    const before = t.deadline
+    t.deadline += ms
+    fault.remedy = { at: this.clock(), before, ms, after: t.deadline }
+    this.s.interventions.push({
+      reason: "infrastructure",
+      team,
+      day: this.day,
+      ...fault.remedy,
+    })
+    this.save()
   }
   // Operator accounting is numeric and optional. Never persist provider envelopes.
   observe(team, usage) {
@@ -471,7 +543,7 @@ export class Season {
     this.s.stage = "frozen"
     this.save()
   }
-  run(row) {
+  run(row, session) {
     const board = this.boards.find((b) => b.id === row.arena)
     assert.equal(board.geometry, row.geometry)
     return this.backend.execute(
@@ -483,6 +555,7 @@ export class Season {
         top: this.load(row.topRevision.sourceHash),
       },
       this.clock,
+      session,
     )
   }
   checkBatch() {
@@ -665,6 +738,7 @@ export class Season {
     return {
       format,
       interventions: this.s.interventions,
+      authors: this.s.authors,
       rounds: this.s.days.flatMap((day, i) =>
         this.teams.map((team) => {
           const t = day[team]
@@ -723,6 +797,7 @@ export class Season {
             tools: t.activity.length,
             errors: t.activity.filter((a) => a.status !== "ok"),
             usage: t.usage,
+            launches: t.launches,
             selfReport: t.review,
             results,
           }
