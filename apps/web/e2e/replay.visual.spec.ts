@@ -247,6 +247,12 @@ const openScenario = async (page: Page, scenarioId: string): Promise<void> => {
   const catalog = await loadFixtureCatalog(page)
   await page.goto(scenarioHref(catalog, scenarioId))
   await expect(page.getByRole("heading", { name: "Replay" })).toBeVisible()
+  // The timeline is server-rendered before the browser can handle clicks.
+  await expect(page.getByLabel("Replay board canvas")).toHaveAttribute(
+    "data-animating",
+    "false",
+    { timeout: 30000 },
+  )
 }
 
 const replayBoard = (
@@ -354,7 +360,15 @@ test("Arcade and Classic retain the same contracted position and cancel old effe
   await expect(button("Classic")).toHaveAttribute("aria-pressed", "true")
   const canvas = board.locator("canvas")
   await expect(canvas).toHaveAttribute("data-animating", "false")
-  const classic = await canvas.screenshot()
+  // Center the same element after every preset change. Mobile scrolling to
+  // off-screen controls can otherwise shift the clipped PNG by one pixel.
+  const capture = async () => {
+    await canvas.evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    )
+    return canvas.screenshot({ animations: "disabled" })
+  }
+  const classic = await capture()
   const positions = () =>
     board
       .locator(".replay-board-proof-point")
@@ -370,12 +384,14 @@ test("Arcade and Classic retain the same contracted position and cancel old effe
   for (let i = 0; i < 3; i++) {
     await button("Arcade").click()
     await expect(canvas).toHaveAttribute("data-animating", "false")
-    const arcade = await canvas.screenshot()
+    const arcade = await capture()
     expect(arcade.equals(classic)).toBe(false)
     expect(await positions()).toEqual(points)
     await button("Classic").click()
     await expect(board).toBeVisible()
-    expect((await canvas.screenshot()).equals(classic)).toBe(true)
+    await expect(button("Classic")).toHaveAttribute("aria-pressed", "true")
+    await expect(canvas).toHaveAttribute("data-animating", "false")
+    expect((await capture()).equals(classic)).toBe(true)
   }
   await expect(page.locator("canvas")).toHaveCount(1)
   await expect(speed).toHaveValue("4")
