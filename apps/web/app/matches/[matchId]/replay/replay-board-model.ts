@@ -457,7 +457,12 @@ export const getEventCalloutDescriptor = (
       return {
         ...base,
         variant: "stone",
-        label: "Stone",
+        label:
+          eventReason(entry) === "NO_ADVANCE"
+            ? "No Advance"
+            : eventReason(entry) === "TURN_TO_STONE"
+              ? "Chose STONE"
+              : "Stone",
         color: ReplayBoardColors.stone,
       }
     case "MOVE_BLOCKED":

@@ -106,3 +106,27 @@ it("packs the actual Backstab before its confirmation and preserves the sparse o
   expect(Object.keys(view.holds)).toEqual(["0", "6", "12"])
   expect(view.frames.at(-1)[1]).toBe("Draw")
 })
+
+it("packs public last chances separately from the immutable resolution frames", async () => {
+  const { firstRecording } =
+    await import("../../../apps/web/app/learn/recording.js")
+  const replay = firstRecording(undefined, "trained")
+  if (replay.status !== "ready") throw Error("No recording")
+  const board = replay.states[0]!.board
+  const setup = { ...board, soldiers: board.soldiers.toReversed() }
+  const index = setup.soldiers.findIndex((s) => s.id === "bottom-soldier-8")
+  const packed = game({ setup, slot: {}, match: {} }, replay)
+  expect(packed.beats[1194]).toEqual([
+    "2 Soldiers · Last chance to Advance!",
+    1,
+  ])
+  expect(packed.holds[1194]).toBeGreaterThan(0)
+  expect(packed.frames.some(([n]: number[]) => n === 1194)).toBe(false)
+  expect(packed.chances[1197][index]).toBe(0)
+  expect(packed.chances[1199][index]).toBe("expired")
+  expect(packed.chances[1200][index]).toBeUndefined()
+  expect(packed.beats[500]).toBeUndefined()
+  expect(JSON.stringify(packed)).not.toMatch(
+    /memory|objective|private|source|awareness/i,
+  )
+})

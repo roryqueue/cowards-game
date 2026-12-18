@@ -1,6 +1,10 @@
 // Allowlist display data from the public replay only. Store one compact board
 // per visible event so seeking is independent of the previous playhead.
 import assert from "node:assert/strict"
+import {
+  advanceTrack,
+  chanceCaption,
+} from "../../../apps/web/app/matches/[matchId]/replay/last-chance.ts"
 import { cinematicStops } from "../../../apps/web/app/matches/[matchId]/replay/cinematic.ts"
 import { laneChange } from "./lanes.mjs"
 const label = (id) =>
@@ -81,8 +85,23 @@ export function game(row, replay, markLanes = false) {
   const { events } = replay.projection
   const { states } = replay
   assert.equal(states.length, events.length)
+  // Store changed marker sets separately. Keep the board comparison format
+  // intact and export only indices, counts and public display text.
+  const track = advanceTrack(states, events)
+  const chances = {},
+    beats = {}
+  const indices = new Map(setup.soldiers.map((s, i) => [s.id, i]))
+  for (const [i, frame] of track.entries()) {
+    const n = events[i].sequence
+    if (frame.marks !== track[i - 1]?.marks)
+      chances[n] = Object.fromEntries(
+        [...frame.marks].map(([id, mark]) => [indices.get(id), mark]),
+      )
+    const note = chanceCaption(frame, label)
+    if (note) beats[n] = [note, frame.warning ?? null]
+  }
   const holds = Object.fromEntries(
-    cinematicStops(states, events).map(({ index, ms }) => [
+    cinematicStops(states, events, track).map(({ index, ms }) => [
       events[index].sequence,
       ms,
     ]),
@@ -168,6 +187,8 @@ export function game(row, replay, markLanes = false) {
   return {
     key,
     stonePoses,
+    chances,
+    beats,
     holds,
     extra,
     matchId: match.matchId,

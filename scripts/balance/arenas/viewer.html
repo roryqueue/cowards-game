@@ -90,6 +90,22 @@
         border-radius: 10px;
         background: #29243f;
       }
+      .key {
+        margin-top: 7px;
+        font-size: clamp(11px, 3vw, 14px);
+        text-align: center;
+        color: #f4f0ff;
+      }
+      .key b,
+      .key strong {
+        background: #ffe180;
+        color: #110e27;
+        font: bold 13px monospace;
+        padding: 1px 4px;
+      }
+      .key strong {
+        background: #72efbd;
+      }
       .team {
         font-size: 16px;
         font-weight: 700;
@@ -142,6 +158,9 @@
         color: #ffda77;
         font-size: 14px;
       }
+      #perspective {
+        flex: 0 0 132px;
+      }
       .row select {
         max-width: 100%;
       }
@@ -189,8 +208,14 @@
         p {
           font-size: 13px;
         }
+        header + .row {
+          flex-wrap: wrap;
+        }
+        #perspective {
+          flex: 1;
+        }
         #clips {
-          width: 42%;
+          width: 48%;
           flex-shrink: 0;
         }
         #match,
@@ -244,6 +269,10 @@
           height="864"
           aria-label="Replay board, Orange starts at top and Blue at bottom"
         ></canvas>
+        <div class="key">
+          <b>12</b> Chances to Advance  <strong>✓</strong> Advanced  No Advance
+          → STONE
+        </div>
       </section>
       <aside>
         <h1></h1>
@@ -290,7 +319,8 @@
           Blue starts at the bottom. Arrows show ACTIVE Soldiers’ facing. Grey
           statues are STONE and keep their last facing. Number colours show
           teams. Square blocks are terrain. The gold frame marks the affected
-          Soldier.
+          Soldier. Each activated Soldier must Advance once. Turns and blocks
+          spend a chance. Being pushed earns no credit.
         </p>
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
@@ -350,11 +380,16 @@
       const cinematic = () => el("mode").value === "cinema"
       const compact = () => el("mode").value === "compact"
       // Reuse immutable packed boards across intervening clock/Action events.
+      let markerFrames = []
       function expand(g) {
+        let marks = {}
+        markerFrames = []
         let last
         return [...g.frames, ...(g.extra ?? [])]
           .sort((a, b) => a[0] - b[0])
           .map((f) => {
+            marks = g.chances?.[f[0]] ?? marks
+            markerFrames.push(marks)
             if (f.length >= 7) last = f
             return f.length === 5 ? [...f, last[5], last[6]] : f
           })
@@ -455,10 +490,19 @@
         ctx.fillStyle = color
         ctx.fillRect(x, y, w, h)
       }
-      function show(i) {
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+      let animation
+      function settle() {
+        cancelAnimationFrame(animation)
+        if (animation && frames) paint(12)
+        animation = undefined
+      }
+      reduced.onchange = settle
+      function show(i, auto = false) {
+        cancelAnimationFrame(animation)
+        animation = undefined
         index = Math.max(0, Math.min(frames.length - 1, i))
-        const [n, text, phase, round, cycle, inset, pieces, focus] =
-          frames[index]
+        const [n, text, phase, round, cycle, , pieces, focus] = frames[index]
         if (game) {
           el("link").href = "#" + game.key + "@" + n + "@" + camera.value
           el("link").textContent = "Link to #" + n
@@ -476,7 +520,13 @@
             ? "Open midline columns · " + width
             : "Midline sealed"
         }
-        el("event").textContent = caption(text)
+        const [note, warning] = game?.beats?.[n] ?? []
+        // Preserve the recorded direction, lane and cause in precise modes.
+        const escape = game && markerFrames[index]?.[focus] === "escape"
+        el("event").textContent =
+          note && (cinematic() || warning)
+            ? note
+            : caption(text) + (escape ? " · Last chance!" : "")
         el("range").value = index
         el("jump").value = n
         el("prev").disabled = !index
@@ -487,8 +537,41 @@
             .filter((p) => p >= 0 && p % 5 !== 4).length
         el("blue").textContent = (game?.bottom ?? "Blue") + " · " + count(0)
         el("orange").textContent = count(1) + " · " + (game?.top ?? "Orange")
+        updateControls()
+        if (!auto || !cinematic() || reduced.matches || !note) return paint(12)
+        const ms = Math.min(820, holdTime() * 0.85)
+        if (ms < 100) return paint(12)
+        const start = performance.now()
+        let last = -1
+        function draw() {
+          const tick = Math.min(
+            12,
+            Math.floor((13 * (performance.now() - start)) / ms),
+          )
+          if (tick !== last) paint(tick)
+          last = tick
+          animation = tick < 12 ? requestAnimationFrame(draw) : undefined
+        }
+        draw()
+      }
+      function paint(tick) {
+        const [n, , , , , inset, pieces, focus] = frames[index]
+        const marks = game && markerFrames[index]
+        const warning = game?.beats?.[n]?.[1]
         const inside = (x, y) => Math.min(x, y, 11 - x, 11 - y) >= inset
+        // Cut closer at the last contractions. Keep the entire rim and
+        // a margin of void in frame, in either camera.
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
         rect(0, 0, 864, 864, "#19162f")
+        const scale = inset >= 4 ? 2 : inset === 3 ? 1.5 : 1
+        ctx.setTransform(
+          scale,
+          0,
+          0,
+          scale,
+          432 * (1 - scale),
+          432 * (1 - scale),
+        )
         for (let y = 0; y < 12; y++)
           for (let x = 0; x < 12; x++)
             if (inside(x, y)) {
@@ -533,8 +616,39 @@
             ctx.strokeRect(x + 3, y + 3, 66, 66)
           }
           const pose = d === 4 ? 4 + facing(game.stonePoses[j] - 4) : facing(d)
-          for (const p of sprites[side + art][pose])
-            rect(x + 12 + p.x * 3, y + 12 + p.y * 3, 3, 3, p.fill)
+          const mark = marks?.[j]
+          const cels = sprites.chanceArt?.[mark]
+          const reacting =
+            mark === "expired" || mark === "escape" || mark === warning
+          const delay = warning ? (j * 7) % 3 : 0
+          const cel =
+            cels?.[reacting ? Math.max(0, tick - delay) : 12] ?? cels?.[0]
+          let dx = cel?.dx ?? 0,
+            dy = cel?.dy ?? 0
+          if (mark === "escape" && tick < 8) {
+            const from = Math.floor(frames[index - 1][6][j] / 5)
+            const travel = (1 - tick / 8) ** 2
+            dx += Math.round(((coord(from % 12) * 72 - x) * travel) / 3)
+            dy += Math.round(
+              ((coord(Math.floor(from / 12)) * 72 - y) * travel) / 3,
+            )
+          }
+          const costume = sprites[side + art]
+          const body = (pixels, from, to) => {
+            for (const p of pixels)
+              if (p.y >= from && p.y < to)
+                rect(
+                  x + 12 + (dx + p.x) * 3,
+                  y + 12 + (dy + p.y) * 3,
+                  3,
+                  3,
+                  p.fill,
+                )
+          }
+          if (mark === "expired" && cel && cel.rows < 16) {
+            body(costume[pose - 4], 0, 16 - cel.rows)
+            body(costume[pose], 16 - cel.rows, 16)
+          } else body(costume[pose], 0, 16)
           if (d < 4) {
             ctx.save()
             ctx.translate(x + 36, y + 36)
@@ -550,12 +664,14 @@
             ctx.fill()
             ctx.restore()
           }
+          if (cel)
+            for (const [u, v, w, h, c] of cel.pixels)
+              rect(x + u * 3, y + v * 3, w * 3, h * 3, c)
           rect(x + 50, y + 46, 18, 22, "#111024")
           ctx.fillStyle = j < 8 ? "#80e5ff" : "#ffbc77"
           ctx.font = "bold 20px monospace"
           ctx.fillText((j % 8) + 1, x + 53, y + 64)
         })
-        updateControls()
       }
       function updateControls() {
         el("play").textContent = playing ? "Pause" : "Play"
@@ -571,6 +687,7 @@
         el("skip").disabled = !compact()
       }
       function pause() {
+        settle()
         clearTimeout(timer)
         playing = false
         if (frames) updateControls()
@@ -590,20 +707,22 @@
         }
         return next
       }
-      function schedule() {
-        clearTimeout(timer)
-        if (!playing || document.hidden) return
+      function holdTime() {
         const delay = +el("speed").value
         // The original offline 1× interval (360 ms) is close to web 2×.
         // Match the default Cinematic rhythm across the two players.
-        const hold = cinematic()
+        return cinematic()
           ? ((game.holds[frames[index][0]] ?? 380) * delay) / 720
           : delay
+      }
+      function schedule() {
+        clearTimeout(timer)
+        if (!playing || document.hidden) return
         timer = setTimeout(() => {
           if (index === frames.length - 1) return pause()
-          show(advance(index, 1, true))
+          show(advance(index, 1, true), true)
           schedule()
-        }, hold)
+        }, holdTime())
       }
       function play() {
         if (index === frames.length - 1) show(0)
@@ -618,9 +737,16 @@
         play()
         document.querySelector("main").scrollIntoView({ block: "start" })
       }
-      el("mode").onchange = pause
-      el("speed").onchange = schedule
-      document.addEventListener("visibilitychange", schedule)
+      el("mode").onchange = () => {
+        pause()
+        show(index)
+      }
+      function reschedule() {
+        settle()
+        schedule()
+      }
+      el("speed").onchange = reschedule
+      document.addEventListener("visibilitychange", reschedule)
       el("match").onchange = () => {
         if (study === "league")
           jump(games.find((g) => g.key.startsWith(el("match").value + "-")).key)

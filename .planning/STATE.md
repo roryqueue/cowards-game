@@ -1,16 +1,18 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.0.11
-milestone_name: Frictionless Strategy authoring
+milestone: v3.0.12
+milestone_name: The Last Chance
 status: implemented
 last_updated: "2026-12-18"
 ---
 
 # Project state
 
+**[v3.0.12 · The Last Chance](v3.0.12.md) · December 18, 2026.** Implemented locally. Rebuild the web viewer or export new [offline replays](../docs/model-league.md#offline-replays) for the Advance countdown. [Watch Blue 8 and Orange 4](../docs/replay-art.md#the-last-chance). Archived viewers remain self-contained. No changes to rules, results or recorded evidence. No release.
+
 **[v3.0.11 · Frictionless Strategy authoring](v3.0.11.md) · December 18, 2026.** Implemented locally. Rebuild the Workshop, restart restricted MCP clients and prepare fresh [league packets](../docs/model-league.md#frictionless-strategy-authoring). Use start, then read_packet with reference and optionally entry. Practice and field exact owned IDs. Clocks, review rules, scoring and budgets stay format-specific. No new competition or release.
 
-**[Strategic Generalization Tournament](../docs/experiments/strategic-generalization/README.md) · December 17, 2026.** Complete and unranked on v3.0.10. Astra won 780–642 across eight unseen boards. Sol led the panel 110 wins to 108. The report separates the earlier Crossing and Divide series. The experiment is closed. Keep the runner and replay archives local. The [failure to Advance proposal](v3.0.11-12-handoffs.md) remains open.
+**[Strategic Generalization Tournament](../docs/experiments/strategic-generalization/README.md) · December 17, 2026.** Complete and unranked on v3.0.10. Astra won 780–642 across eight unseen boards. Sol led the panel 110 wins to 108. The report separates the earlier Crossing and Divide series. The experiment is closed. Keep the runner and replay archives local.
 
 **[v3.0.10 · Cinematic replay](../docs/local-alpha.md#watch-a-match) · December 17, 2026.** Rebuild the web viewer or generate a new [league](../docs/model-league.md#offline-replays) or [study](../docs/replay-art.md#offline-arena-viewer) HTML file from saved evidence. Previously exported HTML is self-contained. Chronicle sequences, gameplay, results and artwork stay intact. No tournament work or release.
 

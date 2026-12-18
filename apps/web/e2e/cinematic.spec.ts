@@ -80,3 +80,27 @@ test("Cinematic preserves camera, exact links, stepping and the Push chain", asy
   await expect(range).toHaveValue("0")
   await expect(cue).not.toContainText("wins")
 })
+
+test("Last Chance survives a camera cut, an exact seek and reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/matches/vanguard-trained/replay?sequence=1193")
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const cue = page.locator("[data-caption]")
+  const board = page.getByLabel("Replay board canvas")
+  await button("Step forward").click()
+  await expect(cue).toContainText("2 Soldiers · Last chance to Advance!")
+  await button("Orange · Reckless").click()
+  await expect(cue).toContainText("#1194")
+  await expect(board).toHaveAttribute("data-animating", "false")
+  await page.getByLabel("Replay speed").selectOption("1")
+  await button("Play Cinematic").click()
+  await expect(cue).toContainText("Blue 8 · No Advance this Activation")
+  await button("Pause Cinematic").click()
+  await expect(board).toHaveAttribute("data-animating", "false")
+  await button("Step back").click()
+  await expect(cue).toContainText("#1198")
+  await expect(cue).not.toContainText("→ STONE")
+})

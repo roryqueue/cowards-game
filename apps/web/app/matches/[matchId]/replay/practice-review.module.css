@@ -208,3 +208,28 @@
     scroll-margin-top: 6px;
   }
 }
+
+.chances {
+  order: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-size: clamp(11px, 2.8vw, 13px);
+  line-height: 1.4;
+}
+.chances b,
+.chances strong {
+  background: #ffe180;
+  color: #110e27;
+  padding: 0 4px;
+  font: bold 12px monospace;
+}
+.chances strong {
+  background: #72efbd;
+}
+.chances strong,
+.chances span {
+  margin-left: 6px;
+}

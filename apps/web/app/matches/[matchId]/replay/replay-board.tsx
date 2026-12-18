@@ -1,5 +1,6 @@
 "use client"
 
+import type { ChanceFrame } from "./last-chance.js"
 import { ArcadeAssets, drawArcade } from "./arcade.js"
 import {
   canAnimate,
@@ -28,6 +29,7 @@ import {
 } from "./replay-board-model.js"
 
 export interface ReplayBoardProps {
+  chance?: ChanceFrame | undefined
   look: Presentation
   preset: Preset
   index: number
@@ -614,7 +616,10 @@ const drawCallout = (
 const renderBoard = (
   app: Application,
   assets: ArcadeAssets,
-  options: Pick<ReplayBoardProps, "preset" | "look" | "data" | "selectedEvent">,
+  options: Pick<
+    ReplayBoardProps,
+    "preset" | "look" | "data" | "selectedEvent" | "chance"
+  >,
   model: ReplayBoardModel,
   onSelectSoldier: (soldierId: string) => void,
   progress: number,
@@ -634,6 +639,7 @@ const renderBoard = (
       progress,
       (s) => renderSoldierPosition(s, model, progress),
       onSelectSoldier,
+      options.chance,
     )
   } else {
     const graphics = new Graphics()
@@ -670,6 +676,7 @@ const renderBoard = (
 }
 
 export function ReplayBoard({
+  chance,
   preset,
   look,
   index,
@@ -787,7 +794,14 @@ export function ReplayBoard({
     previous.current = { data, index }
     const duration = animate
       ? Math.min(
-          effectDuration(model, preset),
+          preset === "Arcade" &&
+            (chance?.warning || chance?.escape || chance?.expired)
+            ? chance.expired
+              ? 820
+              : chance.escape
+                ? 560
+                : 640
+            : effectDuration(model, preset),
           interval === undefined
             ? Infinity
             : interval < 100
@@ -806,7 +820,7 @@ export function ReplayBoard({
       renderBoard(
         app,
         assets.current,
-        { preset, look, data, selectedEvent },
+        { preset, look, data, selectedEvent, chance },
         model,
         onSelectSoldier,
         progress,
@@ -829,6 +843,7 @@ export function ReplayBoard({
       media.removeEventListener("change", settle)
     }
   }, [
+    chance,
     preset,
     motion,
     look,

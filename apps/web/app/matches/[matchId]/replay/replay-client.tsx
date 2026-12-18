@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { advanceTrack, chanceCaption } from "./last-chance.js"
 import { cinematicStops } from "./cinematic.js"
 import { replayView } from "../../perspective.js"
 import { revisionCoordinates } from "@cowards/spec/local-settings"
@@ -42,7 +43,7 @@ import { matchStory, type Moment } from "./match-story.js"
 import { Scenery } from "./scenery.js"
 import { presentation } from "./presentation.js"
 import { usePresentation, Scoreboard } from "./presentation-controls.js"
-import { activeCounts, caption, type Exchange } from "./exchanges.js"
+import { activeCounts, caption, label, type Exchange } from "./exchanges.js"
 import { EventSearch } from "./event-search.js"
 import { StoryPanel, coachHref } from "./story-panel.js"
 import { PracticeReviewPanel } from "./practice-review-panel.js"
@@ -133,7 +134,7 @@ export function ReplayClient({
   const [cinematic, setCinematic] = useState(false)
   // Keep one canonical cursor for links, scrubbing, camera changes and tours.
   // Historical snapshot-only evidence may not have an event-by-event board.
-  const holds = useMemo(() => {
+  const playback = useMemo(() => {
     const { states, timeline } = canonical
     if (
       states.length < 2 ||
@@ -141,8 +142,14 @@ export function ReplayClient({
       states.some((state, i) => state.sequence !== timeline[i]?.sequence)
     )
       return null
-    return new Map(cinematicStops(states, timeline).map((s) => [s.index, s.ms]))
+    const track = advanceTrack(states, canonical.projection.events)
+    const holds = new Map(
+      cinematicStops(states, timeline, track).map((s) => [s.index, s.ms]),
+    )
+    return { track, holds }
   }, [canonical])
+  const holds = playback?.holds
+  const chance = playback?.track[selectedIndex]
   const [tour, setTour] = useState<{
     clips: Exchange[]
     clip: number
@@ -213,6 +220,7 @@ export function ReplayClient({
   const [annotationFilter, setAnnotationFilter] =
     useState<AnnotationFilter>("all")
 
+  const selectedMark = chance?.marks.get(selectedSoldierId ?? "")
   const selectedEntry = getTimelineEntryAt(data, selectedIndex)
   const highlighted = comparing ? data.timeline[preview]! : selectedEntry
   const change = changeAt(comparing ? preview : selectedIndex)
@@ -513,6 +521,10 @@ export function ReplayClient({
                   ? "Grey statues are STONE and keep their last facing. A gold ring marks your selection."
                   : "Diamonds are STONE. A dark ring marks your selection."}
               </p>
+              <p>
+                Each activated Soldier must Advance once. Turns and blocks spend
+                a chance. Being pushed earns no credit.
+              </p>
               <p>Select a Soldier to inspect its position and facing.</p>
             </div>
           )}
@@ -697,11 +709,14 @@ export function ReplayClient({
                 <span>
                   {!comparing && atEnd
                     ? (story?.result ?? displaySeats(summary.outcome))
-                    : caption(
+                    : ((!comparing && chance
+                        ? chanceCaption(chance, (id) => label(data, id))
+                        : undefined) ??
+                      caption(
                         data,
                         comparing ? preview : selectedIndex,
                         comparing,
-                      )}
+                      ))}
                 </span>
               </div>
             )}
@@ -710,6 +725,7 @@ export function ReplayClient({
                 <Scenery environment={look.environment} />
               )}
               <ReplayBoard
+                chance={chance}
                 look={look}
                 motion={motion}
                 preset={preset}
@@ -724,6 +740,12 @@ export function ReplayClient({
                 onSelectSoldier={setSelectedSoldierId}
               />
             </div>
+            {playback && preset === "Arcade" && (
+              <div className={practiceStyles.chances}>
+                <b>12</b> Chances to Advance <strong>✓</strong> Advanced{" "}
+                <span>No Advance → STONE</span>
+              </div>
+            )}
           </div>
 
           <div className="replay-timeline" aria-label="Replay timeline panel">
@@ -1079,6 +1101,20 @@ export function ReplayClient({
                 <dd>{displaySeats(soldierInspector.owner)}</dd>
                 <dt>Status</dt>
                 <dd>{soldierInspector.status}</dd>
+                {selectedMark !== undefined && (
+                  <>
+                    <dt>Activation</dt>
+                    <dd>
+                      {typeof selectedMark === "number"
+                        ? selectedMark +
+                          (selectedMark === 1 ? " chance" : " chances") +
+                          " to Advance"
+                        : selectedMark === "expired"
+                          ? "No Advance"
+                          : "Advanced"}
+                    </dd>
+                  </>
+                )}
                 <dt>Position</dt>
                 <dd>{soldierInspector.position}</dd>
                 <dt>Facing</dt>

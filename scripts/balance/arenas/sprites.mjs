@@ -1,3 +1,4 @@
+import { chanceArt } from "../../../apps/web/app/matches/[matchId]/replay/chance-art.ts"
 import { pixels } from "../../../apps/web/app/matches/[matchId]/replay/pixel-art.ts"
 import { directions } from "./frames.mjs"
 
@@ -9,7 +10,7 @@ export const poses = (team) =>
     ),
   )
 export function studySprites() {
-  const sprites = {}
+  const sprites = { chanceArt }
   for (const side of ["Blue", "Orange"])
     for (const art of ["rook", "fox"])
       sprites[side + art] = poses({ side, art })

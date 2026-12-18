@@ -1,5 +1,7 @@
 # Coward’s Game
 
+**v3.0.12 · [The Last Chance](docs/replay-art.md#the-last-chance)** · Watch a Soldier sweat through the final Cycle, squeeze out an Advance or turn to STONE. Available in Arcade and new offline viewers.
+
 **v3.0.11 · [Frictionless Strategy authoring](docs/model-league.md#frictionless-strategy-authoring)** · Open a compact league packet, repeat an exact practice start, compare two decisions and field the revision you choose.
 
 **v3.0.10 · [Cinematic replay](docs/local-alpha.md#watch-a-match)** · Watch the opening, every visible change and the finish. Pause to inspect any Chronicle event. [Make an offline viewer](docs/model-league.md#offline-replays).
@@ -166,4 +168,4 @@ Open the [Strategy balance and counterplay report](docs/balance-report.html) in 
 
 Read the [v3.0.2 rules](CowardsGameSpec_CycleInterleaved_v1.4.md), [local orders and visibility](CowardsGameSpec_LocalPlay_v2.0.md), [technical architecture](CowardsGame_Technical_Architecture_Spec_v1.4.md) and [v1.37 integrity addendum](CowardsGameSpec_RulesIntegrityAddendum_v1.37.md). Shared types, schemas, constants and fixtures live in `packages/spec`. The spec package must remain independent of other workspace packages.
 
-The current development version is **v3.0.11**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.
+The current development version is **v3.0.12**. [v1.37](.planning/MILESTONES.md) is the latest tagged release. The [v1.38 private retest](.planning/v1.38-RETEST.md) closed an incomplete experiment. The four offline replays require the original recordings. Keep private evidence out of Git.

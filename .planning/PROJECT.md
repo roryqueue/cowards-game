@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v3.0.12 · The Last Chance](../docs/replay-art.md#the-last-chance) shows the Advance requirement in Arcade and newly exported league and study replays.
+
 [v3.0.11 · Frictionless Strategy authoring](../docs/model-league.md#frictionless-strategy-authoring) gives restricted league authors compact session reads, public event ranges, exact practice repeats and paired private callback evaluations.
 
 [v3.0.10 · Cinematic replay](../docs/local-alpha.md#watch-a-match) follows every board change and keeps the full Chronicle timeline available for inspection. [Offline viewers](../docs/model-league.md#offline-replays) run from an HTML file.

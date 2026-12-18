@@ -23,7 +23,7 @@ function payload(event: ReplayTimelineEntryDto) {
     : {}
 }
 
-function label(data: Recording, id: unknown) {
+export function label(data: Recording, id: unknown) {
   const units = data.states[0]!.board.soldiers
   const unit = units.find((s) => s.id === id)
   if (!unit) return "Soldier"

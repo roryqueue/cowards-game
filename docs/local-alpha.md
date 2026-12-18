@@ -139,7 +139,9 @@ Only the practicing side is available, including in a mirror. Earlier recordings
 
 ## Watch a Match
 
-Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. Choose **Play Cinematic** for the whole Match. It starts at the current event, holds the formation, skips unchanged boards and slows down for exchanges and contractions. Watch the Push, the Advance and the Backstab separately at [#497–500](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=497). The finish stays on screen until you leave or replay.
+Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. Choose **Play Cinematic** for the whole Match. It starts at the current event, holds the formation, skips most unchanged boards and slows down for exchanges and contractions. Watch the Push, the Advance and the Backstab separately at [#497–500](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=497). The finish stays on screen until you leave or replay.
+
+**Watch the upper left of each Arcade square.** A number counts the chances left to Advance in an open Activation. A check means the Soldier has Advanced. A turn, a wait or a blocked move spends a chance. Being pushed earns no credit. A teammate can still make room. At [#1173](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173), play Cinematic and follow Blue 8 and Orange 4. Both need an Advance to avoid becoming STONE. The [countdown](replay-art.md#the-last-chance) works with motion off.
 
 **Pause Cinematic** keeps your place. Step one event in either direction, change perspective, follow a public link or drag the timeline to inspect even a skipped Action. Resume from that position, choose **Start** to return to the opening, or choose **Full playback** and press **Play replay** for every event. Speed and Motion apply to Cinematic. With System motion and reduced motion enabled, positions change without animation.
 

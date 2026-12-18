@@ -164,7 +164,7 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 ### v3.0.12 · The Last Chance
 
-[Proposed replay handoff](v3.0.11-12-handoffs.md) for showing failure to Advance.
+[Implemented and measured locally](v3.0.12.md). Arcade and new offline viewers show open Activations, last-chance escapes and failure to Advance.
 
 ### v3.1 · The Metagame
 

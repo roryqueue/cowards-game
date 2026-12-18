@@ -1,5 +1,6 @@
 import type { FullBoardSnapshot } from "@cowards/spec"
 import type { ReplayStateDto } from "../../types.js"
+import type { ChanceFrame } from "./last-chance.js"
 
 type Change = "board" | "loss" | "move" | "turn"
 
@@ -52,29 +53,47 @@ export interface Stop {
 }
 
 // Holds at 1×, including the time to animate INTO this position. The event
-// may lengthen an existing stop, but can never decide whether one exists.
+// can extend a stop. Only a recorded group warning can add a quiet beat.
 export function cinematicStops(
   states: readonly ReplayStateDto[],
   events: readonly { type: string }[],
+  track?: readonly ChanceFrame[],
 ): Stop[] {
   const stops: Stop[] = []
   for (const [index, { board, sequence }] of states.entries()) {
     const previous = states[index - 1]
     const change = previous && boardChange(previous.board, board)
     const bookend = !previous || index === states.length - 1
-    if (!bookend && !change) continue
+    const chance = track?.[index]
+    if (!bookend && !change && !chance?.warning) continue
+    const prior = stops.at(-1)
+    const last = prior && track?.[prior.index]
+    // A visible countdown already introduced the danger. Skip the
+    // intermediate portrait if those same Soldiers just showed concern.
+    if (
+      !change &&
+      !bookend &&
+      chance?.warning === 3 &&
+      last &&
+      [...chance.marks].every(
+        ([id, mark]) => mark !== 3 || Number(last.marks.get(id)) <= 5,
+      )
+    )
+      continue
+    const repeated = chance?.expired && last?.expired
     const ms = bookend
       ? 2800
       : change === "board"
         ? 2400
         : change === "loss"
-          ? 1900
+          ? repeated
+            ? 1340
+            : 1900
           : events[index]?.type === "PUSH_RESOLVED"
             ? 1100
             : change === "turn"
               ? 280
               : 380
-    const prior = stops.at(-1)
     // Hold the setup before the consequence, including an Advance between
     // a Push and a Backstab. Never merge adjacent changes.
     if (
@@ -84,7 +103,15 @@ export function cinematicStops(
         events[prior.index]?.type === "PUSH_RESOLVED")
     )
       prior.ms = Math.max(prior.ms, 760)
-    stops.push({ index, sequence, ms })
+    const hold =
+      chance?.warning === 1
+        ? 1380
+        : chance?.warning === 3
+          ? 660
+          : chance?.escape
+            ? 1200
+            : 0
+    stops.push({ index, sequence, ms: Math.max(ms, hold) })
   }
   return stops
 }

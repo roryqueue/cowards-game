@@ -4,6 +4,8 @@ import type {
   ReplayBoardModel,
   BoardSoldierDescriptor,
 } from "./replay-board-model.js"
+import { chanceArt, digits } from "./chance-art.js"
+import type { ChanceFrame } from "./last-chance.js"
 import { soldierFrame, drawPetrification } from "./petrification.js"
 import { pixels, spriteKey } from "./pixel-art.js"
 import type { Presentation, Environment } from "./presentation.js"
@@ -45,18 +47,6 @@ export class ArcadeAssets {
   }
 }
 
-// Three-bit rows for the eight canonical Soldier numbers.
-const digits = [
-  [],
-  [2, 6, 2, 2, 7],
-  [7, 1, 7, 4, 7],
-  [7, 1, 7, 1, 7],
-  [5, 5, 7, 1, 1],
-  [7, 4, 7, 1, 7],
-  [7, 4, 7, 5, 7],
-  [7, 1, 2, 2, 2],
-  [7, 5, 7, 5, 7],
-]
 const tile = 24
 function landscape(
   rect: Paint,
@@ -189,6 +179,7 @@ export function drawArcade(
   progress: number,
   position: (s: BoardSoldierDescriptor) => Position | null,
   onSelect: (id: string) => void,
+  chance?: ChanceFrame,
 ) {
   const {
     originX: x,
@@ -283,7 +274,18 @@ export function drawArcade(
     const blocked = acting && model.callout?.variant === "blocked"
     const shove = acting && model.callout?.variant === "push"
     const startle = s.motion === "backstab"
+    const status = chance?.marks.get(s.id)
+    const animation = status === undefined ? undefined : chanceArt[status]
+    const reacting =
+      status === "expired" || status === "escape" || status === chance?.warning
+    const delay = chance?.warning ? (s.badgeNumber + Number(blue)) % 3 : 0
+    const tick = reacting ? Math.max(0, Math.round(progress * 12) - delay) : 12
+    const cel = animation?.[tick] ?? animation?.[0]
     const frame = soldierFrame(s, progress)
+    if (cel && status === "expired") {
+      frame.pose.stoneRows = cel.rows
+      frame.pose.shock = tick < 7
+    }
     const { pose, jump, land } = frame
     const dx =
       shove && model.callout?.from
@@ -300,8 +302,8 @@ export function drawArcade(
             ? -pulse * 0.13
             : 0
     const size = c * (fall ? 1 - progress * 0.75 : 1)
-    const cx = q.x + dx * c,
-      cy = q.y + (dy + land * 0.055) * c
+    const cx = q.x + (dx + (cel?.dx ?? 0) / 24) * c,
+      cy = q.y + (dy + (cel?.dy ?? 0) / 24 + land * 0.055) * c
     const g = new Graphics()
     layer.addChild(g)
     const change = s.motion !== "steady" || blocked || shove
@@ -364,10 +366,28 @@ export function drawArcade(
             size * 0.075,
           )
           .fill(accent)
-    if ((startle || s.motion === "stone") && progress < 1)
+    if (cel && cel.pixels.length) {
+      const badge = assets.get(
+        "chance/" + status + "/" + (animation?.length === 1 ? 0 : tick),
+        24,
+        24,
+        (r) => {
+          for (const pixel of cel.pixels) r(...pixel)
+        },
+      )
+      sprite(layer, badge, q.x, q.y, c, c)
+    }
+    if (
+      (startle || s.motion === "stone") &&
+      status !== "expired" &&
+      progress < 1
+    )
       drawPetrification(overlay, cx, cy, width, frame)
     const rows = digits[s.badgeNumber]
-    if (rows && (c >= 36 || s.selected || change)) {
+    if (
+      rows &&
+      (c >= 36 || s.selected || change || typeof status === "number")
+    ) {
       const badge = assets.get("number" + s.badgeNumber, 5, 7, (r) => {
         r(0, 0, 5, 7, "#121126")
         rows.forEach((row, y) => {
