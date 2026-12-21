@@ -400,6 +400,15 @@ func localLanguage(id string) bool {
 	return false
 }
 
+// This pair describes the frozen source, not the rules for the new Match.
+// The runtime still revalidates the revision and compares compiled artifacts.
+func localRevisionCompatible(identity map[string]any) bool {
+	current := currentSemanticAuthorityGenerated()
+	rules, engine := stringValue(identity, "spec"), stringValue(identity, "engine")
+	return len(identity) == 2 && ((rules == current.Rules && engine == current.Engine) ||
+		(rules == "cowards-rules-v1.4" && engine == "engine-kernel-v1.37-candidate-1"))
+}
+
 func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s *runtimeServiceStrategyRevision) error {
 	err := w.pool.QueryRow(ctx, `select id,source,source_hash,source_bytes,runtime,engine_compatibility,validation,metadata
    from strategy_revisions where id=$1 and locked_at is not null and
@@ -413,7 +422,7 @@ func (w *localWorkshop) loadRevision(ctx context.Context, id, strategy string, s
 	current := currentSemanticAuthorityGenerated()
 	if err != nil || s.SourceBytes <= 0 || s.SourceBytes > 65536 || len(s.Source) != s.SourceBytes || hashStrategySourceForGo(s.Source) != s.SourceHash ||
 		stringValue(s.Runtime, "abiVersion") != current.RuntimeABI || !localLanguage(stringValue(mapValue(s.Runtime, "language"), "id")) ||
-		stringValue(s.EngineCompatibility, "spec") != current.Rules || stringValue(s.EngineCompatibility, "engine") != current.Engine ||
+		!localRevisionCompatible(s.EngineCompatibility) ||
 		!boolValue(s.Validation, "valid") || stringValue(s.Validation, "sourceHash") != s.SourceHash || runtimeServiceIntValue(s.Validation, "sourceBytes") != s.SourceBytes {
 		return errors.New("invalid or unlocked practice revision")
 	}

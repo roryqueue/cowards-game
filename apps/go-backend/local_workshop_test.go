@@ -415,6 +415,40 @@ func TestLocalWorkshopRematch(t *testing.T) {
 	}
 }
 
+func TestLocalWorkshopLoadFrozenRevision(t *testing.T) {
+	w, match := setupPracticeQueue(t)
+	ctx := t.Context()
+	previous := map[string]any{"spec": "cowards-rules-v1.4", "engine": "engine-kernel-v1.37-candidate-1"}
+	if _, err := w.pool.Exec(ctx, `update strategy_revisions set engine_compatibility=$1, locked_at=now() where id=$2`, previous, match.BottomStrategyRevisionID); err != nil {
+		t.Fatal(err)
+	}
+	var revision runtimeServiceStrategyRevision
+	if err := w.loadRevision(ctx, match.BottomStrategyRevisionID, "", &revision); err != nil {
+		t.Fatal(err)
+	}
+	if !jsonValuesEqual(revision.EngineCompatibility, previous) {
+		t.Fatal("changed frozen revision metadata")
+	}
+}
+
+func TestLocalWorkshopFrozenRevision(t *testing.T) {
+	current := currentSemanticAuthorityGenerated()
+	for _, test := range []struct {
+		rules, engine string
+		allowed       bool
+	}{
+		{current.Rules, current.Engine, true},
+		{"cowards-rules-v1.4", "engine-kernel-v1.37-candidate-1", true},
+		{current.Rules, "engine-kernel-v1.37-candidate-1", false},
+		{"cowards-rules-v1.4", current.Engine, false},
+		{"", "", false},
+	} {
+		if localRevisionCompatible(map[string]any{"spec": test.rules, "engine": test.engine}) != test.allowed {
+			t.Fatalf("unexpected admission for %s and %s", test.rules, test.engine)
+		}
+	}
+}
+
 func TestLocalWorkshopReview(t *testing.T) {
 	base, _ := localPracticeExample()
 	m, first := seriesExample(base.Match, 2)
