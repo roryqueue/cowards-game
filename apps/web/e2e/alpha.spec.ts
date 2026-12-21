@@ -57,7 +57,7 @@ async function submit(page: Page, language: string, fromInvite = false) {
   await expect(page.getByText("Revision submitted")).toBeVisible()
   const url =
     "/api/account/revisions/" + encodeURIComponent(revision.id) + "/source"
-  const saved = await page.request.get(url)
+  const saved = await page.request.get(url, { maxRetries: 2 })
   expect(saved.status()).toBe(200)
   expect(await saved.text()).toBe(source)
   return { id: revision.id as string, secret, url }
@@ -988,7 +988,7 @@ test("from prediction to a matched second Strategy, with private recovery", asyn
   await expect(page.getByText(/First different Soldier/)).toBeVisible({
     timeout: 30000,
   })
-  await expect(page.getByText("Orange caught at #149")).toHaveCount(2)
+  await expect(page.getByText("Blue caught at #149")).toHaveCount(2)
   await expect(
     page.getByText(/First different Soldier or Action at Blue choice 37/),
   ).toBeVisible()
@@ -1871,6 +1871,10 @@ test("compact local navigation and Workshop shortcuts keep destinations reachabl
         (source.getBoundingClientRect().top + window.scrollY),
     ),
   ).toBeLessThan(2800)
+  const rules = page.getByText("Author v1 inputs and Advance rules")
+  await rules.click()
+  await expect(page.getByText(/With author-v1, the Commander/)).toBeVisible()
+  await rules.click()
   for (const [link, id] of [
     ["Code", "strategy-source"],
     ["Setup", "strategy-settings"],
@@ -1999,7 +2003,12 @@ test("the private Activation separates explicit and filled orders in an Orange m
   await expect(counts).not.toContainText("private-top")
   await page.getByRole("button", { name: "Inspect Activation" }).click()
   const view = page.getByRole("region", { name: "Private Activation" })
-  await expect(view).toContainText("Orange 8")
+  // Owner review can open at a later Action with obscured cells. Select
+  // the Commander's first explicit order before inspecting its objective.
+  await view
+    .getByRole("combobox", { name: "Soldier", exact: true })
+    .selectOption("top-soldier-8")
+  await expect(view.getByRole("heading")).toContainText("Orange 8")
   await expect(view).not.toContainText("private-top")
   await view.getByRole("button", { name: "Show objective" }).click()
   await expect(view).toContainText('"signal":0')

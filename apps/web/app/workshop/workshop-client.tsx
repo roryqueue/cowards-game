@@ -1851,7 +1851,18 @@ export function WorkshopClient({
                       Port a copy to Author v1
                     </button>
                   ) : (
-                    <p>Author v1 · {authorGuide}</p>
+                    <>
+                      <p>
+                        Author v1 · A return MOVE can succeed without earning
+                        Advance credit. Check{" "}
+                        <code>hasAdvancedThisActivation</code> before the Round
+                        ends.
+                      </p>
+                      <details className={styles.guide}>
+                        <summary>Author v1 inputs and Advance rules</summary>
+                        <p>{authorGuide}</p>
+                      </details>
+                    </>
                   )}
                   {sourceFormat === "typescript" && (
                     <details>

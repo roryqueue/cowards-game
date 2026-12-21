@@ -87,7 +87,13 @@ export async function expectFullStart(page: Page, arenaId = "arena:smoke:v1") {
   await expect
     .poll(
       async () => {
-        const png = await canvas.screenshot({ timeout: 12000, scale: "css" })
+        // Hiding carets rewrites unrelated inputs during hydration. The
+        // resulting dev overlay can obscure the bottom row of the board.
+        const png = await canvas.screenshot({
+          timeout: 12000,
+          scale: "css",
+          caret: "initial",
+        })
         return page.evaluate(
           async ({ src, cells, bounds }) => {
             const image = window.document.createElement("img")

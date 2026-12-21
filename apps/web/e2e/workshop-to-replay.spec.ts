@@ -237,7 +237,7 @@ for (const scenario of [
       await page.getByRole("button", { name: "Step forward" }).click()
       await expect(page.getByText(/Round 1/).first()).toBeVisible()
       if (contact) {
-        for (const label of ["Advance", "Push", "Backstab"]) {
+        for (const label of ["Successful MOVE", "Push", "Backstab"]) {
           const jump = page.getByRole("button", { name: "First " + label })
           await jump.click()
           await expect(jump).toHaveAttribute("aria-pressed", "true")
