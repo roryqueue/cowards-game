@@ -606,7 +606,7 @@ export const migrateChronicle = (
 
 const validateVersionAgainst = (
   chronicle: Chronicle,
-  expectedVersions: Readonly<typeof COMPATIBILITY_VERSIONS>,
+  expectedVersions: Readonly<typeof COMPATIBILITY_VERSIONS | typeof VERSIONED_V117_COMPATIBILITY_VERSIONS>,
 ): ChronicleValidationError[] => {
   const errors: ChronicleValidationError[] = []
   if (chronicle.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
@@ -626,7 +626,7 @@ const validateVersionAgainst = (
   if (unsupported) {
     const [key, expected] = unsupported
     errors.push(
-      error("VERSION_INCOMPATIBLE", `Unsupported ${key} version.`, {
+      error("VERSION_INCOMPATIBLE", `Unsupported ${key} version. Start a fresh v4 Match.`, {
         expected,
         actual: versions[key as keyof typeof expectedVersions],
       }),

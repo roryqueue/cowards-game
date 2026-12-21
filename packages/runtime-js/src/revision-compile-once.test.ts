@@ -40,7 +40,7 @@ describe("revision compile-once local contract", () => {
       )
       if (text === source) {
         expect(revision.id).toBe(
-          "strategy-revision:61949bdf6422a0ec756462a7dcb47f92b1386670e75308af1cfff7fa22499be6",
+          "strategy-revision:0ff10b6ed00c81f20861926e2117a4cef65fe0e6a23ad69436b5a7917b971fd7",
         )
         expect(artifact).toMatchObject({
           hash: "3f3b86b0f3cdac5fd3f18f30c851c67c0656c1aaeafb565f75ff0a240fd725a1",

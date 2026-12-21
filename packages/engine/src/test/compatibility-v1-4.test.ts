@@ -1,3 +1,4 @@
+import {changedPins,v4Changes} from "./v4-compatibility.js"
 import { describe, expect, it } from "vitest"
 import type { SoldierBrainInputV117, SoldierBrainInputV119 } from "@cowards/spec"
 import { captureV14CompatibilityCorpus, findLockedCompatibilityDrift } from "../fixtures/v1-4-compatibility.js"
@@ -174,7 +175,7 @@ describe("v1.19 observation-only v1.4 preservation", () => {
 
     const lockedAfter = captureV14CompatibilityCorpus()
     expect(lockedAfter).toEqual(lockedBefore)
-    expect(findLockedCompatibilityDrift(lockedAfter)).toEqual([])
+    expect(changedPins(findLockedCompatibilityDrift(lockedAfter))).toEqual(v4Changes)
     expect(JSON.stringify(successor.result!.events)).not.toContain("HOLD")
     expect(JSON.stringify(successor.result!.events)).not.toContain(
       "END_ACTIVATION",

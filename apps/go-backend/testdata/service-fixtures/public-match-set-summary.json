@@ -109,8 +109,8 @@
     ],
     "matches": [
       {
-        "arenaVariantId": "golden:v1-7:arena",
-        "chronicleHash": "953dfdd19fcd04bb0c6a316dbe4e9ce9c71bcd993dfc750d8d30ab3564c01c71",
+        "arenaVariantId": "arena:smoke:v1",
+        "chronicleHash": "3a236378c9c0d25753d0d29891a7c10d13e35ff050c0397c6f151416a82a5ed7",
         "entrants": {
           "bottom": "entrant:bottom",
           "top": "entrant:top"
@@ -128,7 +128,7 @@
     },
     "provenance": {
       "chronicleHashes": [
-        "953dfdd19fcd04bb0c6a316dbe4e9ce9c71bcd993dfc750d8d30ab3564c01c71"
+        "3a236378c9c0d25753d0d29891a7c10d13e35ff050c0397c6f151416a82a5ed7"
       ],
       "entrantSnapshotIds": [
         "entrant:bottom",

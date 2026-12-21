@@ -285,7 +285,7 @@ it("lowers WAIT to same-facing TURN through exhaustion, reversal and Backstab", 
   }
   const actual = play(true)
   expect(actual).toEqual(play(false))
-  for (const reason of ["NO_ADVANCE", "IMMEDIATE_REVERSAL", "BACKSTAB"])
+  for (const reason of ["NO_ADVANCE", '"advanceCredit":false', "BACKSTAB"])
     expect(JSON.stringify(actual.events)).toContain(reason)
   expect(
     parseAuthorResult(
@@ -294,3 +294,37 @@ it("lowers WAIT to same-facing TURN through exhaustion, reversal and Backstab", 
     ).success,
   ).toBe(false)
 }, 15000)
+
+it("reports physical success independently of sticky credit across Activations", () => {
+  const seen: ReturnType<typeof CoveredAuthorBrainSchema.parse>[] = []
+  runUnrankedMatchV119({
+    ...setup,
+    runtime: {
+      selectActivations: () => ({
+        ok: true,
+        value: { activationOrders: [], strategyMemory: null },
+      }),
+      runSoldierBrain(i) {
+        const call = CoveredAuthorBrainSchema.parse(i)
+        if (call.self.id === "bottom-soldier-1") seen.push(call)
+        // The first step earns credit, then both teams patrol the same two squares.
+        return {
+          ok: true,
+          value: {
+            action:
+              call.phaseNumber === 1 && call.roundNumber <= 2
+                ? { type: "MOVE", direction: i.cycleIndex % 2 ? "DOWN" : "UP" }
+                : { type: "TURN_TO_STONE" },
+            soldierMemory: null,
+          },
+        }
+      },
+    },
+  })
+  expect(seen).toHaveLength(24)
+  expect(seen.slice(1, 12).every((i) => i.hasAdvancedThisActivation)).toBe(true)
+  expect(seen.slice(12).every((i) => !i.hasAdvancedThisActivation)).toBe(true)
+  expect(seen.slice(13).every((i) => i.lastAction?.result === "ADVANCED")).toBe(
+    true,
+  )
+})

@@ -456,22 +456,19 @@ const v118CompletionFixture = (namespace: string) => {
 }
 
 describe("current Match completion v1.18 semantic receipt admission", () => {
-  it("verifies the exact spec receipt and returns an immutable deep clone", () => {
+  it("refuses a new v4 execution even with a correctly signed v1.18 receipt", () => {
     const fixture = v118CompletionFixture("completion:v118:valid")
-    const admitted = admitCurrentMatchCompletionV118({
-      chronicle: fixture.built.chronicle,
-      finalState: fixture.built.finalState,
-      integrityIdentity: fixture.integrityIdentity,
-      execution: fixture.built.execution,
-      boundaryAnchors: fixture.built.boundaryAnchors,
-      semanticEvidence: fixture.semanticEvidence,
-      dependencies: fixture.dependencies,
-    })
-    const originalPhase = admitted.finalState.phaseNumber
-    fixture.built.finalState.phaseNumber += 1
-    fixture.semanticEvidence.receiptBytes[0] = 0
-    expect(admitted.finalState.phaseNumber).toBe(originalPhase)
-    expect(admitted.semanticReceiptBytes[0]).not.toBe(0)
+    expect(() =>
+      admitCurrentMatchCompletionV118({
+        chronicle: fixture.built.chronicle,
+        finalState: fixture.built.finalState,
+        integrityIdentity: fixture.integrityIdentity,
+        execution: fixture.built.execution,
+        boundaryAnchors: fixture.built.boundaryAnchors,
+        semanticEvidence: fixture.semanticEvidence,
+        dependencies: fixture.dependencies,
+      }),
+    ).toThrow(/CURRENT_V118_CHRONICLE_RECONSTRUCTION_MISMATCH/u)
   }, 15_000)
 
   it("rejects receipt, reconstruction, certificate, meter, and trust drift", () => {
@@ -697,8 +694,9 @@ describe("current Match completion semantic admission", () => {
   it("rejects semantically invalid v1.17 intermediate state evidence", () => {
     const built = builtMatch("completion:invalid-v1.17-state")
     const execution = globalThis.structuredClone(built.execution)
-    const beforeState = execution.transitions[0]!
-      .beforeState as unknown as { soldiers: GameState["soldiers"] }
+    const beforeState = execution.transitions[0]!.beforeState as unknown as {
+      soldiers: GameState["soldiers"]
+    }
     beforeState.soldiers[1] = {
       ...beforeState.soldiers[1]!,
       position: beforeState.soldiers[0]!.position,

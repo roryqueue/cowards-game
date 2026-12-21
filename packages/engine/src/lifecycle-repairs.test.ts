@@ -107,7 +107,7 @@ describe("approved lifecycle behavior through the candidate authority", () => {
     ])
   })
 
-  it("closes no-Advance cleanup before the immediate outcome", () => {
+  it("allows a return and resolves the subsequent edge fall immediately", () => {
     const state = stateWith([
       soldier({ id: "last-bottom", lastSuccessfulMoveDirection: "UP" }),
       soldier({
@@ -130,77 +130,20 @@ describe("approved lifecycle behavior through the candidate authority", () => {
     }
 
     const result = runActivation(state, runtime, "last-bottom")
-    const activationContext = {
-      activationId: "1:1:0",
-      activationIndex: 0,
-      actingPlayerId: "bottom",
-      soldierId: "last-bottom",
-    }
-    const cycleContext = { ...activationContext, cycleIndex: 0 }
-
-    expect(result.state).toEqual({
-      ...state,
-      phase: "COMPLETE",
-      soldiers: [
-        { ...state.soldiers[0]!, status: "STONE" },
-        state.soldiers[1]!,
-      ],
-      outcome: { type: "WIN", winnerPlayerId: "top" },
-    })
-    expect(publicEventContract(result.events)).toEqual([
-      {
-        type: "ACTIVATION_STARTED",
-        payload: { soldierId: "last-bottom" },
-        context: activationContext,
-      },
-      {
-        type: "CYCLE_STARTED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "AWARENESS_GRID_OBSERVED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "ACTION_EMITTED",
+    expect(observedCycles.length).toBeGreaterThan(1)
+    expect(publicEventContract(result.events)).toContainEqual(
+      expect.objectContaining({
+        type: "MOVE_ADVANCED",
         payload: {
           soldierId: "last-bottom",
-          action: { type: "MOVE", direction: "DOWN" },
+          direction: "DOWN",
+          advanceCredit: false,
         },
-        context: cycleContext,
-      },
-      {
-        type: "MOVE_BLOCKED",
-        payload: { soldierId: "last-bottom", reason: "IMMEDIATE_REVERSAL" },
-        context: cycleContext,
-      },
-      {
-        type: "CYCLE_ENDED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "SOLDIER_STONED",
-        payload: { soldierId: "last-bottom", reason: "NO_ADVANCE" },
-        context: activationContext,
-      },
-      {
-        type: "ACTIVATION_ENDED",
-        payload: { soldierId: "last-bottom", reason: "INVALID_MOVE" },
-        context: activationContext,
-      },
-      {
-        type: "MATCH_ENDED",
-        payload: { type: "WIN", winnerPlayerId: "top" },
-      },
-    ])
-    expect(observedCycles).toEqual([0])
-    expect(
-      result.events.filter(({ type }) => type === "MATCH_ENDED"),
-    ).toHaveLength(1)
+      }),
+    )
+    expect(result.state.soldiers[0]!.status).toBe("FALLEN")
     expect(result.events.at(-1)?.type).toBe("MATCH_ENDED")
+    expect(result.state.outcome).toEqual({ type: "WIN", winnerPlayerId: "top" })
   })
 
   it("closes a Cycle-end Backstabbed actor exactly once before outcome", () => {

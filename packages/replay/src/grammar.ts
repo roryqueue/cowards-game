@@ -583,18 +583,14 @@ const roundInitiativePlayerId = (
     : selectionPlayerIds.find((playerId) => playerId !== initial)!
 }
 
-const canonicalSnakeOpportunities = (
+const canonicalOpportunities = (
   initiativePlayerId: string,
   secondPlayerId: string,
   activationCount: number,
 ): readonly string[] => {
   const actors: string[] = []
   for (let pairIndex = 0; pairIndex < activationCount; pairIndex += 1) {
-    actors.push(
-      ...(pairIndex % 2 === 0
-        ? [initiativePlayerId, secondPlayerId]
-        : [secondPlayerId, initiativePlayerId]),
-    )
+    actors.push(initiativePlayerId, secondPlayerId)
   }
   return actors
 }
@@ -609,7 +605,7 @@ const canonicalRoundActorSequences = (
   const sequences: string[][] = []
   for (const initiative of initiatives) {
     const second = playerIds.find((playerId) => playerId !== initiative)!
-    const opportunities = canonicalSnakeOpportunities(
+    const opportunities = canonicalOpportunities(
       initiative,
       second,
       activationCount,
@@ -986,10 +982,10 @@ export const advanceCurrentChronicleGrammar = (
     errors.push(
       error(
         "CONTEXT_MISMATCH",
-        `${event.type} cannot close a Round with a noncanonical initiative/snake actor sequence.`,
+        `${event.type} cannot close a Round with a noncanonical alternating actor sequence.`,
         event,
         {
-          expected: "canonical Round initiative/snake actor sequence",
+          expected: "canonical Round alternating actor sequence",
           actual: [...roundActivationActors],
         },
       ),
@@ -1173,10 +1169,10 @@ export const advanceCurrentChronicleGrammar = (
           errors.push(
             error(
               "CONTEXT_MISMATCH",
-              "ACTIVATION_STARTED actor does not match canonical Round initiative/snake order.",
+              "ACTIVATION_STARTED actor does not match canonical Round alternating order.",
               event,
               {
-                expected: "canonical Round initiative/snake actor",
+                expected: "canonical Round alternating actor",
                 actual: identity.actingPlayerId,
               },
             ),
@@ -1331,7 +1327,10 @@ export const advanceCurrentChronicleGrammar = (
         slot.activationId,
         slotWithAcceptedEvent(slot, event, {
           hasAdvancedThisActivation:
-            slot.hasAdvancedThisActivation || event.type === "MOVE_ADVANCED",
+            slot.hasAdvancedThisActivation ||
+            (event.type === "MOVE_ADVANCED" &&
+              (event.payload as { advanceCredit?: boolean }).advanceCredit !==
+                false),
           ...(terminalReason === undefined ? {} : { terminalReason }),
         }),
       )
@@ -1593,6 +1592,42 @@ export const advanceCurrentChronicleGrammar = (
       break
     }
     case "SOLDIER_FELL": {
+      if (readReason(event) === "NO_ADVANCE") {
+        requireRound()
+        validatePhaseContext(errors, event, activePhaseNumber)
+        requireRoundContext(errors, event, activeRoundNumber ?? undefined)
+        requireClosedRoundSlots()
+        const slot = slotForEvent()
+        const { batch, soldierId } = event.payload as {
+          batch?: string[]
+          soldierId: string
+        }
+        if (
+          openCycle ||
+          !slot ||
+          slot.hasAdvancedThisActivation ||
+          event.context.cycleIndex !== undefined ||
+          soldierId !== slot.soldierId ||
+          !batch?.includes(soldierId) ||
+          new Set(batch).size !== batch.length ||
+          batch.some(
+            (id) =>
+              ![...slots.values()].some(
+                (s) => s.soldierId === id && !s.hasAdvancedThisActivation,
+              ),
+          )
+        ) {
+          errors.push(
+            error(
+              "PAYLOAD_INCONSISTENT",
+              "NO_ADVANCE requires closed, uncredited selections at Round end.",
+              event,
+            ),
+          )
+        }
+        if (errors.length) return reject()
+        break
+      }
       if (event.context.activationId === undefined) {
         if (!contractionOpen) {
           errors.push(
@@ -1672,10 +1707,84 @@ export const advanceCurrentChronicleGrammar = (
   return { ok: true, state: acceptedState() }
 }
 
+// Verify public causal evidence independently of the replayed board. The
+// departure history is per Soldier, while credit lasts only for this Round.
+function validateAdvanceEvidence(events: Chronicle["events"]) {
+  const errors: ChronicleValidationError[] = []
+  const opposite: Record<string, string> = {
+    UP: "DOWN",
+    DOWN: "UP",
+    LEFT: "RIGHT",
+    RIGHT: "LEFT",
+  }
+  const last = new Map<string, string>()
+  const owing = new Set<string>()
+  let batch: string[] = []
+  let offset = 0
+  for (const event of events) {
+    const { type } = event
+    const p = event.payload as {
+      soldierId?: string
+      targetSoldierId?: string
+      direction?: string
+      advanceCredit?: boolean
+      batch?: string[]
+      reason?: string
+    }
+    const id = p?.soldierId
+    const fail = (message: string) =>
+      errors.push(error("PAYLOAD_INCONSISTENT", message, event))
+    const cleanup = type === "SOLDIER_FELL" && p?.reason === "NO_ADVANCE"
+    if (offset < batch.length && !cleanup) {
+      fail("NO_ADVANCE losses must be contiguous and complete.")
+      break
+    }
+    if (type === "ROUND_STARTED" || type === "CONTRACTION_RESOLVED") {
+      if (owing.size)
+        fail("Round ended before all uncredited Soldiers were removed.")
+      owing.clear()
+      batch = []
+      offset = 0
+    }
+    if (type === "ACTIVATION_STARTED" && id) owing.add(id)
+    if (type === "PUSH_RESOLVED" && p.targetSoldierId)
+      last.delete(p.targetSoldierId)
+    if (type === "MOVE_ADVANCED" && id && p.direction) {
+      const earned = last.get(id) !== opposite[p.direction]
+      if (p.advanceCredit !== earned)
+        fail("Advance credit disagrees with the previous voluntary MOVE.")
+      if (earned) owing.delete(id)
+      last.set(id, p.direction)
+    }
+    if (type === "MOVE_BLOCKED" && p.reason === "IMMEDIATE_REVERSAL")
+      fail("A return is legal.")
+    if (type === "SOLDIER_STONED" && p.reason === "NO_ADVANCE")
+      fail("Missing Advance credit cannot create STONE.")
+    if (cleanup) {
+      if (!batch.length) batch = [...owing]
+      if (
+        !id ||
+        id !== batch[offset++] ||
+        !Array.isArray(p.batch) ||
+        batch.length !== p.batch.length ||
+        batch.some((member, j) => p.batch?.[j] !== member)
+      )
+        fail(
+          "NO_ADVANCE must remove exactly the ACTIVE uncredited selections in slot order.",
+        )
+    }
+    if ((type === "SOLDIER_FELL" || type === "SOLDIER_STONED") && id)
+      owing.delete(id)
+  }
+  return errors
+}
+
 export const validateChronicleGrammar = (
   chronicle: Chronicle,
 ): ChronicleValidationError[] => {
   const errors: ChronicleValidationError[] = []
+  if (chronicle.reproducibility?.versions?.spec === "cowards-rules-v4.0.0")
+    errors.push(...validateAdvanceEvidence(chronicle.events))
   let state = createCurrentChronicleGrammarState()
   for (const event of chronicle.events) {
     const advanced = advanceCurrentChronicleGrammar(state, event)

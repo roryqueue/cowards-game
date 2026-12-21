@@ -171,19 +171,7 @@ const closeSlot = (
   slot: ActivationSlotState
   events: TransitionEventSummary[]
 } => {
-  let current = state
   const events: TransitionEventSummary[] = []
-  const soldier = getSoldier(current, slot.soldierId)
-  if (soldier?.status === "ACTIVE" && !slot.advanced) {
-    current = replaceSoldier(current, { ...soldier, status: "STONE" })
-    events.push(
-      event(
-        "SOLDIER_STONED",
-        { soldierId: slot.soldierId, reason: "NO_ADVANCE" },
-        { context: activationEventContext(slot) },
-      ),
-    )
-  }
   events.push(
     event(
       "ACTIVATION_ENDED",
@@ -192,7 +180,7 @@ const closeSlot = (
     ),
   )
   return {
-    state: current,
+    state,
     slot: { ...slot, ended: true, terminalReason },
     events,
   }
@@ -266,7 +254,6 @@ const applySoldierRuntimeViolation = (
   state: GameState,
   soldier: Soldier,
   violation: KernelRuntimeViolation,
-  advanced: boolean,
 ): { state: GameState; events: TransitionEventSummary[] } => {
   const events = [
     event(
@@ -290,11 +277,7 @@ const applySoldierRuntimeViolation = (
       },
     ),
   ]
-  if (advanced || soldier.status === "FALLEN") return { state, events }
-  return {
-    state: replaceSoldier(state, { ...soldier, status: "STONE" }),
-    events: [...events, event("SOLDIER_STONED", { soldierId: soldier.id })],
-  }
+  return { state, events }
 }
 
 const advanceRoundState = (state: GameState): GameState => {
@@ -362,7 +345,43 @@ const afterSlot = (
       },
     )
   }
-  return afterRound({ ...machine, state, slots }, state)
+  const finished = { ...machine, state, slots }
+  return slots.some((slot) => owesAdvance(state, slot))
+    ? withCursor(finished, { stage: "round_finish" })
+    : afterRound(finished, state)
+}
+
+const owesAdvance = (state: GameState, slot: ActivationSlotState) =>
+  !slot.advanced && getSoldier(state, slot.soldierId)?.status === "ACTIVE"
+
+const finishRound = (machine: MatchMachine): KernelStepResult => {
+  const removed = machine.slots.filter((slot) =>
+    owesAdvance(machine.state, slot),
+  )
+  const batch = removed.map((slot) => slot.soldierId)
+  const ended = checkAndApplyMatchEnd({
+    ...machine.state,
+    soldiers: machine.state.soldiers.map((soldier) =>
+      batch.includes(soldier.id)
+        ? { ...soldier, status: "FALLEN" as const, position: null }
+        : soldier,
+    ),
+  })
+  // Per-Soldier evidence, one atomic board change even at exact-event seeks.
+  const events = removed.map((slot) =>
+    event(
+      "SOLDIER_FELL",
+      { soldierId: slot.soldierId, reason: "NO_ADVANCE", batch },
+      { context: activationEventContext(slot) },
+    ),
+  )
+  const after = ended.state.outcome
+    ? withCursor({ ...machine, state: ended.state }, { stage: "completed" })
+    : afterRound(machine, ended.state)
+  return finishTransition(machine, after, "ROUND_CLEANUP", "success", [
+    ...events,
+    ...ended.events,
+  ])
 }
 
 const selectionRequest = (
@@ -826,7 +845,6 @@ const resolveSoldierEffect = (
       state,
       soldier,
       violation,
-      slot.advanced,
     )
     state = violationResult.state
     events.push(
@@ -839,12 +857,6 @@ const resolveSoldierEffect = (
     state = closed.state
     resolvedSlot = closed.slot
     events.push(...closed.events)
-    // A violation can stone the player's final ACTIVE Soldier. The penalty and
-    // activation closure remain player-owned; canonical terminal detection is
-    // then applied immediately and MATCH_ENDED is the final causal event.
-    const ended = checkAndApplyMatchEnd(state)
-    state = ended.state
-    events.push(...ended.events)
   } else if (parsed?.success) {
     state = replaceSoldier(state, {
       ...soldier,
@@ -910,7 +922,7 @@ const resolveSoldierEffect = (
                 ? "WAITED"
                 : parsed.data.action.type === "TURN"
                   ? "TURNED"
-                  : !action.advanced
+                  : !action.moved
                     ? "BLOCKED"
                     : action.events.some((e) => e.type === "PUSH_RESOLVED")
                       ? "PUSHED"
@@ -951,9 +963,6 @@ const resolveSoldierEffect = (
           state = closed.state
           resolvedSlot = closed.slot
           events.push(...closed.events)
-          const afterClosure = checkAndApplyMatchEnd(state)
-          state = afterClosure.state
-          events.push(...afterClosure.events)
         }
       }
     }
@@ -1121,8 +1130,9 @@ export const stepCandidateMatch = (
       return advanceMaxPhases(machine)
     case "completed":
       return fail(machine, integrityFailure("KERNEL_ALREADY_COMPLETED"))
-    case "cycle_slot_finish":
     case "round_finish":
+      return finishRound(machine)
+    case "cycle_slot_finish":
       return fail(machine, integrityFailure("KERNEL_STAGE_UNREACHABLE"))
   }
 }

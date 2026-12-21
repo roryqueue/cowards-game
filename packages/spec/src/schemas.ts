@@ -2427,6 +2427,7 @@ export const HistoricalV14ChronicleEventSchema = z.discriminatedUnion("type", [
   ChronicleEventBaseSchema.extend({
     type: z.literal("MOVE_ADVANCED"),
     payload: SoldierIdPayloadSchema.extend({
+      advanceCredit: z.boolean().optional(),
       direction: DirectionSchema,
     }),
   }),
@@ -2486,7 +2487,9 @@ export const HistoricalV14ChronicleEventSchema = z.discriminatedUnion("type", [
   }),
   ChronicleEventBaseSchema.extend({
     type: z.literal("SOLDIER_FELL"),
-    payload: OptionalReasonPayloadSchema,
+    payload: OptionalReasonPayloadSchema.extend({
+      batch: z.array(z.string().min(1)).min(1).max(8).optional(),
+    }),
   }),
   ChronicleEventBaseSchema.extend({
     type: z.literal("CONTRACTION_RESOLVED"),

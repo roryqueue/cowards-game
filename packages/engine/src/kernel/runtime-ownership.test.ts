@@ -477,7 +477,7 @@ describe("Phase 258 successor runtime ownership", () => {
     ).toEqual({ committedOnlyAfterValidation: true })
   })
 
-  it("applies only the engine-owned v1.4 consequence to an adapter-classified player violation", () => {
+  it("applies only the slot closure to an adapter-classified player violation", () => {
     const state = withPrivateMemory()
     const soldier = state.soldiers.find(
       (candidate) => candidate.ownerPlayerId === state.players[0].id,
@@ -533,11 +533,10 @@ describe("Phase 258 successor runtime ownership", () => {
       "CYCLE_STARTED",
       "AWARENESS_GRID_OBSERVED",
       "RUNTIME_VIOLATION",
-      "SOLDIER_STONED",
       "ACTIVATION_ENDED",
     ])
     expect(after.soldiers.find(({ id }) => id === soldier.id)?.status).toBe(
-      "STONE",
+      "ACTIVE",
     )
     const violationEvent = execution.result.events.find(
       ({ type }) => type === "RUNTIME_VIOLATION",

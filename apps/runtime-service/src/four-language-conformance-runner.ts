@@ -458,8 +458,10 @@ const loadCommittedV137ObservationTraceV4Oracle = (input: {
     manifest.corpusRootSha256 !== pin.corpusRootSha256 ||
     manifest.corpusCandidatePinFileSha256 !==
       pin.corpusCandidatePinFileSha256 ||
+    // The observation corpus is immutable historical evidence. Its own
+    // tuple and pin must agree, independent of the active rules selector.
     manifest.semanticTupleId !==
-      CURRENT_CANONICAL_COMPATIBILITY_TUPLE_RECORD.tupleId ||
+      "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73" ||
     manifest.semanticTupleId !== pin.semanticTupleId ||
     manifest.bundlePath !== "traces.bundle.json" ||
     manifest.bundleFileSha256 !== pin.bundleFileSha256 ||

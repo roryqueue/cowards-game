@@ -137,8 +137,8 @@ async function run() {
       [
         "image",
         "inspect",
-        "cowards-practice-compiler:v1.39.2",
-        "cowards-practice-runtime:v1.39.2",
+        "cowards-practice-compiler:v4.0.0",
+        "cowards-practice-runtime:v4.0.0",
       ],
       { stdio: "ignore" },
     )

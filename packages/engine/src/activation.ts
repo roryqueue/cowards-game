@@ -24,11 +24,7 @@ export const getRoundPlayerOrder = (
 ): PlayerId[] => {
   const order: PlayerId[] = []
   for (let index = 0; index < activationCount; index += 1) {
-    if (index % 2 === 0) {
-      order.push(firstPlayerId, secondPlayerId)
-    } else {
-      order.push(secondPlayerId, firstPlayerId)
-    }
+    order.push(firstPlayerId, secondPlayerId)
   }
   return order
 }

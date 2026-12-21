@@ -11,11 +11,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { MATCH_KERNEL } from "../packages/engine/src/index.ts"
-import { adaptRuntimeForCurrentKernel } from "../packages/engine/src/test/current-kernel-runtime.ts"
 import {
-  projectPublicChronicle,
-  recordChronicleFromExecution,
-} from "../packages/replay/src/index.ts"
+  adaptRuntimeForCurrentKernel,
+  runCurrentMatchForReplayTestSupport,
+} from "../packages/engine/src/test/current-kernel-runtime.ts"
+import { recordCurrentChronicleTestSupport as recordChronicleFromExecution } from "../packages/replay/src/test/current-recording.ts"
+import { projectPublicChronicle } from "../packages/replay/src/index.ts"
 import { issueRuntimeSemanticReceiptV117 } from "../apps/runtime-service/src/semantic-receipt-v1-17.ts"
 import { composeSuccessorRuntimeIdentityV117 } from "../apps/runtime-service/src/successor-runtime-identity.ts"
 import { createChronicleMetadata } from "../packages/persistence/src/chronicle-store.ts"
@@ -1450,7 +1451,7 @@ const PUBLIC_STRATEGY_ID = "strategy:go-parity:sentinel"
 
 const recordGoldenChronicle = () => {
   const input = createGoldenMatchInput()
-  const execution = MATCH_KERNEL.runMatchV117({
+  const execution = runCurrentMatchForReplayTestSupport({
     ...input,
     runtime: adaptRuntimeForCurrentKernel(input.runtime),
   })
@@ -1458,8 +1459,8 @@ const recordGoldenChronicle = () => {
     execution,
     metadata: {
       schemaVersion: "chronicle-v1.4",
-      semanticTupleId: VERSIONED_RUNTIME_V117_SEMANTIC_TUPLE_RECORD.tupleId,
-      semanticTuple: VERSIONED_RUNTIME_V117_SEMANTIC_TUPLE_RECORD.tuple,
+      semanticTupleId: MATCH_KERNEL.tupleId,
+      semanticTuple: MATCH_KERNEL.tuple,
     },
   })
   if (!recorded.ok) throw new Error(recorded.failure.code)

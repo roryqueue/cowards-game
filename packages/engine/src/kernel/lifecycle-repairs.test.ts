@@ -291,7 +291,7 @@ describe("candidate-only approved lifecycle repairs", () => {
     },
   )
 
-  it("ends immediately after a violation stones the final active Soldier", () => {
+  it("closes a violation without applying Round cleanup at slot close", () => {
     const seedMachine = createCandidateMatchMachine(baseInput)
     const state: GameState = {
       ...seedMachine.state,
@@ -325,19 +325,8 @@ describe("candidate-only approved lifecycle repairs", () => {
       }),
     )
 
-    expect(completed.result.state).toMatchObject({
-      phase: "COMPLETE",
-      outcome: { type: "WIN", winnerPlayerId: "top" },
-    })
-    expect(completed.recorderMaterial.events.map(({ type }) => type)).toEqual([
-      "ACTIVATION_STARTED",
-      "CYCLE_STARTED",
-      "AWARENESS_GRID_OBSERVED",
-      "RUNTIME_VIOLATION",
-      "SOLDIER_STONED",
-      "ACTIVATION_ENDED",
-      "MATCH_ENDED",
-    ])
+    expect(completed.result.state).toEqual(state)
+    expect(completed.recorderMaterial.events.map(({type})=>type)).toEqual(["ACTIVATION_STARTED","CYCLE_STARTED","AWARENESS_GRID_OBSERVED","RUNTIME_VIOLATION","ACTIVATION_ENDED"])
     expect(
       completed.recorderMaterial.events.find(
         ({ type }) => type === "ACTIVATION_ENDED",
@@ -348,11 +337,11 @@ describe("candidate-only approved lifecycle repairs", () => {
         ({ classification }) => classification === "player_violation",
       ),
     ).toMatchObject({
-      terminalStatus: { type: "WIN", winnerPlayerId: "top" },
+      terminalStatus: null,
     })
   })
 
-  it("closes a no-Advance invalid move before evaluating the immediate outcome", () => {
+  it("keeps a legal return open until an actual terminal event", () => {
     const seedMachine = createCandidateMatchMachine(baseInput)
     const state: GameState = {
       ...seedMachine.state,
@@ -374,75 +363,13 @@ describe("candidate-only approved lifecycle repairs", () => {
         }),
       }),
     )
-    const activationContext = {
-      activationId: "1:1:0",
-      activationIndex: 0,
-      actingPlayerId: "bottom",
-      soldierId: "last-bottom",
-    }
-    const cycleContext = { ...activationContext, cycleIndex: 0 }
-
-    expect(completed.result.state).toEqual({
-      ...state,
-      phase: "COMPLETE",
-      soldiers: [
-        { ...state.soldiers[0]!, status: "STONE" },
-        state.soldiers[1]!,
-      ],
-      outcome: { type: "WIN", winnerPlayerId: "top" },
-    })
-    expect(publicEvents(completed.recorderMaterial.events)).toEqual([
-      {
-        type: "ACTIVATION_STARTED",
-        payload: { soldierId: "last-bottom" },
-        context: activationContext,
-      },
-      {
-        type: "CYCLE_STARTED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "AWARENESS_GRID_OBSERVED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "ACTION_EMITTED",
-        payload: {
-          soldierId: "last-bottom",
-          action: { type: "MOVE", direction: "DOWN" },
-        },
-        context: cycleContext,
-      },
-      {
-        type: "MOVE_BLOCKED",
-        payload: { soldierId: "last-bottom", reason: "IMMEDIATE_REVERSAL" },
-        context: cycleContext,
-      },
-      {
-        type: "CYCLE_ENDED",
-        payload: { soldierId: "last-bottom", cycleIndex: 0 },
-        context: cycleContext,
-      },
-      {
-        type: "SOLDIER_STONED",
-        payload: { soldierId: "last-bottom", reason: "NO_ADVANCE" },
-        context: activationContext,
-      },
-      {
-        type: "ACTIVATION_ENDED",
-        payload: { soldierId: "last-bottom", reason: "INVALID_MOVE" },
-        context: activationContext,
-      },
-      {
-        type: "MATCH_ENDED",
-        payload: { type: "WIN", winnerPlayerId: "top" },
-      },
-    ])
+    const events=publicEvents(completed.recorderMaterial.events)
+    expect(events.find(e=>e.type==="MOVE_ADVANCED")?.payload).toMatchObject({advanceCredit:false})
+    expect(events.filter(e=>e.type==="CYCLE_STARTED").length).toBeGreaterThan(1)
+    expect(events.at(-1)?.type).toBe("MATCH_ENDED")
   })
 
-  it("closes a no-Advance cycle exhaustion before evaluating the immediate outcome", () => {
+  it("leaves exhausted Soldiers active until Round cleanup", () => {
     const seedMachine = createCandidateMatchMachine(baseInput)
     const state: GameState = {
       ...seedMachine.state,
@@ -465,43 +392,10 @@ describe("candidate-only approved lifecycle repairs", () => {
       }),
     )
 
-    expect(completed.result.state).toEqual({
-      ...state,
-      phase: "COMPLETE",
-      soldiers: [
-        { ...state.soldiers[0]!, status: "STONE" },
-        state.soldiers[1]!,
-      ],
-      outcome: { type: "WIN", winnerPlayerId: "top" },
-    })
-    expect(
-      publicEvents(completed.recorderMaterial.events).slice(-3),
-    ).toEqual([
-      {
-        type: "SOLDIER_STONED",
-        payload: { soldierId: "last-bottom", reason: "NO_ADVANCE" },
-        context: {
-          activationId: "1:1:0",
-          activationIndex: 0,
-          actingPlayerId: "bottom",
-          soldierId: "last-bottom",
-        },
-      },
-      {
-        type: "ACTIVATION_ENDED",
-        payload: { soldierId: "last-bottom", reason: "CYCLE_EXHAUSTED" },
-        context: {
-          activationId: "1:1:0",
-          activationIndex: 0,
-          actingPlayerId: "bottom",
-          soldierId: "last-bottom",
-        },
-      },
-      {
-        type: "MATCH_ENDED",
-        payload: { type: "WIN", winnerPlayerId: "top" },
-      },
-    ])
+    expect(completed.result.state).toEqual(state)
+    const events=publicEvents(completed.recorderMaterial.events)
+    expect(events.filter(e=>e.type==="CYCLE_STARTED")).toHaveLength(12)
+    expect(events.at(-1)).toMatchObject({type:"ACTIVATION_ENDED",payload:{reason:"CYCLE_EXHAUSTED"}})
   })
 
   it("closes a Cycle-end Backstabbed actor after the simultaneous scan and before outcome", () => {
@@ -674,4 +568,19 @@ describe("candidate-only approved lifecycle repairs", () => {
     })
     expect(resolved.machine.state.outcome).toBeUndefined()
   })
+})
+
+it("a Cycle 12 return Backstabs immediately and finishes before pending cleanup",()=>{
+ const state={...createCandidateMatchMachine(baseInput).state,soldiers:[
+ soldier({id:"m",lastSuccessfulMoveDirection:"UP"}),
+ soldier({id:"victim",ownerPlayerId:"top",position:{x:6,y:6},facing:"RIGHT"})
+ ]}
+ const completed=requireCompleted(runCandidateActivationFromState({state,soldierId:"m",runtime:createFakeRuntime({
+ action:i=>i.cycleIndex===11?{type:"MOVE",direction:"DOWN"}:{type:"TURN",direction:"UP"}
+ })}))
+ const events=completed.recorderMaterial.events
+ expect(events.filter(e=>e.type==="CYCLE_STARTED")).toHaveLength(12)
+ expect(events.find(e=>e.type==="MOVE_ADVANCED")?.payload).toMatchObject({advanceCredit:false})
+ expect(events.map(e=>e.type).slice(-5)).toEqual(["MOVE_ADVANCED","BACKSTAB_RESOLVED","SOLDIER_STONED","CYCLE_ENDED","MATCH_ENDED"])
+ expect(completed.result.state.soldiers.map(s=>s.status)).toEqual(["ACTIVE","STONE"])
 })

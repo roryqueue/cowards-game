@@ -298,19 +298,19 @@ export const prepareCanonicalCompatibilityTupleRecord = (
 }
 
 const historicalRuntimeV114Tuple: CanonicalCompatibilityTuple = {
-  rules: COMPATIBILITY_VERSIONS.spec,
-  engine: COMPATIBILITY_VERSIONS.engine,
+  rules: "cowards-rules-v1.4",
+  engine: "engine-kernel-v1.37-candidate-1",
   runtimeAbi: "strategy-runtime-abi-v1.14",
-  chronicle: COMPATIBILITY_VERSIONS.chronicle,
+  chronicle: "chronicle-recorder-current-events-v1.37-candidate-1",
   arenaCatalog: COMPATIBILITY_VERSIONS.arenaVariant,
   setPolicy: "canonical-set-policy-v1.4",
 }
 
 const candidateRuntimeV117Tuple: CanonicalCompatibilityTuple = {
-  rules: COMPATIBILITY_VERSIONS.spec,
-  engine: COMPATIBILITY_VERSIONS.engine,
+  rules: "cowards-rules-v1.4",
+  engine: "engine-kernel-v1.37-candidate-1",
   runtimeAbi: "strategy-runtime-abi-v1.17",
-  chronicle: COMPATIBILITY_VERSIONS.chronicle,
+  chronicle: "chronicle-recorder-current-events-v1.37-candidate-1",
   arenaCatalog: COMPATIBILITY_VERSIONS.arenaVariant,
   setPolicy: "canonical-set-policy-v1.4",
 }

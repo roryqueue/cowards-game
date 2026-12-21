@@ -149,3 +149,9 @@ create table if not exists local_candidate_choices (
   owner_id text primary key references users(id),
   revision_id text not null references strategy_revisions(id)
 );
+
+-- Unmarked rows remain historical. Only new submissions enter the v4 queue.
+alter table local_workshop_matches add column if not exists rules_version text;
+alter table local_workshop_matches alter column rules_version set default 'cowards-rules-v4.0.0';
+alter table local_competitions add column if not exists rules_version text;
+alter table local_competitions alter column rules_version set default 'cowards-rules-v4.0.0';

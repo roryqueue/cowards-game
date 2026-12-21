@@ -31,12 +31,12 @@ const semanticAuthoritySelections = deepFreeze({
   "runtime-v1.19": {
     semanticAuthorityKey: "runtime-v1.19",
     tupleId:
-      "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73",
+      "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19",
     tuple: {
-      rules: "cowards-rules-v1.4",
-      engine: "engine-kernel-v1.37-candidate-1",
+      rules: "cowards-rules-v4.0.0",
+      engine: "engine-kernel-v4.0.0",
       runtimeAbi: "strategy-runtime-abi-v1.19",
-      chronicle: "chronicle-recorder-current-events-v1.37-candidate-1",
+      chronicle: "chronicle-recorder-v4.0.0",
       arenaCatalog: "canonical-arena-catalog-v1.37",
       setPolicy: "canonical-set-policy-v1.37-four-condition-v1",
     },

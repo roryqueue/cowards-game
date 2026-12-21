@@ -87,7 +87,7 @@ describe("engine state foundation", () => {
     expect(INITIAL_BOUNDS).toEqual({ minX: 0, maxX: 11, minY: 0, maxY: 11 })
     expect(BOTTOM_STARTING_POSITIONS).toHaveLength(8)
     expect(TOP_STARTING_POSITIONS).toHaveLength(8)
-    expect(COMPATIBILITY_VERSIONS.spec).toBe("cowards-rules-v1.4")
+    expect(COMPATIBILITY_VERSIONS.spec).toBe("cowards-rules-v4.0.0")
     expect(Object.isFrozen(INITIAL_BOUNDS)).toBe(true)
     expect(Object.isFrozen(BOTTOM_STARTING_POSITIONS[0])).toBe(true)
     expect(Object.isFrozen(TOP_STARTING_POSITIONS[0])).toBe(true)

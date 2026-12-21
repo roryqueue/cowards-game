@@ -1128,11 +1128,22 @@ describe("Workshop service contracts", () => {
     let guard = false
     const query = async (sql: string, values: unknown[] = []) => {
       if (sql.includes("from semantic_authority_selection_head"))
-        return { rows: [semanticHeadRow("bootstrap")], rowCount: 1 }
+        return {
+          rows: [
+            {
+              ...TEST_CURRENT_SEMANTIC_AUTHORITY_HEAD,
+              active_selection: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
+              active_selection_root:
+                REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+            },
+          ],
+          rowCount: 1,
+        }
       if (sql.includes("pg_advisory_xact_lock")) guard = true
       if (sql === "commit" || sql === "rollback") guard = false
       if (sql.includes("from local_workshop_matches")) {
         expect(guard).toBe(true)
+        expect(sql).toContain("rules_version='cowards-rules-v4.0.0'")
         expect(sql).toContain("practice:series-v1:%")
         expect(sql).toContain("practice:rematch-v1:%")
         expect(values[0]).toBe(WORKSHOP_STRATEGY_ID)

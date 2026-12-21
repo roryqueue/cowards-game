@@ -11,7 +11,7 @@ import (
 func TestArenaSetAuthorityV137CandidateProjection(t *testing.T) {
 	candidate, ok := arenaSetAuthorityV137CandidateBySemanticAuthorityKey("runtime-v1.19")
 	if !ok { t.Fatal("explicit v1.19 candidate lookup failed") }
-	if candidate.SourceSHA256 != "sha256:eb5183d312073a4f90d53988d188688ceec40d12599ca8a03ef23919a73f4f95" || candidate.OutputSHA256 != "sha256:b8029f58ce84bd37b6c9f1bb1fe604d74bf35ea6a0c18b84d67a98e7c04c16d8" { t.Fatal("generated source/output digest drift") }
+	if candidate.SourceSHA256 != "sha256:4cd0334b9ee4161d6142351d59195b38820468ecf0e1bfa81ccd70aff4a020e9" || candidate.OutputSHA256 != "sha256:a588cd3b174b399cb2108c4f3ef01772ec6292ab442b02472cf6a5d830679c02" { t.Fatal("generated source/output digest drift") }
 	if candidate.Tuple.RuntimeABI != "strategy-runtime-abi-v1.19" || candidate.Tuple.ArenaCatalog != "canonical-arena-catalog-v1.37" || candidate.Tuple.SetPolicy != "canonical-set-policy-v1.37-four-condition-v1" { t.Fatal("candidate tuple drift") }
 	if len(candidate.Arenas) != 3 || candidate.Arenas[0].ID != "arena:smoke:v1" || candidate.Arenas[1].ID != "arena:standard-cross:v1" || candidate.Arenas[2].ID != "arena:open-field:v1" { t.Fatal("arena catalog membership/order drift") }
 	if candidate.Arenas[0].SemanticGeometryHash != candidate.Arenas[2].SemanticGeometryHash || candidate.Arenas[2].AliasOf != candidate.Arenas[0].ID || candidate.Arenas[2].Schedulable { t.Fatal("arena alias semantics drift") }
@@ -31,7 +31,7 @@ func TestArenaSetAuthorityV137LookupIsExplicitAndCurrentIsClosed(t *testing.T) {
 	case "runtime-v1.17":
 		if current.TupleID != runtimeSuccessorSemanticTupleIDV117 || current.RuntimeABI != "strategy-runtime-abi-v1.17" || current.ArenaCatalog != "semantic-arena-catalog-v1.37-candidate-1" || current.SetPolicy != "canonical-set-policy-v1.4" || current.ConformanceCertificateVersion != "runtime-conformance-certificate-v1.17" || current.SourceSHA256 != "sha256:14296beaf5e79d731dba3de3501dde7239731ce51b0c926bced3d76f5eff29e1" || current.OutputSHA256 != "sha256:bb814addab77fd473103651eb9aac2980ed45770d5147fb54de1f703143b2ce0" { t.Fatalf("invalid v1.17 current selector: %+v", current) }
 	case "runtime-v1.19":
-		if current.TupleID != "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73" || current.RuntimeABI != "strategy-runtime-abi-v1.19" || current.ArenaCatalog != "canonical-arena-catalog-v1.37" || current.SetPolicy != "canonical-set-policy-v1.37-four-condition-v1" || current.ConformanceCertificateVersion != "runtime-conformance-certificate-v1.19" || current.SourceSHA256 != "sha256:110d30db98623cb90f07b473045cf04aca3433fb823964163191a0a8cba64b61" || current.OutputSHA256 != "sha256:15030ee59b81a2bf04667e045344de36d1b11b9834e64f71be05ccf7b73d80d5" { t.Fatalf("invalid v1.19 current selector: %+v", current) }
+		if current.TupleID != "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19" || current.RuntimeABI != "strategy-runtime-abi-v1.19" || current.ArenaCatalog != "canonical-arena-catalog-v1.37" || current.SetPolicy != "canonical-set-policy-v1.37-four-condition-v1" || current.ConformanceCertificateVersion != "runtime-conformance-certificate-v1.19" || current.SourceSHA256 != "sha256:110d30db98623cb90f07b473045cf04aca3433fb823964163191a0a8cba64b61" || current.OutputSHA256 != "sha256:1021b6c2e5fef2ced258161db83e80f2d2f22e90109e0adaf7d8197a2b9eeb65" { t.Fatalf("invalid v1.19 current selector: %+v", current) }
 	default:
 		t.Fatalf("unknown current selector: %+v", current)
 	}

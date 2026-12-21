@@ -140,7 +140,7 @@ func candidateAdmissionHashV119(admission candidateRevisionAdmissionV119) string
 }
 
 func validateCandidateRevisionAdmissionsV119(identity *goMatchSetIntegrityIdentity, admissions map[string]candidateRevisionAdmissionV119) (map[string]candidateEntrantExecutionEvidenceV119, error) {
-	const tupleID = "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73"
+	const tupleID = "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19"
 	if identity == nil || len(identity.Entrants) != 2 || len(identity.ByKey) != 2 || len(admissions) != 2 ||
 		identity.Tuple.TupleID != tupleID || identity.Tuple.Tuple.RuntimeABI != "strategy-runtime-abi-v1.19" ||
 		identity.Tuple.Tuple.ArenaCatalog != "canonical-arena-catalog-v1.37" ||

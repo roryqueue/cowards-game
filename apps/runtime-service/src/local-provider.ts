@@ -51,7 +51,7 @@ function compile(sourceFormat: Language, source: string) {
       "--pids-limit=64",
       "--cpus=1",
       "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=192m",
-      "cowards-practice-compiler:v1.39.2",
+      "cowards-practice-compiler:v4.0.0",
     ],
     {
       input: JSON.stringify({ sourceFormat, source }),
@@ -132,10 +132,16 @@ export function verifyPracticeRevision(submitted: StrategyRevision) {
         submitted.metadata.providerValidation,
         checked.metadata.providerValidation,
       )) ||
-    !isDeepStrictEqual(
+    // Existing immutable revisions still run through the v4 compiler,
+    // artifact comparison and engine. Their original identity stays intact.
+    (!isDeepStrictEqual(
       submitted.engineCompatibility,
       checked.engineCompatibility,
-    ) ||
+    ) &&
+      !isDeepStrictEqual(submitted.engineCompatibility, {
+        spec: "cowards-rules-v1.4",
+        engine: "engine-kernel-v1.37-candidate-1",
+      })) ||
     !isDeepStrictEqual(
       submitted.metadata.compiledArtifact,
       checked.metadata.compiledArtifact,

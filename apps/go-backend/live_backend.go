@@ -4194,7 +4194,6 @@ type candidateFourConditionMatchV119 struct {
 }
 
 const activeGoSemanticAuthoritySelectionRootV117 = "sha256:fd2cc24a345c0cb94dde9966262f128c663a4430022574729eb4a902177c4b5a"
-const reviewedGoSemanticAuthoritySelectionRootV119 = "sha256:17954660f17c83e60e5d7df0b589cd89cf6b00eba4d4963e2d4bf43bc71c6ea2"
 
 type goSemanticAuthoritySelection struct {
 	SchemaVersion                  string `json:"schemaVersion"`
@@ -4231,12 +4230,12 @@ func activeGoSemanticAuthoritySelectionV117() goSemanticAuthoritySelection {
 	}
 }
 
-func reviewedGoSemanticAuthoritySelectionV119() goSemanticAuthoritySelection {
+func candidateGoSemanticAuthoritySelectionV4() goSemanticAuthoritySelection {
 	return goSemanticAuthoritySelection{
 		SchemaVersion: "semantic-authority-selection-v1", SemanticAuthorityKey: "runtime-v1.19",
-		TupleID:      "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73",
-		RulesVersion: "cowards-rules-v1.4", EngineVersion: "engine-kernel-v1.37-candidate-1",
-		RuntimeABIVersion: "strategy-runtime-abi-v1.19", ChronicleVersion: "chronicle-recorder-current-events-v1.37-candidate-1",
+		TupleID:      "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19",
+		RulesVersion: "cowards-rules-v4.0.0", EngineVersion: "engine-kernel-v4.0.0",
+		RuntimeABIVersion: "strategy-runtime-abi-v1.19", ChronicleVersion: "chronicle-recorder-v4.0.0",
 		ConformanceCertificateVersion: "runtime-conformance-certificate-v1.19",
 		ConformanceCorpusVersion:      "v3", ConformanceCorpusRoot: "sha256:06d0717a16047cace0364c94a15353e2d53b53da5e8bebef6912f9f30f3d681d",
 		ConformanceTraceVersion: "v1.37-observation-trace-v4", ConformanceTraceRoot: "sha256:f9821fd2b3a5a3cb17a01b4a8050ea70c2274df04601f314a25adac6da4f428a",
@@ -4250,8 +4249,14 @@ func (selection goSemanticAuthoritySelection) Root() string {
 	if selection == activeGoSemanticAuthoritySelectionV117() {
 		return activeGoSemanticAuthoritySelectionRootV117
 	}
-	if selection == reviewedGoSemanticAuthoritySelectionV119() {
-		return reviewedGoSemanticAuthoritySelectionRootV119
+	if selection == candidateGoSemanticAuthoritySelectionV4() {
+		// Distinct execution identity only. The signed v1.19 database head
+		// belongs to the previous rules and cannot authorize counted v4 play.
+		encoded, err := json.Marshal(selection)
+		if err != nil {
+			return ""
+		}
+		return fmt.Sprintf("sha256:%x", sha256.Sum256(encoded))
 	}
 	return ""
 }
@@ -4266,9 +4271,9 @@ func resolveCurrentGoSemanticAuthoritySelection(current currentSemanticAuthority
 		expectedSourceSHA256 = "sha256:14296beaf5e79d731dba3de3501dde7239731ce51b0c926bced3d76f5eff29e1"
 		expectedOutputSHA256 = "sha256:bb814addab77fd473103651eb9aac2980ed45770d5147fb54de1f703143b2ce0"
 	case "runtime-v1.19":
-		selection = reviewedGoSemanticAuthoritySelectionV119()
+		selection = candidateGoSemanticAuthoritySelectionV4()
 		expectedSourceSHA256 = "sha256:110d30db98623cb90f07b473045cf04aca3433fb823964163191a0a8cba64b61"
-		expectedOutputSHA256 = "sha256:15030ee59b81a2bf04667e045344de36d1b11b9834e64f71be05ccf7b73d80d5"
+		expectedOutputSHA256 = "sha256:1021b6c2e5fef2ced258161db83e80f2d2f22e90109e0adaf7d8197a2b9eeb65"
 	default:
 		return goSemanticAuthoritySelection{}, "", errors.New("generated Go semantic authority is unknown")
 	}
@@ -4340,7 +4345,7 @@ func candidateSchedulingAuthorityV119ForCurrent(key string, current currentSeman
 	candidate, ok := arenaSetAuthorityV137CandidateBySemanticAuthorityKey(key)
 	if !ok || candidate.SemanticAuthorityKey != "runtime-v1.19" || candidate.Policy.Active ||
 		candidate.Policy.ConditionCount != 4 || candidate.Policy.SeedCarriesFairnessSemantics ||
-		candidate.Tuple.TupleID != "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73" ||
+		candidate.Tuple.TupleID != "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19" ||
 		candidate.Tuple.RuntimeABI != "strategy-runtime-abi-v1.19" ||
 		candidate.Tuple.ArenaCatalog != "canonical-arena-catalog-v1.37" ||
 		candidate.Tuple.SetPolicy != "canonical-set-policy-v1.37-four-condition-v1" ||
@@ -4602,7 +4607,7 @@ func loadCandidateRevisionAdmissionsV119(ctx context.Context, tx pgx.Tx, entrant
 			 where evidence.strategy_revision_id=$1
 			   and evidence.runtime_abi_version='strategy-runtime-abi-v1.19'
 			   and evidence.semantic_runtime_version='runtime-v1.19'
-			   and evidence.semantic_tuple_id='sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73'
+			   and evidence.semantic_tuple_id='sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19'
 			   and evidence.execution_kind='real_service_execution'
 			   and not evidence.synthetic_evidence
 			   and evidence.service_receipt_version='runtime-semantic-receipt-v1.19'
@@ -4665,7 +4670,7 @@ func (server *LiveServer) createCandidateFourConditionMatchSetV119(ctx context.C
 	if _, _, err := lockCurrentGoSemanticAuthorityHead(ctx, tx, currentSemanticAuthorityGenerated()); err != nil {
 		return nil, errors.New("candidate creation semantic authority unavailable")
 	}
-	semanticSelection := reviewedGoSemanticAuthoritySelectionV119()
+	semanticSelection := candidateGoSemanticAuthoritySelectionV4()
 	semanticSelectionRoot := semanticSelection.Root()
 	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtext('cowards-game:runtime-v1.19-candidate-creation:v1'))"); err != nil {
 		return nil, errors.New("candidate authority lock is unavailable")

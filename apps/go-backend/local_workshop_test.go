@@ -441,6 +441,11 @@ func TestLocalWorkshopReview(t *testing.T) {
 	if got := reviewPractice(recording); *got != want {
 		t.Fatalf("wrong local events: %+v", got)
 	}
+	// The same loss in v4 leaves no statue and is separate from edge falls.
+	events[6] = map[string]any{"type": "SOLDIER_FELL", "sequence": 6, "payload": map[string]any{"soldierId": "top-soldier-3", "reason": "NO_ADVANCE"}}
+	if got := reviewPractice(recording); *got != want {
+		t.Fatalf("wrong v4 loss attribution: %+v", got)
+	}
 }
 
 func setupReadyQueue(t *testing.T) (*localWorkshop, runtimeServiceMatch, func(string, int, runtimeServiceMatch)) {

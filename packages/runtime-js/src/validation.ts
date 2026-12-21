@@ -1,5 +1,6 @@
 import {
   COMPATIBILITY_VERSIONS,
+  CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE,
   STRATEGY_SOURCE_BYTES,
   validateStrategyRuntimeMetadataPolicy,
   type StrategyRevisionValidationCode,
@@ -296,10 +297,16 @@ export const validateStrategySourceWithCompilation = (
   const specVersion = options?.specVersion ?? COMPATIBILITY_VERSIONS.spec
   const engineVersion = options?.engineVersion ?? COMPATIBILITY_VERSIONS.engine
 
+  // The immutable v1.17 fixture builder validates source with its original
+  // version pair. This check never selects the rules for executing a Match.
+  const archivedSource =
+    specVersion === CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE.rules &&
+    engineVersion === CANDIDATE_RUNTIME_V117_SEMANTIC_TUPLE.engine
   if (
     runtimeVersion !== COMPATIBILITY_VERSIONS.runtimeJs ||
-    specVersion !== COMPATIBILITY_VERSIONS.spec ||
-    engineVersion !== COMPATIBILITY_VERSIONS.engine
+    (!archivedSource &&
+      (specVersion !== COMPATIBILITY_VERSIONS.spec ||
+        engineVersion !== COMPATIBILITY_VERSIONS.engine))
   ) {
     errors.push(
       issue(

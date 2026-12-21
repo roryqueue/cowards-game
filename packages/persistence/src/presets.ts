@@ -8,8 +8,8 @@ import {
 import {
   ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION,
   ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT,
-  REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
-  REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+  V4_SEMANTIC_AUTHORITY_SELECTION,
+  V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
   type CompleteSemanticAuthoritySelection,
 } from "./semantic-authority-selection-head.js"
 
@@ -25,8 +25,8 @@ export const resolveSchedulingSemanticAuthority = (
 ): Readonly<FrozenSchedulingSemanticAuthority> =>
   semanticAuthorityKey === "runtime-v1.19"
     ? Object.freeze({
-        selection: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
-        selectionRoot: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+        selection: V4_SEMANTIC_AUTHORITY_SELECTION,
+        selectionRoot: V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
       })
     : Object.freeze({
         selection: ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION,

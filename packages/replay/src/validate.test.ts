@@ -518,7 +518,7 @@ describe("validateChronicle", () => {
     )
     expect(eventTypes).toContain("AWARENESS_GRID_OBSERVED")
     expect(eventTypes).toContain("ACTION_EMITTED")
-    expect(eventTypes).toContain("SOLDIER_STONED")
+    expect(eventTypes).toContain("SOLDIER_FELL")
     expect(eventTypes).not.toContain("CONTRACTION_RESOLVED")
     expect(validateCurrentChronicle(input)).toEqual({
       ok: true,
@@ -1180,11 +1180,22 @@ describe("validateChronicle", () => {
   })
 
   it("validates stored runtime-v1.17 Chronicles without selected-current version dispatch", () => {
-    expect(
-      validateVersionedStoredChronicleV117(
-        createVersionedReplayInputV117().chronicle,
-      ),
-    ).toEqual({ ok: true })
+    const chronicle = cloneChronicle(createVersionedReplayInputV117().chronicle)
+    expect(validateVersionedStoredChronicleV117(chronicle).ok).toBe(false)
+    const {
+      rules,
+      engine,
+      chronicle: recorder,
+    } = VERSIONED_RUNTIME_V117_SEMANTIC_TUPLE_RECORD.tuple
+    Object.assign(chronicle.reproducibility.versions, {
+      spec: rules,
+      engine,
+      chronicle: recorder,
+    })
+    chronicle.integrity = createChronicleContentHash(chronicle)
+    expect(validateVersionedStoredChronicleV117(chronicle)).toEqual({
+      ok: true,
+    })
   })
 
   it("rejects hostile runtime-v1.17 Chronicle versions even when optional integrity is absent", () => {
@@ -1379,7 +1390,7 @@ describe("validateChronicle", () => {
     expect(result.errors).toContainEqual(
       expect.objectContaining({
         code: "VERSION_INCOMPATIBLE",
-        message: `Unsupported ${versionKey} version.`,
+        message: `Unsupported ${versionKey} version. Start a fresh v4 Match.`,
         expected: COMPATIBILITY_VERSIONS[versionKey],
         actual,
       }),

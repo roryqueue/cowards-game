@@ -63,7 +63,7 @@ function request(
   const [bottom, top] =
     slot.bottomPlayerId === "player:duel:a" ? [seatA, seatB] : [seatB, seatA]
   return {
-    contractVersion: "local-workshop-v1",
+    contractVersion: "local-workshop-v4",
     requestId: "matrix:local",
     match: {
       matchId:
@@ -189,6 +189,28 @@ describe.runIf(process.env.COWARDS_RUN_PRACTICE_MATRIX === "1")(
         ).not.toContain("bytesBase64")
       }
     }, 220000)
+    it("runs frozen revisions under v4 across every mixed pairing", async () => {
+      for (const [n, { a, b }] of pairs.filter((p) => p.a !== p.b).entries()) {
+        const arena = arenas[n % arenas.length]!
+        const input = request(a, b, arena, n % 4)
+        const old = {
+          spec: "cowards-rules-v1.4",
+          engine: "engine-kernel-v1.37-candidate-1",
+        }
+        const top = input.strategies.top
+        top.engineCompatibility = old
+        top.validation = { ...top.validation, engineCompatibility: old }
+        const original = JSON.stringify(input.strategies)
+        const run = await executePractice(input)
+        expect(run.reproducibility.versions.spec).toBe("cowards-rules-v4.0.0")
+        expect(createReplay(run).ok).toBe(true)
+        expect(run.events.some((e) => e.type === "RUNTIME_VIOLATION")).toBe(
+          false,
+        )
+        checkBoards(input, arena, projectPublicChronicle(run))
+        expect(JSON.stringify(input.strategies)).toBe(original)
+      }
+    }, 900000)
     it("runs identical Structured orders through all four guest protocols", async () => {
       const scouts = new Map<Language, StrategyRevision>()
       for (const sourceFormat of languages) {

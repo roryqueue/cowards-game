@@ -48,6 +48,7 @@ export interface Soldier {
   status: SoldierStatus
   position: Position | null
   facing: Direction | null
+  /** A Push clears this. Returning in the opposite direction earns no credit. */
   lastSuccessfulMoveDirection: Direction | null
   soldierMemory: SoldierMemory
 }
@@ -93,6 +94,7 @@ export interface SoldierSnapshot {
   status: SoldierStatus
   position: Position | null
   facing: Direction | null
+  /** A Push clears this. Returning in the opposite direction earns no credit. */
   lastSuccessfulMoveDirection: Direction | null
 }
 
@@ -167,6 +169,7 @@ export interface SoldierBrainInputV117 {
 export interface SoldierBrainInputV119 extends SoldierBrainInputV117 {
   /** Fixed in program coordinates. Always bottom (facing UP at the start) in relative-v1. */
   readonly startingSide: PlayerSide
+  /** Earned credit persists through later returns and displacement. */
   hasAdvancedThisActivation: boolean
 }
 

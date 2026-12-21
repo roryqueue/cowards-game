@@ -30,7 +30,7 @@ const COPY: Record<SoldierInactivityExplanationCause, ExplanationCopy> = {
   invalid_action: {
     label: "Strategy returned an invalid action",
     remediation:
-      "Return schema-valid Strategy output and avoid immediately reversing the Soldier's previous Advance.",
+      "Return schema-valid Strategy output with the correct Action fields.",
   },
   blocked_movement: {
     label: "Movement was blocked",
@@ -49,12 +49,12 @@ const COPY: Record<SoldierInactivityExplanationCause, ExplanationCopy> = {
   },
   stone: {
     label: "Soldier became STONE",
-    remediation:
-      "Advance at least once during the Activation or avoid actions that intentionally turn the Soldier to STONE.",
+    remediation: "Protect the rear square or avoid voluntary TURN_TO_STONE.",
   },
   fallen: {
     label: "Soldier became FALLEN",
-    remediation: "Avoid moving or being pushed beyond the active board bounds.",
+    remediation:
+      "Earn Advance credit in each Activation and stay within the active bounds.",
   },
   match_ended: {
     label: "Match ended",

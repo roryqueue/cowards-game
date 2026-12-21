@@ -132,8 +132,8 @@ describe("activation selection and runtime inputs", () => {
     expect(enginePackage).not.toHaveProperty("resolveActivationCycle")
   })
 
-  it("uses the A B B A snake pattern for Round 2", () => {
-    expect(getRoundPlayerOrder("A", "B", 2)).toEqual(["A", "B", "B", "A"])
+  it("uses the A B A B alternating pattern for Round 2", () => {
+    expect(getRoundPlayerOrder("A", "B", 2)).toEqual(["A", "B", "A", "B"])
   })
 
   it("rejects an invalid retained prefix without backfilling from excess orders", () => {
@@ -190,7 +190,7 @@ describe("activation selection and runtime inputs", () => {
     expect(brainInput.self.id).toBe(state.soldiers[0]!.id)
   })
 
-  it("stones a Soldier after a RuntimeViolation with no-advance", () => {
+  it("defers consequences beyond the isolated slot after a RuntimeViolation", () => {
     const state = createInitialGameState(baseInput)
     const runtime: CandidateStrategyRuntime = {
       selectActivations: createFakeRuntime().selectActivations,
@@ -205,10 +205,10 @@ describe("activation selection and runtime inputs", () => {
       result.state.soldiers.find(
         (soldier) => soldier.id === state.soldiers[0]!.id,
       )?.status,
-    ).toBe("STONE")
+    ).toBe("ACTIVE")
   })
 
-  it("does not stone a Soldier when an earlier Advance protects from no-advance cleanup", () => {
+  it("keeps a credited slot open on successive returns", () => {
     const [mover, , , , , , , , opponent] =
       createInitialGameState(baseInput).soldiers
     const state = stateWithSoldiers([
@@ -219,9 +219,7 @@ describe("activation selection and runtime inputs", () => {
     const runtime = createFakeRuntime({
       action: () => {
         calls += 1
-        return calls === 1
-          ? { type: "MOVE", direction: "UP" }
-          : { type: "MOVE", direction: "DOWN" }
+        return { type: "MOVE", direction: calls % 2 ? "UP" : "DOWN" }
       },
     })
     const result = runActivation(state, runtime, mover!.id)

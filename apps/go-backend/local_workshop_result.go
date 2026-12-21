@@ -26,6 +26,9 @@ func practiceChronicle(input *practiceRequest, raw []byte) (map[string]any, erro
 		return nil, errors.New("invalid practice response")
 	}
 	m, state, chronicle := input.Match, response.FinalState, response.Chronicle
+	if !jsonValuesEqual(mapValue(chronicle, "reproducibility")["versions"], semanticCompatibilityVersions) {
+		return nil, errors.New("incompatible practice rules, start a fresh v4 Match")
+	}
 	initialPlayer := practiceInitialPlayer(m)
 	if initialPlayer == "" || stringValue(state, "matchId") != m.MatchID || stringValue(state, "seed") != m.Seed ||
 		!jsonValuesEqual(state["arenaVariant"], m.ArenaVariant) || stringValue(state, "initialInitiativePlayerId") != initialPlayer {
@@ -35,7 +38,7 @@ func practiceChronicle(input *practiceRequest, raw []byte) (map[string]any, erro
 	// Check that field above before passing it the common projection.
 	delete(state, "initialInitiativePlayerId")
 	players := sliceValue(state, "players")
-	if !validateGoCanonicalGameState(state).OK || len(players) != 2 {
+	if !jsonValuesEqual(state["versions"], semanticCompatibilityVersions) || !validateGoCanonicalGameState(state).OK || len(players) != 2 {
 		return nil, errors.New("invalid practice final state")
 	}
 	for _, rawPlayer := range players {

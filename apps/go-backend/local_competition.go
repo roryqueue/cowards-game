@@ -136,7 +136,7 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
 	} else if req.Action == "join" || req.Action == "retry" {
 		// Serialize the last two entrants. Only the transaction filling the last
 		// seat can create the matrix, and no partial matrix is visible to the poller.
-		err = tx.QueryRow(ctx, `select capacity,arena_id from local_competitions where id::text=$1 for update`, id).Scan(&capacity, &arena)
+		err = tx.QueryRow(ctx, `select capacity,arena_id from local_competitions where rules_version='cowards-rules-v4.0.0' and id::text=$1 for update`, id).Scan(&capacity, &arena)
 	} else {
 		return "", errLocalEntry
 	}
@@ -192,7 +192,7 @@ func (w *localWorkshop) enterLocal(ctx context.Context, owner string, req localE
 	}
 	var full bool
 	err = tx.QueryRow(ctx, `with active as (
-    select match_set_id from local_workshop_matches where status in ('pending','running')
+    select match_set_id from local_workshop_matches where rules_version='cowards-rules-v4.0.0' and status in ('pending','running')
    )
    select (select count(*) from active)>120 or exists (
      select 1 from active m join local_duels d on d.set_id=m.match_set_id
@@ -278,7 +278,7 @@ func (w *localWorkshop) competitions(ctx context.Context, id string) ([]localEve
 	}
 	defer tx.Rollback(ctx)
 	rows, err := tx.Query(ctx, `select id::text,name,arena_id,capacity from local_competitions
- where $1='' or id::text=$1 order by created_at desc limit 40`, id)
+ where rules_version='cowards-rules-v4.0.0' and ($1='' or id::text=$1) order by created_at desc limit 40`, id)
 	if err != nil {
 		return nil, err
 	}

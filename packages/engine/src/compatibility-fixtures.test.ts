@@ -1,3 +1,4 @@
+import { changedPins, v4Changes } from "./test/v4-compatibility.js"
 import { describe, expect, it } from "vitest"
 import { COMPATIBILITY_VERSIONS } from "@cowards/spec"
 import { MATCH_KERNEL } from "./kernel/driver.js"
@@ -101,7 +102,9 @@ describe("v1.4 full-observation compatibility corpus", () => {
     expect(fixtures.map(({ name }) => name)).toEqual(
       Object.keys(LOCKED_V1_4_FIXTURE_HASHES),
     )
-    expect(findLockedCompatibilityDrift(fixtures)).toEqual([])
+    expect(changedPins(findLockedCompatibilityDrift(fixtures))).toEqual(
+      v4Changes,
+    )
   })
 
   it("captures every full-observation dimension with deterministic hashes", () => {
@@ -147,7 +150,7 @@ describe("v1.4 full-observation compatibility corpus", () => {
     expect(
       fixtures.get("illegal-reversal-is-terminal")?.observation.events[0]
         ?.payload,
-    ).toMatchObject({ reason: "IMMEDIATE_REVERSAL" })
+    ).toMatchObject({ advanceCredit: false })
 
     const pushed = finalStateOf(
       "successful-side-push-preserves-history-ruling",
@@ -157,10 +160,10 @@ describe("v1.4 full-observation compatibility corpus", () => {
     ).toBe("RIGHT")
     expect(
       pushed.find(({ id }) => id === "pushed")?.lastSuccessfulMoveDirection,
-    ).toBe("LEFT")
+    ).toBeNull()
   })
 
-  it("preserves Cycle-interleaved snake order, initiative, and fresh observations", () => {
+  it("checks v4 Cycle-interleaved alternating order, initiative, and fresh observations", () => {
     const fixture = byName().get("cycle-interleaved-snake-order-and-initiative")
     expect(
       (fixture?.observation.initialState as GameState).initiativePlayerId,
@@ -170,16 +173,11 @@ describe("v1.4 full-observation compatibility corpus", () => {
         input.self.id,
         input.cycleIndex,
       ]),
-    ).toEqual([
-      ["b1", 0],
-      ["t1", 0],
-      ["t2", 0],
-      ["b2", 0],
-      ["b1", 1],
-      ["t1", 1],
-      ["t2", 1],
-      ["b2", 1],
-    ])
+    ).toEqual(
+      Array.from({ length: 12 }, (_, cycle) =>
+        ["b1", "t1", "b2", "t2"].map((id) => [id, cycle]),
+      ).flat(),
+    )
   })
 
   it("retains Cycle-start/Cycle-end simultaneous Backstab and boundary eligibility", () => {

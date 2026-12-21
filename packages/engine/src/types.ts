@@ -130,6 +130,8 @@ export interface ActivationContext {
 }
 
 export interface ActionResolution {
+  /** Physical MOVE success, including returns. advanced is credit only. */
+  moved?: true
   state: GameState
   events: TransitionEventSummary[]
   advanced: boolean

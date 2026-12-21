@@ -74,7 +74,7 @@ import {
 
 import { timePractice } from "./local-timing.js"
 
-const protocol = "local-workshop-v1"
+const protocol = "local-workshop-v4"
 const object = (input: unknown): Record<string, unknown> => {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("Expected object")

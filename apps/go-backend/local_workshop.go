@@ -26,7 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const localContract = "local-workshop-v1"
+const localContract = "local-workshop-v4"
 
 type localWorkshop struct {
 	slots                          chan struct{}
@@ -214,7 +214,7 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 	// A crashed executor cannot issue a result later. Fail closed once the
 	// request deadline plus one minute of bookkeeping time has expired.
 	if _, err := w.pool.Exec(ctx, `update local_workshop_matches set status='failed_system',finished_at=now()
-  where status='running' and claimed_at < now()-interval '5 minutes' and ($1::text[] is null or id=any($1))`, ids); err != nil {
+  where rules_version='cowards-rules-v4.0.0' and status='running' and claimed_at < now()-interval '5 minutes' and ($1::text[] is null or id=any($1))`, ids); err != nil {
 		return result, err
 	}
 	input := practiceRequest{ContractVersion: localContract}
@@ -222,7 +222,7 @@ func (w *localWorkshop) runOnce(ctx context.Context, ids []string) (goMatchOrche
 	err := w.pool.QueryRow(ctx, `
   update local_workshop_matches set status='running',claimed_at=now()
   where id=(select id from local_workshop_matches
-    where status='pending' and ($1::text[] is null or id=any($1))
+    where rules_version='cowards-rules-v4.0.0' and status='pending' and ($1::text[] is null or id=any($1))
     order by created_at,slot,id limit 1 for update skip locked)
   returning id,seed,arena_variant,bottom_player_id,top_player_id,bottom_strategy_revision_id,top_strategy_revision_id`, ids).
 		Scan(&m.MatchID, &m.Seed, &m.ArenaVariant, &m.BottomPlayerID, &m.TopPlayerID, &m.BottomStrategyRevisionID, &m.TopStrategyRevisionID)

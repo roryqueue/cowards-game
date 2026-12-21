@@ -437,6 +437,11 @@ var semanticBottomStarts = []semanticPosition{{2, 11}, {3, 11}, {4, 11}, {5, 11}
 var semanticTopStarts = []semanticPosition{{2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, 0}, {7, 0}, {8, 0}, {9, 0}}
 
 var semanticCompatibilityVersions = map[string]string{
+	"spec": "cowards-rules-v4.0.0", "engine": "engine-kernel-v4.0.0", "runtimeJs": "0.1.0",
+	"chronicle": "chronicle-recorder-v4.0.0", "strategyRevision": "0.1.4", "arenaVariant": "semantic-arena-catalog-v1.37-candidate-1",
+}
+
+var historicalCompatibilityVersions = map[string]string{
 	"spec": "cowards-rules-v1.4", "engine": "engine-kernel-v1.37-candidate-1", "runtimeJs": "0.1.0",
 	"chronicle": "chronicle-recorder-current-events-v1.37-candidate-1", "strategyRevision": "0.1.4", "arenaVariant": "semantic-arena-catalog-v1.37-candidate-1",
 }
@@ -527,6 +532,12 @@ func collectGoTupleIssues(versions map[string]any) []semanticIntegrityIssue {
 	if !semanticExactKeys(versions, "spec", "engine", "runtimeJs", "chronicle", "strategyRevision", "arenaVariant") {
 		return append(issues, semanticIssue("TUPLE_SHAPE_INVALID", []any{"versions"}, nil))
 	}
+	// The v1.16/v1.17 receipt readers also validate their frozen state
+	// vectors. Current admission separately requires exact v4 versions.
+	expected := semanticCompatibilityVersions
+	if versions["engine"] == historicalCompatibilityVersions["engine"] || versions["chronicle"] == historicalCompatibilityVersions["chronicle"] {
+		expected = historicalCompatibilityVersions
+	}
 	recognizedMismatch := false
 	for _, component := range []string{"spec", "engine", "runtimeJs", "chronicle", "strategyRevision", "arenaVariant"} {
 		actual, ok := versions[component].(string)
@@ -534,7 +545,7 @@ func collectGoTupleIssues(versions map[string]any) []semanticIntegrityIssue {
 			issues = append(issues, semanticIssue("TUPLE_SHAPE_INVALID", []any{"versions", component}, map[string]any{"component": component}))
 			continue
 		}
-		if actual == semanticCompatibilityVersions[component] {
+		if actual == expected[component] {
 			continue
 		}
 		knownPattern := false

@@ -6,6 +6,7 @@ import {
   RUNTIME_INVOCATION_V1_17_INITIAL_EXECUTION_LEDGER_ROOT,
   HISTORICAL_RUNTIME_EXECUTION_SERVICE_V1_16,
   HistoricalRuntimeExecutionServiceRequestV116Schema,
+  CURRENT_CANONICAL_COMPATIBILITY_TUPLE_RECORD,
   VersionedRuntimeExecutionServiceRequestV117Schema,
   VersionedRuntimeExecutionServiceResponseV117Schema,
   HistoricalRuntimeExecutionServiceResponseV116Schema,
@@ -1305,12 +1306,12 @@ const executeParsedRequest = (
   if (!acceptedAuthority.ok) {
     return authorityFailureResponse(request, acceptedAuthority.code)
   }
-  if (historicalV116) {
+  if (historicalV116 || versionedV117) {
     return systemFailureResponse({
       rawRequest: request,
       code: "UNSUPPORTED_RUNTIME_ADAPTER",
       message:
-        "Historical v1.16 evidence is verification-only and cannot start new gameplay execution.",
+        "Historical rules evidence is verification-only. Start a fresh v4 Match.",
       retryable: false,
     })
   }
@@ -2068,6 +2069,18 @@ export const executePreparedRuntimeServiceRequestV117 = (
     })
   }
 
+  // Valid archived credentials cannot sign a Match under different rules.
+  if (
+    request.compatibilityTupleId !==
+    CURRENT_CANONICAL_COMPATIBILITY_TUPLE_RECORD.tupleId
+  ) {
+    return preparedV117Failure({
+      rawRequest: request,
+      code: "CONTRACT_INACTIVE",
+      ownership: "system_operation",
+      retryable: false,
+    })
+  }
   let executed: PreparedRuntimeServiceExecutionV117
   try {
     executed = dependencies.executeCurrentMatchWithAccounting(nestedRequest)

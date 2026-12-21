@@ -439,14 +439,14 @@ const createRuntimeFailureScenario = (): CanonicalReplayScenario =>
         { violationSoldierId: "bottom-soldier-1" },
       ),
     ),
-    ["RUNTIME_VIOLATION", "SOLDIER_STONED", "MATCH_ENDED"],
+    ["RUNTIME_VIOLATION", "SOLDIER_FELL", "MATCH_ENDED"],
     [
       {
         name: "runtime-violation-callout",
         eventType: "RUNTIME_VIOLATION",
         assertions: [
           "The violating Soldier remains identifiable without Strategy source.",
-          "The Soldier becomes STONE after the runtime violation.",
+          "The violation closes the slot. The uncredited Soldier becomes FALLEN at Round end.",
           "The event callout identifies RUNTIME_VIOLATION.",
         ],
       },

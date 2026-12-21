@@ -399,9 +399,15 @@ export const applyReplayEvent = (
         ok: true,
         state: updateSoldier(state, targetSoldierId, (soldier) =>
           pushedOffBoard
-            ? { ...soldier, status: "FALLEN", position: null }
+            ? {
+                ...soldier,
+                lastSuccessfulMoveDirection: null,
+                status: "FALLEN",
+                position: null,
+              }
             : {
                 ...soldier,
+                lastSuccessfulMoveDirection: null,
                 position: movePosition(target.position!, direction),
               },
         ),
@@ -478,6 +484,29 @@ export const applyReplayEvent = (
       }
     }
     case "SOLDIER_FELL": {
+      if (readString(event.payload, "reason") === "NO_ADVANCE") {
+        const batch = isRecord(event.payload) && event.payload.batch
+        if (
+          !Array.isArray(batch) ||
+          !batch.includes(readString(event.payload, "soldierId") ?? "") ||
+          batch.some((id) => typeof id !== "string" || !findSoldier(state, id))
+        )
+          return unknownSoldierError(event, undefined)
+        return {
+          ok: true,
+          state: {
+            ...state,
+            board: {
+              ...state.board,
+              soldiers: state.board.soldiers.map((s) =>
+                batch.includes(s.id)
+                  ? { ...s, status: "FALLEN" as const, position: null }
+                  : s,
+              ),
+            },
+          },
+        }
+      }
       const soldierId = readString(event.payload, "soldierId")
       const soldier =
         soldierId === undefined ? undefined : findSoldier(state, soldierId)

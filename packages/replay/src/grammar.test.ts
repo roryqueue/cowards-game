@@ -157,11 +157,28 @@ describe("validateChronicleGrammar", () => {
       },
     }
     const chronicle = createChronicle(noAdvanceRuntime)
+    const losses = chronicle.events.filter((e) => e.type === "SOLDIER_FELL")
+    expect(losses).toHaveLength(16)
+    expect(chronicle.events.at(-1)?.payload).toMatchObject({ type: "DRAW" })
+    expect(
+      chronicle.events.some(
+        (e) => e.type === "CONTRACTION_RESOLVED" || e.type === "SOLDIER_STONED",
+      ),
+    ).toBe(false)
+    const broken = globalThis.structuredClone(chronicle)
+    payloadObject(findEvent(broken, "SOLDIER_FELL")).batch = [
+      losses[0]!.context.soldierId,
+    ]
+    expect(
+      validateChronicleGrammar(broken).some(
+        (e) => e.code === "PAYLOAD_INCONSISTENT",
+      ),
+    ).toBe(true)
 
     expect(
       chronicle.events.some(
         (event) =>
-          event.type === "SOLDIER_STONED" &&
+          event.type === "SOLDIER_FELL" &&
           payloadObject(event).reason === "NO_ADVANCE",
       ),
     ).toBe(true)
@@ -523,7 +540,7 @@ describe("validateChronicleGrammar", () => {
     ).toBe(true)
   })
 
-  it("rejects an actor sequence that cannot follow canonical Round initiative and snake order", () => {
+  it("rejects an actor sequence that cannot follow canonical Round initiative and straight order", () => {
     const base = createChronicle()
     const firstRoundStarts = base.events
       .filter(

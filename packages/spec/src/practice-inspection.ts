@@ -46,6 +46,7 @@ const result = z.object({
   reason: z.string().optional(),
   soldierId: z.string().optional(),
   targetSoldierId: z.string().optional(),
+  advanceCredit: z.boolean().optional(),
   pushedOffBoard: z.boolean().optional(),
 })
 export const PracticeInspection = z.object({

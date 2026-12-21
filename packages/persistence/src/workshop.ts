@@ -116,6 +116,8 @@ import {
   ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT,
   REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
   REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+  V4_SEMANTIC_AUTHORITY_SELECTION,
+  V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
   assertCountedSemanticAuthoritySelection,
   readSemanticAuthoritySelectionHead,
 } from "./semantic-authority-selection-head.js"
@@ -1337,10 +1339,17 @@ const assertWorkshopDatabaseSemanticAuthority = async (
 ): Promise<void> => {
   const expected =
     String(CURRENT_SEMANTIC_AUTHORITY_KEY) === "runtime-v1.19"
-      ? {
-          selection: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
-          root: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
-        }
+      ? // Local practice uses the installed Workshop ABI only. Its separate
+        // uncounted queue carries the Match rules version on every new row.
+        localWorkshopEnabled()
+        ? {
+            selection: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
+            root: REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+          }
+        : {
+            selection: V4_SEMANTIC_AUTHORITY_SELECTION,
+            root: V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+          }
       : {
           selection: ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION,
           root: ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT,
@@ -2348,7 +2357,7 @@ export const createLocalWorkshopPractice = async (
        from local_workshop_matches m
        left join strategy_revisions sr on sr.id = case when bottom_player_id = 'player:workshop-local'
            then bottom_strategy_revision_id else top_strategy_revision_id end
-       where m.status in ('pending','running')`,
+       where m.rules_version='cowards-rules-v4.0.0' and m.status in ('pending','running')`,
       [workshopStrategyId(owner), series],
     )
     if (active.rows[0].owned)

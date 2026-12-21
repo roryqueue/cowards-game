@@ -77,7 +77,7 @@ describe("movement rules", () => {
     expect(result.state.soldiers[0]!.lastSuccessfulMoveDirection).toBe("UP")
   })
 
-  it("blocks immediate reversal", () => {
+  it("allows returns without credit", () => {
     const state = stateWith([
       soldier({ id: "mover", lastSuccessfulMoveDirection: "UP" }),
     ])
@@ -87,7 +87,13 @@ describe("movement rules", () => {
       { type: "MOVE", direction: "DOWN" },
       { advanced: false },
     )
-    expect(result.terminalReason).toBe("INVALID_MOVE")
+    expect(result.terminalReason).toBeUndefined()
+    expect(result).toMatchObject({ moved: true, advanced: false })
+    expect(result.state.soldiers[0]).toMatchObject({
+      position: { x: 5, y: 6 },
+      facing: "DOWN",
+      lastSuccessfulMoveDirection: "DOWN",
+    })
   })
 
   it("makes a Soldier FALLEN when moving off-board", () => {
@@ -187,7 +193,7 @@ describe("movement rules", () => {
     })
   })
 
-  it("resolves side push and pushed Soldier does not update lastSuccessfulMoveDirection", () => {
+  it("resolves side push and pushed Soldier clears lastSuccessfulMoveDirection", () => {
     const state = stateWith([
       soldier({ id: "mover", position: { x: 4, y: 5 }, facing: "RIGHT" }),
       soldier({
@@ -206,10 +212,10 @@ describe("movement rules", () => {
     )
     expect(result.state.soldiers[0]!.position).toEqual({ x: 5, y: 5 })
     expect(result.state.soldiers[1]!.position).toEqual({ x: 6, y: 5 })
-    expect(result.state.soldiers[1]!.lastSuccessfulMoveDirection).toBe("LEFT")
+    expect(result.state.soldiers[1]!.lastSuccessfulMoveDirection).toBeNull()
   })
 
-  it("preserves successful-push reversal history through the candidate activation authority", () => {
+  it("resets displaced Soldier history through the candidate activation authority", () => {
     const state = stateWith([
       soldier({
         id: "pusher",
@@ -252,7 +258,7 @@ describe("movement rules", () => {
     expect(
       execution.result.state.soldiers.find(({ id }) => id === "pushed")
         ?.lastSuccessfulMoveDirection,
-    ).toBe("LEFT")
+    ).toBeNull()
     expect(execution.result.events.map(({ type }) => type)).toContain(
       "PUSH_RESOLVED",
     )
@@ -296,4 +302,81 @@ describe("movement rules", () => {
     expect(result.state.soldiers[1]!.status).toBe("FALLEN")
     expect(result.advanced).toBe(true)
   })
+})
+
+it.each(["bottom", "top"])(
+  "a returning Push clears %s history even when pushed back",
+  (ownerPlayerId) => {
+    const state = stateWith([
+      soldier({ id: "m", lastSuccessfulMoveDirection: "UP" }),
+      soldier({
+        id: "target",
+        ownerPlayerId,
+        position: { x: 5, y: 6 },
+        facing: "LEFT",
+        lastSuccessfulMoveDirection: "RIGHT",
+      }),
+      soldier({ id: "other", position: { x: 5, y: 8 }, ownerPlayerId: "top" }),
+    ])
+    const step = (
+      s: GameState,
+      id: string,
+      direction: NonNullable<Soldier["facing"]>,
+    ) => resolveAction(s, id, { type: "MOVE", direction }, { advanced: false })
+    const pushed = step(state, "m", "DOWN")
+    expect(pushed).toMatchObject({ moved: true, advanced: false })
+    expect(pushed.events.map((e) => e.type)).toEqual([
+      "PUSH_RESOLVED",
+      "MOVE_ADVANCED",
+    ])
+    expect(pushed.state.soldiers[1]).toMatchObject({
+      position: { x: 5, y: 7 },
+      lastSuccessfulMoveDirection: null,
+    })
+    const away = step(pushed.state, "m", "UP")
+    expect(away.advanced).toBe(false)
+    const restored = step(away.state, "other", "UP")
+    expect(restored.state.soldiers[1]).toMatchObject({
+      position: { x: 5, y: 6 },
+      lastSuccessfulMoveDirection: null,
+    })
+    expect(step(restored.state, "target", "LEFT").advanced).toBe(true)
+  },
+)
+
+it("turns and blocks preserve a shuttle until the third square", () => {
+  let state = stateWith(
+    [soldier({ id: "m", lastSuccessfulMoveDirection: "UP" })],
+    [{ x: 6, y: 5 }],
+  )
+  state = resolveAction(
+    state,
+    "m",
+    { type: "TURN", direction: "RIGHT" },
+    { advanced: false },
+  ).state
+  state = resolveAction(
+    state,
+    "m",
+    { type: "MOVE", direction: "RIGHT" },
+    { advanced: false },
+  ).state
+  for (const direction of ["DOWN", "UP", "DOWN"] as const) {
+    const result = resolveAction(
+      state,
+      "m",
+      { type: "MOVE", direction },
+      { advanced: false },
+    )
+    expect(result).toMatchObject({ advanced: false, moved: true })
+    state = result.state
+  }
+  expect(
+    resolveAction(
+      state,
+      "m",
+      { type: "MOVE", direction: "LEFT" },
+      { advanced: false },
+    ).advanced,
+  ).toBe(true)
 })

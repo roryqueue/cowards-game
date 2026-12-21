@@ -189,8 +189,11 @@ describe("mandatory local Activations", () => {
       expect.arrayContaining([
         expect.objectContaining({ type: "RUNTIME_VIOLATION" }),
         expect.objectContaining({
-          type: "SOLDIER_STONED",
-          payload: { soldierId: "bottom-soldier-1", reason: "NO_ADVANCE" },
+          type: "SOLDIER_FELL",
+          payload: expect.objectContaining({
+            soldierId: "bottom-soldier-1",
+            reason: "NO_ADVANCE",
+          }),
         }),
       ]),
     )
@@ -369,12 +372,12 @@ describe("Match memory", () => {
   const smoke = CANONICAL_ARENA_CATALOG_V1_37.arenas.find(
     (a) => a.id === "arena:smoke:v1",
   )!
-  // Advance, then attempt an immediate reversal to close the slot early.
+  // Advance once and hold to survive contraction.
   const advanceAndStop = ({ self, cycleIndex }: SoldierBrainInput) => {
-    const reverse = self.facing === "UP" ? "DOWN" : "UP"
+    if (cycleIndex) return { type: "TURN", direction: self.facing! } as const
     return {
       type: "MOVE",
-      direction: cycleIndex === 0 ? self.facing! : reverse,
+      direction: self.facing!,
     } as const
   }
 
@@ -439,7 +442,7 @@ describe("Match memory", () => {
                 action:
                   i.objective !== 1
                     ? { type: "TURN_TO_STONE" }
-                    : i.cycleIndex === 1
+                    : i.cycleIndex > 0
                       ? { type: "TURN", direction: "RIGHT" }
                       : {
                           type: "MOVE",

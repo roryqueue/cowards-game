@@ -21,6 +21,7 @@ const eventType = ChronicleEventTypeSchema.exclude([
 const action = z.enum(["MOVE", "TURN", "TURN_TO_STONE"])
 const outcome = z.enum([
   "advanced",
+  "returned",
   "blocked",
   "walked_off",
   "turned",

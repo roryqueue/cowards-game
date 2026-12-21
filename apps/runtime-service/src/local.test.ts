@@ -60,7 +60,7 @@ const match = {
   topStrategyRevisionId: top.id,
 }
 const request = {
-  contractVersion: "local-workshop-v1",
+  contractVersion: "local-workshop-v4",
   requestId: "request:local",
   match,
   strategies: { bottom, top },

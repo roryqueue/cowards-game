@@ -48,7 +48,6 @@ import {
   readBody,
   readBodyBytes,
 } from "./server.js"
-import { verifyRuntimeSemanticReceiptV117 } from "./semantic-receipt-v1-17.js"
 import {
   SUCCESSOR_RUNTIME_IDENTITY_TEMPLATE_DOMAINS_V117,
   SUCCESSOR_RUNTIME_IDENTITY_TEMPLATE_PROFILE_V117,
@@ -174,10 +173,7 @@ const successorTemplate = (() => {
   }
 })()
 
-const successorEntrant = (
-  revision: StrategyRevision,
-  graphDigit: string,
-) => {
+const successorEntrant = (revision: StrategyRevision, graphDigit: string) => {
   const deployed = createFixtureDeploymentLaneIdentity(
     revision,
     VERSIONED_RUNTIME_V117_SEMANTIC_TUPLE_RECORD,
@@ -190,8 +186,7 @@ const successorEntrant = (
   if (composed === undefined) throw new Error("successor identity unavailable")
   return {
     strategyRevisionId: revision.id,
-    laneIdentityHash:
-      `sha256:${hashExecutableLaneIdentity(deployed)}` as const,
+    laneIdentityHash: `sha256:${hashExecutableLaneIdentity(deployed)}` as const,
     sourceIdentity: composed.sourceIdentity,
     identityManifestRoot:
       `sha256:${hashRuntimeIdentityManifest(composed.identityManifest)}` as const,
@@ -264,7 +259,7 @@ describe("runtime execution HTTP boundary", () => {
     await expect(readBodyBytes(request, raw.byteLength)).resolves.toEqual(raw)
   })
 
-  it("admits v1.17 raw bytes before routing and exercises the real current Match path", async () => {
+  it("authenticates v1.17 bytes but refuses historical authority before Strategy invocation", async () => {
     const source = `export default {
       selectActivations() { return { activationOrders: [], strategyMemory: {} } },
       soldierBrain() { return { action: { type: "TURN_TO_STONE" }, soldierMemory: {} } }
@@ -345,7 +340,6 @@ describe("runtime execution HTTP boundary", () => {
       secret: "fixture-only:runtime-service-production-path:v1.17",
     } as const
     let candidateInvocations = 0
-    let forceMissingReceipt = false
     let expectedLedgerPoststateRoot: `sha256:${string}` | undefined
     const routeRuntimeConfig = createRuntimeServiceConfig({
       strategyExecutionAdapter: "worker-thread",
@@ -435,7 +429,6 @@ describe("runtime execution HTTP boundary", () => {
       signingIdentityV117,
       candidateInvocationAdapterV117: ({ request, signingIdentity }) => {
         candidateInvocations += 1
-        if (forceMissingReceipt) return new Uint8Array()
         const value: JsonValue =
           request.method === "selectActivations"
             ? { activationOrders: [], strategyMemory: {} }
@@ -664,70 +657,21 @@ describe("runtime execution HTTP boundary", () => {
     const successorBody = JSON.parse(
       Buffer.from(successorBytes).toString("utf8"),
     ) as Record<string, unknown>
-    if (successorBody.ok !== true) {
-      throw new Error(JSON.stringify(successorBody))
-    }
     expect(successorBody).toMatchObject({
       contractVersion: "runtime-execution-service-v1.17",
-      ok: true,
-      kind: "executionResult",
-      result: {
-        semanticReceipt: {
-          budgetProfileSha256,
-          ledgerPrestateRoot,
-          authorityBundleHash: candidate.authority.bundleHash,
-          legacyAuthorityBundleHash: candidate.legacyAuthority.bundleHash,
-          bottomLaneIdentityHash: candidate.entrants.bottom.laneIdentityHash,
-          bottomOriginalSourceSha256:
-            candidate.entrants.bottom.sourceIdentity.originalSourceSha256,
-          bottomArtifactSha256:
-            candidate.entrants.bottom.sourceIdentity.artifactSha256,
-        },
-      },
-    })
-    expect(candidateInvocations).toBe(8)
-    expect(successorBody).toMatchObject({
-      result: {
-        ledgerPoststateRoot: expectedLedgerPoststateRoot,
-        semanticReceipt: {
-          ledgerPoststateRoot: expectedLedgerPoststateRoot,
-        },
-      },
-    })
-    expect(
-      verifyRuntimeSemanticReceiptV117({
-        request: candidate,
-        response: successorBody,
-        secret: routeRuntimeConfig.semanticReceiptSecret,
-      }),
-    ).toMatchObject({
-      ledgerPrestateRoot,
-      ledgerPoststateRoot: expectedLedgerPoststateRoot,
-      authorityBundleHash: candidate.authority.bundleHash,
-      legacyAuthorityBundleHash: candidate.legacyAuthority.bundleHash,
-      bottomLaneIdentityHash: candidate.entrants.bottom.laneIdentityHash,
-    })
-
-    forceMissingReceipt = true
-    const failed = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: Buffer.from(canonical.bytes),
-    })
-    const failedBody = (await failed.json()) as Record<string, unknown>
-    expect(failedBody).toMatchObject({
       ok: false,
       kind: "systemFailure",
       systemFailure: {
-        code: "CURRENT_MATCH_EXECUTION_FAILED",
+        code: "CONTRACT_INACTIVE",
         playerPenalty: false,
+        retryable: false,
       },
     })
-    expect(candidateInvocations).toBe(9)
-    expect(JSON.stringify(failedBody)).not.toMatch(
+    expect(candidateInvocations).toBe(0)
+    expect(expectedLedgerPoststateRoot).toBeUndefined()
+    expect(JSON.stringify(successorBody)).not.toMatch(
       /chronicle|finalState|outcome|source|artifact|memory|objective|diagnostics|\/Users\//u,
     )
-    forceMissingReceipt = false
     const historical = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },

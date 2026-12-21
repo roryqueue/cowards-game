@@ -29,10 +29,10 @@ export const CURRENT_CANONICAL_COMPATIBILITY_TUPLE_KEY =
   CURRENT_SEMANTIC_AUTHORITY_KEY
 
 export const COMPATIBILITY_VERSIONS = {
-  spec: "cowards-rules-v1.4",
-  engine: "engine-kernel-v1.37-candidate-1",
+  spec: "cowards-rules-v4.0.0",
+  engine: "engine-kernel-v4.0.0",
   runtimeJs: "0.1.0",
-  chronicle: "chronicle-recorder-current-events-v1.37-candidate-1",
+  chronicle: "chronicle-recorder-v4.0.0",
   strategyRevision: "0.1.4",
   arenaVariant: "semantic-arena-catalog-v1.37-candidate-1",
 } as const satisfies CompatibilityVersions

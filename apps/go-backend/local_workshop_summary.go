@@ -27,7 +27,7 @@ func (w *localWorkshop) recentPracticeSeries(ctx context.Context, owner string) 
 	// Each series or rematch has exactly one slot zero, with the local revision at bottom.
 	rows, err := w.pool.Query(ctx, `select match_set_id, bottom_strategy_revision_id, arena_variant->>'id'
         from local_workshop_matches
-        where slot=0 and match_set_id ~ $1
+        where rules_version='cowards-rules-v4.0.0' and slot=0 and match_set_id ~ $1
         and bottom_strategy_revision_id in (select id from strategy_revisions where strategy_id=$2)
         order by created_at desc,match_set_id desc limit 12`, practiceBatchID.String(), practiceStrategy(owner))
 	if err != nil {
@@ -58,7 +58,7 @@ func (w *localWorkshop) recentSolo(ctx context.Context, owner string) ([]soloPra
         case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end,arena_variant->>'id',
         id,status,bottom_player_id,top_player_id,chronicle is not null,outcome,
         case when bottom_player_id=$2 then top_strategy_revision_id else bottom_strategy_revision_id end, seed
-        from local_workshop_matches where id ~ $1 and $2 in (bottom_player_id,top_player_id)
+        from local_workshop_matches where rules_version='cowards-rules-v4.0.0' and id ~ $1 and $2 in (bottom_player_id,top_player_id)
         and (case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end) in (select id from strategy_revisions where strategy_id=$3)
         order by created_at desc,match_set_id desc limit 12`, practiceSingleMatchID.String(), practicePlayer, practiceStrategy(owner))
 	if err != nil {
@@ -103,7 +103,7 @@ func (w *localWorkshop) practiceSummary(ctx context.Context, id, owner string) (
                 )
             ) end,
             bottom_strategy_revision_id,top_strategy_revision_id,seed,arena_variant->>'id'
-        from local_workshop_matches where match_set_id=$1 and
+        from local_workshop_matches where rules_version='cowards-rules-v4.0.0' and match_set_id=$1 and
          (case when bottom_player_id=$2 then bottom_strategy_revision_id else top_strategy_revision_id end)
           in (select id from strategy_revisions where strategy_id=$3)
         order by slot`, id, practicePlayer, practiceStrategy(owner))
@@ -190,7 +190,11 @@ func reviewPractice(chronicle map[string]any) *practiceReview {
 			if !owned {
 				continue
 			}
-			review.Falls++
+			if stringValue(payload, "reason") == "NO_ADVANCE" {
+				review.NoAdvance++
+			} else {
+				review.Falls++
+			}
 		case "SOLDIER_STONED":
 			if !owned {
 				continue

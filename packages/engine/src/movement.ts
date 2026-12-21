@@ -64,6 +64,12 @@ export const resolveTurnToStone = (
   }
 }
 
+// Voluntary steps are one square. Only a Push can change the position
+// between them, and it clears this direction even if another Push undoes it.
+// Thus the opposite step is exactly a return to the last departure square.
+const earnsAdvance = (mover: Soldier, direction: Direction) =>
+  mover.lastSuccessfulMoveDirection !== oppositeDirection(direction)
+
 const resolveActiveCollision = (
   state: GameState,
   mover: Soldier,
@@ -117,10 +123,16 @@ const resolveActiveCollision = (
     }
   }
 
+  const advanceCredit = earnsAdvance(mover, direction)
   const pushedSoldier = isWithinBounds(pushDestination, state.bounds)
-    ? { ...target, position: pushDestination }
+    ? {
+        ...target,
+        lastSuccessfulMoveDirection: null,
+        position: pushDestination,
+      }
     : {
         ...target,
+        lastSuccessfulMoveDirection: null,
         status: "FALLEN" as const,
         position: null,
       }
@@ -146,9 +158,10 @@ const resolveActiveCollision = (
             }),
           ]
         : []),
-      event("MOVE_ADVANCED", { soldierId: mover.id, direction }),
+      event("MOVE_ADVANCED", { soldierId: mover.id, direction, advanceCredit }),
     ],
-    advanced: true,
+    advanced: advanceCredit,
+    moved: true,
   }
 }
 
@@ -161,20 +174,6 @@ export const resolveMove = (
   if (!mover || mover.position === null) {
     return noChange(state)
   }
-  if (mover.lastSuccessfulMoveDirection === oppositeDirection(direction)) {
-    return {
-      state,
-      events: [
-        event("MOVE_BLOCKED", {
-          soldierId,
-          reason: "IMMEDIATE_REVERSAL",
-        }),
-      ],
-      advanced: false,
-      terminalReason: "INVALID_MOVE",
-    }
-  }
-
   const destination = movePosition(mover.position, direction)
   if (!isWithinBounds(destination, state.bounds)) {
     return {
@@ -197,6 +196,7 @@ export const resolveMove = (
   }
   const occupant = getOccupyingSoldier(state, destination)
   if (!occupant) {
+    const advanceCredit = earnsAdvance(mover, direction)
     return {
       state: replaceSoldier(state, {
         ...mover,
@@ -204,8 +204,9 @@ export const resolveMove = (
         facing: direction,
         lastSuccessfulMoveDirection: direction,
       }),
-      events: [event("MOVE_ADVANCED", { soldierId, direction })],
-      advanced: true,
+      events: [event("MOVE_ADVANCED", { soldierId, direction, advanceCredit })],
+      advanced: advanceCredit,
+      moved: true,
     }
   }
   if (occupant.status === "STONE") {

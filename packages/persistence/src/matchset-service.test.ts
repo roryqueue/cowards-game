@@ -31,8 +31,8 @@ import type {
 import { migrate } from "./migrations.js"
 import { getMatchSetPresetV117 } from "./presets.js"
 import {
-  REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
-  REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+  V4_SEMANTIC_AUTHORITY_SELECTION,
+  V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
 } from "./semantic-authority-selection-head.js"
 import {
   TEST_CURRENT_IS_V119,
@@ -859,11 +859,14 @@ describe("exact MatchSet creation", () => {
     const matchSetInsert = fake.calls.find((call) =>
       call.sql.startsWith("insert into match_sets"),
     )!
+    expect(V4_SEMANTIC_AUTHORITY_SELECTION_ROOT).toBe(
+      "sha256:c2cc6125844b816f66fe0e2e4ba49006d8891800dd7657ef62d838bff73812d5",
+    )
     expect(matchSetInsert.values).toContainEqual(
-      REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
+      V4_SEMANTIC_AUTHORITY_SELECTION,
     )
     expect(matchSetInsert.values).toContain(
-      REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+      V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
     )
   })
 

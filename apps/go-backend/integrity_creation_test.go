@@ -58,7 +58,7 @@ func TestCreateExhibitionMatchSetBeginsBeforeIntegritySnapshot(t *testing.T) {
 
 func TestCandidateIntegrityCreationV119RequiresExactRevisionAdmissions(t *testing.T) {
 	tuple := registeredCompatibilityTuple{
-		TupleID: "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73",
+		TupleID: "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19",
 		Tuple: canonicalCompatibilityTuple{
 			Rules: "canonical-rules-v1.37", Engine: "canonical-engine-v1.37",
 			RuntimeABI: "strategy-runtime-abi-v1.19", Chronicle: "canonical-chronicle-v1.37",

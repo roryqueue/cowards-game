@@ -76,14 +76,14 @@ describe("runMatch golden behavior", () => {
     expect(calls.slice(0, 12)).toEqual([
       "bottom-soldier-1:0",
       "top-soldier-1:0",
-      "top-soldier-2:0",
       "bottom-soldier-2:0",
+      "top-soldier-2:0",
       "bottom-soldier-3:0",
       "top-soldier-3:0",
       "bottom-soldier-1:1",
       "top-soldier-1:1",
-      "top-soldier-2:1",
       "bottom-soldier-2:1",
+      "top-soldier-2:1",
       "bottom-soldier-3:1",
       "top-soldier-3:1",
     ])

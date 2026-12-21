@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { MATCH_KERNEL, runMatch, type RunMatchInput } from "@cowards/engine"
 import { adaptRuntimeForCurrentKernel } from "@cowards/engine/test/current-kernel-runtime"
-import {
-  projectOwnerChronicle,
-  projectPublicChronicle,
-} from "@cowards/replay"
+import { projectOwnerChronicle, projectPublicChronicle } from "@cowards/replay"
 import { recordCurrentChronicleTestSupport as recordChronicleFromExecution } from "@cowards/replay/test/current-recording"
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
@@ -240,7 +237,7 @@ export default {
     }
   })
 
-  it("invalid output interrupts activation and stones a Soldier that did not Advance", () => {
+  it("invalid output closes the slot and defers uncredited removal to Round end", () => {
     const result = runMatch(
       createInput(`
 export default {
@@ -260,14 +257,19 @@ export default {
     expect(result.events.map((event) => event.type)).toContain(
       "RUNTIME_VIOLATION",
     )
-    expect(result.events.map((event) => event.type)).toContain("SOLDIER_STONED")
+    expect(result.events.map((event) => event.type)).toContain("SOLDIER_FELL")
     expect(result.events.map((event) => event.type)).not.toContain(
       "MOVE_ADVANCED",
     )
     expect(
       result.events
-        .filter((event) => event.type === "SOLDIER_STONED")
+        .filter((event) => event.type === "SOLDIER_FELL")
         .map((event) => event.payload),
-    ).toContainEqual({ soldierId: "bottom-soldier-1" })
+    ).toContainEqual(
+      expect.objectContaining({
+        soldierId: "bottom-soldier-1",
+        reason: "NO_ADVANCE",
+      }),
+    )
   })
 })

@@ -326,8 +326,14 @@ const expectRecordContract = (record: KernelTransitionRecord): void => {
 
 describe("Phase 257 canonical Match kernel contract", () => {
   it("keeps the historical consumed-request projection and machine hash byte-identical", () => {
+    const machine = createHistoricalDirectMachine()
+    const { rules, engine, chronicle } = HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE
     const historical: MatchMachine = {
-      ...createHistoricalDirectMachine(),
+      ...machine,
+      state: {
+        ...machine.state,
+        versions: { ...machine.state.versions, spec: rules, engine, chronicle },
+      },
       semanticTuple: {
         tupleId: HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE_ID,
         tuple: HISTORICAL_RUNTIME_V114_SEMANTIC_TUPLE,

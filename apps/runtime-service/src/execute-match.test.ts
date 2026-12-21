@@ -638,7 +638,7 @@ describe("runtime execution service", () => {
     expect(response).not.toHaveProperty("publishable")
   })
 
-  it("prepares v1.17 by wrapping the actual current Match path with exact authority and ledger roots", () => {
+  it("checks v1.17 authority but cannot sign a new v4 Match under historical evidence", () => {
     const currentRequest = requestForV117()
     const match = JSON.parse(JSON.stringify(currentRequest)) as JsonValue
     const bottomSuccessor = preparedSuccessorIdentity(
@@ -806,20 +806,18 @@ describe("runtime execution service", () => {
       preparedRuntimeConfig,
       dependencies,
     )
-    expect(executions).toBe(1)
+    expect(executions).toBe(0)
     expect(response).toMatchObject({
       contractVersion: "runtime-execution-service-v1.17",
-      ok: true,
-      kind: "executionResult",
-      result: {
-        ledgerPoststateRoot,
-        semanticReceipt: {
-          schemaVersion: "runtime-semantic-receipt-v1.17",
-          ledgerPrestateRoot,
-          ledgerPoststateRoot,
-        },
+      ok: false,
+      kind: "systemFailure",
+      systemFailure: {
+        code: "CONTRACT_INACTIVE",
+        playerPenalty: false,
+        retryable: false,
       },
     })
+    expect(response).not.toHaveProperty("result")
 
     const mismatch = executePreparedRuntimeServiceRequestV117(
       {
@@ -840,7 +838,7 @@ describe("runtime execution service", () => {
         playerPenalty: false,
       },
     })
-    expect(executions).toBe(1)
+    expect(executions).toBe(0)
   })
 
   it("requires an explicit adapter unless local fallback is enabled", () => {

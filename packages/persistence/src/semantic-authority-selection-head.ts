@@ -113,6 +113,19 @@ export const ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT =
 export const REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT =
   "sha256:17954660f17c83e60e5d7df0b589cd89cf6b00eba4d4963e2d4bf43bc71c6ea2" as const
 
+// Match the Go scheduler's v4 identity in declaration order. The original
+// reviewed selection and transition proof continue to identify only v1.19.
+export const V4_SEMANTIC_AUTHORITY_SELECTION = deepFreeze({
+  ...REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION,
+  tupleId:
+    "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19",
+  rulesVersion: "cowards-rules-v4.0.0",
+  engineVersion: "engine-kernel-v4.0.0",
+  chronicleVersion: "chronicle-recorder-v4.0.0",
+} as const satisfies CompleteSemanticAuthoritySelection)
+export const V4_SEMANTIC_AUTHORITY_SELECTION_ROOT =
+  `sha256:${createHash("sha256").update(JSON.stringify(V4_SEMANTIC_AUTHORITY_SELECTION)).digest("hex")}` as const
+
 const SELECTION_KEYS = Object.freeze(
   Object.keys(ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION).sort(),
 )
@@ -138,6 +151,12 @@ export const resolveExactSemanticAuthoritySelection = (
     isDeepStrictEqual(value, ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION)
   ) {
     return ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION
+  }
+  if (
+    root === V4_SEMANTIC_AUTHORITY_SELECTION_ROOT &&
+    isDeepStrictEqual(value, V4_SEMANTIC_AUTHORITY_SELECTION)
+  ) {
+    return V4_SEMANTIC_AUTHORITY_SELECTION
   }
   if (
     root === REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT &&
@@ -264,6 +283,7 @@ export interface SemanticAuthoritySelectionHead {
   activeSelection: Readonly<CompleteSemanticAuthoritySelection>
   activeSelectionRoot:
     | typeof ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT
+    | typeof V4_SEMANTIC_AUTHORITY_SELECTION_ROOT
     | typeof REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT
   pendingIntent: Readonly<SemanticAuthorityPendingIntent> | null
   finalization: Readonly<SemanticAuthorityFinalization> | null
@@ -535,7 +555,8 @@ const parseHeadRow = (
       finalization === null &&
       compensation === null) ||
     (state === "active-v1.19-finalized" &&
-      exactSelection === REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION &&
+      (exactSelection === REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION ||
+        exactSelection === V4_SEMANTIC_AUTHORITY_SELECTION) &&
       pendingIntent === null &&
       finalization !== null &&
       compensation === null) ||
@@ -558,6 +579,7 @@ const parseHeadRow = (
     activeSelection: exactSelection,
     activeSelectionRoot: exactRow.active_selection_root as
       | typeof ACTIVE_V1_17_SEMANTIC_AUTHORITY_SELECTION_ROOT
+      | typeof V4_SEMANTIC_AUTHORITY_SELECTION_ROOT
       | typeof REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
     pendingIntent,
     finalization,

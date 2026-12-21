@@ -44,7 +44,7 @@ func candidateConditionIdentityV119ForTest() successorConditionIdentityV119 {
 		ArenaID:                   "arena:smoke:v1",
 		ArenaCatalogVersion:       "canonical-arena-catalog-v1.37",
 		ArenaSemanticGeometryHash: "sha256:39aecc22c184660c1c08ab810fbfa3066da1a650b20e91d72a838ed7fb70a0e1",
-		SemanticTupleID:           "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73",
+		SemanticTupleID:           "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19",
 		Bottom: successorRevisionRevalidationIdentityV119{
 			EntrantKey: "entrant:a", PlayerID: "player:a", StrategyRevisionID: "revision:a",
 			RevalidationID: "revalidation:a", RevalidationRoot: "sha256:" + strings.Repeat("7", 64),
@@ -1286,7 +1286,7 @@ func (fixture *semanticCurrentAuthorityFixture) seedMatch(t *testing.T, ctx cont
 		"reproducibility": map[string]any{
 			"matchId": matchID, "seed": seed, "arenaVariantId": request.Match.ArenaVariant["id"], "arenaVariantVersion": "0.1.0",
 			"strategyRevisionIds": []any{request.Match.BottomStrategyRevisionID, request.Match.TopStrategyRevisionID},
-			"versions":            map[string]any{"spec": "cowards-rules-v1.4", "engine": "engine-kernel-v1.37-candidate-1", "runtimeJs": "0.1.0", "chronicle": "chronicle-v1.4", "strategyRevision": "0.1.4", "arenaVariant": "0.1.0"},
+			"versions":            map[string]any{"spec": "cowards-rules-v4.0.0", "engine": "engine-kernel-v4.0.0", "runtimeJs": "0.1.0", "chronicle": "chronicle-v1.4", "strategyRevision": "0.1.4", "arenaVariant": "0.1.0"},
 		},
 		"events": []any{
 			map[string]any{"type": "MATCH_STARTED", "sequence": 0, "context": map[string]any{}, "privacy": "public", "payload": map[string]any{"matchId": matchID}},
@@ -1561,7 +1561,7 @@ func completionChronicleForTest(matchID string) map[string]any {
 			"arenaVariantId":      "arena:" + suffix,
 			"arenaVariantVersion": "arena-v1",
 			"strategyRevisionIds": []any{"strategy-revision:" + suffix, "strategy-revision:" + suffix},
-			"versions":            map[string]any{"spec": "cowards-rules-v1.4", "engine": "0.1.4", "runtimeJs": "0.1.0", "chronicle": "chronicle-v1.4", "strategyRevision": "0.1.0", "arenaVariant": "arena-v1"},
+			"versions":            map[string]any{"spec": "cowards-rules-v4.0.0", "engine": "0.1.4", "runtimeJs": "0.1.0", "chronicle": "chronicle-v1.4", "strategyRevision": "0.1.0", "arenaVariant": "arena-v1"},
 		},
 		"events": []any{
 			map[string]any{"type": "MATCH_STARTED", "sequence": 0, "context": map[string]any{}, "privacy": "public", "payload": map[string]any{"matchId": matchID}},

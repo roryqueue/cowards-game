@@ -96,7 +96,7 @@ func refreshMatchSetStatusTx(ctx context.Context, tx pgx.Tx, matchSetID string) 
 	if err := tx.QueryRow(ctx, "select id, compatibility_tuple_id from match_sets where id = $1 for update", matchSetID).Scan(&lockedMatchSetID, &compatibilityTupleID); err != nil {
 		return "", matchSetScore{}, err
 	}
-	if compatibilityTupleID != nil && *compatibilityTupleID == "sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73" {
+	if compatibilityTupleID != nil && *compatibilityTupleID == "sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19" {
 		return refreshSuccessorMatchSetStatusTxV119(ctx, tx, matchSetID)
 	}
 	matches, statuses, err := listMatchSetScoreInputsTx(ctx, tx, matchSetID)
@@ -155,7 +155,7 @@ func currentSuccessorRevisionEvidenceV119(ctx context.Context, tx pgx.Tx, frozen
 		   and evidence.language_id = $6 and evidence.provider_id = $7 and evidence.lane_id = $8
 		   and evidence.runtime_abi_version = 'strategy-runtime-abi-v1.19'
 		   and evidence.semantic_runtime_version = 'runtime-v1.19'
-		   and evidence.semantic_tuple_id = 'sha256:37c9a07425d454c74859112debcc3ef362d43e80d5767560d9bde28a3c8d5e73'
+		   and evidence.semantic_tuple_id = 'sha256:426e8d9d521d92fb207266d535a8c08ecfa26765c8224e0c89123ed9b6382a19'
 		   and evidence.reviewed_certificate_id = $9 and evidence.reviewed_certificate_sha256 = $10
 		   and evidence.review_status = 'reviewed' and evidence.evidence_status = 'passed'
 		   and revoked.id is null

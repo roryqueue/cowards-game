@@ -3,15 +3,15 @@
   "kind": "publicReplayEvidence",
   "matchId": "golden:v1-7:match",
   "metadata": {
-    "arenaVariantId": "golden:v1-7:arena",
+    "arenaVariantId": "arena:smoke:v1",
     "bottomPlayerId": "bottom",
-    "chronicleId": "chronicle:953dfdd19fcd04bb0c6a316dbe4e9ce9c71bcd993dfc750d8d30ab3564c01c71",
+    "chronicleId": "chronicle:3a236378c9c0d25753d0d29891a7c10d13e35ff050c0397c6f151416a82a5ed7",
     "eventCount": 251,
-    "hash": "953dfdd19fcd04bb0c6a316dbe4e9ce9c71bcd993dfc750d8d30ab3564c01c71",
+    "hash": "3a236378c9c0d25753d0d29891a7c10d13e35ff050c0397c6f151416a82a5ed7",
     "matchId": "golden:v1-7:match",
     "outcome": {
       "type": "WIN",
-      "winnerPlayerId": "bottom"
+      "winnerPlayerId": "top"
     },
     "schemaVersion": "chronicle-v1.4",
     "snapshotCount": 11,
@@ -22,6 +22,7 @@
       {
         "context": {},
         "payload": {
+          "activationRule": "required-v1",
           "matchId": "golden:v1-7:match",
           "seed": "golden:v1-7:seed"
         },
@@ -762,30 +763,30 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 45,
         "type": "ACTIVATION_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 46,
         "type": "ACTIVATION_STARTED"
@@ -998,206 +999,206 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 59,
         "type": "CYCLE_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 60,
         "type": "AWARENESS_GRID_OBSERVED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "action": {
             "type": "TURN_TO_STONE"
           },
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 61,
         "type": "ACTION_EMITTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "reason": "TURN_TO_STONE",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 62,
         "type": "SOLDIER_STONED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 63,
         "type": "CYCLE_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 64,
         "type": "ACTIVATION_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 65,
         "type": "CYCLE_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 66,
         "type": "AWARENESS_GRID_OBSERVED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "action": {
             "type": "TURN_TO_STONE"
           },
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 67,
         "type": "ACTION_EMITTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "reason": "TURN_TO_STONE",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 68,
         "type": "SOLDIER_STONED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 69,
         "type": "CYCLE_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 70,
         "type": "ACTIVATION_ENDED"
@@ -1240,36 +1241,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 1,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 1,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 73,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 1,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 1,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 74,
         "type": "ACTIVATION_SKIPPED"
@@ -1312,36 +1313,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 2,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 77,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 2,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 78,
         "type": "ACTIVATION_SKIPPED"
@@ -1384,36 +1385,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 3,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 81,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 3,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 82,
         "type": "ACTIVATION_SKIPPED"
@@ -1456,36 +1457,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 4,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 4,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 85,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 4,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 4,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 86,
         "type": "ACTIVATION_SKIPPED"
@@ -1528,36 +1529,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 5,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 5,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 89,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 5,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 5,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 90,
         "type": "ACTIVATION_SKIPPED"
@@ -1600,36 +1601,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 6,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 6,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 93,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 6,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 6,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 94,
         "type": "ACTIVATION_SKIPPED"
@@ -1672,36 +1673,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 7,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 7,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 97,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 7,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 7,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 98,
         "type": "ACTIVATION_SKIPPED"
@@ -1744,36 +1745,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 8,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 8,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 101,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 8,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 8,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 102,
         "type": "ACTIVATION_SKIPPED"
@@ -1816,36 +1817,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 9,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 9,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 105,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 9,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 9,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 106,
         "type": "ACTIVATION_SKIPPED"
@@ -1888,36 +1889,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 10,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 10,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 109,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 10,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 10,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 110,
         "type": "ACTIVATION_SKIPPED"
@@ -1960,36 +1961,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:2:2",
           "activationIndex": 2,
           "cycleIndex": 11,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "payload": {
           "cycleIndex": 11,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-3"
+          "soldierId": "bottom-soldier-3"
         },
         "sequence": 113,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:2:3",
           "activationIndex": 3,
           "cycleIndex": 11,
           "phaseNumber": 1,
           "roundNumber": 2,
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "payload": {
           "cycleIndex": 11,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-3"
+          "soldierId": "top-soldier-3"
         },
         "sequence": 114,
         "type": "ACTIVATION_SKIPPED"
@@ -2061,30 +2062,30 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 120,
         "type": "ACTIVATION_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 121,
         "type": "ACTIVATION_STARTED"
@@ -2327,206 +2328,206 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 136,
         "type": "CYCLE_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 137,
         "type": "AWARENESS_GRID_OBSERVED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "action": {
             "type": "TURN_TO_STONE"
           },
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 138,
         "type": "ACTION_EMITTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "reason": "TURN_TO_STONE",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 139,
         "type": "SOLDIER_STONED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 140,
         "type": "CYCLE_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 141,
         "type": "ACTIVATION_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 142,
         "type": "CYCLE_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 143,
         "type": "AWARENESS_GRID_OBSERVED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "action": {
             "type": "TURN_TO_STONE"
           },
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 144,
         "type": "ACTION_EMITTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "reason": "TURN_TO_STONE",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 145,
         "type": "SOLDIER_STONED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 146,
         "type": "CYCLE_ENDED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 147,
         "type": "ACTIVATION_ENDED"
@@ -2775,36 +2776,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 1,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 1,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 162,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 1,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 1,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 163,
         "type": "ACTIVATION_SKIPPED"
@@ -2883,36 +2884,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 2,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 168,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 2,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 169,
         "type": "ACTIVATION_SKIPPED"
@@ -2991,36 +2992,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 3,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 174,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 3,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 175,
         "type": "ACTIVATION_SKIPPED"
@@ -3099,36 +3100,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 4,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 4,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 180,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 4,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 4,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 181,
         "type": "ACTIVATION_SKIPPED"
@@ -3207,36 +3208,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 5,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 5,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 186,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 5,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 5,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 187,
         "type": "ACTIVATION_SKIPPED"
@@ -3315,36 +3316,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 6,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 6,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 192,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 6,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 6,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 193,
         "type": "ACTIVATION_SKIPPED"
@@ -3423,36 +3424,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 7,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 7,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 198,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 7,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 7,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 199,
         "type": "ACTIVATION_SKIPPED"
@@ -3531,36 +3532,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 8,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 8,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 204,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 8,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 8,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 205,
         "type": "ACTIVATION_SKIPPED"
@@ -3639,36 +3640,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 9,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 9,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 210,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 9,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 9,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 211,
         "type": "ACTIVATION_SKIPPED"
@@ -3747,36 +3748,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 10,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 10,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 216,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 10,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 10,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 217,
         "type": "ACTIVATION_SKIPPED"
@@ -3855,36 +3856,36 @@
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:3:2",
           "activationIndex": 2,
           "cycleIndex": 11,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "payload": {
           "cycleIndex": 11,
           "reason": "SOLDIER_STONED",
-          "soldierId": "bottom-soldier-5"
+          "soldierId": "top-soldier-5"
         },
         "sequence": 222,
         "type": "ACTIVATION_SKIPPED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:3:3",
           "activationIndex": 3,
           "cycleIndex": 11,
           "phaseNumber": 1,
           "roundNumber": 3,
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "payload": {
           "cycleIndex": 11,
           "reason": "SOLDIER_STONED",
-          "soldierId": "top-soldier-5"
+          "soldierId": "bottom-soldier-5"
         },
         "sequence": 223,
         "type": "ACTIVATION_SKIPPED"
@@ -3992,30 +3993,30 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 231,
         "type": "ACTIVATION_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "bottom",
+          "actingPlayerId": "top",
           "activationId": "1:4:3",
           "activationIndex": 3,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "bottom-soldier-8"
+          "soldierId": "top-soldier-8"
         },
         "payload": {
-          "soldierId": "bottom-soldier-8"
+          "soldierId": "top-soldier-8"
         },
         "sequence": 232,
         "type": "ACTIVATION_STARTED"
@@ -4228,87 +4229,87 @@
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 245,
         "type": "CYCLE_STARTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 246,
         "type": "AWARENESS_GRID_OBSERVED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
           "action": {
             "type": "TURN_TO_STONE"
           },
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 247,
         "type": "ACTION_EMITTED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
           "reason": "TURN_TO_STONE",
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 248,
         "type": "SOLDIER_STONED"
       },
       {
         "context": {
-          "actingPlayerId": "top",
+          "actingPlayerId": "bottom",
           "activationId": "1:4:2",
           "activationIndex": 2,
           "cycleIndex": 0,
           "phaseNumber": 1,
           "roundNumber": 4,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "payload": {
           "cycleIndex": 0,
-          "soldierId": "top-soldier-8"
+          "soldierId": "bottom-soldier-8"
         },
         "sequence": 249,
         "type": "CYCLE_ENDED"
@@ -4320,14 +4321,14 @@
         },
         "payload": {
           "type": "WIN",
-          "winnerPlayerId": "bottom"
+          "winnerPlayerId": "top"
         },
         "sequence": 250,
         "type": "MATCH_ENDED"
       }
     ],
     "reproducibility": {
-      "arenaVariantId": "golden:v1-7:arena",
+      "arenaVariantId": "arena:smoke:v1",
       "arenaVariantVersion": "semantic-arena-catalog-v1.37-candidate-1",
       "matchId": "golden:v1-7:match",
       "seed": "golden:v1-7:seed",
@@ -4337,10 +4338,10 @@
       ],
       "versions": {
         "arenaVariant": "semantic-arena-catalog-v1.37-candidate-1",
-        "chronicle": "chronicle-recorder-current-events-v1.37-candidate-1",
-        "engine": "engine-kernel-v1.37-candidate-1",
+        "chronicle": "chronicle-recorder-v4.0.0",
+        "engine": "engine-kernel-v4.0.0",
         "runtimeJs": "0.1.0",
-        "spec": "cowards-rules-v1.4",
+        "spec": "cowards-rules-v4.0.0",
         "strategyRevision": "0.1.4"
       }
     },
@@ -4532,16 +4533,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {},
         "kind": "MATCH_START",
@@ -4733,16 +4725,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -4937,16 +4920,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -5141,16 +5115,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -5345,16 +5310,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -5549,16 +5505,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -5753,16 +5700,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -5957,16 +5895,7 @@
               "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -6070,7 +5999,7 @@
                 "x": 9,
                 "y": 11
               },
-              "status": "ACTIVE"
+              "status": "STONE"
             },
             {
               "facing": "DOWN",
@@ -6158,19 +6087,10 @@
                 "x": 9,
                 "y": 0
               },
-              "status": "STONE"
+              "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {
           "phaseNumber": 1,
@@ -6179,7 +6099,7 @@
         "kind": "ROUND_END",
         "outcome": {
           "type": "WIN",
-          "winnerPlayerId": "bottom"
+          "winnerPlayerId": "top"
         },
         "sequence": 250
       },
@@ -6278,7 +6198,7 @@
                 "x": 9,
                 "y": 11
               },
-              "status": "ACTIVE"
+              "status": "STONE"
             },
             {
               "facing": "DOWN",
@@ -6366,25 +6286,16 @@
                 "x": 9,
                 "y": 0
               },
-              "status": "STONE"
+              "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {},
         "kind": "MATCH_END",
         "outcome": {
           "type": "WIN",
-          "winnerPlayerId": "bottom"
+          "winnerPlayerId": "top"
         },
         "sequence": 250
       },
@@ -6483,7 +6394,7 @@
                 "x": 9,
                 "y": 11
               },
-              "status": "ACTIVE"
+              "status": "STONE"
             },
             {
               "facing": "DOWN",
@@ -6571,25 +6482,16 @@
                 "x": 9,
                 "y": 0
               },
-              "status": "STONE"
+              "status": "ACTIVE"
             }
           ],
-          "terrainStones": [
-            {
-              "x": 4,
-              "y": 4
-            },
-            {
-              "x": 7,
-              "y": 7
-            }
-          ]
+          "terrainStones": []
         },
         "context": {},
         "kind": "TERMINAL",
         "outcome": {
           "type": "WIN",
-          "winnerPlayerId": "bottom"
+          "winnerPlayerId": "top"
         },
         "sequence": 250
       }

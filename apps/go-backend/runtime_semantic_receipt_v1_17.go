@@ -440,11 +440,12 @@ func reconstructRuntimeSemanticReplayV117(chronicle map[string]any) (runtimeSema
 		return runtimeSemanticReplayStateV117{}, runtimeSemanticReplayStateV117{}, errors.New("runtime semantic Chronicle terminal snapshot is invalid")
 	}
 
+	v4 := stringValue(mapValue(mapValue(chronicle, "reproducibility"), "versions"), "spec") == "cowards-rules-v4.0.0"
 	for index := 0; index < len(states)-1; index++ {
 		current := cloneRuntimeSemanticReplayStateV117(states[index])
 		for eventIndex := sequences[index] + 1; eventIndex <= sequences[index+1]; eventIndex++ {
 			event := events[eventIndex].(map[string]any)
-			if err := applyRuntimeSemanticReplayEventV117(&current, event); err != nil {
+			if err := applyRuntimeSemanticReplayEventV117(&current, event, v4); err != nil {
 				return runtimeSemanticReplayStateV117{}, runtimeSemanticReplayStateV117{}, err
 			}
 		}
@@ -455,7 +456,7 @@ func reconstructRuntimeSemanticReplayV117(chronicle map[string]any) (runtimeSema
 	return states[len(states)-1], states[0], nil
 }
 
-func applyRuntimeSemanticReplayEventV117(state *runtimeSemanticReplayStateV117, event map[string]any) error {
+func applyRuntimeSemanticReplayEventV117(state *runtimeSemanticReplayStateV117, event map[string]any, v4 bool) error {
 	payload, _ := event["payload"].(map[string]any)
 	eventType := stringValue(event, "type")
 	switch eventType {
@@ -489,6 +490,9 @@ func applyRuntimeSemanticReplayEventV117(state *runtimeSemanticReplayStateV117, 
 		direction, ok := runtimeSemanticDirectionBetweenV117(*mover.Position, *target.Position)
 		if !ok {
 			return errors.New("runtime semantic PUSH_RESOLVED adjacency is invalid")
+		}
+		if v4 {
+			target.LastSuccessfulMoveDirection = nil
 		}
 		pushedOffBoard, _ := payload["pushedOffBoard"].(bool)
 		if pushedOffBoard {
@@ -535,6 +539,23 @@ func applyRuntimeSemanticReplayEventV117(state *runtimeSemanticReplayStateV117, 
 		soldier.Status = "STONE"
 		return nil
 	case "SOLDIER_FELL":
+		if v4 && stringValue(payload, "reason") == "NO_ADVANCE" {
+			batch := sliceValue(payload, "batch")
+			found := false
+			for _, raw := range batch {
+				id, _ := raw.(string)
+				s, ok := runtimeSemanticSoldierForUpdateV117(state, id)
+				if !ok {
+					return errors.New("invalid removal batch")
+				}
+				s.Status, s.Position = "FALLEN", nil
+				found = found || id == stringValue(payload, "soldierId")
+			}
+			if !found {
+				return errors.New("missing removal batch")
+			}
+			return nil
+		}
 		soldier, ok := runtimeSemanticSoldierForUpdateV117(state, stringValue(payload, "soldierId"))
 		if !ok {
 			return errors.New("runtime semantic SOLDIER_FELL is invalid")
