@@ -1,6 +1,8 @@
-# v1.43 counterplay study
+# Counterplay study
 
-See the [decision](../../../.planning/v1.43.md) and [player comparison](../../../docs/counterplay-trial.md). Everything here is local and unranked. No Workshop database is needed. Use the pinned Node version, installed workspace dependencies and the v1.39.2 Docker practice compiler and runtime. Start in a fresh checkout with no previous `.strategy-lab/counterplay` directory. From the repository root, run the following.
+The v1.43 findings are historical. Fresh runs use the v4 rules and a separate output directory.
+
+See the [decision](../../../.planning/v1.43.md) and [player comparison](../../../docs/counterplay-trial.md). Everything here is local and unranked. No Workshop database is needed. Use the pinned Node version, installed workspace dependencies and the v4.0.0 Docker practice compiler and runtime. Start in a fresh checkout with no previous `.strategy-lab/v4/counterplay` directory. From the repository root, run the following.
 
 ```sh
 umask 077

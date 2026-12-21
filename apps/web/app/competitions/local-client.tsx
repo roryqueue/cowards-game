@@ -97,7 +97,9 @@ export function LocalContests({ handle, revisions, library, book }: Props) {
         if (!active) return
         if (response.status === 404) {
           finished = true
-          setError("Competition not found.")
+          setError(
+            "Competition unavailable. Check the link. For a competition started under earlier rules, create a fresh v4 room.",
+          )
           setEvents([])
           return
         }

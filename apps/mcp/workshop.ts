@@ -77,6 +77,11 @@ export class Workshop {
           "Match or public sequence unavailable. Use sequence 0, nextSequence or a query_replay hit. Sequence numbers may skip private events. Clear range limits and exact mode if set.",
           { status },
         )
+      if (status === 404 && path.startsWith("local-competitions?id="))
+        throw new Problem(
+          "Competition unavailable. Check the ID with list_competitions. For earlier rules, start a fresh v4 room with create_competition.",
+          { status },
+        )
       if (status === 401) this.session = undefined
       if (status === 422 && path === "workshop/revisions") {
         const { validation } = z

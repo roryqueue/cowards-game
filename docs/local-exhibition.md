@@ -199,12 +199,12 @@ node --import tsx scripts/exhibition/browser.mjs duel25
 
 ```sh
 nvm use
-docker image inspect --format '{{.Id}}' cowards-practice-{compiler,runtime}:v1.39.2
-node --import tsx scripts/exhibition/cli.mjs rehearsal rehearse
-open .strategy-lab/exhibition/rehearsal/report/index.html
+docker image inspect --format '{{.Id}}' cowards-practice-{compiler,runtime}:v4.0.0
+node --import tsx scripts/exhibition/cli.mjs rehearsal-v4 rehearse
+open .strategy-lab/exhibition/rehearsal-v4/report/index.html
 ```
 
-On other platforms open the HTML file directly. The same command on a completed session rechecks the saved results. Use a new session name only for a separately authorized experiment. To regenerate just the spectator files run `node --import tsx scripts/exhibition/cli.mjs rehearsal report`.
+On other platforms open the HTML file directly. The same command on a completed session rechecks the saved results. Use a new session name only for a separately authorized experiment. To regenerate just the spectator files run `node --import tsx scripts/exhibition/cli.mjs rehearsal-v4 report`.
 
 Scout switches signal 1 to 2 and trained Reckless changes pressure 6 to −5. These edits are scripted in advance. Neither entrant is a model. Select a final start to watch it from the opening, or follow the exchange links and use **Back 5** and **Play**. Expand **Compare all eight starts** for matched practice replays.
 
@@ -263,10 +263,10 @@ The two authors have no role during execution. For the local Codex trial the ope
 ## Verification
 
 ```sh
-EXHIBITION_AUDIT=rehearsal node --import tsx --test scripts/exhibition/check.test.mjs
-node --import tsx scripts/exhibition/browser.mjs rehearsal
-node --import tsx scripts/exhibition/browser.mjs rehearsal feedback/alpha
-node --import tsx scripts/exhibition/browser.mjs rehearsal feedback/beta
+EXHIBITION_AUDIT=rehearsal-v4 node --import tsx --test scripts/exhibition/check.test.mjs
+node --import tsx scripts/exhibition/browser.mjs rehearsal-v4
+node --import tsx scripts/exhibition/browser.mjs rehearsal-v4 feedback/alpha
+node --import tsx scripts/exhibition/browser.mjs rehearsal-v4 feedback/beta
 pnpm exec vitest run --maxWorkers=1 --testTimeout=30000 packages/engine/src packages/replay/src apps/web/app/matches/ packages/runtime-js/src/local-container.test.ts packages/persistence/src/soldier-training.test.ts scripts/balance/counterplay
 COWARDS_RUN_CONTAINER_SANDBOX=1 pnpm exec vitest run --maxWorkers=1 apps/runtime-service/src/local.test.ts -t 'opening prefix|limits hostile calls|rejects invalid typescript|rejects altered execution|missing Docker|rejects mixed order|rejects mismatched cover|reuses the same four|self-consistent substituted'
 pnpm check:product

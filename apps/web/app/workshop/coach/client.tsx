@@ -1,5 +1,5 @@
 "use client"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useSyncExternalStore } from "react"
 import {
   newStrategy,
   revisionLabel,
@@ -17,6 +17,8 @@ import { Moments, matchId, watch } from "./moments.js"
 import { Proposal } from "./proposal.js"
 import { Comparison } from "./comparison.js"
 import s from "./coach.module.css"
+
+const subscribe = () => () => undefined
 
 type Props = {
   handle: string
@@ -43,6 +45,13 @@ export function Coach({
   sequence,
   missing,
 }: Props) {
+  // The controlled fields must not accept edits before their change
+  // handlers are attached, or Create team can stay disabled after typing.
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  )
   const [team, setTeam] = useState(initial)
   const [revisions, setRevisions] = useState(saved)
   const [runs, setRuns] = useState(history)
@@ -339,7 +348,7 @@ export function Coach({
               : status)}
         </div>
       )}
-      <fieldset disabled={!!busy || !!pending}>
+      <fieldset disabled={!ready || !!busy || !!pending}>
         {!book || !current ? (
           <>
             <header>
