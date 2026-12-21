@@ -67,6 +67,8 @@ export function caption(
         label(data, p.targetSoldierId) +
         "?"
       )
+    if (event.type === "SOLDIER_FELL" && p.reason === "NO_ADVANCE")
+      return "Who still needs an Advance?"
     if (event.type === "SOLDIER_FELL")
       return actor + " is near the edge. Where is the next square?"
     if (event.type === "SOLDIER_STONED")
@@ -76,6 +78,11 @@ export function caption(
   }
   switch (event.type) {
     case "MOVE_ADVANCED": {
+      if (p.advanceCredit === false)
+        return (
+          actor +
+          " returns to the previous departure square. No Advance credit for this MOVE."
+        )
       const prior = data.timeline[index - 1]
       if (prior?.type === "PUSH_RESOLVED" && sameCycle(prior, event))
         return actor + " Advances into the gap. Whose back is exposed there?"
@@ -163,6 +170,11 @@ export function caption(
             : " is now STONE.")
       )
     case "SOLDIER_FELL":
+      if (p.reason === "NO_ADVANCE")
+        return (
+          actor +
+          " is FALLEN. All selected ACTIVE Soldiers without an Advance leave together at Round end."
+        )
       return actor + " is FALLEN and out of play."
     case "CONTRACTION_RESOLVED": {
       const old = lead(data, index - 1),

@@ -12,6 +12,16 @@ import {
   checkControls,
   followup,
 } from "./design.mjs"
+// This study loads a separately installed snapshot. Never resume an old
+// simulation under a different execution contract.
+const { COMPATIBILITY_VERSIONS: installed } = await import(
+  snapshot + "packages/spec/src/versions.ts"
+)
+assert.equal(
+  installed.spec,
+  "cowards-rules-v4.0.0",
+  "Install a fresh v4 study snapshot before playing.",
+)
 const { admitPractice, executePractice, verifyPractice } = await import(
   snapshot + "apps/runtime-service/src/local.ts"
 )
@@ -91,7 +101,7 @@ for (const row of selected) {
       top: { ...revisions[row.top], id: match.topStrategyRevisionId },
     }
     const admitted = admitPractice({
-      contractVersion: "local-workshop-v1",
+      contractVersion: "local-workshop-v4",
       requestId: key,
       match,
       strategies,

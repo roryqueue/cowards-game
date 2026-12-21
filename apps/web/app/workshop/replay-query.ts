@@ -11,10 +11,14 @@ import type { ReplayReadyDto } from "../matches/types.js"
 function resolution(
   type: ChroniclePublicEvent["type"],
   reason: unknown,
+  credit: unknown,
 ): Pick<ReplayHit, "action" | "outcome"> {
   switch (type) {
     case "MOVE_ADVANCED":
-      return { action: "MOVE", outcome: "advanced" }
+      return {
+        action: "MOVE",
+        outcome: credit === false ? "returned" : "advanced",
+      }
     case "MOVE_BLOCKED":
     case "PUSH_BLOCKED":
       return { action: "MOVE", outcome: "blocked" }
@@ -74,7 +78,7 @@ export function queryReplay(data: ReplayReadyDto, filters: ReplayFilters) {
       activation:
         c.activationIndex === undefined ? undefined : c.activationIndex + 1,
       cycle: c.cycleIndex === undefined ? undefined : c.cycleIndex + 1,
-      ...resolution(type, p.reason),
+      ...resolution(type, p.reason, p.advanceCredit),
       direction:
         p.direction === "UP" ||
         p.direction === "DOWN" ||

@@ -17,7 +17,7 @@ import { ADVANCED_STRATEGY_DEFINITIONS } from "@cowards/persistence/advanced-str
 import { identity, schedule, digest, modes } from "./counterplay/schedule.mjs"
 import { publicReplay } from "./counterplay/evidence.mjs"
 
-const dir = ".strategy-lab/training"
+const dir = ".strategy-lab/v4/training"
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 const sources = {
   cautious: trainedStrategy("cautious"),
@@ -92,7 +92,7 @@ for (const row of selected) {
       top: entrant(top, match.topStrategyRevisionId),
     }
     const request = admitPractice({
-      contractVersion: "local-workshop-v1",
+      contractVersion: "local-workshop-v4",
       requestId: key,
       match,
       strategies,
@@ -159,7 +159,7 @@ for (const row of selected) {
     blocks: count("PUSH_BLOCKED") + count("MOVE_BLOCKED"),
     backstabs: count("SOLDIER_STONED", "BACKSTAB"),
     shoved: count("SOLDIER_FELL", "PUSHED_OFF_BOARD"),
-    cleanup: count("SOLDIER_STONED", "NO_ADVANCE"),
+    cleanup: count("SOLDIER_FELL", "NO_ADVANCE"),
     shrink: count("SOLDIER_FELL", "BOARD_CONTRACTION"),
   }
   for (const e of events) {
@@ -213,7 +213,9 @@ for (const row of selected) {
     stats.firstActions = events.filter(
       (e) => e.type === "ACTION_EMITTED" && first(e),
     ).length
-    stats.advances = count("MOVE_ADVANCED")
+    stats.advances = events.filter(
+      (e) => e.type === "MOVE_ADVANCED" && e.payload.advanceCredit !== false,
+    ).length
   }
   results.push(stats)
   console.log(JSON.stringify(stats))

@@ -10,7 +10,9 @@ function RequiredActivations() {
       all must activate. The Commander picks the order. The game fills gaps in
       Soldier number order, skipping those already chosen and giving no
       objective. Your last Soldier must activate every Round and Advance to
-      avoid becoming STONE.
+      avoid removal. In each of 12 Cycles the teams alternate in the same order,
+      starting with the team that has initiative. Initiative switches every
+      Round.
     </p>
   )
 }
@@ -70,11 +72,12 @@ export default function LearnPage(): JSX.Element {
             FALLEN.
           </p>
           <p>
-            <strong>Advance and STONE.</strong> An Advance moves a Soldier into
-            a new square, including after a successful push. A blocked move does
-            not count. If a selected Soldier finishes an Activation still ACTIVE
-            without an Advance, it becomes STONE. STONE blocks movement and no
-            longer counts toward winning.
+            <strong>Earn an Advance.</strong> Move into a square other than the
+            one you left on your previous successful MOVE. Returning is legal
+            but earns no new credit, even with a Push. Being pushed clears that
+            history and earns nothing. Once earned, credit lasts for this
+            Activation. At Round end all selected ACTIVE Soldiers without credit
+            become FALLEN together. Their squares are empty.
           </p>
           <p>
             <strong>Shrinking bounds.</strong> The outer ring disappears as the

@@ -10,7 +10,7 @@ const plays = [
     choices: ["Blue blocks", "Blue slides left"],
     answer: 1,
     title: "A sideways Push",
-    why: "Blue faces down. Orange can Push from the side and Advance into Blue’s square. Only Orange gets the Advance. A Soldier that ends its Activation without one becomes STONE.",
+    why: "Blue faces down. Orange can Push from the side and Advance into Blue’s square. Only Orange earns credit here. A return would earn none. At Round end, selected Soldiers still ACTIVE without an Advance leave together.",
   },
   {
     question:

@@ -40,7 +40,7 @@ export function inspect({ packed, events }, winner, cue) {
   let previous
   for (const { sequence, type, payload: p } of events) {
     if (type === "CONTRACTION_RESOLVED") contractions++
-    if (type === "SOLDIER_FELL")
+    if (type === "SOLDIER_FELL" && p.reason !== "NO_ADVANCE")
       falls[p.soldierId.startsWith("bottom-") ? 0 : 1].push(sequence)
     if (
       type !== "PUSH_RESOLVED" ||
@@ -82,11 +82,13 @@ export function inspect({ packed, events }, winner, cue) {
       text:
         event.type === "PUSH_RESOLVED"
           ? `Watch ${soldier(p.soldierId)} push ${soldier(p.targetSoldierId)}`
-          : `Follow ${soldier(p.soldierId)}’s Advance`,
+          : `Follow ${soldier(p.soldierId)}’s ${p.advanceCredit === false ? "return" : "Advance"}`,
     }
   }
   if (!hook) {
-    const move = events.find((e) => e.type === "MOVE_ADVANCED")
+    const move = events.find(
+      (e) => e.type === "MOVE_ADVANCED" && e.payload.advanceCredit !== false,
+    )
     hook = move
       ? {
           sequence: move.sequence,

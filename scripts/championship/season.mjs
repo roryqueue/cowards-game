@@ -72,7 +72,11 @@ export class Season {
     this.plan = read(dir + "/plan.json")
     assert.equal(digest(this.plan), this.s.plan)
     this.config = this.plan.config
-    assert.deepEqual(this.config.rules, rules)
+    assert.deepEqual(
+      this.config.rules,
+      rules,
+      "Incompatible edition. Start a fresh v4 season.",
+    )
     if (this.config.atlas) {
       const {
         roster: teams,

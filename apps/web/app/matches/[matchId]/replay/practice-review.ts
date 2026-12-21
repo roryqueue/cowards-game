@@ -37,6 +37,12 @@ function explain(
   facing: SoldierSnapshot["facing"] | undefined,
 ) {
   const reason = publicPayload(event).reason
+  if (status === "FALLEN" && reason === "NO_ADVANCE")
+    return [
+      "No Advance",
+      "Check this Soldier’s MOVEs for returns.",
+      "All selected Soldiers still ACTIVE without credit were removed together at Round end.",
+    ] as const
   if (status === "STONE") {
     if (event.type === "BACKSTAB_RESOLVED" || reason === "BACKSTAB")
       return [

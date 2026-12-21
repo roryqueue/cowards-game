@@ -125,7 +125,11 @@ function summarize(stored: Stored, author: string) {
     if (close && calls.length)
       observe(
         summary.withoutAdvance,
-        !group.some((e) => e.type === "MOVE_ADVANCED"),
+        !group.some(
+          (e) =>
+            e.type === "MOVE_ADVANCED" &&
+            object(e.payload).advanceCredit !== false,
+        ),
         close.sequence,
       )
     const first = calls[0]

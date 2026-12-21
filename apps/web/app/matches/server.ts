@@ -381,6 +381,18 @@ export const createMatchReplayServer = (deps: MatchReplayServerDeps = {}) => {
       if (isPracticeMatch(resolvedMatchId, env)) {
         try {
           const stored = await loadPracticeReplay(resolvedMatchId)
+          if (
+            stored &&
+            stored.artifact.reproducibility.versions.spec !==
+              "cowards-rules-v4.0.0"
+          )
+            return {
+              status: "unavailable",
+              matchId: resolvedMatchId,
+              reason: "invalid-chronicle",
+              message:
+                "This recording uses earlier rules. Start a fresh v4 Match in the Workshop.",
+            }
           if (stored)
             return buildReadyReplayFromStoredChronicle(stored, options)
           return {

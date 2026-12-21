@@ -273,7 +273,7 @@
         ></canvas>
         <div class="key">
           <b>12</b> Chances to Advance  <strong>✓</strong> Advanced  No Advance
-          → STONE
+          → FALLEN
         </div>
       </section>
       <aside>
@@ -322,7 +322,9 @@
           ACTIVE Soldiers’ facing. Grey statues are STONE and keep their last
           facing. Number colours show teams. Square blocks are terrain. The gold
           frame marks the affected Soldier. Each activated Soldier must Advance
-          once. Turns and blocks spend a chance. Being pushed earns no credit.
+          once. Returns, turns and blocks spend a chance. Being pushed clears
+          move history and earns no credit. At Round end uncredited selections
+          leave together.
         </p>
         <small>STRUCTURED ORDERS · STONE COVER</small>
       </aside>
@@ -545,7 +547,7 @@
         el("orange").textContent = count(1) + " · " + (game?.top ?? "Orange")
         updateControls()
         if (!auto || !cinematic() || reduced.matches || !note) return paint(12)
-        const ms = Math.min(820, holdTime() * 0.85)
+        const ms = Math.min(game.sweeps?.[n] ? 1040 : 820, holdTime() * 0.85)
         if (ms < 100) return paint(12)
         const start = performance.now()
         let last = -1
@@ -597,14 +599,34 @@
             rect(x + 20, y + 18, 17, 4, "#ebe2bf")
             rect(x + 37, y + 42, 6, 13, "#77758c")
           }
+        const sweep = game?.sweeps?.[n]
+        const celSweep = sweep && tick < 12 && sprites.sweepArt?.cels[tick]
         pieces.forEach((v, j) => {
+          const removed = celSweep && sweep[0].includes(j)
+          if (removed) v = frames[index - 1][6][j]
           if (v < 0) return
           const d = v % 5,
             sq = Math.floor(v / 5),
             x = coord(sq % 12) * 72,
             y = coord(Math.floor(sq / 12)) * 72
           const side = j < 8 ? "Blue" : "Orange",
-            art = game?.art[j < 8 ? 0 : 1] ?? (j < 8 ? "rook" : "fox")
+            art = game?.art?.[j < 8 ? 0 : 1] ?? (j < 8 ? "rook" : "fox")
+          if (removed) {
+            const cel = celSweep
+            const k = 3 * cel.scale
+            if (k)
+              for (const p of sprites[side + art][facing(d)])
+                rect(
+                  x + 36 + cel.dx * 3 + (p.x - 8) * k,
+                  y + 36 + cel.dy * 3 + (p.y - 8) * k,
+                  Math.ceil(k),
+                  Math.ceil(k),
+                  p.fill,
+                )
+            for (const [u, v, w, h, c] of cel.pixels)
+              rect(x + 3 * u, y + 3 * v, 3 * w, 3 * h, c)
+            return
+          }
           if (j === focus) {
             ctx.strokeStyle = "#ffda77"
             ctx.strokeRect(x + 3, y + 3, 66, 66)
@@ -666,6 +688,12 @@
           ctx.font = "bold 20px monospace"
           ctx.fillText((j % 8) + 1, x + 53, y + 64)
         })
+        if (celSweep && tick < 8) {
+          const k = tick === 0 ? 6 : 7,
+            row = flip() ? 12 - sweep[1] : sweep[1]
+          for (const [x, y, w, h, c] of sprites.sweepArt.shout)
+            rect(432 + (x - 22) * k, row * 72 + (y - 6) * k, w * k, h * k, c)
+        }
       }
       function updateControls() {
         el("play").textContent = playing ? "Pause" : "Play"

@@ -24,6 +24,7 @@ export function declarations() {
   activeSoldiers:number
   activeEnemies:number
   requiredActivations:number
+  /** Alternating slots, repeated in the same order for all 12 Cycle layers. */
   activationSchedule:{team:"you"|"enemy";slot:number}[]`,
     )
     .replace(
@@ -35,6 +36,7 @@ export function declarations() {
   cyclesRemaining:number
   contractsAfterRound:boolean
   activationMemory:JsonValue
+  /** ADVANCED and PUSHED report movement. A return earns no new credit. */
   lastAction:null|{action:Action;result:"BLOCKED"|"ADVANCED"|"PUSHED"|"TURNED"|"WAITED"}`,
     )
     .replace("export type Action =", 'export type Action = {type:"WAIT"} |')

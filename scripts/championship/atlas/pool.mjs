@@ -15,9 +15,15 @@ export function init(dir, seed) {
   mkdirSync(dir, { mode: 0o700 })
   write(dir + "/pool.json", pool)
   write(dir + "/jobs.json", [])
+  write(dir + "/rules.json", rules)
   return pool
 }
 export function reports(dir, pool) {
+  assert(
+    existsSync(dir + "/rules.json") &&
+      JSON.stringify(read(dir + "/rules.json")) === JSON.stringify(rules),
+    "Incompatible calibration. Use a fresh v4 directory.",
+  )
   const jobs = read(dir + "/jobs.json")
   return pool.slots.slice(0, 35).map((s) => {
     const geometry = current(s).geometry
@@ -36,6 +42,11 @@ export function reports(dir, pool) {
 }
 export async function calibrate(dir, pool) {
   validate(pool)
+  assert(
+    existsSync(dir + "/rules.json") &&
+      JSON.stringify(read(dir + "/rules.json")) === JSON.stringify(rules),
+    "Incompatible calibration. Use a fresh v4 directory.",
+  )
   const jobs = read(dir + "/jobs.json")
   for (const slot of pool.slots.slice(0, 35)) {
     const board = current(slot)

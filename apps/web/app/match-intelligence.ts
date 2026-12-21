@@ -381,7 +381,10 @@ const annotationForEntry = (
       return {
         ...base,
         category: "movement",
-        label: "Advance changed board pressure",
+        label:
+          (entry.payload as { advanceCredit?: boolean }).advanceCredit === false
+            ? "Return without Advance credit"
+            : "Advance changed board pressure",
         confidence: "medium",
       }
     case "MOVE_BLOCKED":
@@ -389,8 +392,7 @@ const annotationForEntry = (
       return {
         ...base,
         category: "cleanup",
-        label:
-          entry.type === "MOVE_BLOCKED" ? "No-advance cleanup" : "Push blocked",
+        label: entry.type === "MOVE_BLOCKED" ? "Move blocked" : "Push blocked",
         confidence: "medium",
       }
     case "SOLDIER_STONED":
@@ -404,7 +406,10 @@ const annotationForEntry = (
       return {
         ...base,
         category: "status",
-        label: "Soldier became FALLEN",
+        label:
+          (entry.payload as { reason?: string }).reason === "NO_ADVANCE"
+            ? "No Advance at Round end"
+            : "Soldier became FALLEN",
         confidence: "high",
       }
     case "CONTRACTION_RESOLVED":

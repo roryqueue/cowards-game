@@ -47,7 +47,7 @@ export const fields = [
   ],
   [
     "self.lastSuccessfulMoveDirection",
-    "Last successful move. An immediate reversal ends this Activation.",
+    "Last successful MOVE. Returning earns no credit. Being pushed clears this direction.",
   ],
 ] as const
 export function suggestions(language: string) {

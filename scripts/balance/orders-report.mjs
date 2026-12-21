@@ -7,7 +7,7 @@ import { duelSlot } from "@cowards/spec"
 
 const models = ["json", "structured", "byte", "wide"]
 const paths = process.argv.slice(2)
-if (!paths.length) paths.push(".strategy-lab/orders-v1")
+if (!paths.length) paths.push(".strategy-lab/v4/orders")
 const rows = new Map()
 const hashes = new Map()
 for (const path of paths)
@@ -58,7 +58,8 @@ for (const path of paths)
     for (const e of c.events) {
       assert.notEqual(e.type, "RUNTIME_VIOLATION")
       if (e.type === "PUSH_RESOLVED") pushes++
-      if (e.type === "MOVE_ADVANCED") advances++
+      if (e.type === "MOVE_ADVANCED" && e.payload.advanceCredit !== false)
+        advances++
       if (e.type === "SOLDIER_STONED" && e.payload.reason === "BACKSTAB")
         backstabs++
       if (e.type !== "ACTION_EMITTED") continue

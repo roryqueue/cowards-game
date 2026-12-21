@@ -342,7 +342,7 @@ export async function candidateBook(owner: string) {
  case when bottom_player_id='player:workshop-local' then bottom_strategy_revision_id else top_strategy_revision_id end own,
  case when bottom_player_id='player:workshop-local' then top_strategy_revision_id else bottom_strategy_revision_id end rival,
  case when bottom_player_id='player:workshop-local' then top_player_id else bottom_player_id end opponent
- from local_workshop_matches where status='complete' and chronicle is not null
+ from local_workshop_matches where rules_version='cowards-rules-v4.0.0' and status='complete' and chronicle is not null
  and 'player:workshop-local' in (bottom_player_id,top_player_id)
  and match_set_id ~ '^match-set:workshop:practice:[0-9a-f-]{36}$'
  )

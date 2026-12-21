@@ -25,7 +25,7 @@ function revision(side) {
   return { ...checked.revision, id: match[side + "StrategyRevisionId"] }
 }
 const admitted = admitPractice({
-  contractVersion: "local-workshop-v1",
+  contractVersion: "local-workshop-v4",
   requestId,
   match,
   strategies: { bottom: revision("bottom"), top: revision("top") },

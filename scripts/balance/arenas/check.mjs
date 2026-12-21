@@ -212,7 +212,7 @@ test("reject bad positions, swapped identities and ordinary admission", () => {
     assert.throws(
       () =>
         admitPractice({
-          contractVersion: "local-workshop-v1",
+          contractVersion: "local-workshop-v4",
           requestId: "test",
           match,
           strategies: {},
@@ -579,10 +579,9 @@ if (process.argv.includes("--recordings")) {
         assert.equal(c.events[1773].payload.soldierId, actor)
         assert.equal(c.events[1773].payload.reason, "BOARD_CONTRACTION")
         let board = replay.states[1737].board
-        assert.equal(
-          resolveMove(board, actor, "LEFT").events[0].payload.reason,
-          "IMMEDIATE_REVERSAL",
-        )
+        const back = resolveMove(board, actor, "LEFT")
+        assert(back.moved)
+        assert(!back.advanced)
         // Check only geometry and Backstabs. No new Strategy call or Match.
         for (const direction of ["DOWN", "DOWN", "DOWN", "DOWN", "LEFT"]) {
           const step = resolveMove(board, actor, direction)

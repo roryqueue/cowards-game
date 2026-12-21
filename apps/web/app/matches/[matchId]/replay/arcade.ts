@@ -4,6 +4,7 @@ import type {
   ReplayBoardModel,
   BoardSoldierDescriptor,
 } from "./replay-board-model.js"
+import { sweepArt } from "./sweep.js"
 import { chanceArt, digits } from "./chance-art.js"
 import type { ChanceFrame } from "./last-chance.js"
 import { soldierFrame, drawPetrification } from "./petrification.js"
@@ -262,6 +263,7 @@ export function drawArcade(
     const blue = team.side === "Blue"
     const accent = blue ? 0x74eaff : 0xffaf50
     const fall = s.motion === "fall"
+    if (chance?.sweep?.includes(s.id)) continue
     if (fall && s.previousPosition) {
       const q = point(s.previousPosition)
       mark(floorFX, q.x, q.y, c * 0.53, accent)
@@ -408,5 +410,71 @@ export function drawArcade(
           .fill(0xffeb91)
       }
     }
+  }
+}
+
+// Use one timed overlay in both skins. No falling trajectory or residual X.
+export function drawSweep(
+  layer: Container,
+  assets: ArcadeAssets,
+  model: ReplayBoardModel,
+  look: Presentation,
+  bottomId: string,
+  projection: Projection,
+  progress: number,
+  chance: ChanceFrame,
+  arcade: boolean,
+) {
+  if (!chance.sweep || progress >= 1) return
+  const {
+    originX: x,
+    originY: y,
+    boardWidth: w,
+    cellSize: c,
+    point,
+  } = projection
+  const t = Math.floor(progress * 12),
+    cel = sweepArt.cels[t]!
+  const gust = assets.get("sweep/" + t, 24, 24, (r) => {
+    for (const p of cel.pixels) r(...p)
+  })
+  for (const s of model.soldiers) {
+    if (!chance.sweep.includes(s.id) || !s.previousPosition) continue
+    const q = point(s.previousPosition)
+    if (cel.scale) {
+      const cx = q.x + (c * cel.dx) / 24,
+        cy = q.y + (c * cel.dy) / 24
+      if (arcade) {
+        const team = s.owner === bottomId ? look.bottom : look.top
+        const pose = soldierFrame(s, 0).pose
+        const tex = assets.get(spriteKey(team, pose), 16, 16, (r) => {
+          for (const p of pixels(team, pose)) r(p.x, p.y, 1, 1, p.fill!)
+        })
+        const size = c * 0.8 * cel.scale
+        sprite(layer, tex, cx, cy, size, size)
+      } else {
+        const token = new Graphics()
+        token
+          .circle(cx, cy, c * 0.34 * cel.scale)
+          .fill(s.ownerFill)
+          .stroke({ color: 0xffffff, width: 2 })
+        layer.addChild(token)
+      }
+    }
+    sprite(layer, gust, q.x, q.y, c, c)
+  }
+  if (progress < 0.68) {
+    const sign = assets.get("sweep/shout", 45, 13, (r) => {
+      for (const p of sweepArt.shout) r(...p)
+    })
+    const scale = c * (progress < 0.08 ? 0.085 : 0.097)
+    sprite(
+      layer,
+      sign,
+      x + w / 2,
+      y + c * (chance.sweepRow ?? 6),
+      45 * scale,
+      13 * scale,
+    )
   }
 }

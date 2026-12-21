@@ -522,16 +522,16 @@ export function ReplayClient({
                   : "Diamonds are STONE. A dark ring marks your selection."}
               </p>
               <p>
-                Each activated Soldier must Advance once. Turns and blocks spend
-                a chance. Being pushed earns no credit.
+                Each activated Soldier must Advance once. Returns, turns and
+                blocks spend a chance. Being pushed earns no credit.
               </p>
               <p>Select a Soldier to inspect its position and facing.</p>
             </div>
           )}
           {sample && (
             <p>
-              <strong>Recorded Match · Smoke</strong> · Blue is Vanguard
-              Pressure. Orange is Reckless.{" "}
+              <strong>Recorded Match · Smoke · v3 rules</strong> · Blue is
+              Vanguard Pressure. Orange is Reckless.{" "}
               {recording === "original" ? (
                 <>
                   This is the original opponent. New solo Matches use trained
@@ -743,7 +743,7 @@ export function ReplayClient({
             {playback && preset === "Arcade" && (
               <div className={practiceStyles.chances}>
                 <b>12</b> Chances to Advance <strong>✓</strong> Advanced{" "}
-                <span>No Advance → STONE</span>
+                <span>No Advance → {sample ? "STONE" : "FALLEN"}</span>
               </div>
             )}
           </div>

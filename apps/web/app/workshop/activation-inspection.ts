@@ -179,9 +179,13 @@ export function inspectActivation(
             e.type !== "CYCLE_ENDED",
         )
         .map((e) => {
-          const { reason, soldierId, targetSoldierId, pushedOffBoard } = object(
-            e.payload,
-          )
+          const {
+            reason,
+            soldierId,
+            targetSoldierId,
+            pushedOffBoard,
+            advanceCredit,
+          } = object(e.payload)
           return {
             sequence: e.sequence,
             type: e.type,
@@ -189,12 +193,15 @@ export function inspectActivation(
             soldierId,
             targetSoldierId,
             pushedOffBoard,
+            advanceCredit,
           }
         })
       return {
         cycle: start.context.cycleIndex! + 1,
         sequence: start.sequence,
-        advanced: resolution.some((e) => e.type === "MOVE_ADVANCED"),
+        advanced: resolution.some(
+          (e) => e.type === "MOVE_ADVANCED" && e.advanceCredit !== false,
+        ),
         action:
           evidence(action).waited === true
             ? { type: "WAIT" }
@@ -237,7 +244,8 @@ export function inspectActivation(
   const terminal = data.timeline.at(-1)
   const noAdvance = events.find(
     (e) =>
-      e.type === "SOLDIER_STONED" && object(e.payload).reason === "NO_ADVANCE",
+      (e.type === "SOLDIER_FELL" || e.type === "SOLDIER_STONED") &&
+      object(e.payload).reason === "NO_ADVANCE",
   )
   const { seed, strategyRevisionIds: ids } = artifact.reproducibility
   const top = metadata.topPlayerId === author
@@ -280,7 +288,12 @@ export function inspectActivation(
       ? {
           sequence: close.sequence,
           reason: object(close.payload).reason,
-          ...(noAdvance && { consequence: "STONE · NO_ADVANCE" }),
+          ...(noAdvance && {
+            consequence:
+              noAdvance.type === "SOLDIER_FELL"
+                ? "FALLEN · NO_ADVANCE at Round end #" + noAdvance.sequence
+                : "STONE · NO_ADVANCE",
+          }),
         }
       : terminal?.type === "MATCH_ENDED" &&
           !data.timeline

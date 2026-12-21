@@ -121,6 +121,13 @@ const eventLabel = (event: ChroniclePublicEvent): string => {
       ? "No reverse"
       : "Blocked"
   }
+  if (event.type === "SOLDIER_FELL" && payloadReason(event) === "NO_ADVANCE")
+    return "No Advance → FALLEN"
+  if (
+    event.type === "MOVE_ADVANCED" &&
+    (event.payload as { advanceCredit?: boolean }).advanceCredit === false
+  )
+    return "Return · no credit"
   return eventLabels[event.type]
 }
 
@@ -392,7 +399,7 @@ export const replayBoardRealismError = (
 const momentEventTypes = {
   BACKSTAB: ["BACKSTAB_RESOLVED"],
   CONTRACTION: ["CONTRACTION_RESOLVED"],
-  NO_ADVANCE_CLEANUP: ["MOVE_BLOCKED"],
+  NO_ADVANCE_CLEANUP: ["SOLDIER_FELL", "SOLDIER_STONED"],
   FALL: ["SOLDIER_FELL"],
   DECISIVE_PUSH: ["PUSH_RESOLVED"],
   LATE_CYCLE_STABILIZATION: ["CYCLE_ENDED"],
@@ -413,7 +420,7 @@ const entryMatchesMoment = (
     return false
   }
   if (moment === "NO_ADVANCE_CLEANUP") {
-    return JSON.stringify(entry.payload).includes("IMMEDIATE_REVERSAL")
+    return JSON.stringify(entry.payload).includes("NO_ADVANCE")
   }
   if (moment === "LATE_CYCLE_STABILIZATION") {
     return entry.cycle !== undefined && entry.cycle >= 10
@@ -468,7 +475,7 @@ const resolveReplayFocus = (
   const matching = timeline.find((entry) => {
     if (!entryMatchesMoment(entry, focus.moment)) return false
     if (focus.moment === "NO_ADVANCE_CLEANUP") {
-      return JSON.stringify(entry.payload).includes("IMMEDIATE_REVERSAL")
+      return JSON.stringify(entry.payload).includes("NO_ADVANCE")
     }
     if (focus.moment === "LATE_CYCLE_STABILIZATION") {
       return (

@@ -145,7 +145,7 @@ function project(row, replay, names) {
   const summary = {
     pushes: count("PUSH_RESOLVED"),
     backstabsTaken: count("SOLDIER_STONED", "BACKSTAB"),
-    noAdvance: count("SOLDIER_STONED", "NO_ADVANCE"),
+    noAdvance: count("SOLDIER_FELL", "NO_ADVANCE"),
   }
   return {
     view,

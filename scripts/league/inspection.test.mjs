@@ -339,7 +339,7 @@ for (const mode of ["global", "relative"])
       const args = { matchId, ...privateOptions }
       const report = await owner("practice_diagnostics", { matchId })
       assert.equal(report.current.startingSide, "top")
-      assert.equal(report.current.soldierChanges.count, 48)
+      assert.equal(report.current.soldierChanges.count, 49)
       assert.doesNotMatch(JSON.stringify(report), secret)
       const request = {
         matchId,
@@ -531,10 +531,10 @@ test("hand count of recorded calls, slots and endings including partial historic
   const { stored } = fixture(false)
   const { current: c } = practiceReport(stored, local)
   // Blue orders by Round: 8, 7+fill 1, violation fills 2/3/4, 6+fill 5.
-  // Soldier 4 violates on call one. Seven others make seven calls each.
-  // The last Soldier turns to STONE at Match end with no Activation close.
+  // Soldier 4 violates on call one. Six make seven calls and one makes six.
+  // The Match ends before the last Soldier can take a seventh turn.
   assert.deepEqual(c.explicit, { count: 3, known: 8, total: 8, first: 4 })
-  assert.deepEqual(c.filled, { count: 5, known: 8, total: 8, first: 93 })
+  assert.deepEqual(c.filled, { count: 5, known: 8, total: 8, first: 94 })
   assert.deepEqual(c.delivered, { count: 1, known: 8, total: 8, first: 6 })
   assert.deepEqual(c.distinctSignals, {
     count: 1,
@@ -549,9 +549,9 @@ test("hand count of recorded calls, slots and endings including partial historic
     first: 1,
   })
   assert.deepEqual(c.soldierChanges, {
-    count: 49,
-    known: 50,
-    total: 50,
+    count: 48,
+    known: 49,
+    total: 49,
     first: 6,
   })
   assert.deepEqual(c.withoutAdvance, {
@@ -562,13 +562,14 @@ test("hand count of recorded calls, slots and endings including partial historic
   })
   assert.deepEqual(c.cycles, [
     { cycles: 1, slots: 1, first: 266 },
-    { cycles: 7, slots: 7, first: 4 },
+    { cycles: 6, slots: 1, first: 470 },
+    { cycles: 7, slots: 6, first: 4 },
   ])
   assert.doesNotMatch(JSON.stringify(c), secret)
   const old = fixture(false, false, false).stored
   const historical = practiceReport(old, local, stored)
   assert.equal(historical.current.commanderChanges.known, 3)
-  assert.equal(historical.current.soldierChanges.known, 42)
+  assert.equal(historical.current.soldierChanges.known, 41)
   assert.equal(historical.current.filled.known, 3)
   assert.equal(historical.comparison.partial, true)
   assert.equal(historical.comparison.decision, null)
@@ -576,9 +577,9 @@ test("hand count of recorded calls, slots and endings including partial historic
     fixture(true, false, true, true).stored,
     local,
   ).current
-  assert.deepEqual(skipped.noCall, { count: 2, known: 9, total: 9, first: 321 })
+  assert.deepEqual(skipped.noCall, { count: 1, known: 9, total: 9, first: 322 })
   assert.equal(skipped.cycles[0].cycles, 0)
-  assert.equal(skipped.delivered.total, skipped.noCall.total - 2)
+  assert.equal(skipped.delivered.total, skipped.noCall.total - 1)
 })
 test("aligned comparisons distinguish private delivery, selection and Action from public board changes", () => {
   const run = (variant) => fixture(false, false, true, false, variant).stored

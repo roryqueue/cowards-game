@@ -98,7 +98,7 @@ export function trial(
   const { chronicle } = executePractice(
     verifyPractice(
       admitPractice({
-        contractVersion: "local-workshop-v1",
+        contractVersion: "local-workshop-v4",
         requestId,
         match,
         strategies: { bottom, top },

@@ -139,8 +139,8 @@ export function images() {
       "inspect",
       "--format",
       "{{.Id}}",
-      "cowards-practice-compiler:v1.39.2",
-      "cowards-practice-runtime:v1.39.2",
+      "cowards-practice-compiler:v4.0.0",
+      "cowards-practice-runtime:v4.0.0",
     ],
     { env: { PATH: process.env.PATH }, encoding: "utf8", timeout: 10000 },
   )

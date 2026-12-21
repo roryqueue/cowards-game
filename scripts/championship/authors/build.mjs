@@ -33,7 +33,7 @@ try {
   copy(import.meta.dirname + "/sdk.md", game + "/sdk.md")
   copy(import.meta.dirname + "/../atlas/practice.json", game + "/practice.json")
   execFileSync(
-    "node_modules/.bin/esbuild",
+    "apps/runtime-service/node_modules/.bin/esbuild",
     [
       import.meta.dirname + "/sdk.mjs",
       "--bundle",
@@ -43,7 +43,7 @@ try {
     ],
     { stdio: "inherit" },
   )
-  execFileSync("docker", ["build", "--tag", "cowards-author:3.3", dir], {
+  execFileSync("docker", ["build", "--tag", "cowards-author:4.0.0", dir], {
     stdio: "inherit",
   })
 } finally {

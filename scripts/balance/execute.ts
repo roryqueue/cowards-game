@@ -211,7 +211,8 @@ export function causes(
       continue
     const { soldierId, reason } = e.payload
     if (typeof soldierId !== "string" || !ids.has(soldierId)) continue
-    if (e.type === "MOVE_ADVANCED") counts.advances++
+    if (e.type === "MOVE_ADVANCED" && e.payload.advanceCredit !== false)
+      counts.advances++
     if (e.type === "PUSH_RESOLVED") counts.pushes++
     if (
       (e.type !== "SOLDIER_STONED" && e.type !== "SOLDIER_FELL") ||

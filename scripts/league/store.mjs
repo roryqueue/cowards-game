@@ -64,7 +64,15 @@ export async function locked(path, action, waitForRead = false) {
 export const turnPath = (dir, n, s) => dir + "/private/" + n + "-" + s + ".json"
 export const releasePath = (dir, n) => dir + "/public/day-" + n + ".json"
 export const statePath = (dir) => dir + "/private/season.json"
-export const state = (dir) => read(statePath(dir))
+export const state = (dir) => {
+  const saved = read(statePath(dir))
+  assert.equal(
+    saved.rules,
+    "cowards-rules-v4.0.0",
+    "Incompatible season. Prepare a fresh v4 league.",
+  )
+  return saved
+}
 export function account(dir, s) {
   const { handle, password } = read(dir + "/private/" + s + ".json")
   return new Workshop({
@@ -199,6 +207,7 @@ Follow Compete for the title in reference. Days 2–6 require prior standings, r
   for (const { id } of exampleMenu)
     write(dir + "/brief/" + id + ".ts", exampleSource(id, "typescript"))
   write(statePath(dir), {
+    rules: "cowards-rules-v4.0.0",
     tag,
     modelSprites: !fixtures,
     examples: exampleMenu,

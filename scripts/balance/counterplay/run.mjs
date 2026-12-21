@@ -86,7 +86,7 @@ for (const [i, row] of rows.entries()) {
     top: { ...rev[row.top], id: match.topStrategyRevisionId },
   }
   const request = admitPractice({
-    contractVersion: "local-workshop-v1",
+    contractVersion: "local-workshop-v4",
     requestId: row.key,
     match,
     strategies,

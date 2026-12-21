@@ -48,7 +48,7 @@ function entrant(seat, id) {
   return { ...checked, id, source }
 }
 const request = admitPractice({
-  contractVersion: "local-workshop-v1",
+  contractVersion: "local-workshop-v4",
   requestId: id,
   match,
   strategies: {

@@ -7,6 +7,8 @@ export interface ChanceFrame {
   warning?: number
   escape?: string
   expired?: string
+  sweep?: string[]
+  sweepRow?: number
 }
 
 // One forward pass. A Cycle belongs to a particular slot, even when a
@@ -58,8 +60,10 @@ export function advanceTrack(
         set(id, MAX_ACTIVATION_CYCLES)
       }
       if (slots.get(id) === activationId) {
-        if (type === "ACTIVATION_ENDED" || type === "ACTIVATION_SKIPPED")
-          close(id)
+        if (type === "ACTIVATION_ENDED" || type === "ACTIVATION_SKIPPED") {
+          if (typeof marks.get(id) === "number") set(id, 0)
+          else close(id)
+        }
         const mark = marks.get(id)
         if (typeof mark === "number" && cycleIndex !== undefined) {
           const left = MAX_ACTIVATION_CYCLES - cycleIndex
@@ -68,10 +72,15 @@ export function advanceTrack(
             (type === "MOVE_BLOCKED" && p.reason === "IMMEDIATE_REVERSAL")
           ) {
             set(id, 0)
-          } else if (type === "MOVE_ADVANCED" && p.soldierId === id) {
+          } else if (
+            type === "MOVE_ADVANCED" &&
+            p.soldierId === id &&
+            p.advanceCredit !== false
+          ) {
             if (left === 1) frame.escape = id
             set(id, left === 1 ? "escape" : "advanced")
           } else if (
+            type === "MOVE_ADVANCED" ||
             type === "TURN_RESOLVED" ||
             type === "MOVE_BLOCKED" ||
             type === "PUSH_BLOCKED" ||
@@ -85,6 +94,18 @@ export function advanceTrack(
     }
     for (const s of state.board.soldiers) {
       if (s.status !== "ACTIVE") close(s.id)
+      if (
+        type === "SOLDIER_FELL" &&
+        p.reason === "NO_ADVANCE" &&
+        Array.isArray(p.batch) &&
+        p.batch.includes(s.id) &&
+        s.status === "FALLEN" &&
+        states[i - 1]?.board.soldiers.some(
+          (old) => old.id === s.id && old.status === "ACTIVE" && old.position,
+        )
+      ) {
+        ;(frame.sweep ??= []).push(s.id)
+      }
       if (
         type === "SOLDIER_STONED" &&
         p.reason === "NO_ADVANCE" &&
@@ -111,6 +132,22 @@ export function advanceTrack(
         warned.add(left)
       }
     }
+    if (frame.sweep) {
+      const victims = states[i - 1]!.board.soldiers.filter((s) =>
+        frame.sweep!.includes(s.id),
+      )
+      const top = states[0]!.board.bounds.minY
+      frame.sweepRow =
+        [6, 3, 9, 1, 11, 4.5, 7.5].find((row) =>
+          victims.every(
+            (s) =>
+              !s.position ||
+              Math.abs(s.position.x - states[0]!.board.bounds.minX - 5.5) >
+                2.7 ||
+              Math.abs(s.position.y - top + 0.5 - row) > 1.1,
+          ),
+        ) ?? 6
+    }
     frame.marks = marks
     return frame
   })
@@ -120,6 +157,13 @@ export function chanceCaption(
   frame: ChanceFrame,
   label: (id: string) => string,
 ) {
+  if (frame.sweep) {
+    const who =
+      frame.sweep.length <= 3
+        ? frame.sweep.map(label).join(" + ")
+        : frame.sweep.length + " Soldiers"
+    return "COWARD! " + who + " · No Advance → FALLEN. Squares cleared."
+  }
   if (frame.escape) return label(frame.escape) + " Advances on the last chance!"
   if (frame.expired)
     return label(frame.expired) + " · No Advance this Activation → STONE."

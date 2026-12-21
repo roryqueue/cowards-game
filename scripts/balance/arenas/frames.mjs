@@ -28,13 +28,21 @@ function description({ type, payload: p }, row) {
     case "MOVE_BLOCKED":
       return who + " · Move blocked"
     case "MOVE_ADVANCED":
-      return who + " advances " + p.direction.toLowerCase()
+      return (
+        who +
+        (p.advanceCredit === false ? " returns " : " advances ") +
+        p.direction.toLowerCase() +
+        (p.advanceCredit === false ? " · No credit for this MOVE" : "")
+      )
     case "TURN_RESOLVED":
       return who + " turns " + (p.direction ?? p.facing ?? "").toLowerCase()
     case "SOLDIER_STONED":
       return who + " → STONE" + reason
     case "SOLDIER_FELL":
-      return who + " falls" + reason
+      return p.reason === "NO_ADVANCE"
+        ? who +
+            " · No Advance → FALLEN with all uncredited selections at Round end."
+        : who + " falls" + reason
     case "CONTRACTION_RESOLVED":
       return "Contraction · " + (12 - 2 * p.bounds.minX) + " squares across"
     case "MATCH_ENDED":
@@ -88,7 +96,8 @@ export function game(row, replay, markLanes = false) {
   // Store changed marker sets separately. Keep the board comparison format
   // intact and export only indices, counts and public display text.
   const track = advanceTrack(states, events)
-  const chances = {},
+  const sweeps = {},
+    chances = {},
     beats = {}
   const indices = new Map(setup.soldiers.map((s, i) => [s.id, i]))
   for (const [i, frame] of track.entries()) {
@@ -97,6 +106,8 @@ export function game(row, replay, markLanes = false) {
       chances[n] = Object.fromEntries(
         [...frame.marks].map(([id, mark]) => [indices.get(id), mark]),
       )
+    if (frame.sweep)
+      sweeps[n] = [frame.sweep.map((id) => indices.get(id)), frame.sweepRow]
     const note = chanceCaption(frame, label)
     if (note) beats[n] = [note, frame.warning ?? null]
   }
@@ -187,6 +198,7 @@ export function game(row, replay, markLanes = false) {
   return {
     key,
     stonePoses,
+    sweeps,
     chances,
     beats,
     holds,

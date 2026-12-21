@@ -1,4 +1,5 @@
 import test from "node:test"
+import { rules as currentRules } from "./format.mjs"
 import assert from "node:assert/strict"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -280,6 +281,8 @@ test("freeze needs a complete calibration and a geometry-specific review, edits 
     writeFileSync(dir + "/" + file + ".json", JSON.stringify(data))
   save("jobs", jobs)
   const input = fixture(8, 10)
+  assert.throws(() => freezeInput(dir, p, input), /Incompatible calibration/)
+  save("rules", currentRules)
   assert.throws(() => freezeInput(dir, p, input), /Finish calibration/)
   for (const [i, { board, ordinal }] of jobs.entries()) {
     save("trial-" + i, {

@@ -80,7 +80,7 @@ function Results({
   const metrics = [
     ["backstabs", "Backstabs suffered"],
     ["falls", "Falls"],
-    ["noAdvance", "STONE from no Advance"],
+    ["noAdvance", "removed for no Advance"],
     ["chosenStone", "Chose STONE"],
     ["violations", "Runtime violations"],
   ] as const
@@ -258,7 +258,7 @@ function Results({
                       review.falls &&
                         `${review.falls} fall${review.falls === 1 ? "" : "s"}`,
                       review.noAdvance &&
-                        `${review.noAdvance} STONE from no Advance`,
+                        `${review.noAdvance} removed for no Advance`,
                       review.chosenStone && `${review.chosenStone} chose STONE`,
                       review.violations &&
                         `${review.violations} runtime violation${review.violations === 1 ? "" : "s"}`,
@@ -356,9 +356,9 @@ function Results({
         })}
       </div>
       <p className="workshop-muted">
-        A Soldier that ends its Activation without moving becomes STONE. Being
-        pushed doesn’t count as an Advance. Edit your Strategy and submit a new
-        revision to test the same positions again.
+        At Round end all selected ACTIVE Soldiers without an Advance leave
+        together. Returns and being pushed earn no credit. Edit your Strategy
+        and submit a new revision to test the same positions again.
       </p>
     </>
   )

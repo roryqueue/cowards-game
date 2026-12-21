@@ -81,19 +81,21 @@ export function cinematicStops(
     )
       continue
     const repeated = chance?.expired && last?.expired
-    const ms = bookend
-      ? 2800
-      : change === "board"
-        ? 2400
-        : change === "loss"
-          ? repeated
-            ? 1340
-            : 1900
-          : events[index]?.type === "PUSH_RESOLVED"
-            ? 1100
-            : change === "turn"
-              ? 280
-              : 380
+    const ms = chance?.sweep
+      ? 2500
+      : bookend
+        ? 2800
+        : change === "board"
+          ? 2400
+          : change === "loss"
+            ? repeated
+              ? 1340
+              : 1900
+            : events[index]?.type === "PUSH_RESOLVED"
+              ? 1100
+              : change === "turn"
+                ? 280
+                : 380
     // Hold the setup before the consequence, including an Advance between
     // a Push and a Backstab. Never merge adjacent changes.
     if (

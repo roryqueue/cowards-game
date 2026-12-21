@@ -1,7 +1,7 @@
 "use client"
 
 import type { ChanceFrame } from "./last-chance.js"
-import { ArcadeAssets, drawArcade } from "./arcade.js"
+import { ArcadeAssets, drawArcade, drawSweep } from "./arcade.js"
 import {
   canAnimate,
   effectDuration,
@@ -650,6 +650,7 @@ const renderBoard = (
 
     const soldierLayer = new PixiContainer()
     for (const soldier of model.soldiers) {
+      if (options.chance?.sweep?.includes(soldier.id)) continue
       drawSoldier(
         soldierLayer,
         soldier,
@@ -661,11 +662,24 @@ const renderBoard = (
       )
     }
     const callout = new PixiContainer()
-    drawCallout(callout, model.callout, model, width, height, progress)
+    if (!options.chance?.sweep)
+      drawCallout(callout, model.callout, model, width, height, progress)
     root.addChild(callout)
     root.addChild(soldierLayer)
   }
 
+  if (options.chance?.sweep)
+    drawSweep(
+      root,
+      assets,
+      model,
+      options.look,
+      options.data.metadata.bottomPlayerId,
+      createProjector(model, width, height),
+      progress,
+      options.chance,
+      options.preset === "Arcade",
+    )
   for (const child of app.stage.removeChildren()) {
     child.destroy({ children: true })
   }
@@ -794,13 +808,16 @@ export function ReplayBoard({
     previous.current = { data, index }
     const duration = animate
       ? Math.min(
-          preset === "Arcade" &&
-            (chance?.warning || chance?.escape || chance?.expired)
-            ? chance.expired
-              ? 820
-              : chance.escape
-                ? 560
-                : 640
+          chance?.sweep ||
+            (preset === "Arcade" &&
+              (chance?.warning || chance?.escape || chance?.expired))
+            ? chance.sweep
+              ? 1040
+              : chance.expired
+                ? 820
+                : chance.escape
+                  ? 560
+                  : 640
             : effectDuration(model, preset),
           interval === undefined
             ? Infinity

@@ -6,7 +6,7 @@ import {
   localRevisionModifiers,
 } from "@cowards/spec"
 
-export const dir = ".strategy-lab/counterplay"
+export const dir = ".strategy-lab/v4/counterplay"
 export const digest = (data) => createHash("sha256").update(data).digest("hex")
 export const modes = Object.fromEntries(
   ["json-v1", "structured-v1"].flatMap((orders, i) =>

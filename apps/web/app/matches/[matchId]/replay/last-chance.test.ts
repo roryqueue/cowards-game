@@ -159,3 +159,47 @@ it("distinguishes early closure, voluntary STONE and subsequent confirmations", 
   expect(voluntary[3]!.marks.has(blue)).toBe(false)
   expect(voluntary.some((f) => f.expired)).toBe(false)
 })
+
+it("counts returns as attempts, keeps prior credit and sweeps both teams only once", () => {
+  const id = "bottom-soldier-4"
+  const moves = globalThis.structuredClone(events.slice(0, 10))
+  moves[9] = {
+    ...moves[9]!,
+    payload: { soldierId: id, direction: "DOWN", advanceCredit: false },
+  }
+  const attempts = advanceTrack(states, moves)
+  expect(attempts[9]!.marks.get(id)).toBe(11)
+  expect(attempts[9]!.escape).toBeUndefined()
+  const afterCredit = [...events.slice(0, 10), { ...moves[9]!, sequence: 10 }]
+  expect(advanceTrack(states, afterCredit)[10]!.marks.get(id)).toBe("advanced")
+  const batch = [blue, orange]
+  const before = states[0]!
+  const after = {
+    ...before.board,
+    soldiers: before.board.soldiers.map((s) =>
+      batch.includes(s.id)
+        ? { ...s, status: "FALLEN" as const, position: null }
+        : s,
+    ),
+  }
+  const frames = advanceTrack(
+    [
+      before,
+      { ...before, sequence: 1, board: after },
+      { ...before, sequence: 2, board: after },
+    ],
+    [
+      events[0]!,
+      ...batch.map((soldierId, i) => ({
+        ...events[1]!,
+        type: "SOLDIER_FELL" as const,
+        sequence: i + 1,
+        payload: { soldierId, reason: "NO_ADVANCE", batch },
+      })),
+    ],
+  )
+  expect(frames[0]!.sweep).toBeUndefined()
+  expect(frames[1]!.sweep).toEqual(batch)
+  expect(chanceCaption(frames[1]!, String)).toContain("COWARD!")
+  expect(frames[2]!.sweep).toBeUndefined()
+})

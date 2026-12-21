@@ -411,7 +411,7 @@ describe("contact review", () => {
     ])
     expect(describeReplayMoment(replay, push)).toContain("off the board")
     expect(describeReplayMoment(replay, push)).toContain(
-      "Being pushed does not count",
+      "Being pushed clears move history and earns no credit",
     )
   })
 

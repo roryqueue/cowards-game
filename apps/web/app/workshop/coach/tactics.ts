@@ -82,7 +82,7 @@ export function brief(note: Note, language: string, source?: string) {
       revisionLabel(o.revision) +
       ".",
     "The Commander sees the board at Round selection. Each Soldier chooses one Action per Cycle from its refreshed 5×5 view. UNKNOWN is not necessarily empty.",
-    "An enemy directly behind a Soldier can cause a Backstab at either Cycle boundary. No Advance by Activation close risks STONE. The rim contracts after Round 4.",
+    "An enemy directly behind a Soldier can cause a Backstab at either Cycle boundary. A return earns no new credit. At Round end selected ACTIVE Soldiers without credit become FALLEN together. The rim contracts after Round 4.",
     memoryGuide,
     "Keep the language, interface, coordinate mode, order format, visibility and unrelated decisions unchanged. Stay deterministic. No external calls or live instructions.",
     ...(source === undefined

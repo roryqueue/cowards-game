@@ -14,7 +14,7 @@ import { pincerSource } from "./pincer.ts"
 
 const shard = process.argv[2] ?? "all"
 assert(["all", "json", "structured", "byte", "wide"].includes(shard))
-const dir = ".strategy-lab/orders-v1"
+const dir = ".strategy-lab/v4/orders"
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 const modes = ["json", "structured", "byte", "wide"]
 const pairs = [
@@ -139,7 +139,7 @@ for (const mode of modes) {
           arenaVariant: { id, name, initialBounds, terrainStones },
         }
         const input = {
-          contractVersion: "local-workshop-v1",
+          contractVersion: "local-workshop-v4",
           requestId: key,
           match,
           strategies: { bottom, top },

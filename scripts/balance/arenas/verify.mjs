@@ -5,6 +5,7 @@ import { digest } from "../counterplay/schedule.mjs"
 const { publicReplay } = await import(
   snapshot + "scripts/balance/counterplay/evidence.mjs"
 )
+import { COMPATIBILITY_VERSIONS } from "@cowards/spec"
 import { snapshot, stemFor, original } from "./design.mjs"
 
 export function checkOpening(board, row) {
@@ -41,7 +42,7 @@ export function verify(
   assert.equal(r.matchId, m.matchId)
   assert.equal(r.arenaVariantId, m.arenaVariant.id)
   assert.equal(r.seed, m.seed)
-  assert.deepEqual(r.versions, original.versions)
+  assert.deepEqual(r.versions, COMPATIBILITY_VERSIONS)
   assert.deepEqual(r.strategyRevisionIds, [
     m.bottomStrategyRevisionId,
     m.topStrategyRevisionId,
@@ -55,7 +56,11 @@ export function verify(
   const violations = c.events.filter(
     (e) => e.type === "RUNTIME_VIOLATION",
   ).length
-  if (!violations && row.setup.key === "smoke") {
+  if (
+    !violations &&
+    row.setup.key === "smoke" &&
+    original.versions.spec === r.versions.spec
+  ) {
     const control = original.attempts.find((a) => a[1] === m.matchId)
     assert.equal(
       hash,

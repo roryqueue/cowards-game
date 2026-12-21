@@ -86,7 +86,10 @@ export function matchStory(
         index,
         side: side(s.ownerPlayerId),
         soldierId: s.id,
-        detail: before.status + " → " + s.status,
+        detail:
+          payload.reason === "NO_ADVANCE"
+            ? "No Advance → FALLEN"
+            : before.status + " → " + s.status,
       }
       if (s.status === "FALLEN") mark("Falls", transition)
       if (s.status === "STONE") {

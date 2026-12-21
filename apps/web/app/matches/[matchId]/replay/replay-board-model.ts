@@ -450,7 +450,7 @@ export const getEventCalloutDescriptor = (
       return {
         ...base,
         variant: "fall",
-        label: "Fall",
+        label: eventReason(entry) === "NO_ADVANCE" ? "No Advance" : "Fall",
         color: ReplayBoardColors.fall,
       }
     case "SOLDIER_STONED":
@@ -612,7 +612,7 @@ export const buildReplayBoardModel = (
 // Describe only the recorded result. In particular, read the victim's facing
 // from the last position before the scan.
 const replayMoments = [
-  { type: "MOVE_ADVANCED", label: "Advance" },
+  { type: "MOVE_ADVANCED", label: "Successful MOVE" },
   { type: "PUSH_RESOLVED", label: "Push" },
   { type: "BACKSTAB_RESOLVED", label: "Backstab" },
 ] as const
@@ -641,7 +641,7 @@ const facingLabel = {
 }
 
 const movementRequirement =
-  "A Soldier must Advance during its own Activation to avoid becoming STONE at the end."
+  "A Soldier must Advance during its own Activation to avoid removal at Round end."
 
 export function describeReplayMoment(
   data: ReplayReadyDto,
@@ -657,6 +657,8 @@ export function describeReplayMoment(
     case "MOVE_ADVANCED": {
       if (before)
         return "Watch the circled Soldier. An Advance changes its square and can change its facing."
+      if (payload.advanceCredit === false)
+        return "The Soldier returned to its previous departure square. The MOVE succeeded without earning Advance credit. Earlier credit still counts."
       const moved = findSoldier(
         stateAtSequence(data, entry.sequence).board,
         payload.soldierId,
@@ -669,7 +671,7 @@ export function describeReplayMoment(
       const target = findSoldier(previous, payload.targetSoldierId)
       if (before)
         return "The circled Soldier is the target. Which way is it facing? The mover approaches from the side."
-      const explanation = `The mover Advances into the vacated square. Being pushed does not count. ${movementRequirement}`
+      const explanation = `The mover takes the vacated square. A return earns no credit. Being pushed clears move history and earns no credit. ${movementRequirement}`
       if (!actor || !target?.facing) return explanation
       const result =
         payload.pushedOffBoard === true ? "off the board" : "one square"
@@ -706,6 +708,10 @@ export function describeReplayMoment(
         ? "Check the outer ring."
         : "The board shrank. Soldiers outside the new bounds fell."
     case "SOLDIER_FELL":
+      if (payload.reason === "NO_ADVANCE")
+        return before
+          ? "Which selected Soldiers still need an Advance?"
+          : "At Round end all selected ACTIVE Soldiers without Advance credit became FALLEN together. Their squares are empty."
       return before
         ? "Check this Soldier’s position at the edge."
         : payload.reason === "BOARD_CONTRACTION"
