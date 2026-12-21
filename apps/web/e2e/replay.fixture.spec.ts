@@ -236,7 +236,7 @@ test("contact jumps show the recorded facing before a Backstab and restore the r
   const guide = page.getByRole("region", { name: "Read the board" })
   await page.goto(scenarioHref(catalog, "legal-backstab"))
   await expect(button("First Push")).toBeDisabled()
-  await button("First Advance").click()
+  await button("First Successful MOVE").click()
   await expect(guide).toContainText("advanced one square")
   await button("First Backstab").click()
   await expect(guide).toContainText("Blue faced left")
@@ -256,7 +256,9 @@ test("contact jumps show the recorded facing before a Backstab and restore the r
   await expect(button("Show result")).toHaveCount(0)
   await page.goto(scenarioHref(catalog, "push"))
   await button("First Push").click()
-  await expect(guide).toContainText("Being pushed does not count")
+  await expect(guide).toContainText(
+    "Being pushed clears move history and earns no credit",
+  )
   await button("See before").click()
   await expect(guide).toContainText("approaches from the side")
   const bounds = await guide.boundingBox()

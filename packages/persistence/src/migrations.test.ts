@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { createDevelopmentSeedData } from "./seed.js"
 import {
+  latestMigrationName,
   migrate,
   migrationsDirectory,
   readMigrationFiles,
@@ -67,7 +68,7 @@ describe("migrations", () => {
     expect(names).toContain("0025_runtime_semantic_receipts_v1_18.sql")
     expect(names).toContain("0026_arena_catalog_and_set_conditions.sql")
     expect(names).toContain("0027_inactive_runtime_conformance_v1_19.sql")
-    expect(names).toContain("0028_semantic_authority_selection_head.sql")
+    expect(names.at(-1)).toBe(latestMigrationName)
     expect(names).toEqual([...names].sort())
   })
 
@@ -687,20 +688,13 @@ describeDatabase("arena catalog and Set condition migration", () => {
         )
       `)
       for (const file of await readMigrationFiles()) {
-        if (
-          file.name === "0026_arena_catalog_and_set_conditions.sql" ||
-          file.name === "0028_semantic_authority_selection_head.sql"
-        )
-          continue
+        if (file.name >= "0026") continue
         await pool.query(file.sql)
         await pool.query(
           "insert into schema_migrations (filename) values ($1)",
           [file.name],
         )
       }
-      await pool.query(
-        "insert into schema_migrations (filename) values ('0028_semantic_authority_selection_head.sql')",
-      )
 
       await pool.query(
         "insert into users (id, display_name) values ('user:legacy', 'Legacy')",
@@ -761,6 +755,10 @@ describeDatabase("arena catalog and Set condition migration", () => {
       const result = await migrate(pool)
       expect(result.applied).toEqual([
         "0026_arena_catalog_and_set_conditions.sql",
+        "0027_inactive_runtime_conformance_v1_19.sql",
+        "0028_semantic_authority_selection_head.sql",
+        "0029_v4_revision_evidence.sql",
+        latestMigrationName,
       ])
       const repeated = await migrate(pool)
       expect(repeated.applied).toEqual([])
@@ -1032,9 +1030,7 @@ describeDatabase("semantic authority selection-head migration", () => {
     })
     try {
       const result = await migrate(pool)
-      expect(result.applied.at(-1)).toBe(
-        "0028_semantic_authority_selection_head.sql",
-      )
+      expect(result.applied.at(-1)).toBe(latestMigrationName)
       const head = await pool.query<{
         state: string
         semantic_authority_key: string
@@ -1077,7 +1073,7 @@ describeDatabase("semantic authority selection-head migration", () => {
         )
       `)
       for (const file of await readMigrationFiles()) {
-        if (file.name === "0028_semantic_authority_selection_head.sql") continue
+        if (file.name >= "0028") continue
         await pool.query(file.sql)
         await pool.query(
           "insert into schema_migrations (filename) values ($1)",
@@ -1091,6 +1087,8 @@ describeDatabase("semantic authority selection-head migration", () => {
       const result = await migrate(pool)
       expect(result.applied).toEqual([
         "0028_semantic_authority_selection_head.sql",
+        "0029_v4_revision_evidence.sql",
+        latestMigrationName,
       ])
 
       const head = await pool.query<{

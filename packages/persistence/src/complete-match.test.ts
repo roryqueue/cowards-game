@@ -13,6 +13,7 @@ import {
   type ChronicleRecorderExecution,
 } from "@cowards/replay"
 import {
+  COMPATIBILITY_VERSIONS,
   VERSIONED_RUNTIME_V117_SEMANTIC_TUPLE_RECORD,
   CANDIDATE_RUNTIME_V119_SEMANTIC_TUPLE_ID,
   ARENA_CATALOG_VERSION_V1_37,
@@ -1134,17 +1135,34 @@ const snapshotCanonicalRows = async (pool: Pool) => {
   return JSON.stringify(snapshot)
 }
 
+// The rollback suites simulate a v1.17 writer in this isolated test module.
+// Only stationary fixtures (turns, petrification, violations) use this profile.
+// Keep the production version checks and the kernel evidence issuer intact.
+const simulateV117Writer = () => {
+  const original = { ...COMPATIBILITY_VERSIONS }
+  Object.assign(COMPATIBILITY_VERSIONS, {
+    spec: tuple.tuple.rules,
+    engine: tuple.tuple.engine,
+    chronicle: tuple.tuple.chronicle,
+  })
+  return () => {
+    Object.assign(COMPATIBILITY_VERSIONS, original)
+  }
+}
+
 describePostgres(
   "PostgreSQL Match completion integrity identity and system failure",
   () => {
     const schema = `completion_${randomUUID().replaceAll("-", "")}`
     const namespace = `completion:${randomUUID()}`
     const { identity, pair } = completionIdentity(namespace)
-    const built = builtMatch(namespace)
+    let built: ReturnType<typeof builtMatch>
     let admin: Pool
     let pool: Pool
 
+    beforeAll(simulateV117Writer)
     beforeAll(async () => {
+      built = builtMatch(namespace)
       admin = new Pool({ connectionString: databaseUrl! })
       await admin.query(`create schema ${schema}`)
       pool = new Pool({
@@ -1693,11 +1711,13 @@ describePostgres("PostgreSQL completion authority-head refusal", () => {
   const schema = `completion_head_${randomUUID().replaceAll("-", "")}`
   const namespace = `completion-head:${randomUUID()}`
   const { identity, pair } = completionIdentity(namespace)
-  const built = builtMatch(namespace)
+  let built: ReturnType<typeof builtMatch>
   let admin: Pool
   let pool: Pool
 
+  beforeAll(simulateV117Writer)
   beforeAll(async () => {
+    built = builtMatch(namespace)
     admin = new Pool({ connectionString: databaseUrl! })
     await admin.query(`create schema ${schema}`)
     pool = new Pool({

@@ -488,7 +488,10 @@ describe("[engine legality] canonical replay scenario mechanics", () => {
 
     expect(matchEndedEvents).toHaveLength(1)
     expect(matchEndedEvents[0]?.sequence).toBe(entries.at(-1)?.sequence)
-    expect(final?.outcome).toBeDefined()
+    expect(final?.outcome).toEqual({ type: "WIN", winnerPlayerId: "bottom" })
+    expect(
+      final?.board.soldiers.filter(({ status }) => status === "ACTIVE"),
+    ).toMatchObject([{ id: "bottom-soldier-8", position: { x: 9, y: 11 } }])
   })
 })
 

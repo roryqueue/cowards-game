@@ -24,6 +24,10 @@ import {
   resolveCurrentStandingsIntegrityEvidence,
 } from "./integrity-evidence.js"
 import { migrate } from "./migrations.js"
+import {
+  V4_SEMANTIC_AUTHORITY_SELECTION,
+  V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+} from "./semantic-authority-selection-head.js"
 
 const tupleRecord = CANONICAL_COMPATIBILITY_TUPLES[0]!
 const historicalV14Tuple = Object.freeze({
@@ -583,7 +587,9 @@ describePostgres("PostgreSQL integrity schema", () => {
          authority_bundle_hash = $9,
          authority_registry_generation = 'generation:lifecycle',
          execution_evidence_set = '[]'::jsonb,
-         execution_evidence_set_hash = $10
+         execution_evidence_set_hash = $10,
+         semantic_authority_selection = $11,
+         semantic_authority_selection_root = $12
        where id = $1`,
       [
         lifecycleMatchSetId,
@@ -596,6 +602,8 @@ describePostgres("PostgreSQL integrity schema", () => {
         tupleRecord.tuple.setPolicy,
         identityHash,
         identityHash,
+        V4_SEMANTIC_AUTHORITY_SELECTION,
+        V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
       ],
     )
     await expect(

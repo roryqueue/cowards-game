@@ -31,6 +31,7 @@ import type {
 import { migrate } from "./migrations.js"
 import { getMatchSetPresetV117 } from "./presets.js"
 import {
+  REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
   V4_SEMANTIC_AUTHORITY_SELECTION,
   V4_SEMANTIC_AUTHORITY_SELECTION_ROOT,
 } from "./semantic-authority-selection-head.js"
@@ -1346,6 +1347,39 @@ describePostgres("PostgreSQL runtime-v1.19 atomic scenario creation", () => {
           initial_initiative_player_id === `${namespace}:player:a`,
       ),
     ).toHaveLength(2)
+  })
+
+  it("rejects mixed historical and v4 identities on frozen MatchSets", async () => {
+    for (const mismatch of [
+      { compatibility_rules_version: tuple.tuple.rules },
+      {
+        semantic_authority_selection_root:
+          REVIEWED_V1_19_SEMANTIC_AUTHORITY_SELECTION_ROOT,
+      },
+      {
+        semantic_authority_selection: {
+          ...V4_SEMANTIC_AUTHORITY_SELECTION,
+          engineVersion: tuple.tuple.engine,
+        },
+      },
+    ]) {
+      await client.query("savepoint mixed_version")
+      try {
+        await expect(
+          client.query(
+            `insert into match_sets
+           select (jsonb_populate_record(ms, $2::jsonb)).*
+             from match_sets ms where id = $1`,
+            [input.id, { id: `${namespace}:mixed`, ...mismatch }],
+          ),
+        ).rejects.toMatchObject({
+          constraint: "match_sets_semantic_authority_selection_exact",
+        })
+      } finally {
+        await client.query("rollback to savepoint mixed_version")
+        await client.query("release savepoint mixed_version")
+      }
+    }
   })
 
   it("rolls back a complete second candidate after revision evidence revocation", async () => {

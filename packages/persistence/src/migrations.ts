@@ -13,8 +13,7 @@ export interface MigrationResult {
 }
 
 export const migrationsDirectory = new URL("../migrations/", import.meta.url)
-export const latestMigrationName =
-  "0028_semantic_authority_selection_head.sql" as const
+export const latestMigrationName = "0030_v4_frozen_match_authority.sql" as const
 
 export const readMigrationFiles = async (): Promise<MigrationFile[]> => {
   const names = (await readdir(migrationsDirectory))
