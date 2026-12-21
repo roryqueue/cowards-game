@@ -1,3 +1,4 @@
+import { reactionArt } from "../../../apps/web/app/matches/[matchId]/replay/reaction-art.ts"
 import { sweepArt } from "../../../apps/web/app/matches/[matchId]/replay/sweep.ts"
 import { chanceArt } from "../../../apps/web/app/matches/[matchId]/replay/chance-art.ts"
 import { pixels } from "../../../apps/web/app/matches/[matchId]/replay/pixel-art.ts"
@@ -11,7 +12,7 @@ export const poses = (team) =>
     ),
   )
 export function studySprites() {
-  const sprites = { chanceArt, sweepArt }
+  const sprites = { chanceArt, sweepArt, reactionArt }
   for (const side of ["Blue", "Orange"])
     for (const art of ["rook", "fox"])
       sprites[side + art] = poses({ side, art })

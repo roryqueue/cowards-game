@@ -725,6 +725,7 @@ export function ReplayClient({
                 <Scenery environment={look.environment} />
               )}
               <ReplayBoard
+                cinematic={cinematic}
                 chance={chance}
                 look={look}
                 motion={motion}

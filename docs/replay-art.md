@@ -41,6 +41,16 @@ The upper-left counter belongs to the Soldier on that square. It starts at 12 on
 
 In the historical viewer, try [the trained recording just before #1174](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173). Blue 8 and Orange 4 reach one chance each at #1194. Step to #1197 to see Blue 8 spend the last one, then to #1199 to see the result.
 
+## Cinematic reactions
+
+Choose **Play Cinematic** with Motion on. Try these moments in the public Smoke recordings.
+
+- **UH-OH.** Start at [trained #937](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=937). Orange 7 shoves Blue 5 over the edge. Blue 5 hangs in the air, scrambles, tumbles and disappears. Walking off the board and falling during contraction keep their ordinary effects.
+- **PSST.** Start at [trained #499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499). Watch the glint behind Orange 6, then the slash and the statue. At [original #477](http://127.0.0.1:3000/matches/vanguard/replay?sequence=477), two Soldiers catch each other. Both freeze together under one callout.
+- **COWARD’S WAY OUT** appears when a Soldier chooses TURN_TO_STONE. A white flag rises, turns to granite and drops away. The Soldier remains on its square as STONE. The public Smoke examples contain no voluntary STONE.
+
+The [reaction selector](../apps/web/app/matches/%5BmatchId%5D/replay/reactions.ts) requires both the public cause and the corresponding status change. Confirmation events cannot repeat a reaction. The web and portable players share [twelve pixel frames per reaction](../apps/web/app/matches/%5BmatchId%5D/replay/reaction-art.ts). Each fits inside the existing loss hold, up to 820 ms. Arcade and the portable viewer retain the recorded costume and facing. Classic uses its tokens. Motion off or reduced motion with System goes straight to the settled board.
+
 ## Cinematic timing
 
 [cinematic.ts](../apps/web/app/matches/%5BmatchId%5D/replay/cinematic.ts) compares consecutive public boards in their original coordinates. It compares all four bounds, terrain squares and each visible Soldier’s ID, side, square, status and facing. The board comparison ignores array order, clock, past moves, captions, selection and private detail. The opening and the terminal sequence always have a hold. A change on the terminal sequence shares that hold. A later confirmation of a change has no second effect.
@@ -51,7 +61,7 @@ Cinematic can also pause at the start of a Cycle layer for everyone still needin
 
 The web cursor stays on the original timeline. After an exact seek between stops, automatic play continues to the next change. Snapshot-only evidence without aligned positions keeps its existing controls. Highlights and Skip idle events retain their own event selections.
 
-The [offline exporter](../scripts/balance/arenas/frames.mjs) saves the same holds by sequence. It keeps packed resolutions intact and adds the intervening public event labels and any missing board changes. This lets an offline Backstab appear at the original check even when its confirmation follows later. **Resolutions** preserves the compact controls. **Full playback** and manual steps in Cinematic use every event. The offline default of 1× matches the web default Cinematic timing. Offline Cinematic animates the warning, escape and no-Advance beats. Other events use stills. The camera stays fixed as the rim contracts, so each square keeps its original size and position. Open a saved link such as `#latch-haven-0-pockets@2040@top` in the corresponding viewer.
+The [offline exporter](../scripts/balance/arenas/frames.mjs) saves the same holds by sequence. It keeps packed resolutions intact and adds the intervening public event labels and any missing board changes. This lets an offline Backstab appear at the original check even when its confirmation follows later. **Resolutions** preserves the compact controls. **Full playback** and manual steps in Cinematic use every event. The offline default of 1× matches the web default Cinematic timing. Offline Cinematic animates the warning, escape, no-Advance, edge Push, Backstab and voluntary STONE beats. Other events use stills. The camera stays fixed as the rim contracts, so each square keeps its original size and position. Open a saved link such as `#latch-haven-0-pockets@2040@top` in the corresponding viewer.
 
 ## Story timing
 

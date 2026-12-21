@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v4.0.1 · Cinematic reactions](../docs/replay-art.md#cinematic-reactions) adds three spectator effects to web playback and new offline viewers. The v4.0.0 rules, engine, recordings and results stay unchanged.
+
 [v4.0.0 · Candidate A](../CowardsGameSpec_CycleInterleaved_v1.4.md) uses straight alternating Cycles, legal returns and simultaneous removal. The [Cinematic sweep](../docs/replay-art.md) shows uncredited selections leaving together.
 
 [v3.0.12 · The Last Chance](../docs/replay-art.md#the-last-chance) shows the Advance requirement in Arcade and newly exported league and study replays.

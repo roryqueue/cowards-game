@@ -1,7 +1,8 @@
 "use client"
 
+import { reactionFor, type Reaction } from "./reactions.js"
 import type { ChanceFrame } from "./last-chance.js"
-import { ArcadeAssets, drawArcade, drawSweep } from "./arcade.js"
+import { ArcadeAssets, drawArcade, drawSweep, drawReaction } from "./arcade.js"
 import {
   canAnimate,
   effectDuration,
@@ -29,6 +30,7 @@ import {
 } from "./replay-board-model.js"
 
 export interface ReplayBoardProps {
+  cinematic?: boolean
   chance?: ChanceFrame | undefined
   look: Presentation
   preset: Preset
@@ -623,6 +625,7 @@ const renderBoard = (
   model: ReplayBoardModel,
   onSelectSoldier: (soldierId: string) => void,
   progress: number,
+  reaction?: Reaction,
 ) => {
   const width = app.renderer.width
   const height = app.renderer.height
@@ -640,6 +643,7 @@ const renderBoard = (
       (s) => renderSoldierPosition(s, model, progress),
       onSelectSoldier,
       options.chance,
+      reaction,
     )
   } else {
     const graphics = new Graphics()
@@ -650,7 +654,11 @@ const renderBoard = (
 
     const soldierLayer = new PixiContainer()
     for (const soldier of model.soldiers) {
-      if (options.chance?.sweep?.includes(soldier.id)) continue
+      if (
+        options.chance?.sweep?.includes(soldier.id) ||
+        reaction?.actors.some((a) => a.id === soldier.id)
+      )
+        continue
       drawSoldier(
         soldierLayer,
         soldier,
@@ -662,12 +670,25 @@ const renderBoard = (
       )
     }
     const callout = new PixiContainer()
-    if (!options.chance?.sweep)
+    if (!options.chance?.sweep && !reaction)
       drawCallout(callout, model.callout, model, width, height, progress)
     root.addChild(callout)
     root.addChild(soldierLayer)
   }
 
+  if (reaction)
+    drawReaction(
+      root,
+      assets,
+      model,
+      options.look,
+      options.data.metadata.bottomPlayerId,
+      createProjector(model, width, height),
+      progress,
+      reaction,
+      options.preset === "Arcade",
+      onSelectSoldier,
+    )
   if (options.chance?.sweep)
     drawSweep(
       root,
@@ -690,6 +711,7 @@ const renderBoard = (
 }
 
 export function ReplayBoard({
+  cinematic,
   chance,
   preset,
   look,
@@ -806,26 +828,26 @@ export function ReplayBoard({
       scrubbing,
     )
     previous.current = { data, index }
-    const duration = animate
-      ? Math.min(
-          chance?.sweep ||
-            (preset === "Arcade" &&
-              (chance?.warning || chance?.escape || chance?.expired))
-            ? chance.sweep
-              ? 1040
-              : chance.expired
-                ? 820
-                : chance.escape
-                  ? 560
-                  : 640
-            : effectDuration(model, preset),
-          interval === undefined
-            ? Infinity
-            : interval < 100
-              ? 0
-              : interval * 0.85,
-        )
-      : 0
+    const reaction =
+      cinematic && animate
+        ? reactionFor(
+            data.states[index - 1]?.board,
+            model.board,
+            selectedEvent,
+            model.arenaBounds,
+          )
+        : undefined
+    let duration = effectDuration(model, preset)
+    if (reaction) duration = 820
+    else if (chance?.sweep) duration = 1040
+    else if (preset === "Arcade") {
+      if (chance?.expired) duration = 820
+      else if (chance?.escape) duration = 560
+      else if (chance?.warning) duration = 640
+    }
+    if (!animate || (interval !== undefined && interval < 100)) duration = 0
+    else if (interval !== undefined)
+      duration = Math.min(duration, interval * 0.85)
     const start = window.performance.now()
     const draw = (finish = false) => {
       const app = appRef.current
@@ -841,6 +863,7 @@ export function ReplayBoard({
         model,
         onSelectSoldier,
         progress,
+        progress < 1 ? reaction : undefined,
       )
       app.canvas.dataset.animating = String(progress < 1)
       if (progress < 1)
@@ -860,6 +883,7 @@ export function ReplayBoard({
       media.removeEventListener("change", settle)
     }
   }, [
+    cinematic,
     chance,
     preset,
     motion,

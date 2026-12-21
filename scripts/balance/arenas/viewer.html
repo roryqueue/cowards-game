@@ -399,7 +399,9 @@
             return f.length === 5 ? [...f, last[5], last[6]] : f
           })
       }
-      board.addEventListener("contextrestored", () => show(index))
+      // A restored canvas needs a repaint, not a seek that interrupts playback.
+      let currentTick = 12
+      board.addEventListener("contextrestored", () => paint(currentTick))
       const camera = el("perspective")
       const flip = () => camera.value === "top"
       const coord = (v) => (flip() ? 11 - v : v)
@@ -546,7 +548,13 @@
         el("blue").textContent = (game?.bottom ?? "Blue") + " · " + count(0)
         el("orange").textContent = count(1) + " · " + (game?.top ?? "Orange")
         updateControls()
-        if (!auto || !cinematic() || reduced.matches || !note) return paint(12)
+        if (
+          !auto ||
+          !cinematic() ||
+          reduced.matches ||
+          (!note && !game?.reactions?.[n])
+        )
+          return paint(12)
         const ms = Math.min(game.sweeps?.[n] ? 1040 : 820, holdTime() * 0.85)
         if (ms < 100) return paint(12)
         const start = performance.now()
@@ -563,6 +571,7 @@
         draw()
       }
       function paint(tick) {
+        currentTick = tick
         const [n, , , , , inset, pieces, focus] = frames[index]
         const marks = game && markerFrames[index]
         const warning = game?.beats?.[n]?.[1]
@@ -599,9 +608,11 @@
             rect(x + 20, y + 18, 17, 4, "#ebe2bf")
             rect(x + 37, y + 42, 6, 13, "#77758c")
           }
+        const reaction = tick < 12 && game?.reactions?.[n]
         const sweep = game?.sweeps?.[n]
         const celSweep = sweep && tick < 12 && sprites.sweepArt?.cels[tick]
         pieces.forEach((v, j) => {
+          if (reaction && reaction.actors.some(([, id]) => id === j)) return
           const removed = celSweep && sweep[0].includes(j)
           if (removed) v = frames[index - 1][6][j]
           if (v < 0) return
@@ -688,11 +699,69 @@
           ctx.font = "bold 20px monospace"
           ctx.fillText((j % 8) + 1, x + 53, y + 64)
         })
+        if (reaction) paintReaction(reaction, tick)
         if (celSweep && tick < 8) {
           const k = tick === 0 ? 6 : 7,
             row = flip() ? 12 - sweep[1] : sweep[1]
           for (const [x, y, w, h, c] of sprites.sweepArt.shout)
             rect(432 + (x - 22) * k, row * 72 + (y - 6) * k, w * k, h * k, c)
+        }
+      }
+      function paintReaction({ kind, actors, sign }, tick) {
+        const art = sprites.reactionArt
+        for (const [role, j, direction] of actors) {
+          const v = frames[index - 1][6][j],
+            sq = Math.floor(v / 5),
+            pose = facing(v % 5)
+          const cel = art.cels[role][facing(direction)][tick]
+          // The outer rim has no canvas margin. Leave some room for
+          // flight by drawing the airborne pose smaller at the original edge.
+          const outer = role === "edge" && frames[index][5] === 0 && tick >= 3
+          const unit = outer ? 2 : 3
+          const margin = outer ? Math.max(8, Math.ceil(cel.scale * 24)) : 36
+          const x = Math.max(
+            margin,
+            Math.min(864 - margin, coord(sq % 12) * 72 + 36 + cel.dx * 3),
+          )
+          const y = Math.max(
+            margin,
+            Math.min(
+              864 - margin,
+              coord(Math.floor(sq / 12)) * 72 + 36 + cel.dy * 3,
+            ),
+          )
+          const side = j < 8 ? "Blue" : "Orange"
+          const name = game.art?.[j < 8 ? 0 : 1] ?? (j < 8 ? "rook" : "fox")
+          const costume = sprites[side + name]
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.rotate(cel.angle)
+          ctx.scale(cel.scale * unit, cel.scale * unit)
+          for (const stone of [false, true])
+            for (const p of costume[pose + (stone ? 4 : 0)])
+              if (stone ? p.y >= 16 - cel.rows : p.y < 16 - cel.rows)
+                rect(p.x - 8, p.y - 8, 1, 1, p.fill)
+          ctx.restore()
+          const overlay = (pixels) => {
+            for (const [u, v, w, h, c] of pixels)
+              rect(x + u * unit, y + v * unit, w * unit, h * unit, c)
+          }
+          if (cel.eyes && (name === "rook" || name === "fox"))
+            overlay(art[cel.eyes][pose])
+          overlay(cel.pixels)
+        }
+        const bubble = art.signs[kind]
+        if (tick < bubble.until) {
+          const x = coord(sign.x) * 72 + 36,
+            y = coord(sign.y) * 72 + 36
+          for (const [u, v, w, h, c] of bubble.pixels)
+            rect(
+              x + (u - bubble.width / 2) * 6,
+              y + (v - 6) * 6,
+              w * 6,
+              h * 6,
+              c,
+            )
         }
       }
       function updateControls() {

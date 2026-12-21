@@ -130,3 +130,24 @@ it("packs public last chances separately from the immutable resolution frames", 
     /memory|objective|private|source|awareness/i,
   )
 })
+
+it("packs reaction actors by opening index and keeps confirmations quiet", async () => {
+  const { firstRecording } =
+    await import("../../../apps/web/app/learn/recording.js")
+  const replay = firstRecording(undefined, "trained")
+  if (replay.status !== "ready") throw Error("No recording")
+  const board = replay.states[0]!.board
+  const setup = { ...board, soldiers: board.soldiers.toReversed() }
+  const index = (id: string) => setup.soldiers.findIndex((s) => s.id === id)
+  const packed = game({ setup, slot: {}, match: {} }, replay)
+  expect(packed.reactions[938].actors).toEqual([
+    ["edge", index("bottom-soldier-5"), 1],
+    ["shove", index("top-soldier-7"), 1],
+  ])
+  expect(packed.reactions[500].kind).toBe("backstab")
+  for (const n of [498, 501, 939, 1199])
+    expect(packed.reactions[n]).toBeUndefined()
+  expect(JSON.stringify(packed.reactions)).not.toMatch(
+    /soldier|memory|objective|private/i,
+  )
+})

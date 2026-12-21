@@ -5,6 +5,7 @@ import {
   advanceTrack,
   chanceCaption,
 } from "../../../apps/web/app/matches/[matchId]/replay/last-chance.ts"
+import { reactionFor } from "../../../apps/web/app/matches/[matchId]/replay/reactions.ts"
 import { cinematicStops } from "../../../apps/web/app/matches/[matchId]/replay/cinematic.ts"
 import { laneChange } from "./lanes.mjs"
 const label = (id) =>
@@ -96,7 +97,8 @@ export function game(row, replay, markLanes = false) {
   // Store changed marker sets separately. Keep the board comparison format
   // intact and export only indices, counts and public display text.
   const track = advanceTrack(states, events)
-  const sweeps = {},
+  const reactions = {},
+    sweeps = {},
     chances = {},
     beats = {}
   const indices = new Map(setup.soldiers.map((s, i) => [s.id, i]))
@@ -122,6 +124,24 @@ export function game(row, replay, markLanes = false) {
   // an omitted event (notably a Backstab) needs its own complete board.
   const extra = []
   for (const [i, event] of events.entries()) {
+    if (holds[event.sequence]) {
+      const reaction = reactionFor(
+        states[i - 1]?.board,
+        states[i].board,
+        event,
+        states[0].board.bounds,
+      )
+      if (reaction)
+        reactions[event.sequence] = {
+          kind: reaction.kind,
+          sign: reaction.sign,
+          actors: reaction.actors.map(({ role, id, direction }) => [
+            role,
+            indices.get(id),
+            direction,
+          ]),
+        }
+    }
     let text = description(event, row)
     const { sequence, context: c, type, payload: p } = event
     assert.equal(states[i].sequence ?? sequence, sequence)
@@ -198,6 +218,7 @@ export function game(row, replay, markLanes = false) {
   return {
     key,
     stonePoses,
+    reactions,
     sweeps,
     chances,
     beats,

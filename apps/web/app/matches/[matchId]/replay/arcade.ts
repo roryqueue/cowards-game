@@ -4,6 +4,8 @@ import type {
   ReplayBoardModel,
   BoardSoldierDescriptor,
 } from "./replay-board-model.js"
+import type { Reaction } from "./reactions.js"
+import { reactionArt } from "./reaction-art.js"
 import { sweepArt } from "./sweep.js"
 import { chanceArt, digits } from "./chance-art.js"
 import type { ChanceFrame } from "./last-chance.js"
@@ -181,6 +183,7 @@ export function drawArcade(
   position: (s: BoardSoldierDescriptor) => Position | null,
   onSelect: (id: string) => void,
   chance?: ChanceFrame,
+  reaction?: Reaction,
 ) {
   const {
     originX: x,
@@ -240,6 +243,7 @@ export function drawArcade(
       }
   }
   if (
+    !reaction &&
     model.callout?.variant === "push" &&
     model.callout.from &&
     model.callout.to
@@ -263,7 +267,11 @@ export function drawArcade(
     const blue = team.side === "Blue"
     const accent = blue ? 0x74eaff : 0xffaf50
     const fall = s.motion === "fall"
-    if (chance?.sweep?.includes(s.id)) continue
+    if (
+      chance?.sweep?.includes(s.id) ||
+      reaction?.actors.some((a) => a.id === s.id)
+    )
+      continue
     if (fall && s.previousPosition) {
       const q = point(s.previousPosition)
       mark(floorFX, q.x, q.y, c * 0.53, accent)
@@ -476,5 +484,98 @@ export function drawSweep(
       45 * scale,
       13 * scale,
     )
+  }
+}
+
+// Replace only the involved pieces until the underlying board settles.
+// The regular renderer owns the final still, selection and status badges.
+export function drawReaction(
+  layer: Container,
+  assets: ArcadeAssets,
+  model: ReplayBoardModel,
+  look: Presentation,
+  bottomId: string,
+  projection: Projection,
+  progress: number,
+  reaction: Reaction,
+  arcade: boolean,
+  onSelect: (id: string) => void,
+) {
+  const {
+    cellSize: c,
+    point,
+    originX,
+    originY,
+    boardWidth,
+    boardHeight,
+  } = projection
+  const t = Math.floor(progress * 12)
+  const k = c / 24
+  for (const { id, role, direction } of reaction.actors) {
+    const s = model.soldiers.find((s) => s.id === id)
+    if (!s?.previousPosition) continue
+    const cel = reactionArt.cels[role][direction]![t]!
+    const start = point(s.previousPosition)
+    // Leave the playable rim, but keep the double take on camera when the
+    // playable board still fills the entire canvas.
+    const x = Math.max(
+      11 * k,
+      Math.min(originX * 2 + boardWidth - 11 * k, start.x + cel.dx * k),
+    )
+    const y = Math.max(
+      12 * k,
+      Math.min(originY * 2 + boardHeight - 12 * k, start.y + cel.dy * k),
+    )
+    const facing = s.previousFacing ?? "DOWN"
+    const team = s.owner === bottomId ? look.bottom : look.top
+    const size = c * 0.82 * cel.scale
+    if (size && arcade) {
+      const pose = { facing, shock: false, stoneRows: cel.rows }
+      const tex = assets.get(spriteKey(team, pose), 16, 16, (r) => {
+        for (const p of pixels(team, pose)) r(p.x, p.y, 1, 1, p.fill!)
+      })
+      const body = sprite(layer, tex, x, y, size, size)
+      body.rotation = cel.angle
+      body.eventMode = "static"
+      body.cursor = "pointer"
+      body.on("pointertap", () => onSelect(id))
+    } else if (size) {
+      const token = new Graphics()
+      token
+        .circle(x, y, size * 0.42)
+        .fill(cel.rows >= 8 ? s.fill : s.ownerFill)
+        .stroke({ color: 0xffffff, width: 2 })
+      layer.addChild(token)
+    }
+    const face = ["UP", "RIGHT", "DOWN", "LEFT"].indexOf(facing)
+    if (cel.eyes && arcade && !team.custom) {
+      const eyes = reactionArt[cel.eyes]
+      const tex = assets.get("eyes/" + role + face, 24, 24, (r) => {
+        for (const [u, v, w, h, color] of eyes[face]!)
+          r(u + 12, v + 12, w, h, color)
+      })
+      sprite(layer, tex, x, y, c, c)
+    }
+    if (cel.pixels.length) {
+      const fx = assets.get(
+        "reaction/" + role + "/" + direction + "/" + t,
+        40,
+        40,
+        (r) => {
+          for (const [u, v, w, h, color] of cel.pixels)
+            r(u + 20, v + 20, w, h, color)
+        },
+      )
+      sprite(layer, fx, x, y, 40 * k, 40 * k)
+    }
+  }
+  const sign = reactionArt.signs[reaction.kind]
+  if (t < sign.until) {
+    const q = point(reaction.sign)
+    const tex = assets.get("sign/" + reaction.kind, sign.width, 12, (r) => {
+      for (const pixel of sign.pixels) r(...pixel)
+    })
+    const unit = Math.min(c * 0.081, boardWidth / sign.width)
+    sprite(layer, tex, q.x, q.y, sign.width * unit, 12 * unit)
   }
 }
