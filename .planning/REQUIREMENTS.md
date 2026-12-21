@@ -1,5 +1,7 @@
 # Standing requirements
 
+For new Matches, apply [v4.0.0](../CowardsGameSpec_CycleInterleaved_v1.4.md) to every revision. Keep physical MOVE success independent of sticky Advance credit. Resolve NO_ADVANCE losses in one batch before contraction. Never combine earlier evidence with fresh v4 results.
+
 ## Simulation and evidence
 
 - Resolve per-revision [player coordinates](player-perspectives.md) independently of initiative, facing, memory and camera. Both callbacks receive bottom in player coordinates and the fixed physical seat in global coordinates.

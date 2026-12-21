@@ -1,12 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v3.5
-milestone_name: The Inaugural Championship
+milestone: v4.0.0
+milestone_name: Candidate A
 status: implemented
-last_updated: "2026-12-18"
+last_updated: "2026-12-21"
 ---
 
 # Project state
+
+**v4.0.0 · Candidate A** is implemented on `codex/v4-candidate-a`. [Rules](../CowardsGameSpec_CycleInterleaved_v1.4.md) apply to fresh Matches with existing or new revisions. Start new sets, league directories and calibration runs. The gated counted lane has no new certification. Board selection, tournament execution and publication remain separate.
 
 **[v3.5 · The Inaugural Championship](championship/v3.5.md) · December 18, 2026.** Implemented on local main. [Operator workflow and recovery](../docs/championship-edition.md) · [Field, costs and measurements](../docs/championship-readiness.md) · [Separate execution prompt](championship/v3.5-execution.md).
 

@@ -43,9 +43,9 @@ Your Soldiers start at the bottom facing UP in either position. RIGHT increases 
 
 The Commander uses the full board to choose Soldiers. Cautious favors exposed troops far from contact and sends them toward the middle. Reckless selects nearby pursuers and targets an enemy’s last known square. Both prioritize the rim in Round 4. Each Soldier uses its refreshed 5×5 view, self, objective, Activation state and SoldierMemory.
 
-1. Exclude WALL, STONE, an immediate reversal, head-on and same-facing collisions, and visibly blocked Pushes. Side contact can be useful even with an ally. The Soldier looks at the landing, too.
+1. Exclude WALL, STONE, a legal but uncredited return, head-on and same-facing collisions, and visibly blocked Pushes. Side contact can be useful even with an ally. The Soldier looks at the landing, too.
 2. Score the remaining moves. Stepping behind an enemy or pushing one off the edge is valuable. A threatened rear costs points. A successful Advance leaves the mover’s old square empty. The threat is what an enemy might do next.
-3. Seek an Advance before holding. Without one, a still ACTIVE Soldier becomes STONE when the slot ends. If no acceptable move remains, TURN without exposing the rear. Turning to the current facing holds position for one Cycle. It cannot guarantee survival.
+3. Seek an Advance before holding. At Round end all uncredited selected survivors become FALLEN together. If no acceptable move remains, TURN without exposing the rear. Turning to the current facing holds position for one Cycle. It cannot guarantee survival.
 
 | Weight             | Raising it favors                                                |
 | ------------------ | ---------------------------------------------------------------- |

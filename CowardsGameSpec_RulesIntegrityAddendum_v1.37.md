@@ -2,23 +2,7 @@
 
 ## Status and authority
 
-This companion records the approved Phase 257 integrity rulings for the
-v1.37 milestone. It does not replace `cowards-rules-v1.4`, widen the set of
-legal Actions, or activate the deferred v2.0 experiment program. The
-cycle-interleaved v1.4 rules and technical architecture remain authoritative
-for valid v1.4 gameplay. This addendum governs only the narrow lifecycle
-repairs, compatibility guard, authority cleanup, and event-version consequence
-listed below.
-
-The consolidated specification has a protected user-owned working copy. It was
-not read as canonical or edited for this addendum. The committed source bytes
-used for provenance were read with `git show` and have these SHA-256 digests:
-
-| Committed source                                  | SHA-256                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `CowardsGameSpec_Full_Consolidated_v1.md`         | `4d2d17fd258360cb63b2c85eb5b070fa2dcaaa70eb2d3b7c150046763a7e34fc` |
-| `CowardsGameSpec_CycleInterleaved_v1.4.md`        | `39fbeb7f766cd94b394af068b87457b757596f051f4db66061a0de527b431154` |
-| `CowardsGame_Technical_Architecture_Spec_v1.4.md` | `a1e67b2996bafa7ecd15fb71d94ba8183da4e0143b021cc856963cf404eae7fb` |
+The [v4.0.0 rules](CowardsGameSpec_CycleInterleaved_v1.4.md) govern new Matches. The historical v1.37 proof, pins and approvals remain at dbacdd7e. D-11 and D-12 below reflect the v4 decision.
 
 ## Approved rulings, in order
 
@@ -39,19 +23,11 @@ evaluate Match outcome immediately. No SoldierBrain call or scheduling event
 may follow a terminal outcome. This repairs an open-slot lifecycle defect; it
 does not change Backstab geometry or simultaneous victim selection.
 
-### D-11 — no-Advance cleanup removes the final Soldier
+### D-11 — Round cleanup
 
-When slot closure applies no-Advance cleanup to the last ACTIVE Soldier for a
-player, canonical order is:
+After Cycle 12, remove all selected Soldiers still ACTIVE without credit together as FALLEN. Their squares are empty. This includes automatic fills and early closures. Invalid decisions close the slot immediately. Check victory once after removal, before contraction. Mutual elimination draws. Combat ending the Match cancels cleanup.
 
-1. emit the Soldier status-change event;
-2. emit the selected-slot closure with the no-Advance reason;
-3. evaluate and emit the immediate Match outcome exactly once.
-
-No later skipped-slot or scheduling event may appear after that outcome. This
-repairs missing terminal evaluation after a canonical active-count change.
-
-### D-12 — preserved v1.4 behavior bundle
+### D-12 — movement and scheduling
 
 All of the following remain exact compatibility requirements:
 
@@ -59,11 +35,11 @@ All of the following remain exact compatibility requirements:
 - head-to-head, same-direction, STONE, terrain, open-target, and failed-push
   cases remain distinct;
 - a successful push updates the pusher's successful-move history to the
-  attempted direction and leaves the pushed Soldier's prior history unchanged;
+  attempted direction and clears the pushed Soldier’s prior history;
 - blocked MOVE and blocked PUSH are non-terminal, do not count as an Advance,
   and do not counterfeit successful-move history;
-- an illegal immediate reversal remains terminal for its selected slot;
-- Cycle-interleaved snake scheduling, initiative, lifecycle coordinates,
+- returning is legal and earns no new credit, including a successful Push;
+- straight alternating scheduling, initiative, lifecycle coordinates,
   memory handoff, objective handoff, and Strategy observations remain exact;
 - Backstab uses the victim's rear square and does not require the attacker to
   face the victim;
@@ -98,18 +74,13 @@ decoder route, never to the current vocabulary by implication.
 
 ### D-15 — tuple consequence and historical routing
 
-Removing a declared current event is a semantic contract change. The affected
-current engine/Chronicle tuple component must therefore be minted, certified,
-published, and installed as one exact authority bundle. A mixed tuple is not
-valid. The rule identity remains `cowards-rules-v1.4` because D-12 gameplay is
-preserved apart from the explicitly approved D-09 through D-11 repairs.
+Use cowards-rules-v4.0.0, engine-kernel-v4.0.0 and chronicle-recorder-v4.0.0 together. The callback ABI stays v1.19. Keep earlier evidence and archived recordings under their original identity. Start fresh competitions. Never infer counted authorization from local execution.
 
-Existing v1.4 Chronicles and Match results remain immutable under their
-original tuple and semantics. They route through the strict historical
-dispatcher and decoder selected by their persisted identity; they are never
-rewritten, silently upgraded, or used to relax current validation.
+## Historical v1.37 controls
 
-## KERN-11 compatibility approval gate
+The following gate and its recorded decisions apply to the original v1.37 corpus. For the source hashes and unmodified rulings, see this file at commit `dbacdd7e`.
+
+### KERN-11 compatibility approval gate
 
 The executable v1.4 corpus compares initial, intermediate, and final state;
 ordered event payload/context/privacy; lifecycle coordinates; runtime call and

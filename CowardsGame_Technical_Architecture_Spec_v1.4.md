@@ -1,4 +1,4 @@
-# Coward's Game Technical Architecture Specification v1.4
+# Coward's Game Technical Architecture Specification v4.0.0
 
 This document is the implementation map for `cowards-rules-v1.4`. It
 supersedes scheduler, Chronicle, replay, starter, fixture, and demo surfaces
@@ -59,9 +59,13 @@ Use the original build for exact historical comparisons. See the
 
 ## Engine Scheduler
 
+The v4.0.0 kernel emits MOVE_ADVANCED for physical success and marks each MOVE with `advanceCredit`. Only a credited step sets the slot flag. Push clears the target’s last successful direction. Together with unit cardinal movement this makes the opposite step exactly a return. The same slot flag drives observations in every language.
+
+The Round finish transition emits one SOLDIER_FELL per uncredited selected survivor. Every payload carries reason NO_ADVANCE and the same ordered batch of Soldier IDs. Apply that set atomically at its first event. Subsequent confirmations have no visible effect. Evaluate victory once, then proceed to the next Round or contraction only if still playing.
+
 For [v3.0.1 Round selection](CowardsGameSpec_CycleInterleaved_v1.4.md#round-selection),
 the kernel validates both Commanders’ lists before the shared scheduler
-fills missing slots by Soldier number. This happens before snake ordering
+fills missing slots by Soldier number. This happens before straight interleaving
 and applies to offline and live Matches. The Round quota is capped by each
 team’s ACTIVE count. A missing objective stays absent in SoldierBrain input.
 
@@ -81,7 +85,7 @@ The engine creates the following state for each slot:
 - terminal reason
 
 The scheduler iterates Cycle layer 0 through 11. For each layer, it visits the
-selected slots in Round snake order. Ended slots emit skip evidence where the
+selected slots in straight alternating order. Ended slots emit skip evidence where the
 surface supports it, but do not invoke SoldierBrain and do not write memory.
 
 Match end interrupts immediately at Cycle-start or Cycle-end.
@@ -94,7 +98,7 @@ Match end interrupts immediately at Cycle-start or Cycle-end.
 Both boundaries check all ACTIVE Soldiers from a simultaneous snapshot. Multiple
 victims and mutual Backstabs resolve together.
 
-The v1.4 engine must not also run `post-advance` Backstab after MOVE/PUSH.
+The engine must not also run `post-advance` Backstab after MOVE/PUSH.
 
 ## Runtime Boundary
 

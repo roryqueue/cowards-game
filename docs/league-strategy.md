@@ -11,5 +11,5 @@ Choose `startingSide` for each practice Match. Either `bottom` (Blue, default) o
 ### Rule examples
 
 - If Soldiers 2, 4, 6 and 7 are ACTIVE in Round 3 and you order only 6, the list becomes 6, 2, 4. The two additions have no objective. With only one ACTIVE Soldier, that Soldier must activate every Round.
-- After a successful UP move, another UP is allowed. A DOWN attempt immediately reverses the previous move and ends the Activation. Turning does not clear move history. A Soldier that has not Advanced in this Activation becomes STONE at cleanup if still ACTIVE.
-- If Blue Pushes Orange and steps into Orange's old square, Blue has Advanced. Displacement alone gives Orange no Advance. A blocked Push gives neither Soldier an Advance.
+- After a successful UP step, DOWN can return you to the previous square without earning credit. Turning preserves this history. Even a return Push earns no new credit. Being Pushed clears the target’s move history.
+- At Round end, all selected Soldiers still ACTIVE without an Advance leave together as FALLEN. A blocked Push gives neither Soldier an Advance.

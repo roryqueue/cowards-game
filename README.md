@@ -1,6 +1,8 @@
 # Coward’s Game
 
-**v3.0.12 · [The Last Chance](docs/replay-art.md#the-last-chance)** · Watch a Soldier sweat through the final Cycle, squeeze out an Advance or turn to STONE. Available in Arcade and new offline viewers.
+**v4.0.0 · [Round cleanup](CowardsGameSpec_CycleInterleaved_v1.4.md)** · Play 12 Cycles in alternating order. A return is legal but earns no new Advance credit. Watch the Commander sweep every selected Soldier still ACTIVE without credit off the board together. [Cinematic replay](docs/replay-art.md#the-last-chance)
+
+**v3.0.12 · [The Last Chance](docs/replay-art.md#the-last-chance)** · Watch a Soldier sweat through the final Cycle, squeeze out an Advance or run out of chances. Available in Arcade and new offline viewers.
 
 **v3.0.11 · [Frictionless Strategy authoring](docs/model-league.md#frictionless-strategy-authoring)** · Open a compact league packet, repeat an exact practice start, compare two decisions and field the revision you choose.
 

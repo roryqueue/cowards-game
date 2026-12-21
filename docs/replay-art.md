@@ -13,33 +13,33 @@ In [the replay folder](../apps/web/app/matches/%5BmatchId%5D/replay/) start with
 - `presentation-controls.tsx` stores the viewer’s preset and motion choice on this browser. Missing arena art falls back to Classic. No server settings or external assets are needed.
 - `replay-board-model.ts` derives transitions from consecutive public positions. `presentation.ts` supplies durations. `replay-board.tsx` projects both looks into the same Pixi canvas, stops the automatic ticker and draws only on demand. The texture cache belongs to the mounted board.
 
-| Chronicle change             | Arcade frame sequence                                                                | Maximum |
-| ---------------------------- | ------------------------------------------------------------------------------------ | ------: |
-| MOVE_ADVANCED                | Hop from the prior square, leave a short trail, settle facing the recorded direction |  225 ms |
-| TURN_RESOLVED                | Change the pose and mark the acting square                                           |  160 ms |
-| MOVE_BLOCKED or PUSH_BLOCKED | Shake in place and mark with a red cross                                             |  205 ms |
-| PUSH_RESOLVED                | Mover leans and recoils, target tips and slides, chevrons mark the vacated square    |  310 ms |
-| BACKSTAB_RESOLVED            | Strike from behind, recoil, then petrify all new victims together                    |  760 ms |
-| SOLDIER_STONED               | Freeze from the feet up, scatter chips and settle onto a plinth                      |  620 ms |
-| NO_ADVANCE                   | Shiver, freeze in place, then drop a petrified bead of sweat                         |  820 ms |
-| FALLEN transition            | Tumble past the old edge, leaving a cross on the former square                       |  400 ms |
-| CONTRACTION_RESOLVED         | Crack the lost ring and show every fall together                                     |  530 ms |
+| Chronicle change             | Arcade frame sequence                                                                   | Maximum |
+| ---------------------------- | --------------------------------------------------------------------------------------- | ------: |
+| MOVE_ADVANCED                | Hop from the prior square, leave a short trail, settle facing the recorded direction    |  225 ms |
+| TURN_RESOLVED                | Change the pose and mark the acting square                                              |  160 ms |
+| MOVE_BLOCKED or PUSH_BLOCKED | Shake in place and mark with a red cross                                                |  205 ms |
+| PUSH_RESOLVED                | Mover leans and recoils, target tips and slides, chevrons mark the vacated square       |  310 ms |
+| BACKSTAB_RESOLVED            | Strike from behind, recoil, then petrify all new victims together                       |  760 ms |
+| SOLDIER_STONED               | Freeze from the feet up, scatter chips and settle onto a plinth                         |  620 ms |
+| NO_ADVANCE                   | One COWARD! call, startled eyes, two curling gusts and dust. All squares clear together | 1040 ms |
+| FALLEN transition            | Tumble past the old edge, leaving a cross on the former square                          |  400 ms |
+| CONTRACTION_RESOLVED         | Crack the lost ring and show every fall together                                        |  530 ms |
 
 `petrification.ts` uses the last ACTIVE facing during the transition. Each frozen row replaces the corresponding costume row. Once all 16 rows are stone, both palettes show the same statue per costume and direction. Stills and later events use the facing retained in the Chronicle. The foot marks retain the side. Each Backstab uses its own victim’s back, regardless of the attacker’s facing. Classic keeps its original timing.
 
-To compare, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500 and stays facing right. Blue 8 becomes STONE without an Advance at #1199 and keeps facing up. In the original recording, step from [#477](http://127.0.0.1:3000/matches/vanguard/replay?sequence=477) to see Blue 5 and Orange 4 freeze together facing opposite directions.
+In the historical recording, open the trained recording at [#499](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=499) or [#1198](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1198) in Arcade and step forward once with Motion on. Orange 6 takes a Backstab at #500 and stays facing right. Blue 8 becomes STONE without an Advance at #1199 and keeps facing up. In the original recording, step from [#477](http://127.0.0.1:3000/matches/vanguard/replay?sequence=477) to see Blue 5 and Orange 4 freeze together facing opposite directions.
 
-A Push and the mover’s subsequent Advance have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of the current interval and shows stills for intervals below 100 ms. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
+A Push and the mover’s subsequent step have separate frames. Confirmations never repeat a status change. Fast playback caps the effect at 85% of the current interval and shows stills for intervals below 100 ms. Manual steps interrupt immediately. Seeking across changed positions, going backward or changing art draws a still. System motion follows the browser’s reduced-motion preference.
 
 ## The Last Chance
 
 The upper-left counter belongs to the Soldier on that square. It starts at 12 on Activation start. Gold counts remaining chances. Red 1 marks the last one, and 0 marks a spent slot before cleanup. A mint check replaces the countdown as soon as the Soldier Advances. It means this requirement is met. A Backstab or contraction can still take that Soldier. Markers clear on elimination, slot closure or Match end.
 
-`last-chance.ts` follows the [recorded Activation](../CowardsGameSpec_CycleInterleaved_v1.4.md#cycle-boundaries) forward. It reads public IDs, Cycle indices, resolutions and visible status. Each turn (including a wait) or block spends one opportunity. The Cycle end uses the same index, so it cannot charge twice. A Push moves the target without giving it credit. The mover gets the check on its own MOVE_ADVANCED. Missing starts and gaps leave clocks unknown. The viewer never tests for possible exits.
+`last-chance.ts` follows the [recorded Activation](../CowardsGameSpec_CycleInterleaved_v1.4.md#cycle-boundaries) forward. It reads public IDs, Cycle indices, resolutions and visible status. Each turn (including a wait) or block spends one opportunity. The Cycle end uses the same index, so it cannot charge twice. A Push moves the target without giving it credit. The mover gets the check only when MOVE_ADVANCED carries advanceCredit true. A return spends a chance and preserves credit already earned. Missing starts and gaps leave clocks unknown. The viewer never tests for possible exits.
 
-`chance-art.ts` supplies the same small pixel frames to Arcade and the portable canvas. A bead forms at five chances and grows at three. At one the group shivers in staggered bursts. A first Advance on the last Cycle sends the bead flying. On NO_ADVANCE even the sweat turns to stone. Only the recorded loss gets that effect. A Backstab retains its slash in Arcade, voluntary STONE retains its ordinary freeze, and a fall leaves the square. With motion off, read the counter, check and cause caption. Classic retains its shapes and uses the inspector and captions.
+`chance-art.ts` supplies the same small pixel frames to Arcade and the portable canvas. A bead forms at five chances and grows at three. At one the group shivers in staggered bursts. A first Advance on the last Cycle sends the bead flying. A confirmed NO_ADVANCE batch plays one shared sweep. Reduced motion cuts directly to empty squares with the cause caption. Only the recorded loss gets that effect. A Backstab retains its slash in Arcade, voluntary STONE retains its ordinary freeze, and a fall leaves the square. With motion off, read the counter, check and cause caption. Classic retains its shapes and shares the group animation. The [sweep art](../apps/web/app/matches/%5BmatchId%5D/replay/sweep.ts) supplies the shout, startled eyes, gust and dust for both skins and the portable viewer.
 
-Try [the trained recording just before #1174](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173). Blue 8 and Orange 4 reach one chance each at #1194. Step to #1197 to see Blue 8 spend the last one, then to #1199 to see the result.
+In the historical viewer, try [the trained recording just before #1174](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173). Blue 8 and Orange 4 reach one chance each at #1194. Step to #1197 to see Blue 8 spend the last one, then to #1199 to see the result.
 
 ## Cinematic timing
 
@@ -47,7 +47,7 @@ Try [the trained recording just before #1174](http://127.0.0.1:3000/matches/vang
 
 At the web default of 2×, a turn gets 140 ms and a quiet move 190 ms. A Push gets at least 550 ms, a loss 950 ms and a changed rim 1.2 seconds. The preceding setup gets at least 380 ms before a loss or contraction, as does the position after a Push. Opening and finish each get 1.4 seconds. Speed scales the holds. These are scheduled times. The renderer and browser can add time. Hidden tabs suspend playback. A camera change redraws the current sequence.
 
-Cinematic can also pause at the start of a Cycle layer for everyone still needing an Advance. At the default speed the three-chance warning lasts 330 ms and the last chance 690 ms. Skip the first if the previous stop already showed those Soldiers with five chances or fewer. A last-chance Advance gets at least 600 ms. The first no-Advance loss gets 950 ms and consecutive ones get 670 ms apiece. A longer setup hold still wins. No future outcome is needed to trigger a warning.
+Cinematic can also pause at the start of a Cycle layer for everyone still needing an Advance. At the default speed the three-chance warning lasts 330 ms and the last chance 690 ms. Skip the first if the previous stop already showed those Soldiers with five chances or fewer. A last-chance Advance gets at least 600 ms. The entire no-Advance group shares a single 1.25 second hold, even if both sides lose Soldiers. The first confirmed event reveals the final positions for the whole group. The remaining entries identify individual losses without adding pauses. A longer setup hold still wins. No future outcome is needed to trigger a warning.
 
 The web cursor stays on the original timeline. After an exact seek between stops, automatic play continues to the next change. Snapshot-only evidence without aligned positions keeps its existing controls. Highlights and Skip idle events retain their own event selections.
 
@@ -55,7 +55,7 @@ The [offline exporter](../scripts/balance/arenas/frames.mjs) saves the same hold
 
 ## Story timing
 
-`match-story.ts` selects public changes. `exchanges.ts` links consecutive visible effects within the recorded Cycle or the same Soldier’s no-Advance cleanup at Activation close. It compares ACTIVE counts immediately around a contraction. A reversal requires a change in the sign of the lead. The cut favors different kinds of events and reserves a final reveal. It holds a lead-in for 1.1 seconds where available, a question for 2.4, intermediate effects for 1.55 each and the consequence for 3.15. The last position and result get another 4.5 seconds. These timings are independent of the full timeline speed.
+`match-story.ts` selects public changes. `exchanges.ts` links consecutive visible effects within the recorded Cycle or the same Soldier’s no-Advance cleanup at Round end. It compares ACTIVE counts immediately around a contraction. A reversal requires a change in the sign of the lead. The cut favors different kinds of events and reserves a final reveal. It holds a lead-in for 1.1 seconds where available, a question for 2.4, intermediate effects for 1.55 each and the consequence for 3.15. The last position and result get another 4.5 seconds. These timings are independent of the full timeline speed.
 
 ## Offline arena viewer
 

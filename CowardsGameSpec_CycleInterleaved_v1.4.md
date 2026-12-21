@@ -1,4 +1,4 @@
-# Coward's Game Rules Specification · v3.0.2
+# Coward's Game Rules Specification · v4.0.0
 
 Keep at least one Soldier ACTIVE while your opponent loses their last one.
 If both teams lose their last ACTIVE Soldier at the same time, the Match
@@ -11,10 +11,15 @@ order. Each selected Soldier gets one Activation of up to 12 Cycles.
 Each Cycle, its SoldierBrain chooses one Action using its own view of the
 board. After Round 4, the outer ring of the board falls away.
 
-**Your last Soldier must activate every Round.** To stay ACTIVE, it must
-Advance, even in the center. Moving into a new square under its own power
-counts, including stepping into a square after a successful Push. Being
-pushed, turning or trying a blocked move does not count.
+**Your last Soldier must activate every Round.** To stay ACTIVE, earn an Advance in that Activation. A two-square shuttle can leave you stranded. Step from A to B and back to A. The first step earns credit if you have no history. Next Activation both steps of the same shuttle are returns. Taking a third square can save you.
+
+## Movement and Advance
+
+MOVE one square in a cardinal direction. Success faces that direction. Stepping off the board makes the Soldier FALLEN. Terrain and STONE block movement. An ACTIVE Soldier facing sideways can be Pushed one square into space or off the edge. It keeps its facing. Parallel and opposing facings block. A block spends one Cycle without turning. TURN changes facing in place. TURN_TO_STONE makes permanent STONE until contraction.
+
+A successful MOVE earns Advance credit unless it returns to the square that Soldier left on its previous successful MOVE. A return is legal, even with a Push. It updates position, facing and the departure square, spends one Cycle and leaves the slot open. TURN, WAIT, blocks, skipped selections and Round or Phase changes preserve that square. Being Pushed by either team clears it and resets lastSuccessfulMoveDirection to null without granting credit. With no remembered square the next successful MOVE earns credit. Credit starts false and stays earned for the rest of the Activation, even after a return or displacement.
+
+An ACTIVE enemy directly behind a Soldier Backstabs it regardless of the attacker’s facing. Resolve all victims simultaneously into STONE at each Cycle boundary. A return can cause a Backstab even on Cycle 12.
 
 ## Starting side
 
@@ -69,7 +74,7 @@ A team with one ACTIVE Soldier must activate it every Round.
    memory update, records the violation and fills every required slot by the
    same rule. Surplus entries cannot repair an invalid retained order. A
    system failure stops execution without a score.
-4. Interleave the completed lists in snake order. Later Cycles never repeat
+4. Interleave the completed lists in alternating order. Later Cycles never repeat
    selection or replace a lost Soldier. Every slot follows the same
    [no-Advance cleanup](#no-advance-cleanup), including automatic slots.
 
@@ -80,16 +85,14 @@ just 6 left, an empty list still activates **6**.
 A slot retains its Soldier, optional objective, `advanced`
 flag, Cycle index, ended state and terminal reason for the rest of the Round.
 
-## Round Snake Slot Order
+## Round slot order
 
-The team with initiative goes first. Each team gets one slot, then the
-order reverses for the next pair. Repeat this pattern each Cycle, skipping
-closed slots.
+Initiative switches every Round, including across Phases. In each of the 12 Cycle layers the initiative player acts first. Alternate one slot from each list in its original order. Skip missing, eliminated and closed slots.
 
 For Round 3, if the initiative player is P1 and the other player is P2, the
 slot order is:
 
-`P1S1 -> P2S1 -> P2S2 -> P1S2 -> P1S3 -> P2S3`
+`P1S1 -> P2S1 -> P1S2 -> P2S2 -> P1S3 -> P2S3`
 
 Here S1, S2 and S3 are positions in each team’s completed list. If P2 has
 only one ACTIVE Soldier, skip P2S2 and P2S3. The remaining order is
@@ -100,9 +103,9 @@ open:
 
 | Cycle Layer | Selected-Slot Opportunities        |
 | ----------: | ---------------------------------- |
-|           1 | P1S1, P2S1, P2S2, P1S2, P1S3, P2S3 |
-|           2 | P1S1, P2S1, P2S2, P1S2, P1S3, P2S3 |
-|           3 | P1S1, P2S1, P2S2, P1S2, P1S3, P2S3 |
+|           1 | P1S1, P2S1, P1S2, P2S2, P1S3, P2S3 |
+|           2 | P1S1, P2S1, P1S2, P2S2, P1S3, P2S3 |
+|           3 | P1S1, P2S1, P1S2, P2S2, P1S3, P2S3 |
 |         ... | Same order through Cycle layer 12  |
 
 An ended selected slot is skipped on all later Cycle layers for that Round.
@@ -134,7 +137,6 @@ the Round:
 
 - runtime violation
 - invalid SoldierBrain output
-- schema-valid impossible Action such as illegal immediate reversal
 - TURN_TO_STONE
 - Soldier FALLEN
 - 12-Cycle exhaustion
@@ -145,11 +147,7 @@ and the Cycle-end Backstab check still applies.
 
 ## No-Advance Cleanup
 
-If a selected Activation slot ends and the Soldier is still ACTIVE but has not
-successfully Advanced during that selected Activation, that Soldier becomes
-STONE. This cleanup happens exactly once when the slot closes.
-
-If the Soldier is FALLEN, it remains FALLEN instead of becoming STONE.
+After Cycle 12, remove all selected Soldiers still ACTIVE without credit together as FALLEN. Their squares are empty. This includes automatic fills and early closures. Invalid decisions close the slot immediately. Check victory once after removal, before contraction. Mutual elimination draws. Combat ending the Match cancels cleanup. Unselected Soldiers are exempt. Never replace an earlier loss. Only if the Match continues after Round 4 does the board contract.
 
 ## Replays
 

@@ -111,7 +111,7 @@ For independent sessions on a disposable stack see the [facilitator guide](playt
 
 Did Orange 5 keep trying a blocked MOVE? Open the [original Vanguard replay](http://127.0.0.1:3000/matches/vanguard/replay) and expand **Search replay events** below the playback controls. Choose **Orange 5**, **MOVE** and **failed**. Nine results span two pages. Choose **Before #366**, then **#366** to see the first block. The final one is #564. All nine name a STONE Soldier as the obstruction. The recording establishes what happened. It cannot explain the author’s intent.
 
-Filters combine. Activation and Cycle numbers start at one. Activation counts both teams’ slots within the Round. **Failed** includes MOVE and Push blocks and walking off the board. A successful Push counts as one MOVE at its Advance. Use event type **PUSH RESOLVED** for the Push itself. A loss belongs to the affected Soldier. For a Backstab victim, look for **SOLDIER STONED** with reason **BACKSTAB**. In the [trained replay](http://127.0.0.1:3000/matches/vanguard-trained/replay), filter only **CONTRACTION RESOLVED** and open **Before #1076** to inspect the last board before the edge disappears. Copy an event link to share its public position.
+Filters combine. Activation and Cycle numbers start at one. Activation counts both teams’ slots within the Round. **Failed** includes MOVE and Push blocks and walking off the board. A successful Push counts as one MOVE. Filter by returned for an uncredited return. Use event type **PUSH RESOLVED** for the Push itself. A loss belongs to the affected Soldier. For a Backstab victim, look for **SOLDIER STONED** with reason **BACKSTAB**. In the [trained replay](http://127.0.0.1:3000/matches/vanguard-trained/replay), filter only **CONTRACTION RESOLVED** and open **Before #1076** to inspect the last board before the edge disappears. Copy an event link to share its public position.
 
 ## Private diagnostics
 
@@ -141,7 +141,7 @@ Only the practicing side is available, including in a mirror. Earlier recordings
 
 Open the [public recording on Smoke](http://127.0.0.1:3000/matches/vanguard-trained/replay) without signing in. Choose **Play Cinematic** for the whole Match. It starts at the current event, holds the formation, skips most unchanged boards and slows down for exchanges and contractions. Watch the Push, the Advance and the Backstab separately at [#497–500](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=497). The finish stays on screen until you leave or replay.
 
-**Watch the upper left of each Arcade square.** A number counts the chances left to Advance in an open Activation. A check means the Soldier has Advanced. A turn, a wait or a blocked move spends a chance. Being pushed earns no credit. A teammate can still make room. At [#1173](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173), play Cinematic and follow Blue 8 and Orange 4. Both need an Advance to avoid becoming STONE. The [countdown](replay-art.md#the-last-chance) works with motion off.
+**Watch the upper left of each Arcade square.** A number counts the chances left to Advance in an open Activation. A check means the Soldier has Advanced. A turn, a wait or a blocked move spends a chance. Being pushed earns no credit. A teammate can still make room. At [#1173](http://127.0.0.1:3000/matches/vanguard-trained/replay?sequence=1173), play Cinematic and follow Blue 8 and Orange 4. Both need an Advance. The [countdown](replay-art.md#the-last-chance) works with motion off.
 
 **Pause Cinematic** keeps your place. Step one event in either direction, change perspective, follow a public link or drag the timeline to inspect even a skipped Action. Resume from that position, choose **Start** to return to the opening, or choose **Full playback** and press **Play replay** for every event. Speed and Motion apply to Cinematic. With System motion and reduced motion enabled, positions change without animation.
 
@@ -189,7 +189,9 @@ See the [experiment notes](../.planning/v1.42.md) for staged positions and a rep
 
 Each Phase requires 1, 2, 3 and 4 Activations per team in successive Rounds. If you have fewer ACTIVE Soldiers than the quota, all must activate. Your Commander picks the order. When a valid list is short, the game keeps your choices and adds unselected ACTIVE Soldiers in ascending number order with no objective. A selection violation discards the list and fills every required slot the same way. This applies to both JSON and Structured orders.
 
-Your last Soldier must activate every Round. If it finishes an Activation still ACTIVE without an Advance, it becomes STONE, even in the center.
+Your last Soldier must activate every Round. A successful MOVE earns Advance credit unless it returns to the square that Soldier left on its previous successful MOVE. A return is legal, even with a Push. It updates position, facing and the departure square, spends one Cycle and leaves the slot open. TURN, WAIT, blocks, skipped selections and Round or Phase changes preserve that square. Being Pushed by either team clears it and resets lastSuccessfulMoveDirection to null without granting credit. With no remembered square the next successful MOVE earns credit. Credit starts false and stays earned for the rest of the Activation, even after a return or displacement.
+
+After Cycle 12, remove all selected Soldiers still ACTIVE without credit together as FALLEN. Their squares are empty. This includes automatic fills and early closures. Invalid decisions close the slot immediately. Check victory once after removal, before contraction. Mutual elimination draws. Combat ending the Match cancels cleanup.
 
 ## Try Structured orders
 

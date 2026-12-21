@@ -1,5 +1,7 @@
 # Product status and next steps
 
+**v4.0.0 · Candidate A** covers rules, local execution, competition tools, author guidance and replay. Board selection remains independent. Any calibration under earlier rules needs a separate fresh v4 run before use. The championship handoffs below retain their own decisions.
+
 [v1.40](v1.40.md) builds on the [v1.39 local alpha](v1.39.md). The [v1.38 closeout](STATE.md) supersedes old continuation plans.
 
 ## v2.0 · Structured orders and Stone cover

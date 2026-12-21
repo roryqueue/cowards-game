@@ -1,5 +1,7 @@
 # Coward’s Game
 
+[v4.0.0 · Candidate A](../CowardsGameSpec_CycleInterleaved_v1.4.md) uses straight alternating Cycles, legal returns and simultaneous removal. The [Cinematic sweep](../docs/replay-art.md) shows uncredited selections leaving together.
+
 [v3.0.12 · The Last Chance](../docs/replay-art.md#the-last-chance) shows the Advance requirement in Arcade and newly exported league and study replays.
 
 [v3.0.11 · Frictionless Strategy authoring](../docs/model-league.md#frictionless-strategy-authoring) gives restricted league authors compact session reads, public event ranges, exact practice repeats and paired private callback evaluations.
