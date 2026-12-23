@@ -1,7 +1,13 @@
 import test from "node:test"
 import { rules as currentRules } from "./format.mjs"
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import {
   CANONICAL_ARENA_CATALOG_V1_37,
@@ -25,7 +31,7 @@ import {
   releaseProof,
   allocation,
 } from "./atlas/commit.mjs"
-import { revise, freezeInput } from "./atlas/pool.mjs"
+import { forkPool, reports, revise, freezeInput } from "./atlas/pool.mjs"
 import { cupBatch } from "./atlas/cup.mjs"
 import { gallery, preview } from "./atlas/gallery.mjs"
 import { prepare, Season } from "./season.mjs"
@@ -265,6 +271,45 @@ test("release after restart opens only the completed board and never discloses a
     assert(!feed.includes(o.salt) && !feed.includes(o.board.id))
   }
   assert.equal(matrix(s.teams, boards[0], "league", 1).length, 4)
+})
+
+test("a fresh ruleset keeps designs and discards old results and approvals", (t) => {
+  const source = mkdtempSync(tmpdir() + "/atlas-legacy-")
+  t.after(() => rmSync(source, { recursive: true, force: true }))
+  const dir = source + "/fresh"
+  const original = clone(pool)
+  revise(original, 1, { option: 2, reason: "Keep this alternative" })
+  const expected = clone(original)
+  revise(original, 1, { review: true, reason: "Historical approval" })
+  const saved = JSON.stringify(original)
+  writeFileSync(source + "/pool.json", saved)
+  writeFileSync(source + "/jobs.json", "[{}]")
+  writeFileSync(source + "/trial-0.json", "{}")
+  assert.throws(() => reports(source, original), /Incompatible calibration/)
+  writeFileSync(source + "/rules.json", '{"rules":"obsolete"}')
+  assert.throws(() => reports(source, original), /Incompatible calibration/)
+  for (const file of ["operator.lock", "frozen.json"]) {
+    writeFileSync(source + "/" + file, "{}")
+    assert.throws(() => forkPool(source, dir), /busy|frozen/)
+    rmSync(source + "/" + file)
+  }
+  const fresh = forkPool(source, dir)
+  assert.deepEqual(fresh, expected)
+  assert.deepEqual(
+    JSON.parse(readFileSync(dir + "/pool.json", "utf8")),
+    expected,
+  )
+  assert.deepEqual(readdirSync(dir).sort(), [
+    "jobs.json",
+    "pool.json",
+    "rules.json",
+  ])
+  assert.deepEqual(JSON.parse(readFileSync(dir + "/rules.json", "utf8")), rules)
+  assert.deepEqual(reports(dir, fresh), Array(35).fill(null))
+  assert.throws(() => forkPool(source, dir), /EEXIST/)
+  assert.equal(readFileSync(source + "/pool.json", "utf8"), saved)
+  assert.equal(readFileSync(source + "/jobs.json", "utf8"), "[{}]")
+  assert.equal(readFileSync(source + "/trial-0.json", "utf8"), "{}")
 })
 
 test("freeze needs a complete calibration and a geometry-specific review, edits invalidate it", (t) => {

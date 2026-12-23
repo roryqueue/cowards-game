@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import console from "node:console"
 import { mkdirSync, existsSync, unlinkSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import process from "node:process"
@@ -7,7 +8,15 @@ import { slug } from "../format.mjs"
 import { read, write } from "../runner.mjs"
 import { gallery, preview } from "./gallery.mjs"
 import { validate } from "./generate.mjs"
-import { init, calibrate, reports, freezeInput, revise } from "./pool.mjs"
+import {
+  init,
+  forkPool,
+  calibrate,
+  reports,
+  freezeInput,
+  requireCurrentRules,
+  revise,
+} from "./pool.mjs"
 import { verifyOpening } from "./commit.mjs"
 
 process.umask(0o077)
@@ -27,6 +36,10 @@ async function run() {
   assert(slug(id), "Use a lowercase pool ID")
   const dir = base + "/" + id
   if (command === "init") init(dir, arg)
+  if (command === "fork") {
+    assert(slug(arg), "Use a lowercase source pool ID")
+    forkPool(base + "/" + arg, dir)
+  }
   const lock = dir + "/operator.lock"
   writeFileSync(lock, String(process.pid), { flag: "wx" })
   try {
@@ -46,6 +59,7 @@ async function run() {
         write(frozen, freezeInput(dir, pool, input))
       } else if (command === "calibrate") await calibrate(dir, pool)
       else {
+        requireCurrentRules(dir)
         const patch = await json(process.stdin)
         if (patch.review)
           assert(reports(dir, pool)[index], "Review after calibration")
@@ -54,8 +68,8 @@ async function run() {
       }
     } else
       assert(
-        ["init", "preview"].includes(command),
-        "Use init, preview, show, edit, calibrate or freeze",
+        ["init", "fork", "preview"].includes(command),
+        "Use init, fork, preview, show, edit, calibrate or freeze",
       )
     const results = reports(dir, pool)
     write(dir + "/preview.html", preview(pool, results))

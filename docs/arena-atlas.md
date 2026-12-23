@@ -25,6 +25,14 @@ pnpm atlas sample calibrate
 
 Choose a fresh lowercase pool ID. All files except the standalone practice gallery are private. Never mount this checkout in an author environment. Keep `pool.json` and the private seed together. Supply the saved 64-digit hexadecimal seed after `init` under a new ID to reproduce the original draws on the same commit.
 
+### Carry layouts into a new ruleset
+
+For an unfrozen pool from an earlier ruleset, run `pnpm atlas sample-v4 fork sample`. The destination must be new. Atlas reads the source pool and preserves its seed, exclusions, slot order, alternatives and saved edits. The new private preview starts with no trials or warning approvals. Keep the source directory intact for historical comparisons.
+
+Use `pnpm --silent atlas sample-v4 show 1` to check the selection. Apply any separate design notes with `edit` before running `pnpm atlas sample-v4 calibrate`. This runs all 420 starts on the current rules. Resume interruptions in that same destination. Review fresh warnings there. Never copy trial files or replace a historical rules marker.
+
+### Review the selection
+
 Slots 1–12 are regular, 13–14 league reserves, 15–17 quarterfinals, 18–19 quarterfinal reserves, 20–24 semifinals, 25–26 semifinal reserves, 27–29 and 30–33 the two final segments, 34–35 final reserves, 36–39 withheld research and 40–43 disposable rehearsal. A top-four field skips the quarterfinal allocation. Skipped boards stay hidden. The [terrain fingerprints](../scripts/championship/atlas/released.json) cover the official catalog, five v2.2 studies, Crossing, Divide, strategic generalization and the v3.1 fixtures. Extend the list with `shape(terrainStones)` from [geometry](../scripts/championship/atlas/geometry.mjs) for additional released boards **before** generating a new pool.
 
 Compare the selected board and alternatives in the private preview. Use `edit N` with JSON on stdin. Include a reason and any of `option` (1 is the original), `name`, `terrainStones`, `atlasStarts` or the descriptive labels `formation` and `terrain`. Supply entire coordinate arrays. Keep the assigned tactical problem. The CLI rechecks the pool before saving, retains each edit and clears review. A changed geometry needs fresh calibration. Blue IDs 1–8 then Orange IDs 1–8 determine array order. Both sides face forward, as required by the rules. Symmetry compares the exchanged, rotated formations and facings without IDs.

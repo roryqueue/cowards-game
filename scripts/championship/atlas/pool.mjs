@@ -11,19 +11,38 @@ import { generate, current, validate } from "./generate.mjs"
 import { summary } from "./calibrate.mjs"
 
 export function init(dir, seed) {
-  const pool = generate(seed)
+  return createPool(dir, generate(seed))
+}
+
+// Carry the design forward without importing evidence from a different ruleset.
+export function forkPool(source, dir) {
+  assert(!existsSync(source + "/operator.lock"), "Source pool is busy")
+  assert(!existsSync(source + "/frozen.json"), "Source pool is frozen")
+  const pool = read(source + "/pool.json")
+  validate(pool)
+  for (const slot of pool.slots) {
+    delete slot.review
+    delete slot.reviews
+  }
+  return createPool(dir, pool)
+}
+
+function createPool(dir, pool) {
   mkdirSync(dir, { mode: 0o700 })
   write(dir + "/pool.json", pool)
   write(dir + "/jobs.json", [])
   write(dir + "/rules.json", rules)
   return pool
 }
-export function reports(dir, pool) {
+export function requireCurrentRules(dir) {
   assert(
     existsSync(dir + "/rules.json") &&
       JSON.stringify(read(dir + "/rules.json")) === JSON.stringify(rules),
-    "Incompatible calibration. Use a fresh v4 directory.",
+    "Incompatible calibration. Use 'pnpm atlas NEW_ID fork SOURCE_ID' for a fresh v4 directory.",
   )
+}
+export function reports(dir, pool) {
+  requireCurrentRules(dir)
   const jobs = read(dir + "/jobs.json")
   return pool.slots.slice(0, 35).map((s) => {
     const geometry = current(s).geometry
@@ -42,11 +61,7 @@ export function reports(dir, pool) {
 }
 export async function calibrate(dir, pool) {
   validate(pool)
-  assert(
-    existsSync(dir + "/rules.json") &&
-      JSON.stringify(read(dir + "/rules.json")) === JSON.stringify(rules),
-    "Incompatible calibration. Use a fresh v4 directory.",
-  )
+  requireCurrentRules(dir)
   const jobs = read(dir + "/jobs.json")
   for (const slot of pool.slots.slice(0, 35)) {
     const board = current(slot)
