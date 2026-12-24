@@ -12,7 +12,20 @@ Four independent authors field one TypeScript Strategy Revision apiece each matc
 
 ## Team sprites
 
-New non-fixture seasons use the [original model-designed sprites](../scripts/league/sprites) for Astra, Sol, Luna and Terra in league and frozen-opponent rooms. The director matches the final model name segment, then family or team name, ignoring case. It registers the art once per account and records the selection with the room. An explicit account sprite takes precedence. Other teams use their usual defaults. Existing seasons keep their original selections.
+New non-fixture seasons use these [model-designed sprites](../scripts/league/sprites) in league and frozen-opponent rooms.
+
+| Model ID        | Default Soldier       |
+| --------------- | --------------------- |
+| `gpt-6.3-astra` | Astra Starweaver      |
+| `gpt-6.2-sol`   | Sol Sunrunner         |
+| `gpt-6.1-terra` | Terra                 |
+| `gpt-6.2-astra` | Astra Vesperlance     |
+| `gpt-6-astra`   | Astra Starwarden      |
+| `gpt-6.1-sol`   | Sol Sunstrider        |
+| `gpt-6-sol`     | Sol Halo Cartographer |
+| `gpt-6-luna`    | Luna Sentinel         |
+
+An explicit account sprite takes precedence. The director checks the exact model ID first, then the final model name segment, family and team name, ignoring case. For example, `Luna` still selects the original Luna costume. The director registers the art once per account and records the selection with the room. Existing rooms keep their recorded selections.
 
 ## Ask a model to design its team
 

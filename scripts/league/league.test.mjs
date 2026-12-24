@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers"
 import { URL } from "node:url"
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -1069,6 +1070,32 @@ test("parallel replay reads merge without dropping review evidence", async (t) =
     ids,
   )
 })
+test("sprite defaults match exact model versions and preserve family fallbacks", async () => {
+  const { modelSprite, versionSprite } = await import("./sprites.mjs")
+  const pick = (model) =>
+    modelSprite({ model, name: "Team A", family: "OpenAI" }).name
+  for (const [id, name] of [
+    ["gpt-6.3-astra", "Astra Starweaver"],
+    ["gpt-6.2-sol", "Sol Sunrunner"],
+    ["gpt-6.1-terra", "Terra"],
+    ["gpt-6.2-astra", "Astra Vesperlance"],
+    ["gpt-6-astra", "Astra Starwarden"],
+    ["gpt-6.1-sol", "Sol Sunstrider"],
+    ["gpt-6-sol", "Sol Halo Cartographer"],
+    ["gpt-6-luna", "Luna Sentinel"],
+  ]) {
+    assert.equal(versionSprite(id).name, name)
+    assert.equal(pick(id.toUpperCase()), name)
+  }
+  for (const id of ["gpt-6.1-astra", "gpt-6.3-sol", "gpt-6.1-luna", "Luna"]) {
+    assert.equal(versionSprite(id), undefined)
+  }
+  assert.equal(pick("gpt-6.1-astra"), "Astra Starweaver")
+  assert.equal(pick("gpt-6.3-sol"), "Sol Sunrunner")
+  assert.equal(pick("Luna"), "Luna")
+  assert.equal(pick("gpt-6.1-luna"), "Luna")
+})
+
 test("model sprites follow the model across seats, respect explicit defaults and recover existing art", async () => {
   const { modelSprite, entrantSprite } = await import("./sprites.mjs")
   const team = { name: "Team A", model: "gpt-6.3-astra", family: "OpenAI" }
