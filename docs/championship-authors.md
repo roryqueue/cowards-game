@@ -44,7 +44,7 @@ The [director APIs](../scripts/championship/authors/window-budget.mjs) bind a re
 
 For recovery, preserve the private state and stop dispatch. Use `pnpm championship ID balance` to inspect outstanding request IDs and holds. For an interrupted team launch, confirm the previous director has stopped, follow the normal workspace cleanup procedure and run `pnpm championship ID reconcile TEAM`. This marks interrupted requests uncertain and leaves their funds held. For an interrupted support slot, use its stored request ID directly.
 
-Only after verifying the simulated provider evidence, run `pnpm championship ID settle < receipt.json`. The private receipt must contain exactly `{"requestId":"SESSION/1","inputTokens":5000,"outputTokens":1200}` with the actual ID and totals, or `{"requestId":"SESSION/1","notBilled":true}` for confirmed non-billing. Unknown or contradictory charges stay held. Never guess, resend or reset a clock. Check the balance again before continuing. Settlement consumes the original call slot. Legacy unversioned budgets retain their original behavior.
+Only after verifying the simulated provider evidence, run `pnpm championship ID settle < receipt.json`. The private receipt must contain exactly `{"requestId":"SESSION/1","inputTokens":5000,"outputTokens":1200}` with the actual ID and totals, or `{"requestId":"SESSION/1","notBilled":true}` for confirmed non-billing. Unknown or contradictory charges stay held. Never guess, resend or reset a clock. Check the balance again before continuing. Settlement consumes the original call slot. Legacy unversioned budgets keep their original cost calculation.
 
 ## Author conditions
 
@@ -69,6 +69,26 @@ The director requires a worst-case total strictly below $100 before any wave sta
 1. Start with the [two-day rehearsal format](championship.md#operate-a-fixture). Set unique model IDs in the roster, use identical order in the budget's entries, set days to 2 and policy to A, then estimate. Keep the plan outside Git. Prepare, build and open as in v3.1.
 2. After explicit authorization only, supply the comma-separated exact model names in `CG_AUTHORIZED_MODEL` and the hosted credential in `OPENAI_API_KEY` in the operator process. Run `pnpm championship ID wave 2 < PLAN.json` for pairs, or use width 1 for serial waves. Use the same plan on reconnect. Never mix the manual author CLI with managed waves. Check status and balance before freeze, play and release.
 3. For a matched pilot use `pnpm championship ID split` after the first release. This opens independent ID-a and ID-c revision windows. Run wave for each with the same plan, changing policy only for ID-c. Freeze, play and release each, then run `pnpm championship ID compare` to check the first pairing on familiar and fresh starts. Keep both ledgers and count their shared opening once. The pilot ends here.
-4. After interruption verify the operator and worker process groups are gone before removing a stale operator lock. Use `reconcile TEAM` to clean up that session's containers and recover durable work. Inspect usage before reconnecting. Only for a documented infrastructure fault, `remedy TEAM MILLISECONDS` records a one-time credit bounded by the failed launch duration. Never compensate ordinary latency. Use [director recovery](championship.md#evidence-and-recovery) for missing openings or failed batches.
+4. After interruption confirm that the operator and worker groups exited before removing a stale operator lock. Use `reconcile TEAM` to clean up that session and inspect the private activity, attempt and usage records. New windows have fixed deadlines. Use [director recovery](championship.md#evidence-and-recovery) for missing openings or failed batches.
+
+## Interrupted submissions and practice
+
+In a managed window the provider reservation, tool request and submission share one request ID. A wait also records the practice it is waiting for. The director records a terminal result even if expiry prevents delivery. Recovering it consumes no additional call or fee. A fresh request consumes the usual call and budget. If the author exhausted the window on a failed check, the last accepted selection remains locked.
+
+An active request on another seat can continue during reply recovery. Reconcile orphaned reservations before resuming. Settling a bill does not authorize another turn after refusal, transport loss or an identity change.
+
+A confirmed worker failure returns `technical_failure` to a live seat. Check status. The author can make a fresh request before the same deadline. The previous valid selection stays in force. A late result cannot select an entry or deliver practice evidence. A Strategy timeout in a verified Chronicle stays in the game result.
+
+For each check or practice the director records the request ID, session, deadline, evidence identifier, disposition and current selection. Recovery checks process and guest exit and reconstructs durable practice evidence without dispatch. If a bridge lost a response, it can claim an undelivered answer once through `Season.recoverAnswer(team, session, requestId)`. Never repeat an uncertain write, practice or provider call. Quarantined operations, missing openings and unresolved bills block freeze.
+
+Only an adapter that authenticates the same session, model, isolation, thread and turn can reconnect to receive an existing answer. The ordinary HTTP adapters have no such reconnect capability. Terminal refusal ends the turn. A missing bill keeps its reservation.
+
+For offline checks set `COWARDS_PRACTICE_COMPILER_ID` to the full SHA-256 ID of a separately built local compiler image. Use the same image throughout the run. The following commands use synthetic inputs and existing local images.
+
+```sh
+CG_TEST_JOB_INPUT=1 node --import tsx --test scripts/championship/input.test.mjs
+node --import tsx --test scripts/championship/{authors,recovery}.test.mjs
+node --import tsx scripts/championship/authors/faults.mjs
+```
 
 **Still outstanding** are explicit permission, provider identity and version checks, live tool adherence, credential handling and retention settings, server context and reasoning support, cancellation and billing after interruption, invoices, hardware and queue parity at field load, real author recovery and measured A/C fairness. Recheck prices, local compute, roster, Cup allowance and contingency before any event. Scripted results cannot establish learning or rank model families.

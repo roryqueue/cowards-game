@@ -119,6 +119,12 @@ const multiplier = (turn) => (turn.day === 1 ? 2 : 1)
 // Only concurrent requests in this process may coexist. A loaded reservation
 // has no in-flight owner and must be reconciled, even on a different seat.
 const inFlight = new WeakSet()
+export function requireIdle(turn) {
+  assert(
+    !turn.usage.some((row) => inFlight.has(row)),
+    "Provider dispatch still running",
+  )
+}
 export function startDispatch(row) {
   assert(row.status === "outstanding" && !inFlight.has(row))
   inFlight.add(row)
@@ -234,6 +240,23 @@ function totals(turn) {
   return { spent, held, remainingNano }
 }
 
+// Other seats may have live requests. A reservation left by a dead
+// director has no owner and blocks recovery until its receipt is verified.
+export function requireReconciled(s) {
+  if (!metered(s.authors?.budget)) return
+  windowBalance(s)
+  for (const t of turns(s)) {
+    assert(
+      !t.usage.some(
+        (r) =>
+          r.costNano === null &&
+          (r.status !== "outstanding" || !inFlight.has(r)),
+      ),
+      "Reconcile provider holds first",
+    )
+  }
+}
+
 // Reserve the entire 32,768-token input envelope (including framing).
 // A transport must guarantee this bound. Never estimate from average usage.
 export function allowance(turn, rate) {
@@ -329,17 +352,8 @@ export function hold(season, turn, p) {
     turn.deadline - turn.started,
     policy.minutes * 60000 * multiplier(turn),
   )
-  windowBalance(s)
-  for (const t of turns(s)) {
-    assert(
-      !t.usage.some(
-        (r) =>
-          r.costNano === null &&
-          (r.status !== "outstanding" || !inFlight.has(r)),
-      ),
-      "Reconcile provider holds first",
-    )
-  }
+  requireReconciled(s)
+  assert(!turn.providerStop, "Provider turn stopped")
   const { maxOutputTokens } = allowance(turn, p.rate)
   assert(maxOutputTokens > 0, "Window exhausted or request pending")
   const row = {

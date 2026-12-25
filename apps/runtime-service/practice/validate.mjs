@@ -2,7 +2,7 @@
 import process from "node:process"
 import { Buffer } from "node:buffer"
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { compilerBytes, fields, readJob, source } from "./job-input.mjs"
 import {
   COMPATIBILITY_VERSIONS,
   getStrategyLanguageProviderRecord,
@@ -66,7 +66,14 @@ function compileWasi({ sourceFormat, source }) {
   }
 }
 
-const request = JSON.parse(readFileSync(0, "utf8"))
+const request = await readJob(
+  process.stdin,
+  compilerBytes,
+  (job) =>
+    fields(job, ["sourceFormat", "source"]) &&
+    ["typescript", "python", "rust", "zig"].includes(job.sourceFormat) &&
+    source(job.source),
+)
 const result =
   request.sourceFormat === "rust" || request.sourceFormat === "zig"
     ? compileWasi(request)

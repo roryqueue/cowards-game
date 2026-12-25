@@ -181,7 +181,7 @@ test("a shared seed lot never resolves championship or qualification", () => {
   )
 })
 
-test("release barriers, interrupted parallel tie, carry-over, reserves, retained and changed final locks", (t) => {
+test("semifinal submission recovery, release barriers, interrupted tie, carry-over, reserves and final locks", (t) => {
   const root = mkdtempSync(tmpdir() + "/cup-")
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = root + "/season"
@@ -218,7 +218,9 @@ test("release barriers, interrupted parallel tie, carry-over, reserves, retained
       return results.get(r.matchId)
     },
   }
-  const restart = () => new Season(dir, { backend })
+  let now = 100000,
+    replacement
+  const restart = () => new Season(dir, { backend, clock: () => now })
   let s = restart()
   const lock = () => {
     for (const team of s.active) {
@@ -227,7 +229,29 @@ test("release barriers, interrupted parallel tie, carry-over, reserves, retained
         assert.equal(start.deadline - start.started, 900000)
         assert.equal(start.workspace.note, team)
       } else s.author(team, s.day, "workspace", { files: { note: team } })
-      if (s.day === 1 || (start.cup?.stage === "final-b" && team === "team-1"))
+      if (start.cup?.stage === "semi" && team === "team-4") {
+        now = start.deadline - 425000
+        const prior = s.current[team].incumbent.id
+        const submit = () =>
+          s.author(team, s.day, "submit", { source: "semifinal replacement" })
+        backend.validate = () => {
+          throw Error("Compiler unavailable")
+        }
+        assert.throws(submit, /Author worker failed/)
+        const saved = restart().current[team]
+        assert.equal(saved.selected.id, prior)
+        assert.equal(saved.activity.at(-1).status, "technical")
+        assert.equal(saved.selections.length, 0)
+        backend.validate = () => true
+        now += 1000
+        replacement = submit().id
+        assert.notEqual(replacement, prior)
+        assert.equal(s.current[team].deadline, start.deadline)
+        assert.equal(s.current[team].selections.length, 1)
+      } else if (
+        s.day === 1 ||
+        (start.cup?.stage === "final-b" && team === "team-1")
+      )
         s.author(team, s.day, "submit", { source: "private-" + team + s.day })
       else s.author(team, s.day, "retain")
       s.author(team, s.day, "finish")
@@ -245,6 +269,15 @@ test("release barriers, interrupted parallel tie, carry-over, reserves, retained
   s.cup()
   assert.throws(() => s.author("team-5", 3, "start"))
   lock()
+  const affected = s.s.batch.jobs.filter((row) =>
+    [row.bottom, row.top].includes("team-4"),
+  )
+  assert.equal(affected.length, 20)
+  for (const row of affected)
+    assert.equal(
+      (row.bottom === "team-4" ? row.bottomRevision : row.topRevision).id,
+      replacement,
+    )
   s.play(19)
   fail = true
   assert.throws(() => s.play(), /technical/)

@@ -2,9 +2,9 @@ import { setTimeout, clearTimeout } from "node:timers"
 import assert from "node:assert/strict"
 import { execFile, spawn } from "node:child_process"
 import { once } from "node:events"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { setTimeout as wait } from "node:timers/promises"
-import { tmpdir } from "node:os"
+import { randomUUID } from "node:crypto"
+import { cleanup, stopGroup, killGroup } from "./supervision.mjs"
+export { cleanup } from "./supervision.mjs"
 import process from "node:process"
 import { promisify } from "node:util"
 import * as runner from "../runner.mjs"
@@ -58,22 +58,6 @@ if select.select([sys.stdin],[],[],60)[0]:
     deadline=sys.stdin.readline().strip()
     if deadline: select.select([sys.stdin],[],[],max(0,int(deadline)/1000-time.time()))
 `
-export async function cleanup(session) {
-  assert(/^[a-f0-9-]{36}$/.test(session))
-  const list = async () =>
-    (await docker("ps", "-aq", "--filter", "label=cg.author=" + session)).stdout
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-  // Docker's --rm can race an explicit removal. Wait for daemon confirmation.
-  for (let i = 0; i < 12; i++) {
-    const ids = await list()
-    if (!ids.length) return
-    await docker("rm", "-f", ...ids).catch(() => {})
-    await wait(100)
-  }
-  assert.equal((await list()).length, 0, "Author cleanup failed")
-}
 export class Workspace {
   controller = new globalThis.AbortController()
   jobs = new Set()
@@ -136,20 +120,6 @@ export class Workspace {
       ["python", "-I", "-S", "-c", transfer, "restore"],
       JSON.stringify(files),
     )
-    // Label the compiler and both practice guests without changing the runtime.
-    this.bin = mkdtempSync(tmpdir() + "/cg-author-")
-    writeFileSync(
-      this.bin + "/docker",
-      `#!/bin/sh
-PATH="\${PATH#*:}"
-if [ "$1" = run ]; then
-  shift
-  exec docker run --label cg.author=${this.session} "$@"
-fi
-exec docker "$@"
-`,
-      { mode: 0o700 },
-    )
   }
   arm(deadline) {
     assert(Number.isSafeInteger(deadline) && deadline > Date.now())
@@ -190,42 +160,87 @@ exec docker "$@"
       (await this.exec(["python", "-I", "-S", "-c", transfer, "save"])).stdout,
     )
   }
-  job(data) {
+  job(data, onStart) {
     this.signal.throwIfAborted()
     assert(this.deadline > Date.now())
+    const job = randomUUID()
+    const input = JSON.stringify(data)
     return new Promise((resolve, reject) => {
       const child = spawn(
         process.execPath,
         ["--import", "tsx", import.meta.dirname + "/worker.mjs"],
         {
           detached: true,
-          env: { PATH: this.bin + ":" + env.PATH },
+          env: {
+            ...env,
+            CG_AUTHOR_SESSION: this.session,
+            CG_AUTHOR_JOB: job,
+            COWARDS_PRACTICE_COMPILER_ID:
+              process.env.COWARDS_PRACTICE_COMPILER_ID,
+          },
           stdio: ["pipe", "pipe", "ignore"],
         },
       )
+      child.stdin.on("error", () => {})
+      child.on("error", () => {}) // close also follows spawn failures
+      if (!child.pid) return reject(Error("Worker unavailable"))
       const watch = spawn(
         process.execPath,
-        [import.meta.dirname + "/watch.mjs", this.session, String(child.pid)],
+        [
+          import.meta.dirname + "/watch.mjs",
+          this.session,
+          String(child.pid),
+          String(this.deadline),
+        ],
         { env, detached: true, stdio: ["pipe", "ignore", "ignore"] },
       )
       watch.stdin.on("error", () => {})
       watch.on("error", () => this.controller.abort())
-      this.jobs.add(child)
+      const watched = new Promise((done) => watch.once("close", done))
       let result = ""
-      child.stdout.setEncoding("utf8").on("data", (part) => (result += part))
-      child.on("error", reject)
-      child.on("close", (code) => {
-        watch.stdin.end("settled")
-        this.jobs.delete(child)
-        if (code !== 0) return reject(Error("Official worker failed"))
-        try {
-          resolve(JSON.parse(result))
-        } catch {
-          reject(Error("Broken worker response"))
-        }
+      let overflow = false
+      child.stdout.setEncoding("utf8").on("data", (part) => {
+        if (result.length + part.length > 65536) overflow = true
+        else result += part
       })
-      child.stdin.on("error", () => {})
-      child.stdin.end(JSON.stringify(data))
+      this.jobs.add(child)
+      child.done = new Promise((done) => child.once("close", done)).then(
+        async (code) => {
+          // A dead worker can leave its Go child, Docker clients and guests.
+          // Reap just this group even when a sibling practice is still active.
+          try {
+            await stopGroup(child.pid)
+            await cleanup(this.session, job, code !== 0)
+          } catch {
+            this.controller.abort()
+            throw Object.assign(Error("Worker cleanup uncertain"), {
+              code: "UNCERTAIN",
+            })
+          } finally {
+            watch.stdin.end("settled")
+            await watched
+            this.jobs.delete(child)
+          }
+          if (code !== 0 || overflow) throw Error("Official worker failed")
+          const answer = JSON.parse(result)
+          assert(
+            data.kind === "compile"
+              ? typeof answer === "boolean"
+              : answer.matchId === data.row.matchId,
+          )
+          if (data.kind === "practice")
+            assert.deepEqual(answer, runner.evidence(data.dir, data.row))
+          return answer
+        },
+      )
+      child.done.then(resolve, reject)
+      // No private input or side effect before the owner is durable.
+      try {
+        onStart?.({ group: child.pid, job })
+        child.stdin.end(input)
+      } catch {
+        child.stdin.end()
+      }
     })
   }
   stop() {
@@ -239,30 +254,22 @@ exec docker "$@"
     clearTimeout(this.timer)
     this.child?.stdin.end()
     const stopped = Array.from(this.jobs, async (child) => {
-      const close = once(child, "close", {
-        signal: globalThis.AbortSignal.timeout(5000),
+      killGroup(child.pid)
+      await child.done.catch((error) => {
+        if (error.code === "UNCERTAIN") throw error
       })
-      try {
-        process.kill(-child.pid, "SIGKILL")
-      } catch (error) {
-        // macOS can report EPERM for a group whose leader is exiting.
-        // Require observed process exit and daemon cleanup either way.
-        if (!["ESRCH", "EPERM"].includes(error.code)) throw error
-      }
-      await close
     })
     await Promise.all([cleanup(this.session), ...stopped])
-    if (this.bin) rmSync(this.bin, { recursive: true, force: true })
   }
 }
 export function supervised(workspaces) {
   return {
     ...runner,
-    validate: (source, session) =>
-      workspaces.get(session).job({ kind: "compile", source }),
-    execute: (dir, row, board, sources, clock, session) =>
+    validate: (source, session, onStart) =>
+      workspaces.get(session).job({ kind: "compile", source }, onStart),
+    execute: (dir, row, board, sources, clock, session, onStart) =>
       workspaces
         .get(session)
-        .job({ kind: "practice", dir, row, board, sources }),
+        .job({ kind: "practice", dir, row, board, sources }, onStart),
   }
 }

@@ -1,5 +1,5 @@
-// Interrupt one synthetic transport, restore its files and deadline and
-// confirm that the other author need not repeat a completed window.
+// An ambiguous transport loss cannot open a new turn or release a hold.
+// The authenticated reconnect path is exercised separately with doubles.
 import assert from "node:assert/strict"
 import console from "node:console"
 import { mkdtempSync, rmSync, readFileSync } from "node:fs"
@@ -57,26 +57,28 @@ try {
   )
   s = new Season(dir)
   s.reconcile(a)
+  let calls = 0
   const result = await wave(s, plan, {
     width: 1,
     doubles: {
-      [a]: scripted(
-        [shell("test -s draft.ts && echo restored"), submit, finish],
-        (packet, i) => {
-          if (!i) assert.deepEqual(packet.feedback.files, ["draft.ts"])
-          if (i === 1) assert.equal(packet.feedback.stdout.trim(), "restored")
-        },
-      ),
+      [a]: () => {
+        calls++
+      },
     },
   })
+  assert.equal(calls, 0)
   assert.equal(s.current[a].deadline, deadline)
   assert.equal(s.current[b].locked, locked)
   assert.equal(result.balance.uncertainRequests, 1)
-  assert.equal(s.current[a].usage.length, 5)
+  assert.equal(s.current[a].usage.length, 2)
   assert.equal(s.current[b].usage.length, 3)
-  s.freeze()
+  assert.deepEqual(Object.keys(JSON.parse(s.load(s.current[a].workspace))), [
+    "draft.ts",
+  ])
+  s.clock = () => deadline
+  assert.throws(() => s.freeze(), /Reconcile/)
   console.log(
-    "Recovered one interrupted request without resetting the clock, allowance or other lock.",
+    "Ambiguous request held. No replacement turn, reset or change to the other lock.",
   )
 } finally {
   rmSync(root, { recursive: true, force: true })

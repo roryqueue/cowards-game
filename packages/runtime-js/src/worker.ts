@@ -35,4 +35,7 @@ export type {
   SubprocessIpcRequest,
   SubprocessIpcResponse,
 } from "./subprocess-ipc.js"
-export { openPracticeContainer } from "./local-container.js"
+export {
+  openPracticeContainer,
+  practiceGuestLabels,
+} from "./local-container.js"

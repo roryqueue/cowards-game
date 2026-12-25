@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import process from "node:process"
+import { setTimeout, clearTimeout } from "node:timers"
 
 import {
   limits,
@@ -186,12 +187,24 @@ export function reserve(season, team, p) {
   const turn = season.current[team]
   season.writable(turn)
   if (metered(budget)) return hold(season, turn, p)
+  assert(
+    !turn.providerStop &&
+      !turn.usage.some(
+        (u) =>
+          u.provider &&
+          (u.status === "outstanding" ||
+            u.status === "uncertain" ||
+            u.costUsd === null),
+      ),
+    "Provider turn stopped or billing unresolved",
+  )
   const calls = turn.usage.filter((u) => u.provider)
   assert(
     calls.length < callLimit(budget, season.day),
     "Call allowance exhausted",
   )
   const row = {
+    requestId: turn.session + "/" + (turn.usage.length + 1),
     at: season.clock(),
     provider: p.transport,
     model: p.model,
@@ -281,54 +294,40 @@ export async function connect(p, signal, double) {
         redirect: "error",
       },
     )
-    assert(response.ok)
+    if (!response.ok) throw failure("provider")
     const r = await response.json()
-    assert(r.model === p.model, "Unexpected model")
+    if (r.model !== p.model) throw failure("identity")
+    if (
+      r.done_reason === "content_filter" ||
+      r.incomplete_details?.reason === "content_filter" ||
+      r.output?.some(
+        (item) =>
+          item.type === "message" &&
+          item.content?.some((part) => part.type === "refusal"),
+      )
+    ) {
+      // Refusal ends the turn even when the receipt is absent or invalid.
+      // Only a fully validated charge may release a reservation.
+      let receipt = null
+      if (remote && r.usage) {
+        try {
+          receipt = responseUsage(r, p.rate)
+        } catch {
+          // An uncertain charge stays held until a verified receipt arrives.
+        }
+      }
+      return { refused: true, usage: receipt }
+    }
     if (remote) {
       assert(r.status === "completed")
       const text = r.output
         .flatMap((x) => (x.type === "message" ? x.content : []))
         .filter((c) => c.type === "output_text")
       assert(text.length === 1)
-      const u = r.usage
-      if (p.rate) {
-        assert(
-          Object.keys(r).every((k) =>
-            ["model", "status", "output", "usage"].includes(k),
-          ),
-        )
-        assert(
-          Object.keys(u).every((k) =>
-            [
-              "input_tokens",
-              "output_tokens",
-              "input_tokens_details",
-              "output_tokens_details",
-              "total_tokens",
-            ].includes(k),
-          ),
-        )
-        assert(
-          Object.keys(u.input_tokens_details ?? {}).every(
-            (k) => k === "cached_tokens",
-          ),
-        )
-        assert(
-          Object.keys(u.output_tokens_details ?? {}).every(
-            (k) => k === "reasoning_tokens",
-          ),
-        )
-        if (u.total_tokens !== undefined)
-          assert.equal(u.total_tokens, u.input_tokens + u.output_tokens)
-      }
-      return {
-        text: text[0].text,
-        usage: usage(
-          u.input_tokens,
-          u.input_tokens_details?.cached_tokens,
-          u.output_tokens,
-          u.output_tokens_details?.reasoning_tokens,
-        ),
+      try {
+        return { text: text[0].text, usage: responseUsage(r, p.rate) }
+      } catch {
+        throw failure("billing")
       }
     }
     if (p.rate)
@@ -362,47 +361,187 @@ export async function connect(p, signal, double) {
   }
 }
 
+function responseUsage(r, meteredProfile) {
+  const u = r.usage
+  if (meteredProfile) {
+    assert(
+      Object.keys(r).every((k) =>
+        ["model", "status", "output", "usage"].includes(k),
+      ),
+    )
+    assert(
+      Object.keys(u).every((k) =>
+        [
+          "input_tokens",
+          "output_tokens",
+          "input_tokens_details",
+          "output_tokens_details",
+          "total_tokens",
+        ].includes(k),
+      ),
+    )
+    assert(
+      Object.keys(u.input_tokens_details ?? {}).every(
+        (k) => k === "cached_tokens",
+      ),
+    )
+    assert(
+      Object.keys(u.output_tokens_details ?? {}).every(
+        (k) => k === "reasoning_tokens",
+      ),
+    )
+    if (u.total_tokens !== undefined)
+      assert.equal(u.total_tokens, u.input_tokens + u.output_tokens)
+  }
+  return usage(
+    u.input_tokens,
+    u.input_tokens_details?.cached_tokens,
+    u.output_tokens,
+    u.output_tokens_details?.reasoning_tokens,
+  )
+}
+
+function failure(reason) {
+  const message =
+    reason === "expired"
+      ? "Locked or expired"
+      : reason === "identity"
+        ? "Unexpected model or turn identity"
+        : reason === "refusal"
+          ? "Provider refusal"
+          : "Provider interrupted or incompatible"
+  return Object.assign(Error(message), { reason })
+}
+
+// Adapter boundary for an authenticated stream. The adapter owns the
+// connection and verifies identity outside model output. No prompt, dispatch
+// capability or replacement turn is passed to reconnect.
+export async function receiveTurn(season, team, binding, stream) {
+  const turn = season.current[team]
+  const { session, thread, turnId, model, isolation } = binding
+  const expected = { session, thread, turnId, model, isolation }
+  const check = () => {
+    if (
+      !thread ||
+      !turnId ||
+      !isolation ||
+      turn !== season.current[team] ||
+      turn.session !== session ||
+      turn.providerStop ||
+      model !==
+        season.s.authors.budget.profiles[season.teams.indexOf(team)].model ||
+      isolation !== season.s.authors.image ||
+      stream.authenticated !== true ||
+      !Object.keys(expected).every(
+        (key) => stream.identity[key] === expected[key],
+      )
+    )
+      throw failure("identity")
+    season.writable(turn)
+  }
+  check()
+  let result = await stream.receive()
+  check()
+  if (result.refused) return result
+  if (result.retryableDisconnect === true) {
+    await stream.reconnect(Object.freeze(expected))
+    check()
+    result = await stream.receive()
+    check()
+    if (result.retryableDisconnect && !result.refused)
+      throw failure("transport")
+  }
+  return result
+}
+
+function recordUsage(row, p, receipt, windowed) {
+  const { inputTokens, cachedTokens, outputTokens, reasoningTokens } = receipt
+  const checked = usage(
+    inputTokens,
+    cachedTokens,
+    outputTokens,
+    reasoningTokens,
+  )
+  if (windowed) {
+    assert.deepEqual(receipt, checked)
+    settleHold(row, {
+      requestId: row.requestId,
+      inputTokens,
+      outputTokens,
+    })
+    Object.assign(row, checked)
+  } else {
+    const fee = cost(p, checked)
+    assert(fee === null || fee <= row.reservedUsd)
+    Object.assign(row, checked, { costUsd: fee, status: "received" })
+  }
+}
+
+function failureReason(error, refused, expired) {
+  if (refused) return "refusal"
+  if (
+    ["refusal", "identity", "provider", "billing", "expired"].includes(
+      error?.reason,
+    )
+  )
+    return error.reason
+  return expired ? "expired" : "transport"
+}
+
 export async function infer(season, team, p, send, messages) {
   const bytes = Buffer.byteLength(JSON.stringify(messages))
   assert(bytes <= limits.bytes)
+  const windowed = metered(season.s.authors.budget)
+  const turn = typeof team === "string" ? season.current[team] : team
   const row =
     typeof team === "string" ? reserve(season, team, p) : hold(season, team, p)
-  const endDispatch = row.requestId ? startDispatch(row) : null
+  const endDispatch = startDispatch(row)
+  let timer,
+    refused = false
   try {
     row.requestBytes = bytes
-    const result = await send(messages, row.maxOutputTokens)
-    assert(typeof result.text === "string")
-    row.responseBytes = Buffer.byteLength(result.text)
-    if (row.requestId) {
-      const u = result.usage
-      const verified = usage(
-        u.inputTokens,
-        u.cachedTokens,
-        u.outputTokens,
-        u.reasoningTokens,
-      )
-      assert.deepEqual(u, verified)
-      settleHold(row, {
-        requestId: row.requestId,
-        inputTokens: u.inputTokens,
-        outputTokens: u.outputTokens,
-      })
-      Object.assign(row, verified)
-      return result.text
+    // Even an adapter that loses its callback must leave a durable hold at
+    // expiry. Never redispatch on a missing response.
+    const remaining = turn.deadline - season.clock()
+    if (remaining <= 0) throw failure("expired")
+    const result = await Promise.race([
+      send(messages, row.maxOutputTokens),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(failure("expired")), remaining)
+      }),
+    ])
+    refused = result.refused === true
+    if (!refused) {
+      assert(typeof result.text === "string")
+      row.responseBytes = Buffer.byteLength(result.text)
     }
-    Object.assign(row, result.usage, {
-      costUsd: cost(p, result.usage),
-      status: "received",
-    })
-    assert(row.costUsd === null || row.costUsd <= row.reservedUsd)
+    if (result.usage) {
+      try {
+        recordUsage(row, p, result.usage, windowed)
+      } catch {
+        throw failure("billing")
+      }
+    }
+    if (refused) throw failure("refusal")
+    if ((windowed ? row.costNano : row.costUsd) === null)
+      throw failure("billing")
+    if (season.clock() >= turn.deadline) throw failure("expired")
     return result.text
-  } catch {
-    row.status = "uncertain"
-    throw Error(
-      "Provider interrupted or incompatible. Check private usage before reconnecting.",
+  } catch (error) {
+    if (row.status === "outstanding") row.status = "uncertain"
+    const reason = failureReason(
+      error,
+      refused,
+      season.clock() >= turn.deadline,
     )
+    // Verified settlement can resolve a disputed charge. It cannot reopen
+    // a refused, expired, disconnected or misidentified turn.
+    row.failure = reason
+    if (!windowed || reason !== "billing") turn.providerStop = reason
+    throw failure(reason)
   } finally {
-    endDispatch?.()
+    endDispatch()
+    clearTimeout(timer)
     row.latencyMs = season.clock() - row.at
     row.providerQueueMs = null
     season.save()

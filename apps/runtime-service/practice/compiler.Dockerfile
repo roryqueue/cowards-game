@@ -8,7 +8,7 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=python /usr/local/ /usr/local/
 ENV PATH="/zig:/usr/local/rustup/toolchains/1.95.0-x86_64-unknown-linux-musl/bin:${PATH}"
 RUN rustc --version && python3 --version && zig version && node --version
-COPY validate.mjs python_validation_host.py /provider/
+COPY --chmod=0444 validate.mjs python_validation_host.py /provider/
 USER 65534:65534
 WORKDIR /tmp
 ENTRYPOINT ["node", "--max-old-space-size=256", "/provider/validate.mjs"]

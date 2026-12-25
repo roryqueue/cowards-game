@@ -1,3 +1,4 @@
+import { URL } from "node:url"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -276,6 +277,36 @@ export function execute(dir, row, board, sources, clock = Date.now) {
       )
     }
   }
+  return finishRecording(stem, log, row, board, clock)
+}
+
+// Recovery has no dispatch path, even if a recording disappears while read.
+export function recoverPractice(dir, row, board, clock) {
+  assert(row.stage === "practice" && /^[0-9a-f]{64}$/.test(row.key))
+  const stem = dir + "/matches/" + row.key
+  const raw = existsSync(stem + ".gz")
+  if (!existsSync(stem + ".json")) {
+    assert(!raw && !existsSync(stem + ".public.gz"))
+    return
+  }
+  const log = read(stem + ".json")
+  assert.deepEqual(log.row, row)
+  if (log.verified) return evidence(dir, row)
+  const attempt = log.attempts.at(-1)
+  assert(attempt && !log.result && !log.recording)
+  if (raw) return finishRecording(stem, log, row, board, clock, true)
+  assert(
+    !existsSync(stem + ".public.gz") &&
+      ["running", "interrupted", "technical"].includes(attempt.status),
+  )
+  if (attempt.status === "running") {
+    Object.assign(attempt, { status: "interrupted", ended: clock() })
+    write(stem + ".json", log)
+  }
+}
+
+function finishRecording(stem, log, row, board, clock, recovering = false) {
+  const path = stem + ".json"
   // A durable Go response takes precedence over an interrupted attempt.
   const bytes = readFileSync(stem + ".gz")
   const attempt = log.attempts.at(-1)
@@ -293,8 +324,15 @@ export function execute(dir, row, board, sources, clock = Date.now) {
     throw error
   }
   const { replay, result } = verified
-  const projected = gzipSync(JSON.stringify(replay))
-  write(stem + ".public.gz", projected)
+  let projected = gzipSync(JSON.stringify(replay))
+  if (recovering && existsSync(stem + ".public.gz")) {
+    const prior = readFileSync(stem + ".public.gz")
+    assert(
+      gunzipSync(prior).equals(gunzipSync(projected)),
+      "Conflicting practice projection",
+    )
+    projected = prior
+  } else write(stem + ".public.gz", projected)
   log.recording = hash(bytes)
   log.result = { ...result, replay: hash(projected) }
   log.verified = digest([row, log.recording, log.result])

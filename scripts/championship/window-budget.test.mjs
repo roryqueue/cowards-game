@@ -12,6 +12,7 @@ import {
   connect,
   infer,
   reserve,
+  receiveTurn,
   usage,
 } from "./authors/providers.mjs"
 import {
@@ -469,5 +470,229 @@ test("metered response doubles reject unpriced charges and inconsistent token to
       inputTokens: 10,
       outputTokens: 2,
     })
+  }
+})
+
+test("a metered refusal stays terminal even after its disputed receipt settles", async (t) => {
+  const { s, p, a, open, restart } = setup(t)
+  open()
+  const send = await connect(p, null, async () =>
+    globalThis.Response.json({
+      model: p.model,
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "refusal", refusal: "PRIVATE_CANARY" }],
+        },
+      ],
+      usage: { input_tokens: 5000, output_tokens: 1200, service_fee: 1 },
+    }),
+  )
+  await assert.rejects(infer(s, a, p, send, []), /refusal/)
+  const resumed = restart()
+  const seat = resumed.current[a]
+  assert.equal(seat.providerStop, "refusal")
+  assert.equal(balance(resumed.s).heldUsd, charge(cheap, 32768, 4096) / 1e9)
+  const [row] = seat.usage
+  reconcileHold(resumed, {
+    requestId: row.requestId,
+    inputTokens: 5000,
+    outputTokens: 1200,
+  })
+  await assert.rejects(infer(resumed, a, p, reply, []), /stopped/)
+  assert.equal(seat.usage.length, 1)
+  assert.equal(row.costNano, charge(cheap, 5000, 1200))
+  assert.doesNotMatch(JSON.stringify(resumed.s), /PRIVATE_CANARY/)
+})
+
+test("one authenticated reconnect pays once and a live reservation cannot be reconciled", async (t) => {
+  const { s, p, a, open, restart } = setup(t)
+  open()
+  const seat = s.current[a]
+  const binding = {
+    model: p.model,
+    session: seat.session,
+    thread: "thread",
+    turnId: "turn",
+    isolation: "image",
+  }
+  s.s.authors.image = binding.isolation
+  let reads = 0
+  const stream = {
+    identity: binding,
+    authenticated: true,
+    receive: async () =>
+      ++reads === 1 ? { retryableDisconnect: true } : reply(),
+    reconnect: async () =>
+      assert.deepEqual(
+        balance(restart().s).pending.map((r) => r.requestId),
+        [seat.session + "/1"],
+      ),
+  }
+  const work = infer(s, a, p, () => receiveTurn(s, a, binding, stream), [])
+  try {
+    assert.throws(() => s.reconcile(a), /still running/)
+  } finally {
+    await work
+  }
+  assert.equal(reads, 2)
+  assert.equal(seat.usage.length, 1)
+  assert.equal(seat.usage[0].costNano, charge(cheap, 5000, 1200))
+  assert.equal(balance(restart().s).heldUsd, 0)
+})
+
+test("lost submission answer respects pending nanodollar holds and never recharges or reselects", async (t) => {
+  const { s, p, a, open, restart } = setup(t)
+  open()
+  const seat = s.current[a]
+  await infer(s, a, p, reply, [])
+  const [row] = seat.usage
+  row.toolStatus = "running"
+  const entry = s.author(
+    a,
+    1,
+    "submit",
+    { source: "new revision" },
+    row.requestId,
+  )
+  assert.equal(row.toolStatus, "recorded")
+  const pending = reserve(s, a, p)
+  const resumed = restart()
+  resumed.reconcile(a)
+  const claim = () => resumed.recoverAnswer(a, seat.session, row.requestId)
+  assert.throws(claim, /billing|Reconcile/)
+  reconcileHold(resumed, { requestId: pending.requestId, notBilled: true })
+  const before = balance(resumed.s)
+  assert.deepEqual(claim(), { id: entry.id })
+  const again = restart()
+  assert.throws(() => again.recoverAnswer(a, seat.session, row.requestId))
+  assert.deepEqual(balance(again.s), before)
+  assert.equal(before.knownFeesUsd, charge(cheap, 5000, 1200) / 1e9)
+  assert.equal(again.current[a].selections.length, 2)
+  assert.equal(again.current[a].deadline, seat.deadline)
+  assert.equal(allowance(again.current[a], p.rate).remainingCalls, 62)
+})
+
+test("settling a transport charge cannot silently reopen a stopped metered seat or support slot", async (t) => {
+  const { s, p, a, open } = setup(t)
+  const slot = supportWindow(s, "identity", 1, p)
+  for (const turn of [slot, a]) {
+    if (turn === a) open()
+    await assert.rejects(
+      infer(
+        s,
+        turn,
+        p,
+        () => {
+          throw Error("PRIVATE_CANARY")
+        },
+        [],
+      ),
+      /interrupted/,
+    )
+    const [pending] = balance(s.s).pending
+    reconcileHold(s, {
+      requestId: pending.requestId,
+      inputTokens: 5000,
+      outputTokens: 1200,
+    })
+    await assert.rejects(infer(s, turn, p, reply, []), /stopped/)
+    if (turn === slot) closeSupport(s, slot)
+  }
+  assert.equal(balance(s.s).knownFeesUsd, (2 * charge(cheap, 5000, 1200)) / 1e9)
+  assert.doesNotMatch(JSON.stringify(s.s), /PRIVATE_CANARY/)
+})
+
+test("a live peer does not block reply recovery and a stopped adapter cannot look like a receipt error", async (t) => {
+  const { s, p, q, a, b, open } = setup(t)
+  open()
+  const seat = s.current[a]
+  await infer(s, a, p, reply, [])
+  const [row] = seat.usage
+  row.toolStatus = "running"
+  const entry = s.author(a, 1, "submit", { source: "candidate" }, row.requestId)
+  const gate = Promise.withResolvers()
+  const other = infer(s, b, q, () => gate.promise, [])
+  try {
+    assert.deepEqual(s.recoverAnswer(a, seat.session, row.requestId), {
+      id: entry.id,
+    })
+  } finally {
+    gate.resolve(reply())
+    await other
+  }
+  await assert.rejects(
+    infer(s, a, p, () => assert.fail("private adapter failure"), []),
+    /interrupted/,
+  )
+  const [pending] = balance(s.s).pending
+  reconcileHold(s, { requestId: pending.requestId, notBilled: true })
+  await assert.rejects(infer(s, a, p, reply, []), /stopped/)
+  assert.equal(seat.usage.at(-1).failure, "transport")
+  assert.equal(balance(s.s).knownFeesUsd, (2 * charge(cheap, 5000, 1200)) / 1e9)
+})
+
+test("technical rejection permits a fresh metered submission only within the original allowance", async (t) => {
+  for (const rate of [cheap, exact]) {
+    const { s, a, b, p, open, restart } = setup(t, rate)
+    open()
+    const seat = s.current[a]
+    const other = JSON.stringify(s.current[b])
+    const { deadline } = seat
+    const incumbent = seat.selected.id
+    const w = {
+      ...space(seat),
+      snapshot: async () => ({ "draft.ts": "draft" }),
+      stop: async () => {},
+    }
+    const exhausted = rate === exact
+    const submit = { tool: "submit", args: { file: "draft.ts" } }
+    const steps = exhausted
+      ? [{ tool: "status" }, submit]
+      : [submit, submit, { tool: "finish" }]
+    let checks = 0
+    s.backend.validate = async () => {
+      if (++checks === 1) throw Error("PRIVATE_CANARY")
+      return true
+    }
+    const packet = []
+    await run(s, a, p, w, [], (messages) => {
+      packet.push(JSON.parse(messages.at(-1).content))
+      const tool = steps[packet.length - 1]
+      assert(tool, "Unexpected extra call")
+      return { ...full(), text: JSON.stringify(tool) }
+    })
+    const stored = restart().current[a]
+    const calls = packet.length
+    assert.equal(checks, exhausted ? 1 : 2)
+    assert.equal(calls, exhausted ? 2 : 3)
+    assert.equal(stored.usage.length, calls)
+    assert.equal(stored.deadline, deadline)
+    assert.equal(stored.locked, s.clock())
+    const failed = stored.usage[exhausted ? 1 : 0]
+    assert.equal(failed.toolError, "technical_failure")
+    assert.equal(stored.submissions[1].requestId, failed.requestId)
+    assert.equal(stored.submissions[1].status, "technical")
+    assert.equal(balance(s.s).heldUsd, 0)
+    assert.equal(
+      balance(s.s).knownFeesUsd,
+      (calls * charge(rate, 32768, 4096)) / 1e9,
+    )
+    assert.equal(JSON.stringify(s.current[b]), other)
+    assert.doesNotMatch(JSON.stringify(stored), /PRIVATE_CANARY/)
+    if (exhausted) {
+      assert.equal(stored.selected.id, incumbent)
+      assert.equal(stored.selections.length, 1)
+    } else {
+      assert.deepEqual(packet[1].feedback, {
+        error: "technical_failure",
+        selected: incumbent,
+        deadline,
+      })
+      assert.notEqual(stored.selected.id, incumbent)
+      assert.equal(stored.selections.length, 2)
+      assert.equal(stored.submissions[2].requestId, stored.usage[1].requestId)
+    }
   }
 })

@@ -19,7 +19,13 @@ import {
   schedule,
   standings,
 } from "./format.mjs"
-import { metered, requireSettled } from "./authors/window-budget.mjs"
+import {
+  metered,
+  requireSettled,
+  requireIdle,
+  requireReconciled,
+} from "./authors/window-budget.mjs"
+import { groupAlive, sessionIdle } from "./authors/supervision.mjs"
 import * as runner from "./runner.mjs"
 
 const { read, write } = runner
@@ -45,6 +51,14 @@ function settle(work, success, failure) {
     : success(value)
 }
 
+function workerError(status) {
+  const error = Error(
+    status === "late" ? "Locked or expired" : "Author worker failed",
+  )
+  error.code = status === "quarantined" ? "UNCERTAIN" : "AUTHOR_WORKER"
+  return error
+}
+
 export function prepare(dir, input) {
   const config = configuration(input)
   const plan = { id: randomUUID(), config, schedule: schedule(config) }
@@ -65,6 +79,7 @@ export function prepare(dir, input) {
 // Single-operator director. Only the seat-bound return values of author()
 // cross the development boundary. The store and all filesystem paths are private.
 export class Season {
+  #inFlight = new WeakSet()
   constructor(dir, { clock = Date.now, backend = runner } = {}) {
     this.dir = dir
     this.clock = clock
@@ -238,19 +253,31 @@ export class Season {
     assert(found, "Unknown owned candidate")
     return found
   }
-  writable(t) {
+  writable(t, at = this.clock()) {
     assert(
-      t.locked === undefined && this.clock() < t.deadline,
-      "Locked or expired",
+      !t.activity?.some(
+        (e) =>
+          e.status === "quarantined" || (!e.status && !this.#inFlight.has(e)),
+      ),
+      "Unresolved author operation",
     )
+    assert(
+      t.originalDeadline === undefined || t.deadline === t.originalDeadline,
+      "Deadline changed",
+    )
+    assert(
+      !t.usage.some((row) => row.toolStatus === "quarantined"),
+      "Unresolved tool reply",
+    )
+    assert(t.locked === undefined && at < t.deadline, "Locked or expired")
   }
-  select(t, entry, choice) {
-    this.writable(t)
+  select(t, entry, choice, at = this.clock()) {
+    this.writable(t, at)
     t.selected = entry
     t.choice = choice
-    t.selections.push({ id: entry.id, choice, at: this.clock() })
+    t.selections.push({ id: entry.id, choice, at })
   }
-  author(team, day, action, args = {}) {
+  author(team, day, action, args = {}, requestId) {
     assert(
       this.s.stage === "open" && this.day === day && this.active.includes(team),
       "Closed session",
@@ -274,19 +301,52 @@ export class Season {
     ]
     assert(operations.includes(action), "Unknown action")
     const event = { action, started }
+    if (["submit", "candidate", "practice"].includes(action)) {
+      requestId ??= t.session + "/tool-" + (t.activity.length + 1)
+      assert(
+        typeof requestId === "string" &&
+          requestId.startsWith(t.session + "/") &&
+          !t.activity.some((e) => e.requestId === requestId),
+        "Duplicate or foreign operation",
+      )
+      Object.assign(event, {
+        requestId,
+        session: t.session,
+        deadline: t.deadline,
+      })
+    }
+    this.#inFlight.add(event)
     t.activity.push(event)
     const complete = (status) => {
+      this.#inFlight.delete(event)
       event.status = status
       event.ended = this.clock()
+      if (event.requestId) {
+        event.accepted = t.selected?.id ?? null
+        // The clock can expire before the bridge regains control. Record
+        // terminal work atomically without assuming a reply was delivered.
+        for (const row of t.usage) {
+          if (
+            row.toolStatus === "running" &&
+            (row.waitFor ?? row.requestId) === event.requestId
+          )
+            row.toolStatus =
+              status === "quarantined" ? "quarantined" : "recorded"
+        }
+      }
       this.save()
     }
     return settle(
       () => {
         if (action === "start" && t.started === undefined) {
           t.started = started
-          t.deadline =
+          t.originalDeadline = t.deadline =
             started + 60000 * (day === 1 ? this.config.openingMinutes : 15)
         }
+        assert(
+          !t.providerStop && !t.usage.some((row) => row.status === "uncertain"),
+          "Provider turn stopped or billing unresolved",
+        )
         this.writable(t)
         return this.perform(t, team, action, args, event)
       },
@@ -295,7 +355,15 @@ export class Season {
         return value
       },
       (error) => {
-        complete(error.code === "ERR_ASSERTION" ? "rejected" : "technical")
+        complete(
+          error.code === "UNCERTAIN"
+            ? "quarantined"
+            : event.disposition === "late"
+              ? "expired"
+              : error.code === "ERR_ASSERTION"
+                ? "rejected"
+                : "technical",
+        )
         throw error
       },
     )
@@ -313,6 +381,10 @@ export class Season {
     return request.team === row.bottom ? row.bottomRevision : row.topRevision
   }
   perform(t, team, action, args, event) {
+    const onStart = (owner) => {
+      event.worker = owner
+      this.save()
+    }
     switch (action) {
       case "start":
       case "status":
@@ -344,27 +416,40 @@ export class Season {
           "Invalid source size",
         )
         const entry = revision(this.plan.id, team, this.blob(args.source))
+        event.evidence = entry.sourceHash
         const submission = {
+          requestId: event.requestId,
           revision: entry,
           at: this.clock(),
           status: "pending",
         }
+        this.writable(t)
         t.submissions.push(submission)
         this.save()
         return settle(
-          () => this.backend.validate(args.source, t.session),
+          () => this.backend.validate(args.source, t.session, onStart),
           (valid) => {
-            submission.status = valid ? "valid" : "invalid"
             submission.checked = this.clock()
-            assert(valid, "Strategy rejected")
-            if (submission.checked >= t.deadline) submission.status = "late"
-            this.writable(t)
-            if (action === "submit") this.select(t, entry, "submit")
+            if (submission.checked >= t.deadline || t.locked !== undefined) {
+              event.disposition = submission.status = "late"
+              throw Error("Locked or expired")
+            }
+            event.disposition = submission.status =
+              valid === true ? "valid" : "invalid"
+            assert(valid === true, "Strategy rejected")
+            if (action === "submit")
+              this.select(t, entry, "submit", submission.checked)
             return entry
           },
           (error) => {
-            submission.status = "technical"
-            throw error
+            submission.checked = this.clock()
+            event.disposition = submission.status =
+              error.code === "UNCERTAIN"
+                ? "quarantined"
+                : submission.checked >= t.deadline
+                  ? "late"
+                  : "technical"
+            throw workerError(submission.status)
           },
         )
       }
@@ -452,25 +537,47 @@ export class Season {
           { ...condition, slot: t.practice.length + 1 },
           { [team]: entry, [rival]: opponent },
         )
-        const pending = { row, status: "running", started: this.clock() }
+        event.evidence = row.key
+        const pending = {
+          requestId: event.requestId,
+          row,
+          status: "running",
+          started: this.clock(),
+        }
         if (args.rival)
           pending.rival = { team: args.rival.team, matchId: args.rival.matchId }
         this.writable(t)
         t.practice.push(pending)
         this.save()
+        const finish = (result, failure) => {
+          pending.ended = this.clock()
+          pending.status = event.disposition =
+            failure === "quarantined"
+              ? failure
+              : pending.ended >= t.deadline || t.locked !== undefined
+                ? "late"
+                : (failure ?? "verified")
+          if (pending.status !== "verified") throw workerError(pending.status)
+          pending.result = result
+          return result
+        }
         return settle(
-          () => this.run(row, t.session),
-          (result) => {
-            pending.ended = this.clock()
-            pending.result = result
-            pending.status = "verified"
-            this.writable(t)
-            return result
-          },
+          () => this.run(row, t.session, onStart),
+          (result) => finish(result),
           (error) => {
-            pending.status = "technical"
-            pending.ended = this.clock()
-            throw error
+            if (error.code === "UNCERTAIN") return finish(null, "quarantined")
+            let result
+            try {
+              result = runner.recoverPractice(
+                this.dir,
+                row,
+                this.config.practice,
+                this.clock,
+              )
+            } catch {
+              return finish(null, "quarantined")
+            }
+            return finish(result, result ? undefined : "technical")
           },
         )
       }
@@ -485,30 +592,136 @@ export class Season {
   reconcile(team) {
     assert(this.s.stage === "open" && this.active.includes(team))
     const t = this.current[team]
-    for (const p of t.practice.filter((p) => p.status === "running")) {
-      if (existsSync(this.dir + "/matches/" + p.row.key + ".gz")) {
-        p.result = this.run(p.row)
-        p.status = "verified"
-      } else p.status = "interrupted"
-      p.ended = this.clock()
+    requireIdle(t)
+    const before = digest(t)
+    const unfinished = t.activity.filter(
+      (e) => !e.status || e.status === "quarantined",
+    )
+    for (const event of unfinished) {
+      assert(!this.#inFlight.has(event), "Author operation still running")
+      if (event.worker) {
+        assert(!groupAlive(event.worker.group), "Author worker still running")
+        assert(sessionIdle(t.session), "Confirm guest cleanup first")
+      }
     }
-    for (const submission of t.submissions)
-      if (submission.status === "pending") submission.status = "interrupted"
-    for (const event of t.activity)
-      if (!event.status) event.status = "interrupted"
+    for (const event of unfinished) {
+      const { requestId } = event
+      if (!requestId) {
+        event.status = "interrupted"
+        event.ended = this.clock()
+        continue
+      }
+      assert(event.session === t.session && event.deadline === t.deadline)
+      const practice = event.action === "practice"
+      const item = (practice ? t.practice : t.submissions).find(
+        (x) => x.requestId === requestId,
+      )
+      assert(
+        item &&
+          event.evidence ===
+            (practice ? item.row.key : item.revision.sourceHash),
+      )
+      let result
+      try {
+        if (practice)
+          result = runner.recoverPractice(
+            this.dir,
+            item.row,
+            this.config.practice,
+            this.clock,
+          )
+        else this.load(item.revision.sourceHash)
+      } catch {
+        event.status = item.status = event.disposition = "quarantined"
+        event.accepted = t.selected?.id ?? null
+        continue
+      }
+      const ended = this.clock()
+      const late = ended >= t.deadline || t.locked !== undefined
+      if (result && !late) item.result = result
+      item[practice ? "ended" : "checked"] = ended
+      event.disposition = item.status = late
+        ? "late"
+        : result
+          ? "verified"
+          : "interrupted"
+      event.status = late ? "expired" : result ? "ok" : "interrupted"
+      event.accepted = t.selected?.id ?? null
+      event.ended = ended
+    }
     for (const launch of t.launches ?? [])
       if (!launch.ended) {
         launch.status = "fault"
         launch.ended = this.clock()
       }
-    for (const row of t.usage)
+    for (const row of t.usage) {
       if (row.status === "outstanding") row.status = "uncertain"
-    this.intervene("restart")
+      if (row.toolStatus === "running" || row.toolStatus === "quarantined") {
+        const event = t.activity.find(
+          (e) => e.requestId && e.requestId === (row.waitFor ?? row.requestId),
+        )
+        row.toolStatus =
+          event?.status && event.status !== "quarantined"
+            ? "recorded"
+            : "quarantined"
+      }
+    }
+    if (digest(t) !== before) this.intervene("restart")
+  }
+  // A bridge can claim a lost answer from this seat exactly once. No tool,
+  // inference, practice or selection is invoked by the read.
+  recoverAnswer(team, session, requestId) {
+    const t = this.current[team]
+    assert(
+      this.s.stage === "open" &&
+        this.active.includes(team) &&
+        t.session === session,
+    )
+    this.writable(t)
+    requireIdle(t)
+    requireReconciled(this.s)
+    assert(
+      !t.providerStop && !t.usage.some((u) => u.provider && u.costUsd === null),
+      "Provider turn stopped or billing unresolved",
+    )
+    const event = t.activity.find((e) => e.requestId === requestId)
+    assert(
+      event &&
+        event.session === session &&
+        event.deadline === t.deadline &&
+        event.status &&
+        !event.returned &&
+        event.disposition,
+      "No recoverable answer",
+    )
+    let answer
+    if (event.disposition === "verified") {
+      const p = t.practice.find((p) => p.requestId === requestId)
+      assert.equal(p.row.key, event.evidence)
+      assert.deepEqual(p.result, this.backend.evidence(this.dir, p.row))
+      answer = { verified: p.result }
+    } else if (event.disposition === "valid") {
+      const item = t.submissions.find((s) => s.requestId === requestId)
+      assert.equal(item.revision.sourceHash, event.evidence)
+      this.load(event.evidence)
+      answer = { id: this.owned(team, item.revision.id).id }
+    } else
+      answer = {
+        error:
+          event.disposition === "invalid"
+            ? "strategy_rejected"
+            : "technical_failure",
+      }
+    this.writable(t)
+    event.returned = true
+    this.save()
+    return answer
   }
   remedy(team, ms) {
     assert(!metered(this.s.authors?.budget), "Fixed window deadline")
     assert(this.s.stage === "open" && this.active.includes(team))
     const t = this.current[team]
+    assert(t.originalDeadline === undefined, "Fixed window deadline")
     const fault = t.launches?.find((l) => l.status === "fault" && !l.remedy)
     assert(
       fault &&
@@ -588,17 +801,33 @@ export class Season {
     for (const team of this.active) {
       const t = this.current[team]
       assert(t.locked !== undefined || now >= t.deadline, "Open window")
-      if (this.config.edition)
-        assert(
+      assert(
+        t.originalDeadline === undefined || t.originalDeadline === t.deadline,
+        "Deadline changed",
+      )
+      assert(
+        !["identity", "transport", "provider", "billing"].includes(
+          t.providerStop,
+        ) &&
           !t.launches?.some((l) => !l.ended) &&
-            !t.usage.some((u) => u.status === "outstanding"),
-          "Reconcile interrupted author work first",
-        )
+          !t.activity.some((e) => !e.status || e.status === "quarantined") &&
+          !t.usage.some(
+            (u) =>
+              ["running", "quarantined"].includes(u.toolStatus) ||
+              u.status === "outstanding" ||
+              u.status === "uncertain" ||
+              (u.provider && u.costUsd === null),
+          ),
+        "Reconcile interrupted author work first",
+      )
       assert(
         !t.practice.some((p) => p.status === "running") &&
           !t.submissions.some((c) => c.status === "pending"),
         "Reconcile interrupted author work first",
       )
+      for (const p of t.practice)
+        if (p.status === "verified")
+          assert.deepEqual(p.result, this.backend.evidence(this.dir, p.row))
       assert(t.selected, "Missing opening entry. Restore evidence or abort.")
       assert.deepEqual(this.owned(team, t.selected.id), t.selected)
       this.load(t.selected.sourceHash)
@@ -634,7 +863,7 @@ export class Season {
     this.s.stage = "frozen"
     this.save()
   }
-  run(row, session) {
+  run(row, session, onStart) {
     const board = this.boards.find((b) => b.id === row.arena)
     assert.equal(board.geometry, row.geometry)
     return this.backend.execute(
@@ -647,6 +876,7 @@ export class Season {
       },
       this.clock,
       session,
+      onStart,
     )
   }
   checkBatch() {

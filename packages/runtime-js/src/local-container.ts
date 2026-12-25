@@ -129,6 +129,18 @@ export interface PracticeContainer {
   close(): void
 }
 
+// Optional operator labels identify only this supervised job. Never
+// forward the host environment or author files to a Strategy guest.
+export function practiceGuestLabels(): string[] {
+  const session = process.env.CG_AUTHOR_SESSION
+  const job = process.env.CG_AUTHOR_JOB
+  if (session === undefined && job === undefined) return []
+  const id = /^[a-f0-9-]{36}$/
+  if (!session || !job || !id.test(session) || !id.test(job))
+    throw new Error("Invalid practice supervision")
+  return ["--label", "cg.author=" + session, "--label", "cg.job=" + job]
+}
+
 export const openPracticeContainer = (
   revision?: StrategyRevision,
 ): PracticeContainer => {
@@ -143,6 +155,7 @@ export const openPracticeContainer = (
   const signal = new Int32Array(shared, 0, 1)
   const args = [
     "run",
+    ...practiceGuestLabels(),
     "--pull=never",
     "--rm",
     "--name",

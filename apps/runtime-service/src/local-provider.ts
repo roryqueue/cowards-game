@@ -13,6 +13,7 @@ import {
   hashStrategyProviderValidationV117,
   type StrategyRevision,
 } from "@cowards/spec"
+import { practiceGuestLabels } from "@cowards/runtime-js/worker"
 import { pythonExperimentalRuntimeMetadata } from "@cowards/runtime-python"
 import {
   validateWasmWasiImports,
@@ -30,11 +31,21 @@ const digest = (value: string | Buffer) =>
 const recent = new Map<string, StrategyRevision>()
 
 function compile(sourceFormat: Language, source: string) {
+  if (
+    !source ||
+    /[\uD800-\uDFFF]/u.test(source) ||
+    Buffer.byteLength(source) > STRATEGY_SOURCE_BYTES
+  )
+    throw new Error("Invalid Strategy source")
+  const image = process.env.COWARDS_PRACTICE_COMPILER_ID
+  if (image !== undefined && !/^sha256:[a-f0-9]{64}$/.test(image))
+    throw new Error("Expected an immutable compiler image ID")
   const name = "cowards-compile-" + randomUUID()
   const result = spawnSync(
     "docker",
     [
       "run",
+      ...practiceGuestLabels(),
       "--rm",
       "--pull=never",
       "--platform=linux/amd64",
@@ -51,7 +62,7 @@ function compile(sourceFormat: Language, source: string) {
       "--pids-limit=64",
       "--cpus=1",
       "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=192m",
-      "cowards-practice-compiler:v4.0.0",
+      image ?? "cowards-practice-compiler:v4.0.0",
     ],
     {
       input: JSON.stringify({ sourceFormat, source }),

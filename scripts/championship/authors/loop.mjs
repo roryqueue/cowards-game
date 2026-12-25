@@ -72,9 +72,10 @@ function compact(t) {
 export function seatTools(season, team, workspace, feed) {
   const day = season.day
   const t = season.current[team]
-  const call = (op, args) => season.author(team, day, op, args)
+  const call = (op, args, requestId) =>
+    season.author(team, day, op, args, requestId)
   let practice
-  return async function tool({ tool, args = {} }) {
+  return async function tool({ tool, args = {} }, requestId) {
     assert(
       season.current[team] === t &&
         t.session === workspace.session &&
@@ -168,7 +169,20 @@ export function seatTools(season, team, workspace, feed) {
         assert(typeof args.file === "string" && args.file.endsWith(".ts"))
         const files = await workspace.snapshot()
         call("workspace", { files })
-        return { id: (await call(tool, { source: files[args.file] })).id }
+        try {
+          return {
+            id: (await call(tool, { source: files[args.file] }, requestId)).id,
+          }
+        } catch (error) {
+          if (error.code !== "AUTHOR_WORKER") throw error
+          workspace.signal.throwIfAborted()
+          season.writable(t)
+          return {
+            error: "technical_failure",
+            selected: t.selected?.id,
+            deadline: t.deadline,
+          }
+        }
       }
       case "notes":
         keys("notebook", "statement")
@@ -186,17 +200,43 @@ export function seatTools(season, team, workspace, feed) {
         keys("ordinal", "id", "opponent", "rival")
         if (args.rival)
           assert(Object.keys(args.rival).sort().join(",") === "matchId,team")
-        const job = call("practice", args)
-        practice = Promise.resolve(job).then(
+        const job = call("practice", args, requestId)
+        const operation = t.practice.at(-1).requestId
+        const answer = Promise.resolve(job).then(
           (result) => ({ verified: result }),
-          () => ({ error: "practice_failed" }),
+          (error) => ({
+            error:
+              error.code === "AUTHOR_WORKER"
+                ? "technical_failure"
+                : "practice_failed",
+          }),
         )
+        practice = { operation, answer }
         return { started: true }
       }
-      case "wait":
+      case "wait": {
         keys()
         assert(practice)
-        return practice
+        const { operation, answer } = practice
+        practice = undefined
+        const waiting =
+          requestId && t.usage.find((row) => row.requestId === requestId)
+        if (waiting) {
+          waiting.waitFor = operation
+          const prior = t.activity.find((e) => e.requestId === operation)
+          if (prior?.status && prior.status !== "quarantined")
+            waiting.toolStatus = "recorded"
+          season.save()
+        }
+        const result = await answer
+        workspace.signal.throwIfAborted()
+        season.writable(t)
+        const event = t.activity.find((e) => e.requestId === operation)
+        assert(event && !event.returned)
+        event.returned = true
+        season.save()
+        return result
+      }
       case "finish": {
         keys()
         assert(t.selected && !t.practice.some((p) => p.status === "running"))
@@ -273,9 +313,11 @@ export async function run(season, team, p, workspace, feed, send) {
     season.writable(t)
     const usage = t.usage.at(-1)
     const before = season.clock()
+    usage.toolStatus = "running"
+    season.save()
     try {
       const request = JSON.parse(text)
-      feedback = await tool(request)
+      feedback = await tool(request, usage.requestId)
       usage.tool = request.tool
     } catch (error) {
       workspace.signal.throwIfAborted()
@@ -290,8 +332,12 @@ export async function run(season, team, p, workspace, feed, send) {
         hint: "Inspect status and files before retrying.",
       }
     }
+    const event = t.activity.find((e) => e.requestId === usage.requestId)
+    if (event && event.action !== "practice") event.returned = true
+    usage.toolStatus = "settled"
     usage.toolMs = season.clock() - before
     if (feedback.error) usage.toolError = feedback.error
+    season.save()
     history.push(messages.at(-1), { role: "assistant", content: text })
   }
   if (
@@ -371,7 +417,8 @@ export async function wave(season, plan, { width = 1, doubles } = {}) {
   async function launch(team) {
     const t = current[team]
     if (
-      t.locked ||
+      t.locked !== undefined ||
+      t.providerStop ||
       season.clock() >= t.deadline ||
       (!metered(budget) &&
         t.usage.filter((r) => r.provider).length >=
@@ -379,7 +426,15 @@ export async function wave(season, plan, { width = 1, doubles } = {}) {
     )
       return
     assert(
-      !t.practice.some((x) => x.status === "running") &&
+      !t.launches?.some((l) => !l.ended) &&
+        !t.activity.some((e) => !e.status || e.status === "quarantined") &&
+        !t.usage.some(
+          (u) =>
+            u.provider &&
+            (u.costUsd === null ||
+              ["running", "quarantined"].includes(u.toolStatus)),
+        ) &&
+        !t.practice.some((x) => x.status === "running") &&
         !t.submissions.some((x) => x.status === "pending"),
       "Reconcile first",
     )
@@ -391,6 +446,7 @@ export async function wave(season, plan, { width = 1, doubles } = {}) {
       preparing: season.clock(),
     }
     ;(t.launches ??= []).push(record)
+    season.save()
     try {
       const p = budget.profiles[season.teams.indexOf(team)]
       await w.ready(JSON.parse(season.load(t.workspace)))
@@ -399,10 +455,11 @@ export async function wave(season, plan, { width = 1, doubles } = {}) {
       w.signal.throwIfAborted()
       record.ready = season.clock()
       await run(season, team, p, w, feed, send)
-      record.status = t.locked ? "locked" : "allowance"
+      record.status = t.locked !== undefined ? "locked" : "allowance"
     } catch (error) {
-      record.status = season.clock() >= t.deadline ? "expired" : "fault"
-      if (record.status === "fault") throw error
+      record.status =
+        t.providerStop ?? (season.clock() >= t.deadline ? "expired" : "fault")
+      if (!["expired", "refusal"].includes(record.status)) throw error
     } finally {
       await w.stop()
       spaces.delete(t.session)
@@ -411,14 +468,16 @@ export async function wave(season, plan, { width = 1, doubles } = {}) {
     }
   }
   try {
+    let failure
     for (let i = 0; i < teams.length; i += width) {
       const results = await Promise.allSettled(
         teams.slice(i, i + width).map(launch),
       )
       const failed = results.find((r) => r.status === "rejected")
-      if (failed) throw failed.reason
+      failure ??= failed
+      requireSettled(season.s)
     }
-    requireSettled(season.s)
+    if (failure) throw failure.reason
     return { snapshot, balance: balance(season.s), ...season.status() }
   } finally {
     season.backend = prior

@@ -15,6 +15,7 @@ import {
   hosted,
   balance,
   infer,
+  receiveTurn,
 } from "./authors/providers.mjs"
 
 const local = { model: "local:v1", transport: "ollama", digest: "a".repeat(64) }
@@ -192,19 +193,16 @@ test("concurrent requests reserve durably, uncertain fees stay held and never re
   assert((await both).every((r) => r.status === "rejected"))
   assert(!JSON.stringify(s.s).includes("SECRET"))
   const resumed = new Season(s.dir)
-  assert.equal(resumed.author(a, 1, "start").deadline, s.current[a].deadline)
-  await infer(
-    resumed,
-    a,
-    profile(remote),
-    async () => ({ usage: usage(200, 50, 50, 30), text: "{}" }),
-    [],
-  )
-  assert(balance(resumed.s).upperUsd < snapshot.upperUsd)
+  assert.throws(() => resumed.author(a, 1, "start"), /billing unresolved/)
+  assert.equal(resumed.current[a].deadline, s.current[a].deadline)
   await assert.rejects(
-    infer(resumed, a, profile(remote), () => {}, []),
-    /exhausted/,
+    infer(resumed, a, profile(remote), () => assert.fail("Replayed"), []),
+    /billing unresolved/,
   )
+  assert.deepEqual(balance(resumed.s), snapshot)
+  resumed.clock = () =>
+    Math.max(...Object.values(resumed.current).map((t) => t.deadline))
+  assert.throws(() => resumed.freeze(), /Reconcile/)
 })
 test("broker binds an older released revision, denies guesses, other seats, private practice and stale clients", async (t) => {
   const s = setup(t)
@@ -289,7 +287,7 @@ test("training geometry and all four canonical starts preserve IDs, bounds, pers
   }
   assert.equal(slots.size, 4)
 })
-test("reconciliation records uncertain calls, one audited remedy and rejects late asynchronous selection", async (t) => {
+test("reconciliation records uncertain calls, no clock credit and rejects late asynchronous selection", async (t) => {
   const s = setup(t)
   const [a] = s.teams
   const turn = s.current[a]
@@ -305,19 +303,24 @@ test("reconciliation records uncertain calls, one audited remedy and rejects lat
   s.reconcile(a)
   assert.equal(turn.usage[0].status, "uncertain")
   assert.throws(() => s.remedy(a, 100000))
-  s.remedy(a, 250)
-  assert.equal(turn.deadline, original + 250)
+  assert.throws(() => s.remedy(a, 250), /Fixed window/)
+  assert.equal(turn.deadline, original)
   assert.throws(() => s.remedy(a, 250))
+  assert.throws(
+    () => s.author(a, 1, "submit", { source: "blocked" }),
+    /billing unresolved/,
+  )
+  const b = s.teams[1]
   const gate = Promise.withResolvers()
   s.backend.validate = () => gate.promise
-  const prior = turn.selected.id
-  const pending = s.author(a, 1, "submit", { source: "late" })
-  s.clock = () => turn.deadline
+  const prior = s.current[b].selected.id
+  const pending = s.author(b, 1, "submit", { source: "late" })
+  s.clock = () => s.current[b].deadline
   gate.resolve(true)
   await assert.rejects(pending, /expired/)
-  assert.equal(turn.selected.id, prior)
-  assert.equal(turn.submissions.at(-1).status, "late")
-  assert.throws(() => s.author(a, 1, "start"), /expired/)
+  assert.equal(s.current[b].selected.id, prior)
+  assert.equal(s.current[b].submissions.at(-1).status, "late")
+  assert.throws(() => s.author(b, 1, "start"), /expired/)
 })
 
 test("an optional public statement travels with the lock while the notebook stays private", async (t) => {
@@ -382,4 +385,147 @@ test("edition holds longer openings and retry headroom, denies the retired snaps
   assert.equal(b.expectedUsd, 35 + 608 * 0.0078)
   assert(!estimate({ ...revised, contingencyUsd: 55 }).admit)
   assert.throws(() => estimate({ ...revised, openingCalls: 0 }))
+})
+
+test("only one authenticated turn can receive again after disconnect, under one reservation", async (t) => {
+  const s = setup(t)
+  const [a] = s.teams
+  const turn = s.current[a]
+  const deadline = turn.deadline
+  const isolation = (s.s.authors.image = "image")
+  const binding = {
+    model: remote.model,
+    isolation,
+    session: turn.session,
+    thread: "thread",
+    turnId: "turn",
+  }
+  let reads = 0,
+    reconnects = 0
+  const stream = {
+    identity: { ...binding },
+    authenticated: true,
+    receive: async () =>
+      ++reads === 1
+        ? { retryableDisconnect: true }
+        : { text: "{}", usage: usage(200, 50, 50, 30) },
+    reconnect: async (expected) => {
+      assert.deepEqual(expected, binding)
+      reconnects++
+    },
+  }
+  const send = () => receiveTurn(s, a, binding, stream)
+  assert.equal(await infer(s, a, profile(remote), send, []), "{}")
+  assert.equal(turn.usage.length, 1)
+  assert.equal(
+    turn.usage[0].costUsd,
+    cost(profile(remote), usage(200, 50, 50, 30)),
+  )
+  assert.equal(turn.deadline, deadline)
+  assert.equal(reconnects, 1)
+  for (const key of Object.keys(binding)) {
+    const altered = {
+      ...stream,
+      identity: { ...binding },
+      receive: async () => ({ retryableDisconnect: true }),
+    }
+    altered.reconnect = async () => {
+      altered.identity[key] = "replacement"
+    }
+    await assert.rejects(receiveTurn(s, a, binding, altered), /identity/)
+  }
+  await assert.rejects(
+    receiveTurn(s, a, binding, { ...stream, authenticated: false }),
+    /identity/,
+  )
+  stream.receive = async () => ({ retryableDisconnect: true })
+  stream.reconnect = async () => {
+    s.clock = () => deadline
+  }
+  await assert.rejects(infer(s, a, profile(remote), send, []))
+  assert.equal(turn.usage.at(-1).failure, "expired")
+  assert.equal(reads, 2)
+})
+
+test("terminal provider refusal ends the turn, keeps billing evidence and never dispatches again", async (t) => {
+  const s = setup(t)
+  const [a] = s.teams
+  const p = profile(remote, true)
+  s.s.authors.budget.profiles[0] = p
+  let calls = 0
+  const send = await connect(p, null, async () => {
+    calls++
+    return globalThis.Response.json({
+      model: p.model,
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "refusal", refusal: "PRIVATE_CANARY" }],
+        },
+      ],
+      usage: {
+        input_tokens: 22,
+        output_tokens: 6,
+        input_tokens_details: { cached_tokens: 1 },
+      },
+    })
+  })
+  await assert.rejects(infer(s, a, p, send, []), /refusal/)
+  const again = new Season(s.dir)
+  await assert.rejects(infer(again, a, p, send, []), /Provider turn stopped/)
+  const turn = again.current[a]
+  assert.equal(turn.providerStop, "refusal")
+  assert.equal(turn.usage[0].status, "received")
+  assert.equal(turn.usage[0].inputTokens, 22)
+  assert.equal(calls, 1)
+  assert.doesNotMatch(JSON.stringify(again.s), /PRIVATE_CANARY/)
+})
+
+test("lost tool reply without durable evidence stays quarantined across restarts", async (t) => {
+  const s = setup(t)
+  const [a] = s.teams
+  const turn = s.current[a]
+  await infer(
+    s,
+    a,
+    profile(remote),
+    async () => ({
+      text: "{}",
+      usage: { ...usage(100, 0, 2, null), secret: "PRIVATE_CANARY" },
+    }),
+    [],
+  )
+  turn.usage[0].toolStatus = "running"
+  s.save()
+  const next = new Season(s.dir)
+  next.reconcile(a)
+  next.reconcile(a)
+  assert.equal(next.current[a].usage[0].toolStatus, "quarantined")
+  assert.doesNotMatch(JSON.stringify(next.s), /PRIVATE_CANARY/)
+  assert.equal(next.s.interventions.length, 1)
+  assert.throws(
+    () => next.author(a, 1, "notes", { statement: "repeat" }),
+    /Unresolved/,
+  )
+  next.clock = () =>
+    Math.max(...Object.values(s.current).map((r) => r.deadline))
+  assert.throws(() => next.freeze(), /Reconcile/)
+})
+
+test("a stalled provider cannot extend the clock or settle its hold after expiry", async (t) => {
+  const s = setup(t)
+  const [a] = s.teams
+  const turn = s.current[a]
+  const gate = Promise.withResolvers()
+  s.clock = () => turn.deadline - 15
+  await assert.rejects(infer(s, a, profile(remote), () => gate.promise, []))
+  gate.resolve({ text: "PRIVATE_CANARY", usage: usage(100, 0, 2, null) })
+  const after = new Season(s.dir)
+  const row = after.current[a].usage[0]
+  assert.equal(row.status, "uncertain")
+  assert.equal(row.failure, "expired")
+  assert.equal(balance(after.s).heldUsd, row.reservedUsd)
+  assert.equal(after.current[a].deadline, turn.deadline)
+  assert.doesNotMatch(JSON.stringify(after.s), /PRIVATE_CANARY/)
 })

@@ -32,8 +32,25 @@ func runChampionship() error {
 			Top    string `json:"top"`
 		} `json:"sources"`
 	}
-	body, err := io.ReadAll(io.LimitReader(os.Stdin, 2<<20))
-	if err != nil || len(os.Args) != 2 || decodeStrictJSONUseNumber(body, &job) != nil || job.RequestID == "" ||
+	// Read one byte past the envelope cap so a complete JSON prefix at the
+	// boundary cannot hide a truncated suffix. Keep the runtime clock separate.
+	const envelope = 2 << 20
+	const sourceBytes = 64 << 10
+	var body []byte
+	var err error
+	done := make(chan struct{})
+	go func() {
+		body, err = io.ReadAll(io.LimitReader(os.Stdin, envelope+1))
+		close(done)
+	}()
+	select {
+	case <-time.After(4 * time.Minute):
+		return errors.New("championship input stalled")
+	case <-done:
+	}
+	if err != nil || len(body) > envelope || len(os.Args) != 2 || decodeStrictJSONUseNumber(body, &job) != nil || job.RequestID == "" ||
+		len(job.Sources.Bottom) == 0 || len(job.Sources.Bottom) > sourceBytes ||
+		len(job.Sources.Top) == 0 || len(job.Sources.Top) > sourceBytes ||
 		!duelMatchID.MatchString(job.Match.MatchID) || practiceInitialPlayer(job.Match) == "" || !validateGoCanonicalArena(job.Match.ArenaVariant).OK {
 		return errors.New("invalid championship job")
 	}
