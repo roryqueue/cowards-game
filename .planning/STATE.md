@@ -1,20 +1,24 @@
 ---
 gsd_state_version: 1.0
-milestone: v4.0.0
-milestone_name: Candidate A
-status: implemented
-last_updated: "2026-12-21"
+milestone: v3.6
+milestone_name: Open-weight championship qualification
+status: in_progress
+last_updated: "2026-12-19"
 ---
 
 # Project state
 
 **v4.0.0 · Candidate A** is implemented on `codex/v4-candidate-a`. [Rules](../CowardsGameSpec_CycleInterleaved_v1.4.md) apply to fresh Matches with existing or new revisions. Start new sets, league directories and calibration runs. The gated counted lane has no new certification. Board selection, tournament execution and publication remain separate.
 
-**[v3.5 · The Inaugural Championship](championship/v3.5.md) · December 18, 2026.** Implemented on local main. [Operator workflow and recovery](../docs/championship-edition.md) · [Field, costs and measurements](../docs/championship-readiness.md) · [Separate execution prompt](championship/v3.5-execution.md).
+**[v3.6 · Open-weight championship qualification](championship/v3.6.md) · December 19, 2026.** Session 1 complete offline. [Window accounting and recovery](../docs/championship-authors.md#open-weight-window-accounting) use simulated transports only. **Next, implement the pinned OpenRouter transport with doubles** using the [resume prompt](championship/v3.6.md#resume-in-a-fresh-session). Qualification comes after transport verification. Run `node scripts/championship/open-weight-plan.mjs` for the dated forecast.
+
+On Node 24.24.0, 62 championship tests and 37 league tests passed. The product check passed formatting and all 44 lint and typecheck tasks. The sandbox denied the tsx CLI socket. Running its two remaining checks with `node --import tsx` gave zero blocking boundary findings, 19 report-only imports and zero worker retirement findings. Git writes to the original checkout and GitHub DNS were blocked in this session. Verify the branch before starting Session 2.
+
+Up to 20 attempts including substitutes, one entrant per open-weight family, eight seats, twelve matchdays, top four, replay-only A. Each 15 minutes gets $0.30 and 32 calls. Double once for the opening. Conditional $85.40 plan including $12 for qualification inference. Keep all incremental costs strictly below $100. **No live approval.** No requests, spending, invitations, real freeze, publication or release. Continue private board review independently.
+
+**[v3.5 · The Inaugural Championship](championship/v3.5.md) · December 18, 2026.** Baseline at `dbacdd7e`. [Operator workflow and recovery](../docs/championship-edition.md) · [Rehearsal measurements](../docs/championship-readiness.md). Its local-model roster, $62.53 estimate and execution template are historical.
 
 The private `dress-35` rehearsal completed 148 isolated Matches, including two reserve groups and a mid-final change. One deliberate technical failure had no payoff. Each Match completed once. Open `.strategy-lab/spectator/inaugural-35/index.html` or extract its sibling ZIP. Chromium checked all 296 program links and realistic starts on desktop and 390px emulation. Larger schedules used generated scores.
-
-**Hold live play.** Propose eight models, twelve days, top four and replay-only A. The conditional ceiling is $62.53. No live inference, paid usage, invitations, real pool freeze, public upload or release. Review Atlas warnings, confirm compute and costs, qualify exact model versions and disclosure permissions, and obtain separate approval before execution. The former hosted GPT-5 mini snapshot is unavailable.
 
 **[v3.4 · The Spectator Experience](championship/v3.4.md) · December 18, 2026.** [Viewing, curation, disclosure and recovery](../docs/championship-spectator.md). Serve only the completed edition. Keep operator stores, unplayed Atlas openings and source clearances private. The exporter requires a closed disposable rehearsal and exact team digest approvals.
 

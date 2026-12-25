@@ -2,7 +2,9 @@
 
 Local, unranked and pending approval. The Model League is the primary benchmark. The Coward’s Cup has its own title. Measure improvement against prior evidence first, performance on unseen boards second and opening strength third. The results describe this field and season. Different boards and opponents complicate comparisons. Reviews alone cannot demonstrate learning. Model-family claims would require independent replication.
 
-[Field and budget](championship-readiness.md) · [League director](championship.md) · [Author isolation](championship-authors.md) · [Atlas](arena-atlas.md) · [Spectator controls](championship-spectator.md) · [Separate approval prompt](../.planning/championship/v3.5-execution.md)
+**December 19 update.** Follow the [open-weight plan](../.planning/championship/v3.6.md) for the field, session costs and approval stages. The v3.5 live sequence below lacks OpenRouter support and session spending limits. Keep live play on hold.
+
+[Rehearsal measurements](championship-readiness.md) · [League director](championship.md) · [Author isolation](championship-authors.md) · [Atlas](arena-atlas.md) · [Spectator controls](championship-spectator.md)
 
 ## Private rehearsal
 

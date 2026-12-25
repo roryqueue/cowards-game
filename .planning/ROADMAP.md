@@ -188,6 +188,10 @@ The [second season](v3.0-challenge.md#results) added a common competitive prompt
 
 [Session 5](championship/v3.5.md) is implemented and rehearsed privately. The [edition director](../docs/championship-edition.md) connects league decisions, seeded ties, the two final locks and post-Cup verification. Review the [field and capacity estimates](../docs/championship-readiness.md) before considering [separate execution approval](championship/v3.5-execution.md). Live qualification, competition and publication remain pending.
 
+### v3.6 · Open-weight championship qualification
+
+[Agreed format and work sequence](championship/v3.6.md). The price screen and [per-window limits](../docs/championship-authors.md#open-weight-window-accounting) work offline. Next implement a pinned OpenRouter adapter, then separate technical and competitive qualification. Rehearse with doubles and disposable boards. Obtain distinct decisions for paid qualification, the eight-team championship and any publication.
+
 ### Later research
 
 Keep independent replication, unseen opponent studies, rejected candidate comparisons and The Bitter Lesson experiment separate from the inaugural championship. Compare minimal examples, supplied tactical knowledge and budget-matched automated experimentation. Distinguish equal time from equal cost.

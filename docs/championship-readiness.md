@@ -1,5 +1,7 @@
 # Coward’s Game Championship 2026 · Edition 1
 
+**Historical v3.5 forecast.** The [December 19 open-weight plan](../.planning/championship/v3.6.md) replaces the roster and cost assumptions below. Retain the measured rehearsal evidence and disclosure checklist.
+
 **Proposal only, December 18, 2026.** Start with eight entrants, twelve matchdays, four Cup places and replay-only scouting for everyone. Keep the Model League as the primary benchmark. The Cup answers a different question about opponent-specific preparation. Shrink a larger field before cutting to ten days. Decide once before commitment. The [operator guide](championship-edition.md) covers rehearsal, evidence, recovery and the approval boundary.
 
 **Live field unqualified.** This 16 GiB Intel host has the isolated Match stack but no Ollama executable on PATH. Local throughput and memory at the requested context, project access, actual rates, tool reliability, disclosure consent and all-in operating costs still need evidence. No invitations or live calls. No roster selection, frozen championship pool or permission to spend.

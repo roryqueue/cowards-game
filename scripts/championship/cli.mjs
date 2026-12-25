@@ -8,6 +8,7 @@ import { build, write, publicReplay, viewer } from "./runner.mjs"
 import { split, compare } from "./authors/comparison.mjs"
 import { wave } from "./authors/loop.mjs"
 import { estimate, balance } from "./authors/providers.mjs"
+import { reconcileHold } from "./authors/window-budget.mjs"
 import { cleanup } from "./authors/workspace.mjs"
 import { parallel } from "./parallel.mjs"
 import { prepare, Season } from "./season.mjs"
@@ -50,6 +51,8 @@ async function commandLine() {
         return compare(dir)
       case "wave":
         return await wave(season, await input(), { width: Number(a ?? 1) })
+      case "settle":
+        return reconcileHold(season, await input())
       case "balance":
         return balance(season.s)
       case "remedy":

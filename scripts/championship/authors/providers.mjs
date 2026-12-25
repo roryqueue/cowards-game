@@ -2,9 +2,20 @@ import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import process from "node:process"
 
+import {
+  limits,
+  metered,
+  validateRate,
+  windowEstimate,
+  windowBalance,
+  hold,
+  startDispatch,
+  settleHold,
+} from "./window-budget.mjs"
+
 export const hosted = "gpt-5-mini-2025-08-07"
 export const candidate = "gpt-5.4-mini-2026-03-17"
-export const limits = { input: 32768, output: 4096, bytes: 24576 }
+export { limits }
 export const prices = {
   date: "2026-12-18",
   model: hosted,
@@ -88,6 +99,25 @@ export function estimate(plan) {
   assert(
     [2, 10, 12].includes(days) && entries.length >= 2 && entries.length <= 16,
   )
+  if (metered(plan)) {
+    assert(
+      new Set(entries.map((e) => e.model.toLowerCase())).size ===
+        entries.length,
+    )
+    return windowEstimate(
+      plan,
+      entries.map((e) => {
+        assert(
+          Object.keys(e).every((k) =>
+            ["transport", "model", "digest", "rate"].includes(k),
+          ),
+        )
+        if (e.transport === "ollama")
+          assert(typeof e.digest === "string" && e.digest.length > 0)
+        return { ...profile(e, true), rate: validateRate(e.rate) }
+      }),
+    )
+  }
   assert(
     [calls, qualification, cup, identity].every((n) => count(n) && n > 0) &&
       cup >= (entries.length >= 12 ? 4 : 3),
@@ -155,6 +185,7 @@ export function reserve(season, team, p) {
   )
   const turn = season.current[team]
   season.writable(turn)
+  if (metered(budget)) return hold(season, turn, p)
   const calls = turn.usage.filter((u) => u.provider)
   assert(
     calls.length < callLimit(budget, season.day),
@@ -174,6 +205,7 @@ export function reserve(season, team, p) {
 }
 export function balance(s) {
   const b = s.authors.budget
+  if (metered(b)) return windowBalance(s)
   const rows = s.days.flatMap((d) =>
     Object.values(d).flatMap((t) => t.usage.filter((u) => u.provider)),
   )
@@ -213,7 +245,10 @@ export async function connect(p, signal, double) {
       )
     } else assert(process.env.OPENAI_API_KEY)
   }
-  return async (messages) => {
+  return async (messages, outputLimit = limits.output) => {
+    assert(
+      count(outputLimit) && outputLimit > 0 && outputLimit <= limits.output,
+    )
     assert(Buffer.byteLength(JSON.stringify(messages)) <= limits.bytes)
     const remote = p.transport === "responses"
     const body = remote
@@ -222,7 +257,7 @@ export async function connect(p, signal, double) {
           input: messages,
           store: false,
           reasoning: { effort: p.effort },
-          max_output_tokens: limits.output,
+          max_output_tokens: outputLimit,
           text: { format: { type: "json_object" } },
         }
       : {
@@ -231,7 +266,7 @@ export async function connect(p, signal, double) {
           stream: false,
           think: p.think,
           format: "json",
-          options: { num_ctx: p.context, num_predict: limits.output },
+          options: { num_ctx: p.context, num_predict: outputLimit },
         }
     const headers = { "Content-Type": "application/json" }
     if (remote && !double)
@@ -256,6 +291,36 @@ export async function connect(p, signal, double) {
         .filter((c) => c.type === "output_text")
       assert(text.length === 1)
       const u = r.usage
+      if (p.rate) {
+        assert(
+          Object.keys(r).every((k) =>
+            ["model", "status", "output", "usage"].includes(k),
+          ),
+        )
+        assert(
+          Object.keys(u).every((k) =>
+            [
+              "input_tokens",
+              "output_tokens",
+              "input_tokens_details",
+              "output_tokens_details",
+              "total_tokens",
+            ].includes(k),
+          ),
+        )
+        assert(
+          Object.keys(u.input_tokens_details ?? {}).every(
+            (k) => k === "cached_tokens",
+          ),
+        )
+        assert(
+          Object.keys(u.output_tokens_details ?? {}).every(
+            (k) => k === "reasoning_tokens",
+          ),
+        )
+        if (u.total_tokens !== undefined)
+          assert.equal(u.total_tokens, u.input_tokens + u.output_tokens)
+      }
       return {
         text: text[0].text,
         usage: usage(
@@ -266,6 +331,20 @@ export async function connect(p, signal, double) {
         ),
       }
     }
+    if (p.rate)
+      assert(
+        Object.keys(r).every((k) =>
+          [
+            "model",
+            "done",
+            "done_reason",
+            "message",
+            "prompt_eval_count",
+            "prompt_eval_cached_count",
+            "eval_count",
+          ].includes(k),
+        ),
+      )
     assert(
       r.done === true &&
         r.done_reason === "stop" &&
@@ -284,12 +363,33 @@ export async function connect(p, signal, double) {
 }
 
 export async function infer(season, team, p, send, messages) {
-  const row = reserve(season, team, p)
+  const bytes = Buffer.byteLength(JSON.stringify(messages))
+  assert(bytes <= limits.bytes)
+  const row =
+    typeof team === "string" ? reserve(season, team, p) : hold(season, team, p)
+  const endDispatch = row.requestId ? startDispatch(row) : null
   try {
-    row.requestBytes = Buffer.byteLength(JSON.stringify(messages))
-    const result = await send(messages)
+    row.requestBytes = bytes
+    const result = await send(messages, row.maxOutputTokens)
     assert(typeof result.text === "string")
     row.responseBytes = Buffer.byteLength(result.text)
+    if (row.requestId) {
+      const u = result.usage
+      const verified = usage(
+        u.inputTokens,
+        u.cachedTokens,
+        u.outputTokens,
+        u.reasoningTokens,
+      )
+      assert.deepEqual(u, verified)
+      settleHold(row, {
+        requestId: row.requestId,
+        inputTokens: u.inputTokens,
+        outputTokens: u.outputTokens,
+      })
+      Object.assign(row, verified)
+      return result.text
+    }
     Object.assign(row, result.usage, {
       costUsd: cost(p, result.usage),
       status: "received",
@@ -302,6 +402,7 @@ export async function infer(season, team, p, send, messages) {
       "Provider interrupted or incompatible. Check private usage before reconnecting.",
     )
   } finally {
+    endDispatch?.()
     row.latencyMs = season.clock() - row.at
     row.providerQueueMs = null
     season.save()

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { Season, prepare } from "./season.mjs"
 import { fixture } from "./format.mjs"
 import { board, simulate } from "./authors/sdk.mjs"
-import { seatTools } from "./authors/loop.mjs"
+import { contestantBrief, seatTools } from "./authors/loop.mjs"
 import {
   connect,
   estimate,
@@ -29,6 +29,45 @@ const plan = {
   computeUsd: 4,
   contingencyUsd: 5,
 }
+test("the championship brief uses the frozen format without revealing boards or prescribing tactics", () => {
+  const config = {
+    roster: fixture(8, 12).teams,
+    days: 12,
+    openingMinutes: 30,
+    cutoff: 4,
+    edition: { year: 2026, number: 1 },
+    atlas: { openings: [{ name: "SECRET-BOARD" }] },
+  }
+  const budget = { calls: 32, openingCalls: 64 }
+  const brief = contestantBrief(config, { policy: "A", budget })
+  assert.match(brief, /12 equally weighted matchdays.*field of 8/)
+  assert.match(brief, /top 4 qualify/)
+  assert.match(brief, /30 minutes and 64 calls.*15 minutes and 32 calls/)
+  assert.match(brief, /private notebook and saved files persist/)
+  assert.match(brief, /any released Match/)
+  assert.match(brief, /restore any accepted revision/)
+  assert.match(brief, /optional public statement/)
+  assert.doesNotMatch(
+    brief,
+    /SECRET-BOARD|fixture-|Quarterfinals|rival:|State a weakness/,
+  )
+  const larger = contestantBrief(
+    { ...config, cutoff: 8, roster: fixture(12, 10).teams, days: 10 },
+    { policy: "A", budget },
+  )
+  assert.match(larger, /10 equally weighted matchdays.*field of 12/)
+  assert.match(larger, /top 8 qualify.*Quarterfinals/)
+})
+
+test("a pilot gets its own limits and access without championship disclosure rules", (t) => {
+  const s = setup(t)
+  const brief = contestantBrief(s.config, s.s.authors)
+  assert.match(brief, /2 equally weighted matchdays.*field of 2/)
+  assert.match(brief, /30 minutes and 2 calls.*15 minutes and 2 calls/)
+  assert.match(brief, /rival:/)
+  assert.doesNotMatch(brief, /Coward’s Cup|post-event disclosure|Scout only/)
+})
+
 test("the plan holds uncached input, output including reasoning, every session and contingency below $100", () => {
   assert.equal(cost(profile(remote), usage(1000, 400, 300, 200)), 0.00076)
   assert.equal(cost(profile(remote), usage(1000, undefined, 300, null)), null)

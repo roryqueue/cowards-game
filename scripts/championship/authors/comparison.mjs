@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { cpSync, mkdirSync } from "node:fs"
+import { metered } from "./window-budget.mjs"
 import { Season } from "../season.mjs"
 import { bind, matrix, points, digest } from "../format.mjs"
 import { write, publicReplay } from "../runner.mjs"
@@ -7,6 +8,7 @@ import { write, publicReplay } from "../runner.mjs"
 // Only split a two-day pilot after release, before either revision starts.
 // Preserve the release, all private ownership checks and the exact opening.
 export function split(s) {
+  assert(!metered(s.s.authors?.budget), "Cannot fork a window ledger")
   assert(
     s.config.rehearsal &&
       !s.config.edition &&

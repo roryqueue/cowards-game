@@ -19,6 +19,7 @@ import {
   schedule,
   standings,
 } from "./format.mjs"
+import { metered, requireSettled } from "./authors/window-budget.mjs"
 import * as runner from "./runner.mjs"
 
 const { read, write } = runner
@@ -186,6 +187,11 @@ export class Season {
     )
   }
   #openSeats(seats) {
+    requireSettled(this.s)
+    assert(
+      !this.s.support?.some((t) => t.locked === undefined),
+      "Close support windows first",
+    )
     const prior = this.current
     const day = this.day + 1
     const empty = this.blob("{}")
@@ -500,6 +506,7 @@ export class Season {
     this.intervene("restart")
   }
   remedy(team, ms) {
+    assert(!metered(this.s.authors?.budget), "Fixed window deadline")
     assert(this.s.stage === "open" && this.active.includes(team))
     const t = this.current[team]
     const fault = t.launches?.find((l) => l.status === "fault" && !l.remedy)
@@ -524,6 +531,7 @@ export class Season {
   }
   // Operator accounting is numeric and optional. Never persist provider envelopes.
   observe(team, usage) {
+    assert(!metered(this.s.authors?.budget), "Use a request receipt")
     assert(this.teams.includes(team) && this.current)
     const allowed = [
       "inputTokens",
@@ -564,6 +572,11 @@ export class Season {
     this.save()
   }
   freeze() {
+    requireSettled(this.s)
+    assert(
+      !this.s.support?.some((t) => t.locked === undefined),
+      "Close support windows first",
+    )
     assert.equal(this.s.stage, "open")
     if (this.config.edition && !this.config.rehearsal)
       assert(

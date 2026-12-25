@@ -18,6 +18,34 @@ pnpm --silent championship sample-32 estimate < docs/championship-budget.json
 
 The qualification command uses executable response doubles and the real compiler, practice guests, Go verifier and director. Allow several minutes. Find private audit files in `.strategy-lab/championship/sample-32{,-a,-c}/` and both comparison JSON files in the opening directory. The two forks reuse one release. Never publish these directories. Each new event needs fresh IDs and boards.
 
+## Contestant brief
+
+The [brief](../scripts/championship/authors/loop.mjs) uses the frozen field size, schedule, Cup cutoff, clock, call limits and scouting policy. Each session starts with the first 1,500 characters of the notebook and previous review. Use `read` to retrieve the rest. Private notes, scouting records and development scripts can follow a team into the Cup. Revision, practice, reviews and public statements are optional during championship play. Only competitive results affect the standings.
+
+The open-weight opening allows 30 minutes, 64 calls and $0.60. Each later window allows 15 minutes, 32 calls and $0.30. The first exhausted limit ends the session. Nothing rolls over. Each `window-v1` packet shows seconds, remaining calls, fee-inclusive `remainingUsd` and `maxOutputTokens` including reasoning, all measured before the current request.
+
+## Open-weight window accounting
+
+**Offline only.** The [v3.6 plan](../.planning/championship/v3.6.md) budgets the whole edition at $85.40, including $50.40 inference. A two-day fixture uses the same conservative edition ceiling. Check the estimate without a credential or a prepared event.
+
+```sh
+pnpm --silent championship example estimate <<'JSON'
+{"version":"window-v1","days":2,"fixture":true,"entries":[
+  {"model":"fixture-1","transport":"responses","rate":{"inputNano":50,"outputNano":300,"fixedNano":0}},
+  {"model":"fixture-2","transport":"responses","rate":{"inputNano":780,"outputNano":2340,"fixedNano":0}}
+]}
+JSON
+node --import tsx --test scripts/championship/window-budget.test.mjs
+```
+
+Amounts are integer billionths of a dollar. Input and output prices are per token. The fixed charge is per request. The director reserves 32,768 input tokens including framing for at most 24,576 serialized message bytes, up to 4,096 total output tokens and the fixed charge. It rounds the 5.5% fee-inclusive amount up once. It shrinks the output cap to fit or stops before dispatch. Each simulated receipt charges all input and output once, including cached and reasoning subsets. No cache credit is assumed. The byte limit alone cannot guarantee a real provider’s token count. A live transport must independently enforce these bounds.
+
+The [director APIs](../scripts/championship/authors/window-budget.mjs) bind a rehearsal budget with `bindWindows(season, estimate(plan))` before opening. Use `supportWindow(season, kind, slot, profile)` with a simulated profile and pass the returned turn to `infer` in place of a team ID. Close it with `closeSupport(season, turn)`. Trial slots 1–40 pair consecutive odd and even numbers for the same candidate. Identity and technical slots each run from 1–8. Each slot retains its original clock and call count across restart. These are ledger operations only. The separate qualifier and provider adapter remain pending.
+
+For recovery, preserve the private state and stop dispatch. Use `pnpm championship ID balance` to inspect outstanding request IDs and holds. For an interrupted team launch, confirm the previous director has stopped, follow the normal workspace cleanup procedure and run `pnpm championship ID reconcile TEAM`. This marks interrupted requests uncertain and leaves their funds held. For an interrupted support slot, use its stored request ID directly.
+
+Only after verifying the simulated provider evidence, run `pnpm championship ID settle < receipt.json`. The private receipt must contain exactly `{"requestId":"SESSION/1","inputTokens":5000,"outputTokens":1200}` with the actual ID and totals, or `{"requestId":"SESSION/1","notBilled":true}` for confirmed non-billing. Unknown or contradictory charges stay held. Never guess, resend or reset a clock. Check the balance again before continuing. Settlement consumes the original call slot. Legacy unversioned budgets retain their original behavior.
+
 ## Author conditions
 
 - The image contains the [simulation SDK](../scripts/championship/authors/sdk.md), current rules, the league interface, optional TypeScript examples and NumPy. Each unprivileged container has one CPU, 768 MiB memory with no extra swap, 64 processes, 128 MiB work space, 16 MiB temporary space and 8 MiB shared memory. No network, host mounts, privileged capabilities or writable image. Keep the same image digest throughout.
@@ -26,7 +54,7 @@ The qualification command uses executable response doubles and the real compiler
 - Opening defaults to 30 minutes and revision to 15. The original deadline includes inference, compilation, practice and time disconnected. Queueing before the first ready signal is separate. Waves freeze the same release hash for all seats. Run as many local simulations and sequential official Smoke practices as fit. Shell analysis can continue during practice. Wait before locking. Official results, local development and scored Matches remain separate. A valid selection survives expiry. An exhausted inference allowance ends requests for that seat, with no new allowance on reconnect.
 - A allows scouting released results and public replay. The C pilot additionally accepts `practice` with `{"ordinal":2,"rival":{"team":"team-2","matchId":"RELEASED_LEAGUE_MATCH_ID"}}`. The broker reads the exact released revision outside the workspace. A practice returns the usual public projection through replay. Other seats cannot see it.
 
-## Budget before play
+## Historical budget before play
 
 **Historical example.** The hosted snapshot in this [example](championship-budget.json) is now listed as shut down. The director blocks live waves using it. See the [edition budget and current candidate](championship-readiness.md) for new work. The example uses placeholder local tags and digests. Replace these with measured settings. The [GPT-5 mini standard rate](https://developers.openai.com/api/docs/models/gpt-5-mini) checked December 18, 2026 was $0.25 uncached, $0.025 cached and $2 output per million tokens. The adapter pins gpt-5-mini-2025-08-07, Responses JSON mode, low effort, a 400,000-token provider context and storage off. [Reasoning](https://developers.openai.com/api/docs/guides/reasoning) is a subset of output. Cache hits are a subset of input. Missing breakdowns, cache writes and provider queue time remain unknown. No subscription credit is assumed.
 
