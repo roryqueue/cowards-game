@@ -12,6 +12,7 @@ import { reconcileHold } from "./authors/window-budget.mjs"
 import { cleanup } from "./authors/workspace.mjs"
 import { diagnostics } from "./authors/diagnostics.mjs"
 import { owner, recovery } from "./batch.mjs"
+import { checkpoint, restore } from "./checkpoint.mjs"
 import { parallel } from "./parallel.mjs"
 import { prepare, Season } from "./season.mjs"
 
@@ -19,9 +20,16 @@ const root = resolve(".strategy-lab/championship")
 const [id, command, ...args] = process.argv.slice(2)
 assert(slug(id), "Choose a new lowercase championship ID")
 const dir = root + "/" + id
+const copies = resolve(".strategy-lab/checkpoints")
 const input = () => json(process.stdin)
 process.umask(0o077)
 async function commandLine() {
+  if (command === "restore")
+    return restore(
+      copies + "/" + id,
+      args[0],
+      resolve(".strategy-lab/restores"),
+    )
   if (command === "estimate") return estimate(await input())
   if (command === "fixture") return fixture(...args.map(Number))
   if (command === "prepare") {
@@ -56,6 +64,9 @@ async function commandLine() {
       case "prepare":
       case "status":
         break
+      case "checkpoint":
+        mkdirSync(copies, { recursive: true, mode: 0o700 })
+        return checkpoint(season, copies + "/" + id)
       case "build":
         build(dir)
         break

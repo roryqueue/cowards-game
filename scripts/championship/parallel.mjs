@@ -3,6 +3,7 @@ import { execFileSync, fork } from "node:child_process"
 import process from "node:process"
 import { read, restoreRecording } from "./runner.mjs"
 import { Season } from "./season.mjs"
+import { requireSpace } from "./checkpoint.mjs"
 import { recovery } from "./batch.mjs"
 
 // Static partitions, one owner per start. A failed slot cannot strand the
@@ -53,11 +54,14 @@ export async function parallel(season, width, { resume = false } = {}) {
   const batch = season.s.batch
   const queues = partitions(report.jobs, width)
   const retry = report.jobs.filter((j) => j.status === "retryable")
-  if (queues.length)
+  if (queues.length) {
+    // Estimate only. Actual Chronicle size varies with play.
+    requireSpace(season.dir, queues.flat().length * 2 * 1024 * 1024)
     assert(
       infrastructureReady(),
       "Restore the pinned local images before dispatch",
     )
+  }
   for (const [i, job] of report.jobs.entries()) {
     if (job.status !== "recorded") continue
     const row = batch.jobs[i]

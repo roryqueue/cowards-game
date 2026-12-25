@@ -78,3 +78,11 @@ Use `pnpm championship ID recovery` for a read-only check, including during play
 - **play** permits ordinary `play 3`. Use one to three workers. A slot failure leaves other work running. A lost worker, unavailable infrastructure or three consecutive dispatch failures stop new assignments.
 - **resume** permits `resume 3` after resolving the underlying problem and confirming authorization. This command can reclaim a confirmed stale lock. It checks the frozen schedule and source hashes, reconstructs durable raw recordings and records each confirmed technical retry before dispatch. It skips verified starts. Author clocks and selections stay fixed.
 - **release** permits a separate `release`. The director verifies every result and the exact decompressed public replay bytes before the first release. A Strategy violation remains in the Chronicle. Repeat `release` to check the committed release without scoring again.
+
+### Private local checkpoints
+
+With the director ready or released and all support windows closed, run `pnpm championship ID checkpoint`. Keep the returned checkpoint ID and the entire private `.strategy-lab/checkpoints/ID` directory together. The manifest records the checkout commit, Node, pnpm, Go, local image IDs, rules, stage, day and file hashes. Keep a clean matching checkout. Local image IDs describe the machine at checkpoint time.
+
+The command verifies the director, compresses each distinct file once, checks the decompressed hashes and writes the manifest atomically. It excludes executables, credentials outside the director store, locks, viewers and exports. Stored source, notes and withheld boards are private. Compression provides no encryption. A same-disk copy cannot protect against disk loss.
+
+Run `pnpm championship ID restore CHECKPOINT_ID` to verify the files in a fresh directory under `.strategy-lab/restores`. This leaves the original untouched. Check the returned toolchain and review the restored audit before any separately authorized use. The restore never starts workers or replaces an active director. Before dispatch, play checks available space using an estimate of 2 MiB per outstanding start. Longer Chronicles may need more space.
