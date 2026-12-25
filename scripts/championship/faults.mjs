@@ -1,5 +1,7 @@
+import console from "node:console"
 // Never touch a season. Exercise dispatch failure, a legal opening followed
 // by an invalid output, interrupted verification and lost evidence in a scratch directory.
+import { gzipSync, gunzipSync } from "node:zlib"
 import assert from "node:assert/strict"
 import {
   mkdtempSync,
@@ -19,6 +21,7 @@ import {
   hash,
 } from "./format.mjs"
 import {
+  checkRecording,
   build,
   execute,
   read,
@@ -52,6 +55,10 @@ try {
   // Recreate the crash boundary after durable Go completion. Even with no
   // executable, recovery must reconcile the same recording and stop there.
   unlinkSync(dir + "/runner")
+  checkRecording(dir, row, board)
+  const wire = gunzipSync(readFileSync(stem + ".public.gz"))
+  write(stem + ".public.gz", gzipSync(wire.toString() + "\n"))
+  assert.throws(() => checkRecording(dir, row, board), /Conflicting replay/)
   unlinkSync(stem + ".public.gz")
   write(stem + ".json", {
     row,

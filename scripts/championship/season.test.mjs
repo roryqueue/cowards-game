@@ -1,3 +1,4 @@
+import { recovery } from "./batch.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
@@ -215,6 +216,7 @@ test("reserves use frozen final entries and preserve the shared league points", 
     s.tiebreak()
     assert.equal(s.s.batch.jobs.length, 4)
     assert.equal(s.s.batch.jobs[0].arena, s.config.reserves[i].id)
+    assert.equal(recovery(s, () => []).counts.pending, s.s.batch.jobs.length)
     s.play()
     const tie = s.release()
     assert.deepEqual(tie.table, league.table)

@@ -2,6 +2,7 @@ import { setTimeout, clearTimeout } from "node:timers"
 import assert from "node:assert/strict"
 import { execFile, spawn } from "node:child_process"
 import { once } from "node:events"
+import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
 import { cleanup, stopGroup, killGroup } from "./supervision.mjs"
 export { cleanup } from "./supervision.mjs"
@@ -221,7 +222,14 @@ export class Workspace {
             await watched
             this.jobs.delete(child)
           }
-          if (code !== 0 || overflow) throw Error("Official worker failed")
+          if (code !== 0 || overflow)
+            throw Object.assign(Error("Official worker failed"), {
+              workerExit: overflow
+                ? "overflow"
+                : child.signalCode
+                  ? "signal"
+                  : "exit",
+            })
           const answer = JSON.parse(result)
           assert(
             data.kind === "compile"
@@ -236,7 +244,7 @@ export class Workspace {
       child.done.then(resolve, reject)
       // No private input or side effect before the owner is durable.
       try {
-        onStart?.({ group: child.pid, job })
+        onStart?.({ group: child.pid, job, bytes: Buffer.byteLength(input) })
         child.stdin.end(input)
       } catch {
         child.stdin.end()

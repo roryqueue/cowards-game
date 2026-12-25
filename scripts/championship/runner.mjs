@@ -1,3 +1,5 @@
+import process from "node:process"
+import { Buffer } from "node:buffer"
 import { URL } from "node:url"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -244,40 +246,121 @@ export function publicReplay(dir, row) {
   )
 }
 
-export function execute(dir, row, board, sources, clock = Date.now) {
+// Optional positions in packed arrays serialize as null. Compare wire bytes.
+export function checkProjection(projection, replay) {
+  assert(
+    gunzipSync(projection).equals(Buffer.from(JSON.stringify(replay))),
+    "Conflicting replay projection",
+  )
+}
+export function checkRecording(dir, row, board) {
+  const stem = dir + "/matches/" + row.key
+  const log = read(stem + ".json")
+  assert.deepEqual(log.row, row)
+  const raw = readFileSync(stem + ".gz")
+  const { replay, result } = verify(row, board, raw)
+  if (log.verified || existsSync(stem + ".public.gz")) {
+    const projection = readFileSync(stem + ".public.gz")
+    checkProjection(projection, replay)
+    if (log.verified) {
+      assert.equal(log.attempts.at(-1).status, "verified")
+      assert.deepEqual(evidence(dir, row), {
+        ...result,
+        replay: hash(projection),
+      })
+    }
+  }
+}
+
+export function execute(
+  dir,
+  row,
+  board,
+  sources,
+  clock = Date.now,
+  session,
+  onStart,
+  permit,
+) {
   assert.equal(hash(sources.bottom), row.bottomRevision.sourceHash)
   assert.equal(hash(sources.top), row.topRevision.sourceHash)
   const stem = dir + "/matches/" + row.key
   const path = stem + ".json"
-  const log = existsSync(path) ? read(path) : { row, attempts: [] }
+  const known = existsSync(path)
+  assert(known || permit === undefined, "Missing original attempt")
+  const log = known ? read(path) : { row, attempts: [] }
   assert.deepEqual(log.row, row)
   if (log.verified) return evidence(dir, row)
-  if (!existsSync(stem + ".gz")) {
-    const attempt = { started: clock(), status: "running" }
-    if (log.attempts.at(-1)?.status === "running")
-      log.attempts.at(-1).status = "interrupted"
-    log.attempts.push(attempt)
-    write(path, log)
-    try {
-      execFileSync(dir + "/runner", [stem + ".gz"], {
-        input: JSON.stringify({
-          requestId: row.key,
-          match: request(row, board),
-          sources,
-        }),
-        stdio: ["pipe", "ignore", "pipe"],
-      })
-    } catch {
-      attempt.status = "technical"
-      attempt.error = "dispatch-or-go-verification"
-      attempt.ended = clock()
-      write(path, log)
-      throw Error(
-        "Technical dispatch or Go verification failure. Inspect runner and retry play.",
-      )
-    }
+  assert(!log.result && !log.recording, "Incomplete verification evidence")
+  if (existsSync(stem + ".gz")) {
+    assert(known && log.attempts.length, "Missing attempt history")
+    return restoreRecording(dir, row, board, clock)
   }
+  assert(!existsSync(stem + ".public.gz"), "Missing recording")
+  const previous = log.attempts.at(-1)
+  if (known) {
+    assert(
+      previous?.status === "technical" &&
+        previous.error === "dispatch-or-go-verification",
+      "Unresolved prior attempt",
+    )
+    if (row.stage !== "practice")
+      assert(
+        permit === digest(previous),
+        "Confirm the technical retry with resume",
+      )
+  }
+  const input = JSON.stringify({
+    requestId: row.key,
+    match: request(row, board),
+    sources,
+  })
+  const attempt = {
+    started: clock(),
+    status: "running",
+    worker: process.pid,
+    number: log.attempts.length + 1,
+    bytes: Buffer.byteLength(input),
+    phase: "dispatch",
+  }
+  log.attempts.push(attempt)
+  write(path, log)
+  try {
+    execFileSync(dir + "/runner", [stem + ".gz"], {
+      input,
+      env:
+        row.stage === "practice"
+          ? process.env
+          : { ...process.env, CG_MATCH_KEY: row.key },
+      stdio: ["pipe", "ignore", "pipe"],
+    })
+  } catch (error) {
+    attempt.status = "technical"
+    attempt.error = "dispatch-or-go-verification"
+    attempt.exit = error.signal
+      ? "signal"
+      : typeof error.status === "number"
+        ? "exit"
+        : "launch"
+    attempt.ended = clock()
+    write(path, log)
+    throw Object.assign(
+      Error("Technical dispatch or Go verification failure. Inspect recovery."),
+      { code: attempt.exit === "launch" ? "INFRASTRUCTURE" : "DISPATCH" },
+    )
+  }
+  attempt.dispatched = clock()
+  attempt.exit = "success"
   return finishRecording(stem, log, row, board, clock)
+}
+
+export function restoreRecording(dir, row, board, clock) {
+  const stem = dir + "/matches/" + row.key
+  const log = read(stem + ".json")
+  assert.deepEqual(log.row, row)
+  assert(!log.result && !log.recording && !log.verified && log.attempts.length)
+  checkRecording(dir, row, board)
+  return finishRecording(stem, log, row, board, clock, true)
 }
 
 // Recovery has no dispatch path, even if a recording disappears while read.
@@ -327,16 +410,17 @@ function finishRecording(stem, log, row, board, clock, recovering = false) {
   let projected = gzipSync(JSON.stringify(replay))
   if (recovering && existsSync(stem + ".public.gz")) {
     const prior = readFileSync(stem + ".public.gz")
-    assert(
-      gunzipSync(prior).equals(gunzipSync(projected)),
-      "Conflicting practice projection",
-    )
+    checkProjection(prior, replay)
     projected = prior
   } else write(stem + ".public.gz", projected)
   log.recording = hash(bytes)
   log.result = { ...result, replay: hash(projected) }
   log.verified = digest([row, log.recording, log.result])
-  Object.assign(log.attempts.at(-1), { status: "verified", ended: clock() })
+  Object.assign(attempt, {
+    status: "verified",
+    phase: "verified",
+    ended: clock(),
+  })
   write(path, log)
   return log.result
 }

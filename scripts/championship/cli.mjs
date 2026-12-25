@@ -10,6 +10,8 @@ import { wave } from "./authors/loop.mjs"
 import { estimate, balance } from "./authors/providers.mjs"
 import { reconcileHold } from "./authors/window-budget.mjs"
 import { cleanup } from "./authors/workspace.mjs"
+import { diagnostics } from "./authors/diagnostics.mjs"
+import { owner, recovery } from "./batch.mjs"
 import { parallel } from "./parallel.mjs"
 import { prepare, Season } from "./season.mjs"
 
@@ -26,7 +28,26 @@ async function commandLine() {
     mkdirSync(root, { recursive: true, mode: 0o700 })
     prepare(dir, await input())
   }
+  if (command === "diagnostics") return diagnostics(new Season(dir).s)
+  if (command === "recovery") return recovery(new Season(dir))
   const lock = dir + "/operator.lock"
+  if (command === "resume" && owner(dir)?.active === false) {
+    // Serialize stale-lock claims. Recheck the owner under the claim.
+    const claim = lock + ".claim"
+    writeFileSync(claim, String(process.pid), { flag: "wx" })
+    try {
+      const prior = owner(dir)
+      assert(prior?.active === false, "Operator still running")
+      const report = recovery(new Season(dir))
+      assert(
+        report.next === "resume" && report.lock.pid === prior.pid,
+        "Inspect recovery first",
+      )
+      unlinkSync(lock)
+    } finally {
+      unlinkSync(claim)
+    }
+  }
   writeFileSync(lock, String(process.pid), { flag: "wx" })
   try {
     const season = new Season(dir)
@@ -84,8 +105,9 @@ async function commandLine() {
       case "freeze":
         season.freeze()
         break
+      case "resume":
       case "play":
-        await parallel(season, Number(a ?? 1))
+        await parallel(season, Number(a ?? 1), { resume: command === "resume" })
         break
       case "release":
         season.release()

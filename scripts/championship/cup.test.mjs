@@ -1,3 +1,4 @@
+import { recovery } from "./batch.mjs"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -289,6 +290,7 @@ test("semifinal submission recovery, release barriers, interrupted tie, carry-ov
   const lengths = []
   while (true) {
     lengths.push(s.s.batch.jobs.length)
+    assert.equal(recovery(s, () => []).counts.pending, s.s.batch.jobs.length)
     const previous = s.latest()
     s.play()
     assert.deepEqual(s.latest(), previous)

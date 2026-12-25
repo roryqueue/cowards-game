@@ -219,3 +219,116 @@ test("expiry records both the submit and the waiting tool without claiming deliv
   )
   s.freeze()
 })
+
+test("offline adapter decodes one nested JSON string before the same strict seat tool", async (t) => {
+  const { s, a, seat, workspace, deadline } = open(t)
+  const tool = seatTools(s, a, workspace, [])
+  const nested = async ({ name, arguments: input }) => {
+    assert.equal(typeof input, "string")
+    return tool({ tool: name, args: JSON.parse(input) })
+  }
+  const structured = { file: "draft.ts" }
+  const prior = seat.selections.length
+  await assert.rejects(nested({ name: "submit", arguments: structured }))
+  await assert.rejects(nested({ name: "submit", arguments: "{" }), SyntaxError)
+  await assert.rejects(
+    nested({
+      name: "submit",
+      arguments: JSON.stringify({ ...structured, extra: 1 }),
+    }),
+  )
+  await assert.rejects(
+    tool({ tool: "submit", args: JSON.stringify(structured) }),
+  )
+  assert.equal(seat.selections.length, prior)
+  const answer = await nested({
+    name: "submit",
+    arguments: JSON.stringify(structured),
+  })
+  assert.equal(seat.selected.id, answer.id)
+  assert.equal(seat.selections.length, prior + 1)
+  assert.equal(seat.deadline, deadline)
+})
+
+test("operator diagnostics contain only allowlisted reasons, measurements and confirmed bridge returns", async () => {
+  const { diagnostics, toolFailure } = await import("./authors/diagnostics.mjs")
+  const secret = "PRIVATE-CANARY-DO-NOT-LOG"
+  const data = {
+    provider: secret,
+    prompt: secret,
+    stderr: secret,
+    reply: secret,
+    source: secret,
+    tool: secret,
+    requestId: secret,
+    token: secret,
+    notes: secret,
+    replay: secret,
+    at: 8,
+    latencyMs: 4,
+    requestBytes: 50,
+    responseBytes: 10,
+    toolStarted: 12,
+    toolMs: 3,
+    toolStatus: "settled",
+    status: "received",
+  }
+  const bad = toolFailure(new SyntaxError(secret), false)
+  const schema = toolFailure(
+    Object.assign(Error(secret), { code: "ERR_ASSERTION" }),
+    true,
+  )
+  assert.equal(bad, "malformed-json")
+  assert.equal(schema, "schema")
+  const usage = [bad, schema, secret].map((toolReason) => ({
+    ...data,
+    toolReason,
+  }))
+  for (const failure of ["refusal", "expired", "transport", "billing", secret])
+    usage.push({ ...data, toolStatus: undefined, status: "uncertain", failure })
+  const activity = [
+    { disposition: "invalid" },
+    { workerExit: "exit" },
+    { workerExit: "overflow" },
+    { workerExit: secret },
+    { status: "ok", returned: true },
+  ].map((fields) => ({
+    ...data,
+    started: 10,
+    ended: 11,
+    action: "submit",
+    worker: { bytes: 99 },
+    ...fields,
+  }))
+  const result = diagnostics({
+    days: [{ [secret]: { deadline: 100, usage, activity } }],
+  })
+  assert.doesNotMatch(JSON.stringify(result), new RegExp(secret))
+  assert.deepEqual(
+    result.map((r) => r.reason),
+    [
+      null,
+      bad,
+      null,
+      schema,
+      null,
+      "unknown",
+      "refusal",
+      "deadline",
+      "transport",
+      "evidence-mismatch",
+      "unknown",
+      "strategy-invalid",
+      "compiler",
+      "resource-limit",
+      "unknown",
+      null,
+    ],
+  )
+  assert.equal(result[1].requestBytes, 10)
+  assert.equal(result[1].remainingAtStartMs, 88)
+  assert.equal(result.at(-2).returned, null)
+  assert.equal(result.at(-1).returned, true)
+  assert.equal(result.at(-1).requestBytes, 99)
+  assert.equal(result.at(-1).attempt, 5)
+})

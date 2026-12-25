@@ -134,7 +134,12 @@ export interface PracticeContainer {
 export function practiceGuestLabels(): string[] {
   const session = process.env.CG_AUTHOR_SESSION
   const job = process.env.CG_AUTHOR_JOB
-  if (session === undefined && job === undefined) return []
+  if (session === undefined && job === undefined) {
+    const key = process.env.CG_MATCH_KEY
+    if (key === undefined) return []
+    if (!/^[a-f0-9]{64}$/.test(key)) throw new Error("Invalid Match label")
+    return ["--label", "cg.match=" + key]
+  }
   const id = /^[a-f0-9-]{36}$/
   if (!session || !job || !id.test(session) || !id.test(job))
     throw new Error("Invalid practice supervision")

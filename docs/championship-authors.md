@@ -79,6 +79,8 @@ An active request on another seat can continue during reply recovery. Reconcile 
 
 A confirmed worker failure returns `technical_failure` to a live seat. Check status. The author can make a fresh request before the same deadline. The previous valid selection stays in force. A late result cannot select an entry or deliver practice evidence. A Strategy timeout in a verified Chronicle stays in the game result.
 
+Use `pnpm championship ID diagnostics` for read-only private timings. It numbers seats within each day and attempts within each phase. Day zero covers support windows. Provider sizes measure serialized messages, tool sizes measure answer text and worker sizes measure the complete job in UTF-8 bytes. Remaining time is measured at request start. A null value means unavailable. A confirmed return is local to the director or tool bridge and cannot establish delivery to a remote client. The report excludes payloads and logs. Treat unknown causes as unresolved.
+
 For each check or practice the director records the request ID, session, deadline, evidence identifier, disposition and current selection. Recovery checks process and guest exit and reconstructs durable practice evidence without dispatch. If a bridge lost a response, it can claim an undelivered answer once through `Season.recoverAnswer(team, session, requestId)`. Never repeat an uncertain write, practice or provider call. Quarantined operations, missing openings and unresolved bills block freeze.
 
 Only an adapter that authenticates the same session, model, isolation, thread and turn can reconnect to receive an existing answer. The ordinary HTTP adapters have no such reconnect capability. Terminal refusal ends the turn. A missing bill keeps its reservation.

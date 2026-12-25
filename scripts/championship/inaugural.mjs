@@ -1,3 +1,4 @@
+import console from "node:console"
 import assert from "node:assert/strict"
 import process from "node:process"
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs"
@@ -129,8 +130,8 @@ async function demo(dir) {
       assert.equal(read(path).attempts[0].status, "technical")
       assert.throws(() => s.release())
       assert.deepEqual(s.feed(s.teams[0]), [])
-      s.intervene("technical-retry")
       build(dir)
+      await parallel(s, 3, { resume: true })
     }
     if (s.s.stage === "frozen") {
       s.play(1)

@@ -500,6 +500,7 @@ export async function infer(season, team, p, send, messages) {
     refused = false
   try {
     row.requestBytes = bytes
+    season.save()
     // Even an adapter that loses its callback must leave a durable hold at
     // expiry. Never redispatch on a missing response.
     const remaining = turn.deadline - season.clock()

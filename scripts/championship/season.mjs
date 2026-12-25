@@ -381,6 +381,10 @@ export class Season {
     return request.team === row.bottom ? row.bottomRevision : row.topRevision
   }
   perform(t, team, action, args, event) {
+    const recordExit = (error) => {
+      if (["signal", "exit", "overflow"].includes(error.workerExit))
+        event.workerExit = error.workerExit
+    }
     const onStart = (owner) => {
       event.worker = owner
       this.save()
@@ -442,6 +446,7 @@ export class Season {
             return entry
           },
           (error) => {
+            recordExit(error)
             submission.checked = this.clock()
             event.disposition = submission.status =
               error.code === "UNCERTAIN"
@@ -565,6 +570,7 @@ export class Season {
           () => this.run(row, t.session, onStart),
           (result) => finish(result),
           (error) => {
+            recordExit(error)
             if (error.code === "UNCERTAIN") return finish(null, "quarantined")
             let result
             try {
@@ -863,7 +869,7 @@ export class Season {
     this.s.stage = "frozen"
     this.save()
   }
-  run(row, session, onStart) {
+  run(row, session, onStart, permit) {
     const board = this.boards.find((b) => b.id === row.arena)
     assert.equal(board.geometry, row.geometry)
     return this.backend.execute(
@@ -877,6 +883,7 @@ export class Season {
       this.clock,
       session,
       onStart,
+      permit,
     )
   }
   checkBatch() {
@@ -921,6 +928,24 @@ export class Season {
     }
     this.s.stage = "verified"
     this.save()
+  }
+  verifyBatch() {
+    assert(["frozen", "verified"].includes(this.s.stage))
+    this.checkBatch()
+    requireSettled(this.s)
+    for (const row of this.s.batch.jobs) {
+      if (this.backend.checkRecording)
+        this.backend.checkRecording(
+          this.dir,
+          row,
+          this.boards.find((b) => b.id === row.arena),
+        )
+      this.backend.evidence(this.dir, row)
+    }
+    if (this.s.stage === "frozen") {
+      this.s.stage = "verified"
+      this.save()
+    }
   }
   releaseData(ref) {
     const data = read(this.dir + "/releases/" + ref.id + ".json")
@@ -971,7 +996,7 @@ export class Season {
     }
     assert.equal(this.s.stage, "verified", "Incomplete batch")
     const { id, jobs } = this.s.batch
-    this.checkBatch()
+    this.verifyBatch()
     const games = jobs.map((row) => this.backend.evidence(this.dir, row))
     for (const team of this.active) {
       const t = this.current[team]

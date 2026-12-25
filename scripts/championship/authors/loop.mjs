@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
+import { toolFailure } from "./diagnostics.mjs"
 import { digest } from "../format.mjs"
 import { imageId, Workspace, supervised } from "./workspace.mjs"
 import {
@@ -313,15 +314,20 @@ export async function run(season, team, p, workspace, feed, send) {
     season.writable(t)
     const usage = t.usage.at(-1)
     const before = season.clock()
+    usage.toolStarted = before
     usage.toolStatus = "running"
     season.save()
+    let parsed = false
     try {
       const request = JSON.parse(text)
+      parsed = true
+      assert(request && typeof request === "object" && !Array.isArray(request))
       feedback = await tool(request, usage.requestId)
       usage.tool = request.tool
     } catch (error) {
       workspace.signal.throwIfAborted()
       season.writable(t)
+      usage.toolReason = toolFailure(error, parsed)
       feedback = {
         error:
           error.message === "Strategy rejected"
